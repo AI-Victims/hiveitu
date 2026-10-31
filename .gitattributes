@@ -1,0 +1,12 @@
+# Windows/macOS karışık ekipte satır sonu farklarından doğan sahte diff'leri önler.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
+*.pdf binary
+
+# Üretilen dosyalar: elle düzenlenmez, conflict'te yeniden üretilir.
+contracts/openapi.json linguist-generated=true
+packages/shared/src/generated/** linguist-generated=true
+pnpm-lock.yaml linguist-generated=true

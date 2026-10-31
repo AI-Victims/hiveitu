@@ -1,0 +1,45 @@
+# Yerel geliştirme: `docker compose up -d` → MySQL + API (http://localhost:8000/docs)
+# Sadece veritabanı: `docker compose up -d db` (API'yi venv ile yerelde çalıştırırken)
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: hiveitu
+      MYSQL_USER: hive
+      MYSQL_PASSWORD: hive
+      MYSQL_ROOT_PASSWORD: root
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  api:
+    build: ./services/api
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: mysql+pymysql://hive:hive@db:3306/hiveitu
+      CHROMA_PATH: /data/chroma
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    volumes:
+      - ./services/api/app:/app/app
+      - ./services/api/alembic:/app/alembic
+      - ./data/chroma:/data/chroma
+
+volumes:
+  db_data:

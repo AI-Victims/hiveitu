@@ -1,0 +1,22 @@
+name: Deploy API to Railway
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/api/**"
+      - ".github/workflows/deploy.yml"
+
+jobs:
+  deploy:
+    name: "Railway Deploy (main)"
+    runs-on: ubuntu-latest
+    if: vars.ENABLE_RAILWAY_DEPLOY == 'true'
+    container: ghcr.io/railwayapp/cli:latest
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy services/api
+        working-directory: services/api
+        run: railway up --service "${{ vars.RAILWAY_API_SERVICE || 'api' }}" --detach

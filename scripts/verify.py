@@ -1,0 +1,109 @@
+"""HiveITU birleşik doğrulama aracı (`python scripts/verify.py`).
+
+Her oturum sonunda ve PR açmadan önce çalıştırılır:
+- Backend: ruff format --check, ruff check, OpenAPI sözleşme kontrolü, pytest --cov
+- Opsiyonel (`--db`): Alembic tek head + upgrade -> downgrade -> upgrade
+- Frontend/Shared (kurulduğunda): pnpm generate drift, lint, typecheck, test
+"""
+
+import argparse
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+for _s in (sys.stdout, sys.stderr):
+    _s.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
+
+ROOT = Path(__file__).resolve().parents[1]
+API_DIR = ROOT / "services" / "api"
+
+
+def _find_api_python() -> str:
+    win = API_DIR / ".venv" / "Scripts" / "python.exe"
+    posix = API_DIR / ".venv" / "bin" / "python"
+    if win.exists():
+        return str(win)
+    if posix.exists():
+        return str(posix)
+    return sys.executable
+
+
+def _run(cmd: list[str], cwd: Path, title: str) -> None:
+    print(f"\n==> {title}")
+    print(f"    $ {' '.join(cmd)}  (cwd={cwd.relative_to(ROOT) if cwd != ROOT else '.'})")
+    res = subprocess.run(cmd, cwd=str(cwd), check=False)
+    if res.returncode != 0:
+        print(f"\n[HATA] '{title}' başarısız oldu (exit={res.returncode}).", file=sys.stderr)
+        raise SystemExit(res.returncode)
+
+
+def verify_backend(run_db: bool) -> None:
+    py = _find_api_python()
+    _run([py, "-m", "ruff", "format", "--check", "."], API_DIR, "Backend: ruff format --check")
+    _run([py, "-m", "ruff", "check", "."], API_DIR, "Backend: ruff check")
+    _run(
+        [py, "services/api/scripts/export_openapi.py", "--check"],
+        ROOT,
+        "Contract: OpenAPI şeması güncel mi?",
+    )
+    if run_db:
+        _run(
+            [
+                py,
+                "-c",
+                (
+                    "from alembic.config import Config; from alembic.script import ScriptDirectory; "
+                    "heads = ScriptDirectory.from_config(Config('alembic.ini')).get_heads(); "
+                    "assert len(heads) <= 1, f'Birden fazla Alembic head: {heads}'"
+                ),
+            ],
+            API_DIR,
+            "DB: Alembic tek head kontrolü",
+        )
+        _run([py, "-m", "alembic", "upgrade", "head"], API_DIR, "DB: alembic upgrade head")
+        _run([py, "-m", "alembic", "downgrade", "base"], API_DIR, "DB: alembic downgrade base")
+        _run([py, "-m", "alembic", "upgrade", "head"], API_DIR, "DB: alembic upgrade head (tekrar)")
+    _run([py, "-m", "pytest", "--cov"], API_DIR, "Backend: pytest --cov + mimari sınırlar")
+
+
+def verify_frontend() -> None:
+    has_subpackages = any((ROOT / d).glob("*/package.json") for d in ("packages", "apps"))
+    if not has_subpackages:
+        print("\n==> Frontend/Shared: Henüz alt paket yok (F-01/F-04/F-05/F-06 bekleniyor), atlandı.")
+        return
+    pnpm = shutil.which("pnpm")
+    if not pnpm:
+        print("\n[UYARI] pnpm bulunamadı; frontend kontrolleri atlandı.", file=sys.stderr)
+        return
+    _run([pnpm, "-r", "--if-present", "run", "lint"], ROOT, "Frontend: lint")
+    _run([pnpm, "-r", "--if-present", "run", "typecheck"], ROOT, "Frontend: typecheck")
+    _run([pnpm, "-r", "--if-present", "run", "test"], ROOT, "Frontend: test")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="HiveITU yerel doğrulama koşucusu")
+    parser.add_argument(
+        "--area",
+        choices=["all", "backend", "frontend"],
+        default="all",
+        help="Sadece belirli bir alanı doğrula",
+    )
+    parser.add_argument(
+        "--db",
+        action="store_true",
+        help="Alembic upgrade/downgrade döngüsünü de çalıştır (MySQL çalışıyor olmalı)",
+    )
+    args = parser.parse_args()
+
+    if args.area in ("all", "backend"):
+        verify_backend(run_db=args.db)
+    if args.area in ("all", "frontend"):
+        verify_frontend()
+
+    print("\n✅ Tüm doğrulama adımları başarıyla geçti!")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

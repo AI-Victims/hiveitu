@@ -1,0 +1,27 @@
+name: "API Sözleşme Değişikliği (Contract Change)"
+description: "Frontend ve Backend paralel çalışabilsin diye önce birleştirilecek küçük OpenAPI sözleşme görevi"
+title: "[contract] "
+labels: ["type:contract", "status:ready"]
+body:
+  - type: textarea
+    id: endpoints
+    attributes:
+      label: "Eklenecek / Değişecek Endpoint'ler"
+      placeholder: |
+        POST /api/v1/listings
+        GET /api/v1/listings
+    validations:
+      required: true
+
+  - type: textarea
+    id: schemas
+    attributes:
+      label: "İstek / Yanıt Şemaları ve Kırıcı Değişiklik Notu"
+    validations:
+      required: true
+
+  - type: input
+    id: unblocks
+    attributes:
+      label: "Bu sözleşmeyi bekleyen Issue'lar"
+      placeholder: "#24, #25"

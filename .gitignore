@@ -1,0 +1,46 @@
+# Ortam / sırlar
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Node
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.vite/
+
+# Expo / mobil (Continuous Native Generation: native klasörler commit edilmez)
+.expo/
+apps/mobile/ios/
+apps/mobile/android/
+
+# Test çıktıları
+playwright-report/
+test-results/
+
+# Yerel veri (MySQL dışı: Chroma, yüklenen slaytlar)
+data/
+
+# Git worktree'leri (scripts/task.py --worktree)
+.worktrees/
+
+# Editör / OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+*.log

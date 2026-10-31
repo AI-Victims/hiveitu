@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  pr-governance:
+    name: "PR Kuralları ve AI Kullanım Raporu"
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: PR açıklamasındaki AI Kullanım Raporunu doğrula
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: python scripts/ai_usage_report.py --check-env PR_BODY
+
+  backend:
+    name: "Backend (Ruff · Pytest ≥70% · OpenAPI · Alembic MySQL 8)"
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: hiveitu_test
+          MYSQL_USER: hive
+          MYSQL_PASSWORD: hive
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    env:
+      ENV: test
+      DATABASE_URL: mysql+pymysql://hive:hive@127.0.0.1:3306/hiveitu_test
+      LLM_PRIMARY_PROVIDER: fake
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: "services/api/pyproject.toml"
+      - name: Bağımlılıkları kur
+        working-directory: services/api
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Ruff format & lint
+        working-directory: services/api
+        run: |
+          ruff format --check .
+          ruff check .
+      - name: OpenAPI sözleşmesi güncel mi?
+        run: python services/api/scripts/export_openapi.py --check
+      - name: Alembic tek head ve geri alınabilirlik (upgrade -> downgrade -> upgrade)
+        working-directory: services/api
+        run: |
+          heads=$(alembic heads | wc -l)
+          if [ "$heads" -gt 1 ]; then
+            echo "::error::Birden fazla Alembic head var! db-migration skill'ini uygula."
+            alembic heads
+            exit 1
+          fi
+          alembic upgrade head
+          alembic downgrade base
+          alembic upgrade head
+      - name: Pytest + Coverage (≥70%) ve Mimari Sınır Testleri
+        working-directory: services/api
+        run: pytest --cov
+
+  frontend:
+    name: "Frontend & Shared (Typecheck · Lint · Test · Contract Drift)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
+      - name: Kurulum ve Kontroller
+        run: |
+          pnpm install --frozen-lockfile || pnpm install
+          pnpm -r --if-present run generate
+          git diff --exit-code packages/shared || (echo "::error::packages/shared generated tipleri güncel değil!" && exit 1)
+          pnpm -r --if-present run lint
+          pnpm -r --if-present run typecheck
+          pnpm -r --if-present run test
+          pnpm --filter @hiveitu/web --if-present run build

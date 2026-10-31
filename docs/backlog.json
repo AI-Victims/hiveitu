@@ -1,0 +1,584 @@
+{
+  "project": "HiveITU",
+  "tasks": [
+    {
+      "id": "F-01",
+      "module": "F",
+      "area": "shared",
+      "owner_slot": "Dev-3",
+      "ai_effort": "80/20",
+      "title": "Design Tokens (@hiveitu/tokens) ve pnpm workspace kurulumu",
+      "goal": "Web (MUI) ve Mobil (Expo) uygulamaların ortak kullanacağı renk, tipografi ve boşluk token paketini oluşturmak.",
+      "depends_on": [],
+      "scope": ["packages/tokens/**", "package.json", "pnpm-lock.yaml"],
+      "acceptance": [
+        "`packages/tokens` İTÜ laciverti/arı sarısı renk paletini ve spacing ölçeğini TypeScript olarak dışa aktarır",
+        "`pnpm --filter @hiveitu/tokens typecheck` yeşil geçer"
+      ]
+    },
+    {
+      "id": "F-02",
+      "module": "F",
+      "area": "backend",
+      "owner_slot": "Dev-1",
+      "ai_effort": "80/20",
+      "title": "Backend Hata Zarfı, Cursor Sayfalama ve Test DB Fixture Altyapısı",
+      "goal": "Tüm backend modüllerinin ortak kullanacağı standart hata yanıtlarını, sayfalama yardımcısını ve izole test DB oturumunu kurmak.",
+      "depends_on": [],
+      "scope": ["services/api/app/core/errors.py", "services/api/app/core/pagination.py", "services/api/tests/conftest.py", "services/api/tests/test_errors.py"],
+      "acceptance": [
+        "`AppError` ve standart `{\"error\": {\"code\", \"message\", \"details\"}}` handler'ları eklendi",
+        "Birim testleri eklendi ve coverage ≥ %70 korundu"
+      ]
+    },
+    {
+      "id": "F-03",
+      "module": "F",
+      "area": "backend",
+      "owner_slot": "Dev-2",
+      "ai_effort": "80/20",
+      "title": "Birleşik LLM Katmanı (Claude Haiku 5.5 Birincil, Gemini Yedek, Fake Test)",
+      "goal": "T-04, T-06 ve T-12 modüllerinin kullanacağı app.core.llm soyutlamasını ADR-0004'e göre kurmak.",
+      "depends_on": ["F-02"],
+      "scope": ["services/api/app/core/llm.py", "services/api/tests/test_llm.py"],
+      "acceptance": [
+        "Claude Haiku 5.5 birincil, hata/timeout durumunda Gemini API otomatik yedek (fallback) çalışır",
+        "`LLM_PRIMARY_PROVIDER=fake` modunda ağa çıkmadan deterministik yanıt ve token sayımı döner"
+      ]
+    },
+    {
+      "id": "F-04",
+      "module": "F",
+      "area": "shared",
+      "owner_slot": "Dev-3",
+      "ai_effort": "80/20",
+      "title": "OpenAPI'den Üretilen Paylaşılan TS İstemcisi (@hiveitu/shared)",
+      "goal": "contracts/openapi.json dosyasından otomatik tip ve istemci üreten shared paketi kurmak (ADR-0002).",
+      "depends_on": ["F-01"],
+      "scope": ["packages/shared/**", "package.json", "pnpm-lock.yaml"],
+      "acceptance": [
+        "`pnpm contract:generate` komutu `packages/shared/src/generated/api.d.ts` dosyasını üretir",
+        "`createApiClient({ baseUrl, getAccessToken, onUnauthorized })` hem web hem mobilde çalışır"
+      ]
+    },
+    {
+      "id": "F-05",
+      "module": "F",
+      "area": "web",
+      "owner_slot": "Dev-3",
+      "ai_effort": "80/20",
+      "title": "Web Uygulama İskeleti (React + Vite + MUI + Otomatik Route Keşfi + Embed Layout)",
+      "goal": "apps/web altında otomatik feature route keşfi ve /embed/* kabuksuz görünümünü destekleyen iskeleti kurmak.",
+      "depends_on": ["F-01", "F-04"],
+      "scope": ["apps/web/**"],
+      "acceptance": [
+        "`features/*/routes.tsx` dosyaları `import.meta.glob` ile otomatik yüklenir",
+        "`/embed/*` rotalarında üst/yan navigasyon gizlenir (360px mobil WebView uyumlu)"
+      ]
+    },
+    {
+      "id": "F-06",
+      "module": "F",
+      "area": "mobile",
+      "owner_slot": "Dev-5",
+      "ai_effort": "80/20",
+      "title": "Expo Mobil İskeleti (Expo Router + SecureStore + Sekme Yapısı)",
+      "goal": "apps/mobile altında Keşfet, İlanlar, Dersler (WebView), Bildirimler ve Profil sekmelerini içeren Expo iskeletini kurmak.",
+      "depends_on": ["F-01", "F-04"],
+      "scope": ["apps/mobile/**"],
+      "acceptance": [
+        "`src/lib/secureStore.ts` üzerinden güvenli token saklama hazır",
+        "Typecheck ve temel bileşen testi yeşil"
+      ]
+    },
+    {
+      "id": "T-01.1",
+      "module": "T-01",
+      "area": "backend",
+      "owner_slot": "Dev-1",
+      "ai_effort": "80/20",
+      "title": "Kimlik Doğrulama (@itu.edu.tr + Brevo OTP/Link + JWT + 4 Rol RBAC) API",
+      "goal": "Yalnızca @itu.edu.tr uzantılı e-postalarla kayıt, Brevo doğrulaması, JWT access/refresh ve 4 rol (student, community_moderator, club_representative, admin) yetkilendirmesini sağlamak.",
+      "depends_on": ["F-02"],
+      "scope": ["services/api/app/modules/auth/**", "services/api/app/modules/users/**", "services/api/alembic/versions/**", "services/api/tests/modules/auth/**", "contracts/openapi.json"],
+      "acceptance": [
+        "@itu.edu.tr dışı e-postalar 422/400 ile reddedilir",
+        "`get_current_user` ve `require_roles(...)` bağımlılıkları `auth/public.py` üzerinden dışa açılır",
+        "401, 403 ve başarılı akış testleri + geri alınabilir migration eklendi"
+      ]
+    },
+    {
+      "id": "T-01.2",
+      "module": "T-01",
+      "area": "web",
+      "owner_slot": "Dev-4",
+      "ai_effort": "80/20",
+      "title": "Web Giriş, @itu.edu.tr Kayıt ve E-posta Doğrulama Ekranları",
+      "goal": "Web istemcisinde kayıt, doğrulama kodu/linki ve oturum yönetimi ekranlarını geliştirmek.",
+      "depends_on": ["F-05", "T-01.1"],
+      "scope": ["apps/web/src/features/auth/**"],
+      "acceptance": [
+        "@itu.edu.tr istemci doğrulaması ve Türkçe hata mesajları çalışır",
+        "Birim/bileşen testleri yeşil"
+      ]
+    },
+    {
+      "id": "T-01.3",
+      "module": "T-01",
+      "area": "mobile",
+      "owner_slot": "Dev-5",
+      "ai_effort": "80/20",
+      "title": "Mobil Native Giriş, Kayıt ve SecureStore Oturum Yönetimi",
+      "goal": "Expo mobil uygulamada @itu.edu.tr giriş/kayıt ekranlarını ve güvenli token saklamayı geliştirmek.",
+      "depends_on": ["F-06", "T-01.1"],
+      "scope": ["apps/mobile/src/features/auth/**", "apps/mobile/app/(auth)/**"],
+      "acceptance": [
+        "JWT token'lar yalnızca `expo-secure-store` üzerinde saklanır",
+        "Oturum açma/kapama akışı test edildi"
+      ]
+    },
+    {
+      "id": "T-11.1",
+      "module": "T-11",
+      "area": "backend",
+      "owner_slot": "Dev-1",
+      "ai_effort": "80/20",
+      "title": "Mobil-Web Auth Handoff Tek Kullanımlık Kod Endpoint'leri",
+      "goal": "Mobildeki oturumu ikinci giriş gerektirmeden gömülü WebView'a aktaran tek kullanımlık handoff code API'sini yazmak (ADR-0003).",
+      "depends_on": ["T-01.1"],
+      "scope": ["services/api/app/modules/auth/**", "services/api/tests/modules/auth/**", "contracts/openapi.json"],
+      "acceptance": [
+        "`POST /api/v1/auth/handoff` 60 sn geçerli tek kullanımlık kod üretir",
+        "`POST /api/v1/auth/handoff/exchange` kodu bir kez kullanır, ikinci kullanımda 401 döner"
+      ]
+    },
+    {
+      "id": "T-11.2",
+      "module": "T-11",
+      "area": "web",
+      "owner_slot": "Dev-3",
+      "ai_effort": "80/20",
+      "title": "Web Embed Mode (/embed/*) ve Auth Handoff Karşılama Sayfası",
+      "goal": "Gömülü WebView içinde açılan ders sayfalarının navigasyonsuz çalışmasını ve handoff koduyla otomatik oturum açmasını sağlamak.",
+      "depends_on": ["F-05", "T-11.1"],
+      "scope": ["apps/web/src/embed/**"],
+      "acceptance": [
+        "`/embed/handoff?code=...&next=/embed/courses` kodu takas edip hedef sayfaya yönlendirir",
+        "URL geçmişinde handoff kodu bırakılmaz (`replace: true`)"
+      ]
+    },
+    {
+      "id": "T-11.3",
+      "module": "T-11",
+      "area": "mobile",
+      "owner_slot": "Dev-5",
+      "ai_effort": "80/20",
+      "title": "Mobil Gömülü Dersler WebView Kabuğu (courses-webview)",
+      "goal": "Mobildeki Dersler sekmesinde handoff kodu alarak web'in /embed/* ders özelliklerini açan WebView ekranını geliştirmek.",
+      "depends_on": ["T-01.3", "T-11.2"],
+      "scope": ["apps/mobile/src/features/courses-webview/**", "apps/mobile/app/(tabs)/courses.tsx"],
+      "acceptance": [
+        "Kullanıcı ikinci kez giriş yapmadan ders kataloğu, topluluk, dilekçe, çalışma grubu ve slayt asistanına erişir"
+      ]
+    },
+    {
+      "id": "T-02.1",
+      "module": "T-02",
+      "area": "backend",
+      "owner_slot": "Dev-1",
+      "ai_effort": "80/20",
+      "title": "Ders Kataloğu, 'Almak İstiyorum' Sayacı ve Eğitmen Tercihi API",
+      "goal": "Dönemlik ders listesi, ders bazlı canlı talep sayacı (want-to-take) ve puanlama/yorum içermeyen eğitmen tercihi sayılarını sunmak.",
+      "depends_on": ["T-01.1"],
+      "scope": ["services/api/app/modules/courses/**", "services/api/alembic/versions/**", "services/api/tests/modules/courses/**", "contracts/openapi.json"],
+      "acceptance": [
+        "Öğrenci dersi want-to-take listesine ekleyip çıkarabilir (idempotent)",
+        "Eğitmen tercihi yalnızca sayaç tutar; puan/yorum alanı yoktur"
+      ]
+    },
+    {
+      "id": "T-02.2",
+      "module": "T-02",
+      "area": "web",
+      "owner_slot": "Dev-3",
+      "ai_effort": "80/20",
+      "title": "Ders Kataloğu ve Canlı Talep Takibi Web + Embed Ekranları",
+      "goal": "Web ve mobil embed görünümünde ders arama, filtreleme, 'almak istiyorum' butonu ve eğitmen tercih sayaçlarını göstermek.",
+      "depends_on": ["F-05", "T-02.1"],
+      "scope": ["apps/web/src/features/catalog/**"],
+      "acceptance": [
+        "Hem `/courses` hem `/embed/courses` altında 360px uyumlu çalışır",
+        "Bileşen testleri eklendi"
+      ]
+    },
+    {
+      "id": "T-03.1",
+      "module": "T-03",
+      "area": "backend",
+      "owner_slot": "Dev-1",
+      "ai_effort": "80/20",
+      "title": "Ders Toplulukları, Duyurular ve Tartışma Başlıkları (Polling Destekli) API",
+      "goal": "Ders topluluk sayfaları, üyelik, duyurular, tartışma başlıkları ve `?since=` destekli yorum uçlarını geliştirmek.",
+      "depends_on": ["T-02.1"],
+      "scope": ["services/api/app/modules/communities/**", "services/api/alembic/versions/**", "services/api/tests/modules/communities/**", "contracts/openapi.json"],
+      "acceptance": [
+        "`communities/public.py` içinde `is_member(db, user_id, course_id)` ve `ensure_community_for_course(...)` dışa açılır",
+        "`GET .../comments?since=<iso>` yalnızca yeni yorumları döner"
+      ]
+    },
+    {
+      "id": "T-03.2",
+      "module": "T-03",
+      "area": "web",
+      "owner_slot": "Dev-3",
+      "ai_effort": "80/20",
+      "title": "Ders Topluluğu ve 5-10 sn Otomatik Yenilenen (Polling) Tartışma UI",
+      "goal": "Sayfa açıkken 5-10 saniyede bir yeni yorumları çeken ders topluluk ve tartışma ekranlarını geliştirmek.",
+      "depends_on": ["F-05", "T-03.1"],
+      "scope": ["apps/web/src/features/communities/**"],
+      "acceptance": [
+        "Sayfa görünürken 5-10 sn polling çalışır, sekme arka plandayken durur",
+        "Moderatör duyuru sabitleyebilir"
+      ]
+    },
+    {
+      "id": "T-04.1",
+      "module": "T-04",
+      "area": "backend",
+      "owner_slot": "Dev-2",
+      "ai_effort": "80/20",
+      "title": "Toplu Dilekçeler, Claude Haiku 5.5 Metin Üretimi, PDF Çıktısı ve Otomatik Topluluk Eşiği API",
+      "goal": "Kontenjan/şube/açılmayan ders dilekçeleri, AI destekli resmi dilekçe taslağı, PDF dışa aktarma ve eşik aşımında otomatik topluluk açma.",
+      "depends_on": ["F-03", "T-03.1"],
+      "scope": ["services/api/app/modules/petitions/**", "services/api/alembic/versions/**", "services/api/tests/modules/petitions/**", "contracts/openapi.json"],
+      "acceptance": [
+        "Bir öğrenci aynı dilekçeyi yalnızca bir kez imzalayabilir (unique constraint)",
+        "Açılmayan ders önerisi eşiği geçince `communities.public.ensure_community_for_course` ile otomatik topluluk açar",
+        "AI taslak üretimi ve imzalı PDF indirme endpoint'leri test edildi"
+      ]
+    },
+    {
+      "id": "T-04.2",
+      "module": "T-04",
+      "area": "web",
+      "owner_slot": "Dev-3",
+      "ai_effort": "80/20",
+      "title": "Toplu Dilekçeler, AI Taslak Oluşturucu ve PDF İndirme Web/Embed UI",
+      "goal": "Dilekçe listeleme, imzalama, AI ile taslak metin oluşturup düzenleme ve PDF indirme arayüzünü geliştirmek.",
+      "depends_on": ["F-05", "T-04.1"],
+      "scope": ["apps/web/src/features/petitions/**"],
+      "acceptance": [
+        "AI taslağı kullanıcı tarafından düzenlenip kaydedilebilir",
+        "Embed modunda sorunsuz çalışır"
+      ]
+    },
+    {
+      "id": "T-05.1",
+      "module": "T-05",
+      "area": "backend",
+      "owner_slot": "Dev-1",
+      "ai_effort": "80/20",
+      "title": "Ders Çalışma Grupları (Public/Private, Davet, Katılma İsteği) API",
+      "goal": "Ders topluluğuna bağlı açık/özel çalışma grupları, davetler, katılma istekleri ve grup sahibi yetkilerini geliştirmek.",
+      "depends_on": ["T-03.1"],
+      "scope": ["services/api/app/modules/study_groups/**", "services/api/alembic/versions/**", "services/api/tests/modules/study_groups/**", "contracts/openapi.json"],
+      "acceptance": [
+        "Açık gruba doğrudan katılım, özel gruba katılma isteği + grup sahibi onayı/reddi çalışır",
+        "Gerçek zamanlı sohbet / dosya paylaşımı kapsam dışıdır"
+      ]
+    },
+    {
+      "id": "T-05.2",
+      "module": "T-05",
+      "area": "web",
+      "owner_slot": "Dev-3",
+      "ai_effort": "80/20",
+      "title": "Ders Çalışma Grupları Web ve Embed Ekranları",
+      "goal": "Çalışma grubu oluşturma, katılma isteği gönderme ve grup sahibinin istekleri yönetmesi ekranlarını geliştirmek.",
+      "depends_on": ["F-05", "T-05.1"],
+      "scope": ["apps/web/src/features/study-groups/**"],
+      "acceptance": [
+        "Grup sahibi bekleyen istekleri onaylayıp reddedebilir",
+        "Bileşen testleri yeşil"
+      ]
+    },
+    {
+      "id": "T-06.1",
+      "module": "T-06",
+      "area": "backend",
+      "owner_slot": "Dev-2",
+      "ai_effort": "80/20",
+      "title": "AI Ders Slayt Asistanı (pypdf + sentence-transformers + Chroma RAG) API",
+      "goal": "Yüklenen ders PDF slaytlarını indeksleyen, yalnızca topluluk üyelerine açık, slayt/sayfa referanslı yanıt dönen RAG servisini kurmak (ADR-0005).",
+      "depends_on": ["F-03", "T-03.1"],
+      "scope": ["services/api/app/modules/slides/**", "services/api/alembic/versions/**", "services/api/tests/modules/slides/**", "contracts/openapi.json"],
+      "acceptance": [
+        "Topluluk üyesi olmayan kullanıcıya 403 döner",
+        "Benzerlik eşiği altında LLM çağrılmadan 'yanıt bulunamadı' döner",
+        "Her yanıtta kullanılan `slide_number` ve `deck_id` referans listesi döner"
+      ]
+    },
+    {
+      "id": "T-06.2",
+      "module": "T-06",
+      "area": "web",
+      "owner_slot": "Dev-3",
+      "ai_effort": "80/20",
+      "title": "AI Ders Slayt Asistanı Soru-Cevap ve Slayt Referans Görüntüleyici UI",
+      "goal": "Slayt yükleme, soru sorma ve yanıttaki slayt/sayfa referanslarını gösteren web/embed arayüzünü geliştirmek.",
+      "depends_on": ["F-05", "T-06.1"],
+      "scope": ["apps/web/src/features/slides/**"],
+      "acceptance": [
+        "Yanıt altında kaynak slayt numaraları rozet olarak gösterilir",
+        "'Yanıt bulunamadı' durumu kullanıcıya net biçimde gösterilir"
+      ]
+    },
+    {
+      "id": "T-07.1",
+      "module": "T-07",
+      "area": "backend",
+      "owner_slot": "Dev-2",
+      "ai_effort": "80/20",
+      "title": "Sosyal İlanlar (Kategoriler, Kapasite Sınırı, Join/Leave) API",
+      "goal": "Halı saha, kutu oyunu, takım sporları vb. kategorilerde kapasite kontrollü katıl/ayrıl destekli sosyal ilan API'sini yazmak.",
+      "depends_on": ["T-01.1"],
+      "scope": ["services/api/app/modules/listings/**", "services/api/alembic/versions/**", "services/api/tests/modules/listings/**", "contracts/openapi.json"],
+      "acceptance": [
+        "Kapasite dolduğunda yeni katılım 409 Conflict döner (race condition korumalı)",
+        "Kitap PDF paylaşımı veya ödeme alanı içermez"
+      ]
+    },
+    {
+      "id": "T-07.2",
+      "module": "T-07",
+      "area": "web",
+      "owner_slot": "Dev-4",
+      "ai_effort": "80/20",
+      "title": "Sosyal İlanlar Web Ekranları",
+      "goal": "Web üzerinde sosyal ilan listeleme, kategori filtreleme, oluşturma ve katıl/ayrıl ekranlarını geliştirmek.",
+      "depends_on": ["F-05", "T-07.1"],
+      "scope": ["apps/web/src/features/listings/**"],
+      "acceptance": [
+        "Doluluk oranı (ör. 8/10) canlı güncellenir"
+      ]
+    },
+    {
+      "id": "T-07.3",
+      "module": "T-07",
+      "area": "mobile",
+      "owner_slot": "Dev-5",
+      "ai_effort": "80/20",
+      "title": "Sosyal İlanlar Native Expo Ekranları",
+      "goal": "Mobil uygulamada native Sosyal İlanlar sekmesini, ilan oluşturma ve katılma/ayrılma akışını geliştirmek.",
+      "depends_on": ["F-06", "T-07.1"],
+      "scope": ["apps/mobile/src/features/listings/**", "apps/mobile/app/(tabs)/listings/**"],
+      "acceptance": [
+        "Native liste, filtreleme ve katıl/ayrıl çalışır"
+      ]
+    },
+    {
+      "id": "T-08.1",
+      "module": "T-08",
+      "area": "backend",
+      "owner_slot": "Dev-1",
+      "ai_effort": "80/20",
+      "title": "Kampüs Lokasyonları (15-25 Ayazağa Seed) ve Etkinlik Takvimi (Happening-Now) API",
+      "goal": "Önceden tanımlı Ayazağa kampüs noktaları ve kulüp/üniversite etkinlikleri için takvim, harita ve 'şu an gerçekleşenler' API'sini kurmak.",
+      "depends_on": ["T-01.1"],
+      "scope": ["services/api/app/modules/locations/**", "services/api/app/modules/events/**", "services/api/alembic/versions/**", "services/api/tests/modules/events/**", "contracts/openapi.json"],
+      "acceptance": [
+        "Ayazağa kampüsündeki 15-25 lokasyon için idempotent seed bulunur (`locations/public.py` dışa açılır)",
+        "Serbest koordinatla etkinlik açılmaz; yalnızca tanımlı `location_id` seçilebilir",
+        "`?happening_now=true` filtresi şu an aktif etkinlikleri döner"
+      ]
+    },
+    {
+      "id": "T-08.2",
+      "module": "T-08",
+      "area": "web",
+      "owner_slot": "Dev-4",
+      "ai_effort": "80/20",
+      "title": "Web Etkinlik Takvimi ve Leaflet Kampüs Haritası",
+      "goal": "Leaflet haritası üzerinde kampüs pinlerini, takvim görünümünü ve 'Şu An Gerçekleşenler' filtresini sunmak.",
+      "depends_on": ["F-05", "T-08.1"],
+      "scope": ["apps/web/src/features/events/**"],
+      "acceptance": [
+        "Leaflet pinlerine tıklanınca o noktadaki etkinlikler listelenir"
+      ]
+    },
+    {
+      "id": "T-08.3",
+      "module": "T-08",
+      "area": "mobile",
+      "owner_slot": "Dev-5",
+      "ai_effort": "80/20",
+      "title": "Mobil Native Kampüs Haritası ve Etkinlik Takvimi Ekranları",
+      "goal": "Expo üzerinde native kampüs haritası, pinler, takvim ve 'Şu An Gerçekleşenler' filtresini geliştirmek.",
+      "depends_on": ["F-06", "T-08.1"],
+      "scope": ["apps/mobile/src/features/events/**", "apps/mobile/app/(tabs)/explore/**"],
+      "acceptance": [
+        "Harita pinleri ve happening-now filtresi native ekranda çalışır"
+      ]
+    },
+    {
+      "id": "T-09.1",
+      "module": "T-09",
+      "area": "backend",
+      "owner_slot": "Dev-2",
+      "ai_effort": "80/20",
+      "title": "Kampüs Rozet Oyunu (Geofence Yarıçap Doğrulaması ve Aktivite Rozetleri) API",
+      "goal": "Kampüs lokasyonlarında Haversine yarıçap doğrulaması ile check-in yapma ve rozet kazanma API'sini geliştirmek.",
+      "depends_on": ["T-08.1"],
+      "scope": ["services/api/app/modules/badges/**", "services/api/alembic/versions/**", "services/api/tests/modules/badges/**", "contracts/openapi.json"],
+      "acceptance": [
+        "Yarıçap dışındaki koordinatlar 400/422 ile reddedilir",
+        "Gizlilik kuralı: Ham GPS koordinat geçmişi DB'de saklanmaz; yalnızca kazanılan check-in/rozet kaydedilir"
+      ]
+    },
+    {
+      "id": "T-09.2",
+      "module": "T-09",
+      "area": "mobile",
+      "owner_slot": "Dev-5",
+      "ai_effort": "80/20",
+      "title": "Mobil Native Rozet Oyunu, Check-in ve Konum Simülasyon (Demo) Modu",
+      "goal": "Mobilde check-in, kazanılan rozetler ve jüri/test demosu için kampüs noktası simülasyon modunu (developer/demo mode) geliştirmek.",
+      "depends_on": ["T-08.3", "T-09.1"],
+      "scope": ["apps/mobile/src/features/badges/**"],
+      "acceptance": [
+        "Yalnızca check-in anında ön plan (foreground) konumu okunur; arka plan takibi yoktur",
+        "Demo modu açıldığında listeden seçilen Ayazağa lokasyonuyla check-in simüle edilebilir"
+      ]
+    },
+    {
+      "id": "T-10.1",
+      "module": "T-10",
+      "area": "backend",
+      "owner_slot": "Dev-1",
+      "ai_effort": "80/20",
+      "title": "Uygulama İçi Bildirim Merkezi ve Kullanıcı Profil Özeti API",
+      "goal": "Yanıtlar, ilan katılımları, dilekçe güncellemeleri ve rozetler için bildirim servisi (`notifications.public.notify`) ve profil özet uçlarını kurmak.",
+      "depends_on": ["T-01.1"],
+      "scope": ["services/api/app/modules/notifications/**", "services/api/app/modules/profile/**", "services/api/alembic/versions/**", "services/api/tests/modules/notifications/**", "contracts/openapi.json"],
+      "acceptance": [
+        "`notifications/public.py` diğer modüllerin bildirim üretmesi için `notify(...)` fonksiyonunu sunar",
+        "Profil ucu kullanıcının rozetlerini, topluluklarını ve ilanlarını döner"
+      ]
+    },
+    {
+      "id": "T-10.2",
+      "module": "T-10",
+      "area": "web",
+      "owner_slot": "Dev-4",
+      "ai_effort": "80/20",
+      "title": "Web Bildirim Merkezi ve Kullanıcı Profil Sayfası",
+      "goal": "Web üzerinde okunmamış bildirim sayacı, bildirim listesi ve rozet/topluluk/ilan gösteren profil sayfasını geliştirmek.",
+      "depends_on": ["F-05", "T-10.1"],
+      "scope": ["apps/web/src/features/notifications/**", "apps/web/src/features/profile/**"],
+      "acceptance": [
+        "Bildirimleri okundu işaretleme ve profil sekmeleri çalışır"
+      ]
+    },
+    {
+      "id": "T-10.3",
+      "module": "T-10",
+      "area": "mobile",
+      "owner_slot": "Dev-5",
+      "ai_effort": "80/20",
+      "title": "Mobil Native Bildirimler ve Profil Sekmeleri",
+      "goal": "Expo mobil uygulamada Bildirimler ve Profil sekmelerini native olarak geliştirmek.",
+      "depends_on": ["F-06", "T-10.1"],
+      "scope": ["apps/mobile/src/features/notifications/**", "apps/mobile/src/features/profile/**", "apps/mobile/app/(tabs)/notifications.tsx", "apps/mobile/app/(tabs)/profile.tsx"],
+      "acceptance": [
+        "Kazanılan rozetler, üye olunan topluluklar ve ilanlar profilde görüntülenir"
+      ]
+    },
+    {
+      "id": "T-12.1",
+      "module": "T-12",
+      "area": "backend",
+      "owner_slot": "Dev-2",
+      "ai_effort": "80/20",
+      "title": "İçerik Bildirme, AI Destekli Otomatik Moderasyon ve Admin (CSV Ders + Rol + Lokasyon) API",
+      "goal": "Uygunsuz içerik raporlama, Claude Haiku 5.5 ile otomatik bayraklama, kullanıcı rol yönetimi, CSV ders yükleme ve lokasyon yönetimi API'sini kurmak.",
+      "depends_on": ["F-03", "T-02.1", "T-08.1"],
+      "scope": ["services/api/app/modules/moderation/**", "services/api/app/modules/admin/**", "services/api/alembic/versions/**", "services/api/tests/modules/admin/**", "contracts/openapi.json"],
+      "acceptance": [
+        "`moderation/public.py` içinde `check_and_flag_content(...)` dışa açılır",
+        "Admin CSV ile dönemlik ders yükleyebilir (idempotent upsert)",
+        "Admin olmayan kullanıcılara tüm `/api/v1/admin/*` uçları 403 döner"
+      ]
+    },
+    {
+      "id": "T-12.2",
+      "module": "T-12",
+      "area": "web",
+      "owner_slot": "Dev-4",
+      "ai_effort": "80/20",
+      "title": "Web Moderasyon Kuyruğu ve Admin Paneli (Yalnızca Web)",
+      "goal": "Web üzerinde raporlanan/AI tarafından bayraklanan içerikleri inceleme, kullanıcı rol atama, CSV ders yükleme ve kampüs lokasyon yönetimi ekranlarını geliştirmek.",
+      "depends_on": ["F-05", "T-12.1"],
+      "scope": ["apps/web/src/features/admin/**"],
+      "acceptance": [
+        "Yalnızca `admin` ve ilgili moderatör rolleri erişebilir",
+        "CSV yükleme sonucu (eklenen/güncellenen ders sayısı) ekranda gösterilir"
+      ]
+    },
+    {
+      "id": "Q-01",
+      "module": "Q",
+      "area": "qa",
+      "owner_slot": "Dev-2",
+      "ai_effort": "50/50",
+      "title": "AI Yanıt Kalitesi Değerlendirme Seti ve Raporu (Slayt RAG + Dilekçe + Moderasyon)",
+      "goal": "Slayt asistanı (kaynak doğruluğu ve 'yanıt bulunamadı' başarımı), dilekçe taslağı ve moderasyon için altın soru seti oluşturup %50 AI / %50 İnsan oranıyla değerlendirmek.",
+      "depends_on": ["T-04.1", "T-06.1", "T-12.1"],
+      "scope": ["docs/evaluations/**", "services/api/tests/evaluation/**"],
+      "acceptance": [
+        "En az 30 soruluk değerlendirme seti (slaytta olan + slaytta olmayan sorular) ve insan rubrik puanlaması raporlandı"
+      ]
+    },
+    {
+      "id": "Q-02",
+      "module": "Q",
+      "area": "qa",
+      "owner_slot": "Dev-4",
+      "ai_effort": "80/20",
+      "title": "Playwright Web E2E, Mobil UI Testleri, Yük Testi ve OWASP Kontrolleri",
+      "goal": "Kritik kullanıcı akışları için Playwright E2E, mobil UI testleri, temel yük testi ve OWASP güvenlik kontrollerini çalıştırmak.",
+      "depends_on": ["T-11.3", "T-12.2"],
+      "scope": ["apps/web/e2e/**", "apps/mobile/.maestro/**", "docs/qa/**"],
+      "acceptance": [
+        "Kayıt -> Ders Talebi -> Dilekçe -> İlan -> Rozet E2E akışları yeşil"
+      ]
+    },
+    {
+      "id": "Q-03",
+      "module": "Q",
+      "area": "qa",
+      "owner_slot": "Dev-5",
+      "ai_effort": "0/100",
+      "title": "WBS-9.4 Ayazağa Kampüs Saha Testi ve Kullanıcı Geri Bildirim Turu (%100 İnsan)",
+      "goal": "Ayazağa kampüsündeki gerçek lokasyonlarda mobil check-in, harita ve gömülü ders görünümünü saha testiyle doğrulamak.",
+      "depends_on": ["T-09.2", "T-11.3"],
+      "scope": ["docs/qa/campus-field-test.md"],
+      "acceptance": [
+        "AI Oranı %0 / İnsan Oranı %100 kuralına uygun olarak saha gözlemleri ve GPS yarıçap bulguları kayıt altına alındı"
+      ]
+    },
+    {
+      "id": "Q-04",
+      "module": "Q",
+      "area": "infra",
+      "owner_slot": "Dev-1",
+      "ai_effort": "25/75",
+      "title": "WBS-13.4 Sürüm (Release) Hazırlığı, Railway Prod Doğrulaması ve AI Efor Özeti (%25 AI / %75 İnsan)",
+      "goal": "Sürüm notlarını, Railway migrasyon/secret kontrol listesini ve dönem sonu AI token/inceleme süresi raporunu hazırlamak.",
+      "depends_on": ["Q-01", "Q-02", "Q-03"],
+      "scope": ["docs/release/**"],
+      "acceptance": [
+        "`python scripts/ai_usage_report.py --summary` çıktısı ve sürüm kontrol listesi insan onayıyla tamamlandı"
+      ]
+    }
+  ]
+}

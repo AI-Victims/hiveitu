@@ -1,0 +1,57 @@
+# HiveITU CODEOWNERS
+#
+# Ekip Üyeleri ve Rolleri:
+# - M-01 Yusuf Ensar Baştuğ (@itu-itis23-bastugy22) : Backend, Mobile & DevOps Developer / Project Manager
+# - M-02 Cemalcan Sağlam    (@itu-itis22-saglamc22) : Mobile & Frontend Developer / Product Owner
+# - M-03 Hamza Can          (@itu-itis23-canha22)   : Backend & AI Integration Developer / Scrum Master
+# - M-04 Furkan Efe Öztürk  (@itu-itis24-ozturkf23) : Frontend Developer (Web) & UI/UX Designer / Documentation Lead
+# - M-05 Cenk Halis         (@itu-itis23-halisc23)  : Backend, Mobile & DevOps Developer / QA Lead
+
+# Kök kurallar ve mimari kararlar (tüm ekip — en az 1 onay)
+/AGENTS.md                              @itu-itis23-bastugy22 @itu-itis22-saglamc22 @itu-itis23-canha22 @itu-itis24-ozturkf23 @itu-itis23-halisc23
+/CLAUDE.md                              @itu-itis23-canha22 @itu-itis23-bastugy22 @itu-itis24-ozturkf23
+/GEMINI.md                              @itu-itis23-canha22 @itu-itis23-bastugy22 @itu-itis24-ozturkf23
+/.agents/                               @itu-itis23-canha22 @itu-itis23-bastugy22
+/.claude/                               @itu-itis23-canha22 @itu-itis23-bastugy22
+/docs/decisions/                        @itu-itis23-bastugy22 @itu-itis22-saglamc22 @itu-itis23-canha22 @itu-itis24-ozturkf23 @itu-itis23-halisc23
+/docs/                                  @itu-itis24-ozturkf23 @itu-itis23-bastugy22
+
+# DevOps, CI/CD ve Konteyner (M-01 Yusuf Ensar Baştuğ & M-05 Cenk Halis)
+/.github/                               @itu-itis23-bastugy22 @itu-itis23-halisc23
+/docker-compose.yml                     @itu-itis23-bastugy22 @itu-itis23-halisc23
+/services/api/Dockerfile                @itu-itis23-bastugy22 @itu-itis23-halisc23
+/services/api/railway.json              @itu-itis23-bastugy22 @itu-itis23-halisc23
+/scripts/                               @itu-itis23-bastugy22 @itu-itis23-halisc23 @itu-itis23-canha22
+
+# Sözleşme ve paylaşılan katman (Backend + Frontend/Mobile ortak)
+/contracts/                             @itu-itis23-bastugy22 @itu-itis23-canha22 @itu-itis22-saglamc22 @itu-itis24-ozturkf23
+/packages/shared/                       @itu-itis23-bastugy22 @itu-itis23-canha22 @itu-itis22-saglamc22 @itu-itis24-ozturkf23
+
+# Tasarım sistemi ve UI/UX tokenları (M-04 Furkan Efe Öztürk & M-02 Cemalcan Sağlam)
+/packages/tokens/                       @itu-itis24-ozturkf23 @itu-itis22-saglamc22
+
+# Backend çekirdeği, DB ve migrasyonlar (M-01 Yusuf, M-03 Hamza, M-05 Cenk)
+/services/api/app/core/                 @itu-itis23-bastugy22 @itu-itis23-canha22 @itu-itis23-halisc23
+/services/api/app/db/                   @itu-itis23-bastugy22 @itu-itis23-halisc23
+/services/api/alembic/                  @itu-itis23-bastugy22 @itu-itis23-halisc23 @itu-itis23-canha22
+/services/api/pyproject.toml            @itu-itis23-bastugy22 @itu-itis23-canha22 @itu-itis23-halisc23
+
+# Backend AI & RAG modülleri (M-03 Hamza Can — Backend & AI Integration)
+/services/api/app/modules/slides/       @itu-itis23-canha22 @itu-itis23-bastugy22
+/services/api/app/modules/petitions/    @itu-itis23-canha22 @itu-itis23-bastugy22
+/services/api/app/modules/moderation/   @itu-itis23-canha22 @itu-itis23-halisc23
+
+# Web çekirdeği ve ortak bileşenler (M-04 Furkan Efe Öztürk & M-02 Cemalcan Sağlam)
+/apps/web/src/app/                      @itu-itis24-ozturkf23 @itu-itis22-saglamc22
+/apps/web/src/components/               @itu-itis24-ozturkf23 @itu-itis22-saglamc22
+/apps/web/src/embed/                    @itu-itis22-saglamc22 @itu-itis24-ozturkf23 @itu-itis23-bastugy22
+
+# Mobil çekirdeği ve Native/WebView altyapısı (M-02 Cemalcan, M-01 Yusuf, M-05 Cenk)
+/apps/mobile/app/_layout.tsx            @itu-itis22-saglamc22 @itu-itis23-bastugy22 @itu-itis23-halisc23
+/apps/mobile/app/(tabs)/_layout.tsx     @itu-itis22-saglamc22 @itu-itis23-bastugy22 @itu-itis23-halisc23
+/apps/mobile/src/components/            @itu-itis22-saglamc22 @itu-itis23-bastugy22 @itu-itis23-halisc23
+/apps/mobile/src/lib/                   @itu-itis22-saglamc22 @itu-itis23-bastugy22 @itu-itis23-halisc23
+
+# QA, mimari testler ve E2E (M-05 Cenk Halis — QA Lead)
+/services/api/tests/test_architecture.py @itu-itis23-halisc23 @itu-itis23-bastugy22
+/apps/web/e2e/                          @itu-itis23-halisc23 @itu-itis24-ozturkf23 @itu-itis22-saglamc22

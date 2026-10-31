@@ -1,0 +1,61 @@
+# services/api — Backend Kuralları (FastAPI · SQLAlchemy 2 · Alembic · MySQL 8)
+
+Kök `AGENTS.md` geçerlidir. Bu dosya backend'e özel ek kurallardır.
+
+## Kurulum
+```bash
+docker compose up -d db                      # repo kökünden
+cd services/api
+python -m venv .venv
+# Windows: .venv\Scripts\activate   ·   macOS/Linux: source .venv/bin/activate
+pip install -e ".[dev]"                      # AI işleri için: pip install -e ".[dev,ai]"
+alembic upgrade head
+uvicorn app.main:app --reload                # http://localhost:8000/docs
+```
+
+## Modül Yapısı
+Her özellik `app/modules/<modül>/` altındadır. Yeni modül için `app/modules/_template/` klasörünü kopyala. Router ve modeller **otomatik keşfedilir** (`app/core/discovery.py`), yani `main.py`'ye dokunma.
+
+| Modül | Issue | Modül | Issue |
+|---|---|---|---|
+| `users`, `auth` | T-01, T-11.1 | `listings` | T-07 |
+| `courses` | T-02 | `locations`, `events` | T-08 |
+| `communities` | T-03 | `badges` | T-09 |
+| `petitions` | T-04 | `notifications`, `profile` | T-10 |
+| `study_groups` | T-05 | `moderation`, `admin` | T-12 |
+| `slides` | T-06 | `health` | — |
+
+**Katmanlar:** `router.py` (ince, HTTP) → `service.py` (iş mantığı, transaction) → `models.py`. Şemalar `schemas.py` içinde.
+**Modüller arası:** Yalnızca `from app.modules.<x>.public import ...`. `tests/test_architecture.py` bunu zorunlu kılar. Başka bir modülden bir şey lazımsa, o modülün sahibinden `public.py`'ye eklemesini iste (veya issue kapsamındaysa sen ekle, CODEOWNERS onaylar).
+**Ortak servisler (F-09):** Bildirim için `notifications.public.notify(...)`, içerik kontrolü için `moderation.public.check_text(...)`, LLM için `app.core.llm`. Bunları kendin yeniden yazma.
+
+## API Kuralları
+- Yol: `/api/v1/<çoğul-kaynak>` (prefix otomatik). `tags=["<modül>"]` zorunlu (operationId = `<tag>_<fonksiyon>`).
+- **Fonksiyon adını veya şema alanını yeniden adlandırmak kırıcı değişikliktir.** `api-contract-change` skill'ini uygula.
+- JSON alanları `snake_case`. Tarihler ISO-8601 UTC (`datetime` + `timezone=True`).
+- Her endpoint `response_model` belirtir. ORM nesnesi doğrudan döndürülmez.
+- Hata formatı (F-03): `{"error": {"code": "...", "message": "...", "details": {...}}}`. `app/core/errors.py` yardımcılarını kullan.
+- Liste endpoint'leri cursor sayfalama kullanır (`?cursor=&limit=`). Polling endpoint'leri `?since=<iso-ts>` destekler (T-03).
+- **Yetki her endpoint'te zorunlu:** `Depends(get_current_user)` / `Depends(require_roles(...))`. Public endpoint istisnadır ve PR'da gerekçelendirilir.
+
+## Veritabanı ve Migration
+- **PR başına en fazla bir migration.** Downgrade dolu olmalı. CI `upgrade → downgrade base → upgrade` çalıştırır.
+- Merge edilmiş migration dosyalarını asla düzenleme. Ayrıntı için `db-migration` skill'ine bak.
+- MySQL: `String(n)` uzunluğu zorunlu, metin için `Text`, para/oran için `Numeric`. Index isimleri naming convention'dan gelir, elle verme.
+- Yarış durumu olan sayaçlar (ilan kapasitesi, imza sayısı) için `SELECT ... FOR UPDATE` veya unique constraint kullan.
+
+## Test
+- Konum: `tests/modules/<modül>/test_*.py`. Hedef coverage ≥ %70 (CI'da zorunlu).
+- Her endpoint için en az: başarılı yol, kimliksiz (401), yanlış rol (403), geçersiz girdi (422).
+- **Testlerde ağ yok:** LLM için `fake` sağlayıcı, e-posta için konsol/fake gönderici, embedding için sahte vektörleyici.
+
+## AI Servisleri (T-04, T-06, T-12 · ADR-0004, ADR-0005)
+- LLM çağrıları **yalnızca** `app.core.llm` üzerinden yapılır (Claude Haiku birincil, Gemini yedek, timeout, token loglama). SDK'ları modül içinde doğrudan çağırma.
+- Prompt'lar `app/modules/<modül>/prompts/*.md` dosyalarında, versiyonlu tutulur (`v1`, `v2`...). Prompt'u koda gömme.
+- Slayt asistanı yalnızca slayt içeriğinden yanıt verir. Kaynak (slayt/sayfa) döner. Eşik altında `"yanıt bulunamadı"` döner.
+- `ai` extra'sı ağırdır. AI dışı modüller bu paketleri import etmez.
+
+## Gizlilik ve Güvenlik (kapsam kararları)
+- Konum geçmişi **saklanmaz**. Check-in kaydında yalnızca `location_id` + zaman tutulur, ham koordinat tutulmaz.
+- Kayıt yalnızca `@{ALLOWED_EMAIL_DOMAIN}`. Bu kontrol sunucu tarafında yapılır.
+- Ham SQL string birleştirme yasak. Kullanıcı girdisi loglanmaz (e-posta/şifre/token).

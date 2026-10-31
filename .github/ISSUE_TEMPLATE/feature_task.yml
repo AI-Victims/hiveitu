@@ -1,0 +1,77 @@
+name: "Özellik / Geliştirme Görevi (Task)"
+description: "AI agent ve geliştiricinin birlikte çalışacağı kapsamı sınırlandırılmış görev"
+title: "[T-XX.X] "
+labels: ["status:ready"]
+body:
+  - type: dropdown
+    id: module
+    attributes:
+      label: "Modül"
+      options:
+        - "F — Foundation (İskelet & Altyapı)"
+        - "T-01 — Kimlik Doğrulama ve Yetkilendirme"
+        - "T-02 — Ders Kataloğu ve Talep Takibi"
+        - "T-03 — Ders Toplulukları ve Tartışmalar"
+        - "T-04 — Toplu Dilekçeler (AI + PDF)"
+        - "T-05 — Ders Çalışma Grupları"
+        - "T-06 — AI Ders Slayt Asistanı (RAG)"
+        - "T-07 — Sosyal İlanlar"
+        - "T-08 — Etkinlik Takvimi ve Kampüs Haritası"
+        - "T-09 — Kampüs Rozet Oyunu"
+        - "T-10 — Bildirimler ve Kullanıcı Profilleri"
+        - "T-11 — İstemci Altyapısı ve Gömülü WebView"
+        - "T-12 — Moderasyon ve Admin Paneli"
+        - "Q — Test, Güvenlik ve Sürüm"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: ai_effort
+    attributes:
+      label: "AI / İnsan Efor Oranı"
+      options:
+        - "80/20 (Kodlama ve birim/entegrasyon testi)"
+        - "50/50 (Rapor, UI/UX wireframe, test stratejisi, AI kalite değerlendirmesi)"
+        - "25/75 (Sürüm / Release hazırlığı)"
+        - "0/100 (Proje yönetimi, müşteri iletişimi, kampüs saha testi)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: goal
+    attributes:
+      label: "Amaç"
+      description: "Bu görevin kullanıcıya veya sisteme sağladığı değer nedir?"
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: "Kapsam (Scope — yalnızca bu yollara dokunulabilir)"
+      description: "Agent'ın değiştirebileceği klasör/dosya kalıpları. Kapsam dışı dosyalar değiştirilemez."
+      value: |
+        - `services/api/app/modules/<modul>/**`
+        - `services/api/tests/modules/<modul>/**`
+    validations:
+      required: true
+
+  - type: input
+    id: depends_on
+    attributes:
+      label: "Bağımlılıklar (Depends-On)"
+      description: "Önce kapanması gereken issue numaraları veya görev kodları (ör. #12, #15 veya Yok)"
+      value: "Yok"
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: "Kabul Kriterleri (Acceptance Criteria)"
+      value: |
+        - [ ] ...
+        - [ ] Başarılı yol + 401/403/422 testleri eklendi
+        - [ ] `python scripts/verify.py` yeşil
+    validations:
+      required: true
