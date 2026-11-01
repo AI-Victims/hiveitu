@@ -1,5 +1,8 @@
 # 🐝 HiveITU — İTÜ Kampüs, Ders Talebi ve Topluluk Platformu
 
+> ### 📌 [👉 5 Kişilik Ekip Kurulum, Görev Alma ve Çift Repo (`hiveitu` + `SoftwareEng-ai-magdurlari`) Çalışma Rehberi (`EKIP_REHBERI.md`)](EKIP_REHBERI.md)
+> **Ekip üyeleri (`M-01..M-05`) projeyi kendi bilgisayarlarına kurarken, task alırken ve hocanın izlediği repoyu güncellerken önce yukarıdaki rehberi okumalıdır.**
+
 Yalnızca `@itu.edu.tr` e-posta adresleriyle kayıt olunabilen; ders talebi ve kontenjan takibini, toplu dilekçeleri (Claude Haiku 5.5 + PDF), ders topluluklarını, çalışma gruplarını, AI ders slayt asistanını (`pypdf` + `sentence-transformers` + `Chroma`), sosyal ilanları, kampüs etkinlik haritasını ve rozet oyununu birleştiren hibrit web ve mobil uygulama.
 
 ---
