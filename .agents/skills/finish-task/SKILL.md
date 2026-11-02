@@ -40,14 +40,26 @@ git commit -m "feat(<modül>): <ne yapıldı> (#<no>)"
 git push --force-with-lease      # rebase sonrası gerekli; ASLA main'e değil
 ```
 
-## 5. PR açıklamasını doldur
-`gh pr view --json number,body` ile mevcut gövdeyi al ve şablondaki tüm başlıkları doldur:
-- Özet, değişen alanlar, nasıl test edildi, varsayımlar, ekran görüntüsü (UI ise)
-- **AI Kullanım Raporu:** `AI aracı` ve `Model` alanlarını sen doldur. `Token kullanımı (toplam)` ve `İnsan inceleme süresi (dk)` değerlerini **kullanıcıya sor**, uydurma. `AI / İnsan oranı` issue'daki `AI-Effort` değeridir (ör. `80/20`).
-
-```bash
-gh pr edit <pr-no> --body-file pr-body.md
-```
+## 5. AI Token Ölçümü, Kalıcı Kayıt (`docs/AI_USAGE_REPORT.md`) ve PR Açıklaması
+1. Kullanıcıdan `npx ccusage@latest` veya `npx tokscale@latest` (ya da online usage sayfası) üzerinden **yalnızca bu projeye (`hiveitu` / `SoftwareEng-ai-magdurlari`) ait oturumun tam token sayılarını** (`Input+Cache`, `Output`, `Toplam`) ve **İnsan İnceleme Süresini (dk)** iste. **Asla `~50k` gibi tahmini sayı yazma.**
+2. Hem `hiveitu` hem de hocanın izlediği 2. repo (`SoftwareEng-ai-magdurlari`) üzerinde kalıcı kayıt oluşması için oturumu `docs/AI_USAGE_REPORT.md` dosyasına işle ve commit'e dahil et:
+   ```bash
+   python scripts/ai_usage_report.py log \
+     --member "M-0X (@itu-itis...)" \
+     --task "#<no>" \
+     --tool "<Claude Code (AI-01) | Antigravity-Gemini (AI-02)>" \
+     --model "<model-adi>" \
+     --source "<ccusage | tokscale | Online Usage Page>" \
+     --ratio "<80/20 | 50/50 | 25/75 | 0/100>" \
+     --input-tokens <input_ve_cache_tam_sayi> \
+     --output-tokens <output_tam_sayi> \
+     --total-tokens <toplam_tam_sayi> \
+     --review-minutes <dakika>
+   ```
+3. `gh pr view --json number,body` ile mevcut PR gövdesini al ve `.github/PULL_REQUEST_TEMPLATE.md` içindeki tüm başlıkları (özellikle `Ölçüm Kaynağı`, `Input + Cache Token`, `Output Token`, `Token Kullanımı (toplam)`) tam sayılarla doldur:
+   ```bash
+   gh pr edit <pr-no> --body-file pr-body.md
+   ```
 
 ## 6. Durumu ayarla
 - İş tamam ve DoD karşılanıyorsa: `gh pr ready <pr-no>` ve `gh issue edit <no> --add-label status:review --remove-label status:in-progress`

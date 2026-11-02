@@ -54,7 +54,7 @@ npm install -g pnpm
 brew install git python@3.12 node@22 pnpm gh
 ```
 
-### Adım 2.2 — Git Kimliğinizi ve GitHub CLI Girişinizi Yapın
+### Adım 2.2 — Git Kimliğinizi, Log Saklama Süresini (`365 Gün`) ve GitHub CLI Girişinizi Yapın
 Commit'lerinizin her iki repoda da kendi GitHub profilinizle eşleşmesi için GitHub kullanıcı adınızı ve GitHub hesabınıza bağlı `@itu.edu.tr` e-postanızı tanımlayın:
 
 ```bash
@@ -65,6 +65,12 @@ git config --global user.email "kullaniciadiniz@itu.edu.tr"
 gh auth login
 # Seçimler: GitHub.com -> HTTPS -> Yes -> Login with a web browser
 ```
+
+> **🚨 ÇOK ÖNEMLİ (Claude Code 30 Günlük Log Silmesini Engelleme):**
+> Claude Code varsayılan olarak yerel kullanım loglarını 30 gün sonra siler. Dönem boyunca tüm token verilerinizin korunması için projeyi klonladıktan hemen sonra şu komutu **1 kez mutlaka çalıştırın** (`~/.claude/settings.json` içine `"cleanupPeriodDays": 365` ekler):
+> ```bash
+> python scripts/ai_usage_report.py --setup-logs
+> ```
 
 ### Adım 2.3 — Projeyi Klonlayın ve Hocanın Reposunu İkinci Adres (`softeng`) Olarak Ekleyin
 
@@ -187,24 +193,64 @@ python scripts/verify.py
 ```
 `✅ Tüm doğrulama adımları başarıyla geçti!` mesajını gördüğünüzden emin olun.
 
-### Adım 4.2 — Kodu Önce Özel Repomuza (`origin`) Push Edin
+### Adım 4.2 — Token Kullanımınızı `ccusage` veya `tokscale` ile Ölçün ve Kaydedin
+
+Hocanın duyurusu gereği token sayıları **tahmini (`~50k` gibi) yazılamaz**; yerel loglardan ([`ccusage`](https://ccusage.com/) veya [`tokscale`](https://github.com/junhoyeo/tokscale)) ya da hesabınızın Online Usage sayfasından **tam sayı** olarak alınmalı ve **yalnızca bu dersin projesine (`hiveitu`) ait oturumlar** raporlanmalıdır:
+
+```bash
+# Seçenek 1: ccusage (Referans Araç) ile oturum bazlı token'ları görme
+npx ccusage@latest session
+
+# Seçenek 2: Tokscale (Claude Code, Codex ve Antigravity destekler)
+npx tokscale@latest
+```
+
+> **💡 Sadece Bu Dersin Projesini Filtreleme:**
+> Başka dersler veya kişisel projeler için kullandığınız oturumları **rapora dahil etmeyin.** İki repolu yapımızda tek klasör (`hiveitu`) kullandığımız için `ccusage` / `tokscale` çıktısında yalnızca `hiveitu` (veya `SoftwareEng-ai-magdurlari`) klasörüne ait oturumların token sayılarını alın.
+> İsterseniz `npx ccusage@latest session --json > ccusage.json` çıktısını şu komutla otomatik filtreleyebilirsiniz:
+> ```bash
+> python scripts/ai_usage_report.py --import-ccusage ccusage.json
+> ```
+
+**Her Oturum Sonunda (`origin` ve Hocanın `softeng` Reposunda Görünmesi İçin) Kalıcı Kayıt:**
+Hem PR açılan kodlama görevlerinde hem de PR açılmayan araştırma/rapor/wireframe oturumlarında şu komutu çalıştırarak oturumu [`docs/AI_USAGE_REPORT.md`](docs/AI_USAGE_REPORT.md) tablosuna ekleyin (böylece hocanın `SoftwareEng-ai-magdurlari` reposuna `main` aktarıldığında bile tüm token geçmişi dosyada görünür):
+
+```bash
+python scripts/ai_usage_report.py log \
+  --member "M-02 (@itu-itis22-saglamc22)" \
+  --task "#2" \
+  --tool "Antigravity-Gemini (AI-02)" \
+  --model "gemini-2.5-pro" \
+  --source "tokscale" \
+  --ratio "80/20" \
+  --input-tokens 128450 \
+  --output-tokens 14320 \
+  --total-tokens 142770 \
+  --review-minutes 25
+```
+
+### Adım 4.3 — Kodu Önce Özel Repomuza (`origin`) Push Edin
 ```bash
 git add -A
 git commit -m "feat(courses): add want-to-take counter endpoint (#12)"
 git push -u origin HEAD
 ```
 
-### Adım 4.3 — Pull Request Açın ve Zorunlu AI Kullanım Raporunu Doldurun
+### Adım 4.4 — Pull Request Açın ve Zorunlu AI Kullanım Raporunu Doldurun
 GitHub'da `itu-itis22-saglamc22/hiveitu` reposunda PR açın (veya `gh pr create --fill` kullanın).
-PR şablonundaki şu tabloyu **eksiksiz doldurmanız zorunludur** (boş bırakılırsa CI kırmızı yanar):
+PR şablonundaki şu tabloyu **tam sayılarla doldurmanız zorunludur** (`~` veya `k` kısaltması kullanılırsa CI hata verir):
 
 | Alan | Örnek Değer | Açıklama |
 |---|---|---|
-| **AI Aracı** | `Claude Code (AI-01)` veya `Gemini-Antigravity (AI-02)` | Kullandığınız araç |
-| **Model** | `Claude Sonnet 4.6` / `Gemini 2.5 Pro` | Kullandığınız model |
-| **Token Kullanımı (toplam)** | `42500` veya `~42k` | Oturumda harcanan toplam token (Claude Code'da `/cost` ile görünür) |
-| **İnsan İnceleme Süresi (dk)** | `25` | Kodu ve testleri inceleyip düzeltmek için harcadığınız dakika |
-| **Hedef AI / İnsan Oranı** | `80/20` | Kodlama: `80/20`, Rapor/UI/Değerlendirme: `50/50`, Release: `25/75`, Saha Testi/PM: `0/100` |
+| **AI Aracı** | `Claude Code (AI-01)` / `Antigravity-Gemini (AI-02)` | Kullandığınız araç |
+| **Model** | `claude-sonnet-4-6` / `gemini-2.5-pro` | Kullandığınız model |
+| **Ölçüm Kaynağı** | `ccusage` / `tokscale` / `Online Usage Page` | Veriyi aldığınız referans araç |
+| **Proje Filtresi Doğrulaması** | `[x] Yalnızca hiveitu / SoftwareEng-ai-magdurlari oturumları dahil edildi` | Diğer projelerin karıştırılmadığı onayı |
+| **Input + Cache Token** | `128450` | Giriş + önbellek token sayısı |
+| **Output Token** | `14320` | Çıkış token sayısı |
+| **Token Kullanımı (toplam)** | `142770` | **Tam sayı** (`~` veya `k` yasak) |
+| **İnsan İnceleme Süresi (dk)** | `25` | İnceleme ve düzeltme süresi (dk) |
+| **Hedef AI / İnsan Oranı** | `80/20` | Kod: `80/20`, Rapor/UI/Değerlendirme: `50/50`, Release: `25/75`, Saha/PM: `0/100` |
 | **İnceleyen İnsan Onayı** | `[x] Kod ve testler satır satır incelendi` | İnsan sorumluluk onayı |
 
 ---
