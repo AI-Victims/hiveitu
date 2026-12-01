@@ -4,6 +4,7 @@
     {
       "id": "F-01",
       "module": "F",
+      "wbs": ["WBS-11.4"],
       "area": "shared",
       "owner_slot": "Dev-3",
       "ai_effort": "80/20",
@@ -19,6 +20,7 @@
     {
       "id": "F-02",
       "module": "F",
+      "wbs": [],
       "area": "backend",
       "owner_slot": "Dev-1",
       "ai_effort": "80/20",
@@ -34,6 +36,7 @@
     {
       "id": "F-03",
       "module": "F",
+      "wbs": [],
       "area": "backend",
       "owner_slot": "Dev-2",
       "ai_effort": "80/20",
@@ -49,6 +52,7 @@
     {
       "id": "F-04",
       "module": "F",
+      "wbs": ["WBS-13.5"],
       "area": "shared",
       "owner_slot": "Dev-3",
       "ai_effort": "80/20",
@@ -64,6 +68,7 @@
     {
       "id": "F-05",
       "module": "F",
+      "wbs": ["WBS-11.3"],
       "area": "web",
       "owner_slot": "Dev-3",
       "ai_effort": "80/20",
@@ -79,6 +84,7 @@
     {
       "id": "F-06",
       "module": "F",
+      "wbs": ["WBS-11.1"],
       "area": "mobile",
       "owner_slot": "Dev-5",
       "ai_effort": "80/20",
@@ -94,6 +100,7 @@
     {
       "id": "T-01.1",
       "module": "T-01",
+      "wbs": ["WBS-1.1", "WBS-1.2", "WBS-1.3"],
       "area": "backend",
       "owner_slot": "Dev-1",
       "ai_effort": "80/20",
@@ -110,6 +117,7 @@
     {
       "id": "T-01.2",
       "module": "T-01",
+      "wbs": ["WBS-1.4"],
       "area": "web",
       "owner_slot": "Dev-4",
       "ai_effort": "80/20",
@@ -125,6 +133,7 @@
     {
       "id": "T-01.3",
       "module": "T-01",
+      "wbs": ["WBS-1.5"],
       "area": "mobile",
       "owner_slot": "Dev-5",
       "ai_effort": "80/20",
@@ -140,6 +149,7 @@
     {
       "id": "T-11.1",
       "module": "T-11",
+      "wbs": ["WBS-11.2"],
       "area": "backend",
       "owner_slot": "Dev-1",
       "ai_effort": "80/20",
@@ -155,6 +165,7 @@
     {
       "id": "T-11.2",
       "module": "T-11",
+      "wbs": ["WBS-11.2"],
       "area": "web",
       "owner_slot": "Dev-3",
       "ai_effort": "80/20",
@@ -170,6 +181,7 @@
     {
       "id": "T-11.3",
       "module": "T-11",
+      "wbs": ["WBS-11.2", "WBS-3.3"],
       "area": "mobile",
       "owner_slot": "Dev-5",
       "ai_effort": "80/20",
@@ -184,6 +196,7 @@
     {
       "id": "T-02.1",
       "module": "T-02",
+      "wbs": ["WBS-2.1", "WBS-2.2"],
       "area": "backend",
       "owner_slot": "Dev-1",
       "ai_effort": "80/20",
@@ -199,6 +212,7 @@
     {
       "id": "T-02.2",
       "module": "T-02",
+      "wbs": ["WBS-2.3"],
       "area": "web",
       "owner_slot": "Dev-3",
       "ai_effort": "80/20",
@@ -214,6 +228,7 @@
     {
       "id": "T-03.1",
       "module": "T-03",
+      "wbs": ["WBS-3.1"],
       "area": "backend",
       "owner_slot": "Dev-1",
       "ai_effort": "80/20",
@@ -229,6 +244,7 @@
     {
       "id": "T-03.2",
       "module": "T-03",
+      "wbs": ["WBS-3.2"],
       "area": "web",
       "owner_slot": "Dev-3",
       "ai_effort": "80/20",
@@ -244,6 +260,7 @@
     {
       "id": "T-04.1",
       "module": "T-04",
+      "wbs": ["WBS-4.1", "WBS-4.2", "WBS-4.3"],
       "area": "backend",
       "owner_slot": "Dev-2",
       "ai_effort": "80/20",
@@ -260,6 +277,7 @@
     {
       "id": "T-04.2",
       "module": "T-04",
+      "wbs": ["WBS-4.4"],
       "area": "web",
       "owner_slot": "Dev-3",
       "ai_effort": "80/20",
@@ -275,6 +293,7 @@
     {
       "id": "T-05.1",
       "module": "T-05",
+      "wbs": ["WBS-5.1"],
       "area": "backend",
       "owner_slot": "Dev-1",
       "ai_effort": "80/20",
@@ -290,6 +309,7 @@
     {
       "id": "T-05.2",
       "module": "T-05",
+      "wbs": ["WBS-5.2"],
       "area": "web",
       "owner_slot": "Dev-3",
       "ai_effort": "80/20",
@@ -305,6 +325,7 @@
     {
       "id": "T-06.1",
       "module": "T-06",
+      "wbs": ["WBS-6.1", "WBS-6.2", "WBS-6.3"],
       "area": "backend",
       "owner_slot": "Dev-2",
       "ai_effort": "80/20",
@@ -321,6 +342,7 @@
     {
       "id": "T-06.2",
       "module": "T-06",
+      "wbs": ["WBS-6.4"],
       "area": "web",
       "owner_slot": "Dev-3",
       "ai_effort": "80/20",
@@ -336,6 +358,7 @@
     {
       "id": "T-07.1",
       "module": "T-07",
+      "wbs": ["WBS-7.1"],
       "area": "backend",
       "owner_slot": "Dev-2",
       "ai_effort": "80/20",
@@ -351,6 +374,7 @@
     {
       "id": "T-07.2",
       "module": "T-07",
+      "wbs": ["WBS-7.2"],
       "area": "web",
       "owner_slot": "Dev-4",
       "ai_effort": "80/20",
@@ -365,6 +389,7 @@
     {
       "id": "T-07.3",
       "module": "T-07",
+      "wbs": ["WBS-7.3"],
       "area": "mobile",
       "owner_slot": "Dev-5",
       "ai_effort": "80/20",
@@ -379,6 +404,7 @@
     {
       "id": "T-08.1",
       "module": "T-08",
+      "wbs": ["WBS-8.1", "WBS-8.2"],
       "area": "backend",
       "owner_slot": "Dev-1",
       "ai_effort": "80/20",
@@ -395,6 +421,7 @@
     {
       "id": "T-08.2",
       "module": "T-08",
+      "wbs": ["WBS-8.3"],
       "area": "web",
       "owner_slot": "Dev-4",
       "ai_effort": "80/20",
@@ -409,6 +436,7 @@
     {
       "id": "T-08.3",
       "module": "T-08",
+      "wbs": ["WBS-8.4"],
       "area": "mobile",
       "owner_slot": "Dev-5",
       "ai_effort": "80/20",
@@ -423,6 +451,7 @@
     {
       "id": "T-09.1",
       "module": "T-09",
+      "wbs": ["WBS-9.1"],
       "area": "backend",
       "owner_slot": "Dev-2",
       "ai_effort": "80/20",
@@ -438,6 +467,7 @@
     {
       "id": "T-09.2",
       "module": "T-09",
+      "wbs": ["WBS-9.2", "WBS-9.3"],
       "area": "mobile",
       "owner_slot": "Dev-5",
       "ai_effort": "80/20",
@@ -453,6 +483,7 @@
     {
       "id": "T-10.1",
       "module": "T-10",
+      "wbs": ["WBS-10.1"],
       "area": "backend",
       "owner_slot": "Dev-1",
       "ai_effort": "80/20",
@@ -468,6 +499,7 @@
     {
       "id": "T-10.2",
       "module": "T-10",
+      "wbs": ["WBS-10.2"],
       "area": "web",
       "owner_slot": "Dev-4",
       "ai_effort": "80/20",
@@ -482,6 +514,7 @@
     {
       "id": "T-10.3",
       "module": "T-10",
+      "wbs": ["WBS-10.3"],
       "area": "mobile",
       "owner_slot": "Dev-5",
       "ai_effort": "80/20",
@@ -496,6 +529,7 @@
     {
       "id": "T-12.1",
       "module": "T-12",
+      "wbs": ["WBS-12.1", "WBS-12.3"],
       "area": "backend",
       "owner_slot": "Dev-2",
       "ai_effort": "80/20",
@@ -512,6 +546,7 @@
     {
       "id": "T-12.2",
       "module": "T-12",
+      "wbs": ["WBS-12.2"],
       "area": "web",
       "owner_slot": "Dev-4",
       "ai_effort": "80/20",
@@ -527,6 +562,7 @@
     {
       "id": "Q-01",
       "module": "Q",
+      "wbs": ["WBS-6.5"],
       "area": "qa",
       "owner_slot": "Dev-2",
       "ai_effort": "50/50",
@@ -541,6 +577,7 @@
     {
       "id": "Q-02",
       "module": "Q",
+      "wbs": ["WBS-14.3", "WBS-14.4"],
       "area": "qa",
       "owner_slot": "Dev-4",
       "ai_effort": "80/20",
@@ -555,6 +592,7 @@
     {
       "id": "Q-03",
       "module": "Q",
+      "wbs": ["WBS-9.4"],
       "area": "qa",
       "owner_slot": "Dev-5",
       "ai_effort": "0/100",
@@ -569,6 +607,7 @@
     {
       "id": "Q-04",
       "module": "Q",
+      "wbs": ["WBS-13.4"],
       "area": "infra",
       "owner_slot": "Dev-1",
       "ai_effort": "25/75",
@@ -578,6 +617,208 @@
       "scope": ["docs/release/**"],
       "acceptance": [
         "`python scripts/ai_usage_report.py --summary` çıktısı ve sürüm kontrol listesi insan onayıyla tamamlandı"
+      ]
+    },
+    {
+      "id": "T-06.3",
+      "module": "T-06",
+      "wbs": ["WBS-17.3"],
+      "area": "backend",
+      "owner_slot": "M-03",
+      "ai_effort": "25/75",
+      "title": "Document Chat & Question Cache Design (ADR-0006)",
+      "goal": "Design how a question on an opened course document is answered and how stored answers are reused, before the question cache is built.",
+      "depends_on": [],
+      "scope": ["docs/decisions/0006-question-cache.md", "docs/architecture.md"],
+      "acceptance": [
+        "ADR-0006 documents ingestion, retrieval, prompt, cache lookup order (normalized exact match, then similarity), similarity threshold and the stale-answer rule",
+        "Cache key is (document version, question); removed answers and answers of an earlier document version are never reused (FR-24, FR-26)",
+        "\"Not covered\" replies are stored and reused like other answers (FR-24 note)",
+        "Agreed with the WBS-6.7 owner (Furkan) how replaced documents' questions are listed (FR-25, FR-26)"
+      ]
+    },
+    {
+      "id": "T-06.4",
+      "module": "T-06",
+      "wbs": ["WBS-6.6"],
+      "area": "backend",
+      "owner_slot": "M-03",
+      "ai_effort": "80/20",
+      "title": "Question Cache: Stored Answer Before Any AI Call",
+      "goal": "Return a stored answer, with no AI request, when the same or a similar question was already answered for the same version of the opened document.",
+      "depends_on": ["T-06.1", "T-06.3"],
+      "scope": ["services/api/app/modules/slides/**", "services/api/alembic/versions/**", "services/api/tests/modules/slides/**", "contracts/openapi.json"],
+      "acceptance": [
+        "A repeated question returns the stored answer and records no new AI request (FR-24)",
+        "A question answered from a stored answer counts again (FR-25)",
+        "Answers removed by a moderator or based on an earlier document version are not reused (FR-24, FR-26)",
+        "Stored answers are still returned when the AI service is unavailable (NFR-09)",
+        "Stored answer within 1 s for 95% of the evaluation set (NFR-04)"
+      ]
+    },
+    {
+      "id": "T-06.5",
+      "module": "T-06",
+      "wbs": ["WBS-6.7"],
+      "area": "web",
+      "owner_slot": "M-04",
+      "ai_effort": "80/20",
+      "title": "Shared Questions per Document (API + Web)",
+      "goal": "List the questions asked on each document, with their answers, to the community's members, and let them report a wrong answer.",
+      "depends_on": ["T-06.4", "T-06.2"],
+      "scope": ["services/api/app/modules/slides/**", "services/api/tests/modules/slides/**", "apps/web/src/features/slides/**", "contracts/openapi.json"],
+      "acceptance": [
+        "Questions are listed per document, most asked first, to members only (FR-25, FR-27)",
+        "Answers of an earlier document version are marked as such (FR-26)",
+        "Every answer has a \"report wrong answer\" action that reaches the moderation queue (FR-40)"
+      ]
+    },
+    {
+      "id": "F-07",
+      "module": "F",
+      "wbs": ["WBS-13.3"],
+      "area": "infra",
+      "owner_slot": "M-05",
+      "ai_effort": "80/20",
+      "title": "Railway Deployment, Secrets, Migrations and AI Spending Limit",
+      "goal": "Deploy main automatically to Railway with managed secrets and migrations, and cap AI spending.",
+      "depends_on": [],
+      "scope": [".github/workflows/deploy.yml", "services/api/Dockerfile", "docs/deploy/**"],
+      "acceptance": [
+        "A merge to main deploys the API to Railway and runs migrations",
+        "Secrets are set in Railway, never in the repository",
+        "AI API key has a 20 USD/month limit with an alert at 80% (NFR-12)"
+      ]
+    },
+    {
+      "id": "F-08",
+      "module": "F",
+      "wbs": ["WBS-13.5"],
+      "area": "shared",
+      "owner_slot": "M-05",
+      "ai_effort": "80/20",
+      "title": "Mock API Server and Seed Data from the OpenAPI Contract",
+      "goal": "Let web and mobile screens be built and tested before their APIs exist.",
+      "depends_on": ["F-04"],
+      "scope": ["packages/mock-api/**", "package.json", "pnpm-lock.yaml"],
+      "acceptance": [
+        "One command starts a mock server generated from `contracts/openapi.json`",
+        "Seed data covers courses, communities, petitions, documents and listings"
+      ]
+    },
+    {
+      "id": "Q-05",
+      "module": "Q",
+      "wbs": ["WBS-14.1"],
+      "area": "qa",
+      "owner_slot": "M-05",
+      "ai_effort": "50/50",
+      "title": "Test Strategy and Test Plan (Automated + Manual)",
+      "goal": "Define how HiveITU is tested until the code freeze.",
+      "depends_on": [],
+      "scope": ["docs/qa/test-strategy.md"],
+      "acceptance": [
+        "Test-first rules, test naming and coverage target (backend >= 70%) defined",
+        "Manual test rounds, devices (web, Android, iOS) and the regression window (14-18 Dec) defined"
+      ]
+    },
+    {
+      "id": "Q-06",
+      "module": "Q",
+      "wbs": ["WBS-14.2"],
+      "area": "qa",
+      "owner_slot": "M-01",
+      "ai_effort": "80/20",
+      "title": "Backend Integration and API Contract Tests",
+      "goal": "Cover all API modules with integration and contract tests that run in CI.",
+      "depends_on": ["F-02"],
+      "scope": ["services/api/tests/integration/**"],
+      "acceptance": [
+        "Every API module has integration tests against the test database",
+        "Each role is tested against protected endpoints by direct requests (NFR-01)",
+        "External services (AI, email) are mocked and their failure is tested (NFR-09)"
+      ]
+    },
+    {
+      "id": "Q-07",
+      "module": "Q",
+      "wbs": ["WBS-14.5"],
+      "area": "qa",
+      "owner_slot": "M-05",
+      "ai_effort": "50/50",
+      "title": "Manual Test Case Design",
+      "goal": "Write manual test cases from the acceptance criteria of the Requirements Specification v1.1.",
+      "depends_on": ["Q-05"],
+      "scope": ["docs/qa/manual-test-cases.md"],
+      "acceptance": [
+        "Every user story (US-01 to US-17) has at least one manual test case",
+        "High-priority cases are marked for web, Android and iOS"
+      ]
+    },
+    {
+      "id": "Q-08",
+      "module": "Q",
+      "wbs": ["WBS-14.6"],
+      "area": "qa",
+      "owner_slot": "All",
+      "ai_effort": "0/100",
+      "title": "Manual Functional and Exploratory Test Rounds",
+      "goal": "Run manual test rounds at sprint ends on web, Android and iOS.",
+      "depends_on": ["Q-07"],
+      "scope": ["docs/qa/test-rounds/**"],
+      "acceptance": [
+        "Each round is recorded with date, tester, device and results",
+        "Every defect found is opened as an issue"
+      ]
+    },
+    {
+      "id": "Q-09",
+      "module": "Q",
+      "wbs": ["WBS-14.7"],
+      "area": "qa",
+      "owner_slot": "M-04",
+      "ai_effort": "0/100",
+      "title": "Usability Test with 3-5 Students",
+      "goal": "Check the main flows with real students.",
+      "depends_on": ["F-05", "Q-07"],
+      "scope": ["docs/qa/usability-test.md"],
+      "acceptance": [
+        "Task-based walkthrough held with 3-5 students",
+        "Signing a petition, joining a listing and checking in take at most 3 steps (NFR-07)",
+        "Findings recorded and prioritized"
+      ]
+    },
+    {
+      "id": "Q-10",
+      "module": "Q",
+      "wbs": ["WBS-14.8"],
+      "area": "qa",
+      "owner_slot": "M-01",
+      "ai_effort": "25/75",
+      "title": "Bug Triage and Regression Testing Before Code Freeze",
+      "goal": "Make sure fixes are re-tested and nothing breaks before the 25 Dec code freeze.",
+      "depends_on": ["Q-06", "Q-02", "Q-08"],
+      "scope": ["docs/qa/regression.md"],
+      "acceptance": [
+        "Open defects triaged; fixes re-tested",
+        "Manual regression suite passed between 14 and 18 Dec"
+      ]
+    },
+    {
+      "id": "F-09",
+      "module": "F",
+      "wbs": ["WBS-17.2", "WBS-17.4"],
+      "area": "backend",
+      "owner_slot": "M-01",
+      "ai_effort": "50/50",
+      "title": "Remaining ADRs and Design Reviews (Software Design Report, 13 Dec)",
+      "goal": "Record the remaining architecture decisions and review them with the team and the TA.",
+      "depends_on": [],
+      "scope": ["docs/decisions/**", "docs/architecture.md"],
+      "acceptance": [
+        "Every major decision not in ADR-0001 to ADR-0006 is recorded as an ADR with options, choice and reason",
+        "Three design review sessions held with the team and the TA; decisions recorded in the ADRs",
+        "Architecture diagram updated for the Software Design report"
       ]
     }
   ]

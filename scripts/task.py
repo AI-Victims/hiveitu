@@ -38,7 +38,7 @@ def _slugify(text: str) -> str:
 def _gh_available() -> bool:
     if not shutil.which("gh"):
         return False
-    res = subprocess.run(["gh", " issue", "list", "-L", "1"], cwd=ROOT, capture_output=True)
+    res = subprocess.run(["gh", "issue", "list", "-L", "1"], cwd=ROOT, capture_output=True)
     return res.returncode == 0
 
 
@@ -87,8 +87,10 @@ def cmd_next(area: str | None, module: str | None, offline: bool) -> int:
             if module and f"module:{module}" not in labels:
                 continue
             body = i.get("body") or ""
-            dep_nums = [int(n) for n in re.findall(r"Depends-On:.*?#(\d+)", body)]
-            dep_codes = re.findall(r"Depends-On:.*?([FTQ]-\d+(?:\.\d+)?)", body)
+            dep_match = re.search(r"Depends-On:(.*)", body)
+            dep_line = dep_match.group(1) if dep_match else ""
+            dep_nums = [int(n) for n in re.findall(r"#(\d+)", dep_line)]
+            dep_codes = re.findall(r"\b([FTQ]-\d+(?:\.\d+)?)\b", dep_line)
             if any(n not in closed_nums for n in dep_nums) or any(
                 c not in closed_codes for c in dep_codes
             ):
