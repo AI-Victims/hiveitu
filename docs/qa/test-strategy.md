@@ -84,7 +84,17 @@ Bu planla eklenen kurallar:
 | Web birim | Test edilen dosyanın yanında `*.test.tsx` | `ListingCard.test.tsx` |
 | Web E2E | `apps/web/e2e/<akış>.spec.ts` | `register-to-petition.spec.ts` |
 | Mobil UI akışı | `apps/mobile/.maestro/<akış>.yaml` | `checkin.yaml` |
-| Manuel senaryo kimliği | `TBD` (öneri: `MT-<US>-<sıra>`) | `MT-US05-01` |
+| Manuel senaryo kimliği | `MT-US<no>-<sıra>` | `MT-US05-01` |
+
+**Manuel senaryo kimliği kuralları:**
+
+- Kimlik, senaryonun ana kullanıcı hikâyesine göre verilir (US-01 … US-17). Böylece her hikâyenin
+  en az bir senaryosu olduğu (#47 kabul kriteri) kimliklerden görülür.
+- Birden fazla hikâyeyi kapsayan akışlar ana hikâyenin numarasını alır; diğer hikâyeler
+  `docs/qa/manual-test-cases.md` içindeki **İlgili US** sütununa yazılır.
+- Platform (web, Android, iOS) kimliğe eklenmez; senaryo tablosunda ayrı sütunda işaretlenir.
+- Bir kimlik bir kez verildikten sonra değiştirilmez ve başka senaryoya verilmez; kaldırılan
+  senaryonun kimliği boş bırakılır.
 
 ## 6. Coverage Hedefleri
 
