@@ -262,3 +262,6 @@ Issue'lardaki "Suggested owner" alanına göre:
 4. Web ve mobil için zorunlu coverage eşiği olacak mı?
 5. Requirements Specification v1.1 (US-01 … US-17) nereden erişilebilir?
 6. Bir PR, CI'daki bir iş kırmızıyken merge edilebilir mi? (Şu an `frontend` işi her PR'da kırmızı; §8.)
+7. Web E2E (Playwright), Maestro ve AI değerlendirme testleri CI'da çalışacak mı? Kullanılabilirlik
+   testi kayıtları nerede tutulacak? (§3; karar Q-01 #36, Q-02 #37 ve Q-09 #49 sahiplerinin)
+8. Eski issue'lardaki Dev-1 … Dev-5 rolleri hangi ekip üyelerine (M-01 … M-05) karşılık geliyor? (§13)
