@@ -114,7 +114,18 @@ Bu planla eklenen kurallar:
 - **AI:** `LLM_PRIMARY_PROVIDER=fake` (CI ve yerel testlerde zorunlu).
 - **Mock API:** Web ve mobil ekranlar, API'leri hazır olmadan mock sunucuya karşı test edilir (#44, F-08).
 - **Seed verisi:** Migration'da değil, idempotent seed script'lerinde (`app/modules/<modül>/seed.py`).
-- **Manuel testlerin yapılacağı ortam:** `TBD` (yerel / Railway / başka)
+- **Manuel testlerin yapılacağı ortam:**
+
+| Dönem | Ortam | Backend | AI sağlayıcı |
+|---|---|---|---|
+| Railway deploy hazır olana kadar (#43) | Her testçinin yerel ortamı | `docker compose up`; telefonlar Expo Go ile LAN IP üzerinden (`.env.example`) | `fake` |
+| Railway deploy hazır olduktan sonra | Ortak Railway ortamı | `main`'den otomatik deploy | Gerçek sağlayıcı (aylık 20 USD sınırı, #43) |
+
+  - Kampüs saha testi (#38) ve 14–18 Aralık regresyonu **yalnızca Railway ortamında** yapılır.
+    Bu nedenle #43 regresyon penceresinden önce tamamlanmalıdır.
+  - Railway ortamında her test kaydına test edilen commit SHA'sı yazılır (§9).
+  - Railway'de ayrı bir test ortamı yoktur; test verisi canlı veritabanına yazılır.
+    Sürüm öncesinde (Q-04, #39) veritabanı sıfırlanır ve yalnızca seed verisi yüklenir.
 
 ## 8. CI ve Yerel Doğrulama
 
