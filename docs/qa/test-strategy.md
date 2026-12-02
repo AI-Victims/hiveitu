@@ -15,7 +15,15 @@ turlarını ve regresyon penceresini.
 
 - **Kapsam:** Requirements Specification v1.1'deki kullanıcı hikâyeleri (US-01 … US-17),
   backend API, web uygulaması (embed modu dahil) ve mobil uygulama.
-- **Kapsam dışı:** `TBD`
+- **Kapsam dışı:** Aşağıdaki özellikler ürün kapsamında yoktur; bu nedenle test edilmez.
+
+| Özellik | Kaynak |
+|---|---|
+| Çalışma gruplarında gerçek zamanlı sohbet ve dosya paylaşımı | `docs/backlog.json` T-05.1 |
+| Sosyal ilanlarda kitap PDF paylaşımı ve ödeme | `docs/backlog.json` T-07.1 |
+| Eğitmen puanlama ve yorum (tercih yalnızca sayaçtır) | `docs/backlog.json` T-02.1 |
+| Moderasyon ve admin ekranlarının mobil sürümü (yalnızca web) | `docs/architecture.md` §1 |
+| Ders özellikleri için native mobil ekranlar (mobilde WebView ile açılır) | `apps/mobile/AGENTS.md` |
 
 ## 2. Önemli Tarihler
 
