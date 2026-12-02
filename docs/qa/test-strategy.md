@@ -1,0 +1,195 @@
+# HiveITU Test Stratejisi ve Test Planı
+
+> **Issue:** #45 (Q-05) · **WBS:** WBS-14.1 · **Sahip:** M-05 · **Durum:** Taslak
+> **Son güncelleme:** 2026-12-02
+>
+> `TBD` ile işaretli alanlar ekip kararı bekler. Hepsi dolmadan PR draft kalır.
+
+---
+
+## 1. Amaç ve Kapsam
+
+Bu belge, HiveITU'nun code freeze'e (25 Aralık) kadar nasıl test edileceğini tanımlar:
+hangi test seviyelerinin kullanılacağını, kuralları, ortamları, cihazları, manuel test
+turlarını ve regresyon penceresini.
+
+- **Kapsam:** Requirements Specification v1.1'deki kullanıcı hikâyeleri (US-01 … US-17),
+  backend API, web uygulaması (embed modu dahil) ve mobil uygulama.
+- **Kapsam dışı:** `TBD`
+
+## 2. Önemli Tarihler
+
+| Tarih | Olay | Kaynak |
+|---|---|---|
+| `TBD` | Sprint sonları (manuel test turları) | Project Plan v1.2 (`TBD`) |
+| 13 Aralık | Software Design Report | #51 |
+| 14–18 Aralık | Regresyon penceresi | #45, #50 |
+| 25 Aralık | Code freeze | #50 |
+
+## 3. Test Seviyeleri ve Araçlar
+
+| Seviye | Araç | Konum | İlgili issue | CI'da |
+|---|---|---|---|---|
+| Backend birim / modül | pytest | `services/api/tests/modules/<modül>/test_*.py` | Her backend görevi | Evet |
+| Backend entegrasyon | pytest + MySQL test DB | `services/api/tests/integration/` | #46 (Q-06) | Evet |
+| Mimari kurallar | pytest (AST) | `services/api/tests/test_architecture.py` | — | Evet |
+| API sözleşmesi | `export_openapi.py --check`, generated tip kontrolü | `contracts/openapi.json`, `packages/shared` | #4 (F-04) | Evet |
+| Web bileşen / hook | Vitest + React Testing Library | `apps/web/src/**/*.test.tsx` | Web görevleri | Evet (F-05 sonrası) |
+| Web E2E | Playwright (API `page.route` ile mock) | `apps/web/e2e/` | #37 (Q-02) | `TBD` |
+| Mobil bileşen | jest-expo + React Native Testing Library | `apps/mobile/src/**` | Mobil görevler | Evet (F-06 sonrası) |
+| Mobil UI akışı | Maestro | `apps/mobile/.maestro/` | #37 (Q-02)¹ | `TBD` |
+| AI yanıt kalitesi | Değerlendirme seti + insan rubriği | `docs/evaluations/`, `services/api/tests/evaluation/` | #36 (Q-01) | `TBD` |
+| Manuel fonksiyonel / keşif | Test senaryoları | `docs/qa/manual-test-cases.md` | #47 (Q-07), #48 (Q-08) | Hayır |
+| Kullanılabilirlik | 3–5 öğrenciyle oturum | `TBD` | #49 (Q-09) | Hayır |
+| Kampüs saha testi | Gerçek cihaz, Ayazağa | `docs/qa/campus-field-test.md` | #38 (Q-03) | Hayır |
+
+¹ `docs/backlog.json` Maestro'yu Q-02'ye, `apps/mobile/AGENTS.md` Q-03'e bağlıyor. Bu belgede Q-02 varsayıldı.
+
+## 4. Test-First Kuralları
+
+Mevcut proje kuralları (bağlayıcı):
+
+- Her backend endpoint'i için en az şu testler yazılır: **başarılı yol, 401 (kimliksiz),
+  403 (yanlış rol), 422 (geçersiz girdi)**. Kaynak: `services/api/AGENTS.md`.
+- Testler silinmez, `skip` edilmez, zayıflatılmaz; coverage düşürülmez. Kaynak: `AGENTS.md` altın kural 3.
+- Testlerde ağ yok: LLM için `fake` sağlayıcı, e-posta için konsol/fake gönderici, embedding için sahte vektörleyici.
+- Her rol, korumalı endpoint'lere doğrudan istekle test edilir (NFR-01, #46).
+
+Ekip kararı bekleyenler:
+
+- Test-first ne kadar katı uygulanacak (testi koddan önce yazmak zorunlu mu, aynı PR'da olması yeterli mi?): `TBD`
+- Hata düzeltmelerinde önce hatayı yeniden üreten test yazılması: `TBD`
+
+## 5. İsimlendirme ve Konumlar
+
+| Alan | Kural | Örnek |
+|---|---|---|
+| Python test fonksiyonu | `test_<davranış>_<koşul>` | `test_join_listing_returns_409_when_full` |
+| Python test dosyası | `tests/modules/<modül>/test_<konu>.py` | `tests/modules/listings/test_join.py` |
+| Web birim | Test edilen dosyanın yanında `*.test.tsx` | `ListingCard.test.tsx` |
+| Web E2E | `apps/web/e2e/<akış>.spec.ts` | `register-to-petition.spec.ts` |
+| Mobil UI akışı | `apps/mobile/.maestro/<akış>.yaml` | `checkin.yaml` |
+| Manuel senaryo kimliği | `TBD` (öneri: `MT-<US>-<sıra>`) | `MT-US05-01` |
+
+## 6. Coverage Hedefleri
+
+| Alan | Hedef | Zorunlu mu? | Kaynak |
+|---|---|---|---|
+| Backend (`services/api/app`) | ≥ %70 (branch coverage) | Evet, CI'da `fail_under = 70` | `services/api/pyproject.toml` |
+| Web | `TBD` | `TBD` | — |
+| Mobil | `TBD` | `TBD` | — |
+
+`app/modules/_template/` coverage hesabına dahil değildir.
+
+## 7. Test Verisi ve Ortamlar
+
+- **Backend test veritabanı:** MySQL 8.4; veritabanı adı `_test` ile biter (CI: `hiveitu_test`).
+  Her test bir transaction içinde çalışır ve sonunda geri alınır. Bu fixture ve `db` marker'ı
+  PR #55'te öneriliyor; merge edildikten sonra bu bölüm güncellenecek.
+- **AI:** `LLM_PRIMARY_PROVIDER=fake` (CI ve yerel testlerde zorunlu).
+- **Mock API:** Web ve mobil ekranlar, API'leri hazır olmadan mock sunucuya karşı test edilir (#44, F-08).
+- **Seed verisi:** Migration'da değil, idempotent seed script'lerinde (`app/modules/<modül>/seed.py`).
+- **Manuel testlerin yapılacağı ortam:** `TBD` (yerel / Railway / başka)
+
+## 8. CI ve Yerel Doğrulama
+
+- **Yerel (PR öncesi zorunlu):** `python scripts/verify.py`; migration varsa `python scripts/verify.py --db`.
+- **CI işleri** (`.github/workflows/ci.yml`):
+  - `pr-governance`: PR'daki AI Kullanım Raporu
+  - `backend`: ruff, OpenAPI kontrolü, Alembic upgrade → downgrade → upgrade, pytest + coverage
+  - `frontend`: generate drift, lint, typecheck, test, build
+- **Bilinen sorun:** `frontend` işi `pnpm-lock.yaml` olmadığı için şu an her PR'da kırmızı (F-01, #1).
+- Kırmızı CI ile merge yapılıp yapılmayacağı: `TBD`
+
+## 9. Manuel Test Turları
+
+- **Zamanlama:** Her sprint sonunda (#48). Sprint tarihleri: `TBD`
+- **Senaryolar:** `docs/qa/manual-test-cases.md` (#47)
+- **Bulunan hatalar:** `[bug]` issue şablonuyla açılır.
+- **Kayıt şablonu** (her tur için, #48 kabul kriteri):
+
+| Tur | Tarih | Testçi | Platform | Cihaz / OS sürümü | Commit / sürüm | Expo SDK · Expo Go / dev build | Senaryo | Sonuç | Hata issue |
+|---|---|---|---|---|---|---|---|---|---|
+| | | | | | | | | | |
+
+## 10. Cihaz Matrisi
+
+### 10.1 Platform kapsamı
+
+| Platform | Kapsam | Dayanak |
+|---|---|---|
+| Web (masaüstü) | Tam | `apps/web/AGENTS.md` |
+| Web (mobil tarayıcı, 360px) ve `/embed/*` | Tam | `AGENTS.md` DoD, T-11.2 |
+| Android (Expo) | Tam | #45, #47, #48 |
+| iOS (Expo) | `TBD` (Tam / Yalnızca manuel / Kapsam dışı) | #45, #47, #48 · Karar: `TBD` |
+
+### 10.2 Cihazlar
+
+| Platform | Ortam | Kimde | Kullanım |
+|---|---|---|---|
+| Web | Chrome (güncel), masaüstü | Tüm ekip | Manuel turlar, Playwright |
+| Web | Safari iOS ve Chrome Android, 360px | `TBD` | Responsive ve embed kontrolü |
+| Android | Gerçek cihaz, Android `TBD`, Expo Go | `TBD` | Manuel turlar, saha testi |
+| Android | Emülatör | `TBD` | Maestro |
+| iOS | Gerçek iPhone, iOS `TBD`, Expo Go | `TBD` | Manuel turlar, saha testi, auth handoff |
+| iOS | Simülatör (macOS + Xcode) | `TBD` | Maestro (yalnızca Mac varsa) |
+
+## 11. Öncelik Kuralları
+
+Hangi senaryonun hangi platformlarda test edileceği: `TBD`
+
+| Öncelik | Tanım | Platformlar |
+|---|---|---|
+| P1 | `TBD` | `TBD` |
+| P2 | `TBD` | `TBD` |
+| P3 | `TBD` | `TBD` |
+
+## 12. Regresyon Penceresi ve Code Freeze
+
+- **Regresyon penceresi:** 14–18 Aralık (#50)
+- **Giriş kriterleri:** `TBD`
+- **Çıkış kriterleri:** `TBD`
+- **Code freeze (25 Aralık) sonrası izin verilen değişiklikler:** `TBD`
+
+### Hata önem dereceleri
+
+| Derece | Tanım | Code freeze öncesi düzeltilmeli mi? |
+|---|---|---|
+| Kritik | `TBD` | `TBD` |
+| Yüksek | `TBD` | `TBD` |
+| Orta | `TBD` | `TBD` |
+| Düşük | `TBD` | `TBD` |
+
+## 13. Sorumluluklar
+
+Issue'lardaki "Suggested owner" alanına göre:
+
+| İş | Issue | Sahip |
+|---|---|---|
+| Test stratejisi | #45 (Q-05) | M-05 |
+| Backend entegrasyon ve sözleşme testleri | #46 (Q-06) | M-01 |
+| Manuel test senaryoları | #47 (Q-07) | M-05, M-02 |
+| Manuel test turları | #48 (Q-08) | Tüm ekip |
+| Kullanılabilirlik testi | #49 (Q-09) | M-04, M-02 |
+| Hata triyajı ve regresyon | #50 (Q-10) | M-01, M-02, M-04 |
+| AI yanıt kalitesi | #36 (Q-01) | Dev-2 (M-0x eşlemesi `TBD`) |
+| Web E2E, mobil UI, yük, OWASP | #37 (Q-02) | Dev-4 (M-0x eşlemesi `TBD`) |
+| Kampüs saha testi | #38 (Q-03) | Dev-5 (M-0x eşlemesi `TBD`) |
+
+## 14. Riskler
+
+| Risk | Etki | Önlem |
+|---|---|---|
+| iOS WebView (WKWebView) çerez kısıtları auth handoff akışını bozabilir | Mobilde ders özelliklerine erişilemez | Handoff akışı iOS'ta P1 olarak test edilir (iOS kapsamdaysa) |
+| Ekipte Mac yok | iOS simülatörü ve iOS Maestro kullanılamaz | iOS yalnızca gerçek cihazda manuel test edilir |
+| Expo Go yalnızca güncel Expo SDK'yı destekler | Eski SDK ile iOS'ta test yapılamaz | SDK yükseltmesi regresyon penceresinden önce yapılır |
+| `frontend` CI işi kırmızı | Web ve mobil testleri CI'da doğrulanmaz | F-01 (#1) ile lock dosyası eklenir |
+| Sprint tarihleri belirsiz | Manuel turlar planlanamaz | Açık soru 1 |
+
+## 15. Açık Sorular
+
+1. Sprint bitiş tarihleri ne? (Project Plan v1.2)
+2. iOS "Must" mı, "Should" mı? (Ürün sahibi kararı)
+3. Kimde iPhone, Mac ve Android cihaz var; sürümleri ne?
+4. Web ve mobil için zorunlu coverage eşiği olacak mı?
+5. Requirements Specification v1.1 (US-01 … US-17) nereden erişilebilir?
