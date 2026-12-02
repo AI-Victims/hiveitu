@@ -135,7 +135,7 @@ Bu planla eklenen kurallar:
   - `backend`: ruff, OpenAPI kontrolü, Alembic upgrade → downgrade → upgrade, pytest + coverage
   - `frontend`: generate drift, lint, typecheck, test, build
 - **Bilinen sorun:** `frontend` işi `pnpm-lock.yaml` olmadığı için şu an her PR'da kırmızı (F-01, #1).
-- Kırmızı CI ile merge yapılıp yapılmayacağı: `TBD`
+- Kırmızı CI ile merge yapılıp yapılmayacağı: `TBD` (açık soru 6, §15)
 
 ## 9. Manuel Test Turları
 
@@ -172,13 +172,24 @@ Bu planla eklenen kurallar:
 
 ## 11. Öncelik Kuralları
 
-Hangi senaryonun hangi platformlarda test edileceği: `TBD`
+Varsayılan öncelik, Requirements Specification v1.1'deki gereksinim önceliğinden (MoSCoW) gelir.
+Aşağıdaki riskli akışlar ise gereksinim önceliğinden bağımsız olarak **her zaman P1** sayılır.
 
-| Öncelik | Tanım | Platformlar |
+| Öncelik | Tanım | Ne zaman, hangi platformda |
 |---|---|---|
-| P1 | `TBD` | `TBD` |
-| P2 | `TBD` | `TBD` |
-| P3 | `TBD` | `TBD` |
+| P1 | **Must** hikâyeleri + aşağıdaki riskli akışlar | Her turda; web, Android ve iOS (kapsamdaysa) |
+| P2 | **Should** hikâyeleri | Her turda web ve Android; iOS'ta (kapsamdaysa) regresyondan önce en az bir kez |
+| P3 | **Could** hikâyeleri; görünüm, filtreleme/sıralama, boş ekranlar, metinler | Yalnızca web; regresyon penceresinde |
+
+**Her zaman P1 olan riskli akışlar:**
+
+- Kayıt ve giriş, rol bazlı erişim (T-01)
+- Auth handoff ve WebView ile ders özelliklerine erişim (T-11)
+- Check-in, geofence doğrulaması ve konum gizliliği (T-09)
+- Dilekçe imzalama; aynı kişinin ikinci kez imzalayamaması (T-04)
+- İlan kapasitesi; kapasite dolunca yeni katılımın reddedilmesi (T-07)
+
+Hikâyelerin MoSCoW önceliği US listesi alındığında `docs/qa/manual-test-cases.md` içinde işaretlenir (#47).
 
 ## 12. Regresyon Penceresi ve Code Freeze
 
@@ -229,3 +240,4 @@ Issue'lardaki "Suggested owner" alanına göre:
 3. Kimde iPhone, Mac ve Android cihaz var; sürümleri ne?
 4. Web ve mobil için zorunlu coverage eşiği olacak mı?
 5. Requirements Specification v1.1 (US-01 … US-17) nereden erişilebilir?
+6. Bir PR, CI'daki bir iş kırmızıyken merge edilebilir mi? (Şu an `frontend` işi her PR'da kırmızı; §8.)
