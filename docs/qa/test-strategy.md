@@ -62,11 +62,18 @@ Mevcut proje kuralları (bağlayıcı):
 - Testler silinmez, `skip` edilmez, zayıflatılmaz; coverage düşürülmez. Kaynak: `AGENTS.md` altın kural 3.
 - Testlerde ağ yok: LLM için `fake` sağlayıcı, e-posta için konsol/fake gönderici, embedding için sahte vektörleyici.
 - Her rol, korumalı endpoint'lere doğrudan istekle test edilir (NFR-01, #46).
+- Check-in kaydında ham koordinat veya konum geçmişi tutulmadığı test edilir (`services/api/AGENTS.md`, T-09.1).
+- Mobilde konumun yalnızca ön planda ve check-in anında okunduğu test edilir (`apps/mobile/AGENTS.md`, T-09.2).
+- `@itu.edu.tr` dışındaki e-posta adreslerinin sunucu tarafında reddedildiği test edilir (`services/api/AGENTS.md`, T-01.1).
 
-Ekip kararı bekleyenler:
+Bu planla eklenen kurallar:
 
-- Test-first ne kadar katı uygulanacak (testi koddan önce yazmak zorunlu mu, aynı PR'da olması yeterli mi?): `TBD`
-- Hata düzeltmelerinde önce hatayı yeniden üreten test yazılması: `TBD`
+- **Test aynı PR'da:** Yeni veya değişen her davranışın testi, kodla aynı PR'da gelir.
+  Testi koddan önce yazmak teşvik edilir, zorunlu değildir. İnceleyen kişi bunu
+  PR şablonundaki "Nasıl Test Edildi?" bölümünden kontrol eder.
+- **Her hata düzeltmesinde regresyon testi:** Düzeltmeden önce hatayı yeniden üreten ve
+  başarısız olan bir otomatik test eklenir. Hata otomatik testle yakalanamıyorsa
+  (ör. görsel bir sorun) `docs/qa/manual-test-cases.md` dosyasına bir manuel senaryo eklenir.
 
 ## 5. İsimlendirme ve Konumlar
 
