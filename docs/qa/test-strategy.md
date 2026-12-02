@@ -193,19 +193,40 @@ Hikâyelerin MoSCoW önceliği US listesi alındığında `docs/qa/manual-test-c
 
 ## 12. Regresyon Penceresi ve Code Freeze
 
-- **Regresyon penceresi:** 14–18 Aralık (#50)
-- **Giriş kriterleri:** `TBD`
-- **Çıkış kriterleri:** `TBD`
-- **Code freeze (25 Aralık) sonrası izin verilen değişiklikler:** `TBD`
+### Takvim
+
+| Tarih | Aşama |
+|---|---|
+| 14–18 Aralık | Regresyon penceresi (#50) |
+| 19–24 Aralık | Regresyonda bulunan hataların düzeltilmesi ve yeniden test edilmesi |
+| 25 Aralık | Code freeze |
+
+### Giriş kriterleri (14 Aralık)
+
+- Tüm **Must** özellikleri `main`'e merge edilmiştir.
+- Railway ortamı çalışır durumdadır (§7, #43).
+- Açık Kritik hata bulunması regresyonun başlamasını engellemez; bu hatalar regresyon sırasında düzeltilir.
+
+### Çıkış kriterleri (18 Aralık)
+
+- Tüm **P1 ve P2** senaryoları geçmiştir.
+- Açık **Kritik** veya **Yüksek** hata yoktur.
+- Backend coverage ≥ %70'tir (§6).
+- Orta ve Düşük hatalar issue olarak açılmış ve triyajda kabul edilmiştir (#50).
+
+### Code freeze (25 Aralık) sonrası
+
+- Yalnızca **Kritik** hatalar düzeltilir.
+- Her düzeltme bir regresyon testiyle gelir (§4) ve ardından tüm P1 senaryoları yeniden test edilir.
 
 ### Hata önem dereceleri
 
 | Derece | Tanım | Code freeze öncesi düzeltilmeli mi? |
 |---|---|---|
-| Kritik | `TBD` | `TBD` |
-| Yüksek | `TBD` | `TBD` |
-| Orta | `TBD` | `TBD` |
-| Düşük | `TBD` | `TBD` |
+| Kritik | Bir P1 akışı çalışmıyor ve geçici çözüm yok; veri kaybı; güvenlik veya gizlilik ihlali (yetkisiz erişim, konum verisinin saklanması, token sızması); uygulama açılmıyor | Evet (freeze sonrasında da düzeltilir) |
+| Yüksek | Bir Must veya Should akışı bozuk ama geçici çözüm var; ya da bir P1 akışı yalnızca tek bir platformda bozuk | Evet (çıkış kriteri) |
+| Orta | Akış çalışıyor ama davranış yanlış veya eksik (ör. yanlış sayaç, yanlış hata mesajı); ya da bir P2/P3 akışı bozuk | Hayır; triyajda karar verilir |
+| Düşük | Görünüm, metin veya hizalama sorunu; işlevi etkilemiyor | Hayır; triyajda karar verilir |
 
 ## 13. Sorumluluklar
 
