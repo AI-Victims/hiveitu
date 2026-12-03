@@ -13,6 +13,7 @@
 - **Senaryo kimliği:** `MT-US<no>-<sıra>`. Kimlik ve "İlgili US" kuralları test stratejisinin §5 bölümündedir.
 - **Öncelik:** P1, P2 ve P3 tanımları ile hikâyelerin öncelikleri test stratejisinin §11 bölümündedir.
 - **Platform sütunları:** ✓ senaryonun o platformda çalıştırılacağını, — özelliğin o platformda olmadığını gösterir.
+  P2 senaryoları her turda web ve Android'de, iOS'ta ise regresyondan önce en az bir kez çalıştırılır (test stratejisi §11).
   - Moderasyon ve admin ekranları yalnızca web'dedir.
   - Ders özellikleri mobilde WebView ile açılır.
 - **Sonuçlar:** Senaryolar burada yazılır; her turun sonuçları test stratejisinin §9 bölümündeki kayıt şablonuna yazılır.
@@ -25,6 +26,8 @@
 | `ogrenci-b` | Öğrenci | İkinci kullanıcının gördüğünü kontrol etmek için |
 | `ogrenci-c` | Öğrenci | X topluluğuna hiç üye olmayan kullanıcı |
 | `moderator-x` | Öğrenci + X dersinin topluluk moderatörü | Yalnızca X topluluğunda moderatör |
+| `kulup-temsilcisi` | Öğrenci + K kulübünün temsilcisi | Yalnızca K kulübü adına etkinlik yayımlar |
+| `demo` | Ekibin demo hesabı | Demo modu (FR-35) bu hesapta açıktır |
 | `admin` | Administrator | Yalnızca web |
 | `dogrulanmamis` | Öğrenci, e-postası doğrulanmamış | US-01 senaryoları için |
 
@@ -41,15 +44,18 @@
 | US-03 | Must · P1 | MT-US03-01 … MT-US03-04 |
 | US-04 | Must · P1 | MT-US04-01 … MT-US04-06 |
 | US-05 | Must · P1 | MT-US05-01 … MT-US05-05 |
+| US-06 | Should · P2 | MT-US06-01 |
 | US-07 | Must · P1 | MT-US07-01 … MT-US07-05 |
 | US-08 | Must · P1 | MT-US08-01 … MT-US08-04 |
 | US-09 | Must · P1 | MT-US09-01 … MT-US09-04 |
 | US-10 | Must · P1 | MT-US10-01, MT-US10-02 |
-| US-11 | Should · P2 (kapasite: P1) | MT-US11-01 |
-| US-13 | Should · P2 (check-in ve konum gizliliği: P1) | MT-US13-01 … MT-US13-03 |
+| US-11 | Should · P2 (kapasite: P1) | MT-US11-01 (P1), MT-US11-02 … MT-US11-04 |
+| US-12 | Should · P2 | MT-US12-01 … MT-US12-08 |
+| US-13 | Should · P2 (check-in ve konum gizliliği: P1) | MT-US13-01 … MT-US13-03 (P1), MT-US13-04, MT-US13-05 |
+| US-14 | Should · P2 | MT-US14-01 … MT-US14-05 |
 | US-15 | Must · P1 | MT-US15-01, MT-US15-02 (ayrıca MT-US01-06) |
 | US-16 | Must · P1 | MT-US16-01 … MT-US16-04 (ayrıca MT-US10-02) |
-| US-17 | Must · P1 (kulüp ve lokasyon: P2) | MT-US17-01, MT-US17-02 (ayrıca MT-US02-03, MT-US02-04, MT-US05-04) |
+| US-17 | Must · P1 (kulüp ve lokasyon: P2) | MT-US17-01, MT-US17-02 (ayrıca MT-US02-03, MT-US02-04, MT-US05-04; P2: MT-US12-07, MT-US12-08) |
 
 ## 4. Senaryo Özeti
 
@@ -107,6 +113,25 @@
 | MT-US16-04 | Otomatik kontrol uygunsuz yorumu işaretler; yorum görünür kalır | — | FR-41; UC-15 A1 | P1 | ✓ | ✓ | ✓ |
 | MT-US17-01 | Ders listesi CSV'si yüklenir; hatalı satırlar nedenleriyle listelenir | US-03 | FR-44; UC-16 | P1 | ✓ | — | — |
 | MT-US17-02 | Sütunları yanlış CSV tamamen reddedilir | — | FR-44; UC-16 E1 | P1 | ✓ | — | — |
+| MT-US06-01 | Dilekçe sahibi metni ve güncel imza sayısını içeren PDF'i indirir | — | FR-16; UC-05 A3 | P2 | ✓ | ✓ | ✓ |
+| MT-US11-02 | İlan oluşturulur ve kategoriye göre filtrelenir | — | FR-28; UC-10 | P2 | ✓ | ✓ | ✓ |
+| MT-US11-03 | Geçmiş saatli ilan yayımlanmaz | — | FR-28; UC-10 E2 | P2 | ✓ | ✓ | ✓ |
+| MT-US11-04 | İlan düzenlenir ve iptal edilir | — | FR-28; UC-10 A2 | P2 | ✓ | ✓ | ✓ |
+| MT-US12-01 | Kulüp temsilcisi yalnızca kendi kulübü adına etkinlik yayımlar | — | FR-30, FR-47; UC-11 | P2 | ✓ | — | — |
+| MT-US12-02 | Bitişi başlangıcından önce olan etkinlik yayımlanmaz | — | FR-30; UC-11 E1 | P2 | ✓ | — | — |
+| MT-US12-03 | Etkinlik düzenlenir ve iptal edilir; takvim ve harita güncellenir | — | FR-30; UC-11 A1 | P2 | ✓ | — | — |
+| MT-US12-04 | Etkinlikler takvimde ve haritada görünür; ayrıntı açılır | — | FR-31; UC-12 | P2 | ✓ | ✓ | ✓ |
+| MT-US12-05 | "Şu an" filtresi yalnızca devam eden etkinlikleri gösterir | — | FR-32; UC-12 A1 | P2 | ✓ | ✓ | ✓ |
+| MT-US12-06 | Etkinlik yokken takvimde mesaj görünür | — | FR-31; UC-12 E1 | P2 | ✓ | — | — |
+| MT-US12-07 | Admin kulüp oluşturur ve kulüp temsilcisi atar | US-17 | FR-47; UC-16 A2 | P2 | ✓ | — | — |
+| MT-US12-08 | Admin lokasyon ekler, düzenler, kaldırır; yaklaşan etkinliği olan lokasyon kaldırılamaz | US-13, US-17 | FR-45; UC-16 A1 | P2 | ✓ | — | — |
+| MT-US13-04 | İlk check-in lokasyon rozeti verir; tekrarlanan check-in yalnızca aktivite rozetine sayılır | — | FR-34; UC-13, UC-13 A1 | P2 | — | ✓ | ✓ |
+| MT-US13-05 | Demo modu yalnızca demo hesabında açılır ve seçilen lokasyonla check-in yapar | — | FR-35; UC-13 A2 | P2 | — | ✓ | ✓ |
+| MT-US14-01 | Yanıt bildirimi gelir; okununca okunmamış sayısı azalır; tümü okundu işaretlenir | US-04 | FR-36 a, FR-37; UC-14, UC-14 A1 | P2 | ✓ | ✓ | ✓ |
+| MT-US14-02 | FR-36'daki her olay doğru kişiye tek bildirim oluşturur | US-07, US-05, US-16, US-11, US-13 | FR-36 b–g | P2 | ✓ | ✓ | ✓ |
+| MT-US14-03 | Profil rozetleri, toplulukları ve aktif ilanları gösterir | — | FR-38; UC-14 A2 | P2 | ✓ | ✓ | ✓ |
+| MT-US14-04 | Gizlenen lokasyon rozetleri başkalarına görünmez | US-13 | FR-48; UC-14 A3 | P2 | ✓ | ✓ | ✓ |
+| MT-US14-05 | Artık olmayan bir öğenin bildirimi açılınca mesaj görünür | — | FR-37; UC-14 E1 | P2 | ✓ | ✓ | ✓ |
 
 ## 5. Senaryolar
 
@@ -724,6 +749,221 @@
   - Dosyanın tamamı reddedilir ve beklenen sütunlar gösterilir.
   - Katalogda hiçbir değişiklik olmaz.
 
+### US-06 — Dilekçe PDF'i (P2)
+
+#### MT-US06-01 — Dilekçe sahibi metni ve güncel imza sayısını içeren PDF'i indirir
+
+- **Ön koşul:** `ogrenci-a`'nın en az iki imzalı, yayımlanmış bir dilekçesi var.
+- **Adımlar:**
+  1. `ogrenci-b` ile dilekçeyi aç ve PDF indirme seçeneğini ara.
+  2. `ogrenci-a` ile dilekçeyi aç ve PDF olarak indir.
+  3. PDF'i aç.
+- **Beklenen sonuç:**
+  - 1. adımda `ogrenci-b` için PDF indirme seçeneği yoktur.
+  - 3. adımda PDF, yayımlanan dilekçe metnini ve sayfadaki güncel imza sayısını içerir. Türkçe karakterler doğru görünür.
+
+### US-11 — İlanlar (P2)
+
+#### MT-US11-02 — İlan oluşturulur ve kategoriye göre filtrelenir
+
+- **Ön koşul:** `ogrenci-a` ve `ogrenci-b` giriş yapmış.
+- **Adımlar:**
+  1. `ogrenci-a` ile "spor" kategorisinde, yeri, ileri bir saati ve kapasitesi olan bir ilan oluştur.
+  2. `ogrenci-a` ile "oyun" kategorisinde ikinci bir ilan oluştur.
+  3. `ogrenci-b` ile ilanları "spor" kategorisine göre filtrele.
+- **Beklenen sonuç:**
+  - 3. adımda yalnızca spor ilanı görünür. İlanın yeri, saati ve boş yer sayısı doğrudur.
+
+#### MT-US11-03 — Geçmiş saatli ilan yayımlanmaz
+
+- **Ön koşul:** `ogrenci-a` giriş yapmış.
+- **Adımlar:**
+  1. Saati geçmişte olan bir ilan oluşturmayı dene.
+- **Beklenen sonuç:**
+  - İlan yayımlanmaz ve saatin ileri bir tarih olması gerektiği söylenir.
+  - Girilen diğer alanlar korunur.
+
+#### MT-US11-04 — İlan düzenlenir ve iptal edilir
+
+- **Ön koşul:** `ogrenci-a`'nın bir ilanı var ve `ogrenci-b` bu ilana katılmış.
+- **Adımlar:**
+  1. `ogrenci-a` ile ilanın saatini değiştir.
+  2. `ogrenci-b` ile ilanı aç.
+  3. `ogrenci-a` ile ilanı iptal et.
+  4. `ogrenci-b` ile ilan listesini aç.
+- **Beklenen sonuç:**
+  - 2. adımda yeni saat görünür.
+  - 4. adımda ilan "iptal edildi" olarak görünür ve katılma seçeneği yoktur.
+
+### US-12 — Etkinlikler (P2)
+
+#### MT-US12-01 — Kulüp temsilcisi yalnızca kendi kulübü adına etkinlik yayımlar
+
+- **Ön koşul:** `kulup-temsilcisi` web'de giriş yapmış. K kulübünün temsilcisi; L kulübünün değil.
+- **Adımlar:**
+  1. K kulübü adına başlık, açıklama, başlangıç ve bitiş saati olan bir etkinlik oluştur ve bir kampüs lokasyonu seç.
+  2. L kulübü adına etkinlik oluşturmayı dene.
+  3. `ogrenci-a` ile etkinlik takvimini ve haritayı aç.
+- **Beklenen sonuç:**
+  - 2. adımda L kulübü seçilemez ya da etkinlik reddedilir.
+  - 3. adımda K'nin etkinliği kendi tarihinde takvimde ve seçilen lokasyonda haritada görünür.
+
+#### MT-US12-02 — Bitişi başlangıcından önce olan etkinlik yayımlanmaz
+
+- **Ön koşul:** `kulup-temsilcisi` web'de giriş yapmış.
+- **Adımlar:**
+  1. Bitiş saati başlangıç saatinden önce olan bir etkinlik oluşturmayı dene.
+- **Beklenen sonuç:**
+  - Etkinlik yayımlanmaz ve nedeni gösterilir.
+
+#### MT-US12-03 — Etkinlik düzenlenir ve iptal edilir; takvim ve harita güncellenir
+
+- **Ön koşul:** K kulübünün yayımlanmış bir etkinliği var.
+- **Adımlar:**
+  1. `kulup-temsilcisi` ile etkinliğin lokasyonunu ve saatini değiştir.
+  2. `ogrenci-a` ile takvimi ve haritayı aç.
+  3. `kulup-temsilcisi` ile etkinliği iptal et ve 2. adımı tekrarla.
+- **Beklenen sonuç:**
+  - 2. adımda etkinlik yeni saatinde ve yeni lokasyonunda görünür.
+  - 3. adımda etkinlik iptal edilmiş olarak görünür ya da listeden kalkar.
+
+#### MT-US12-04 — Etkinlikler takvimde ve haritada görünür; ayrıntı açılır
+
+- **Ön koşul:** Bu hafta, farklı lokasyonlarda en az iki etkinlik var. `ogrenci-a` giriş yapmış.
+- **Adımlar:**
+  1. Etkinlikler sayfasını aç.
+  2. Haritada bir etkinliğin işaretine dokun ve ayrıntısını aç.
+- **Beklenen sonuç:**
+  - 1. adımda bu haftanın takvimi ve haritada her etkinlik için bir işaret görünür.
+  - 2. adımda etkinliğin başlığı, saati, açıklaması ve lokasyonu görünür.
+
+#### MT-US12-05 — "Şu an" filtresi yalnızca devam eden etkinlikleri gösterir
+
+- **Ön koşul:** Biri şu an devam eden, biri ileri bir saatte başlayacak iki etkinlik var.
+- **Adımlar:**
+  1. Etkinlikler sayfasında "şu an" filtresini aç.
+- **Beklenen sonuç:**
+  - Yalnızca devam eden etkinlik görünür.
+
+#### MT-US12-06 — Etkinlik yokken takvimde mesaj görünür
+
+- **Ön koşul:** Yalnızca yerel ortamda. Bu hafta hiç etkinlik yok.
+- **Adımlar:**
+  1. Etkinlikler sayfasını aç.
+- **Beklenen sonuç:**
+  - Bu dönemde etkinlik olmadığını söyleyen bir mesaj görünür.
+
+#### MT-US12-07 — Admin kulüp oluşturur ve kulüp temsilcisi atar
+
+- **Ön koşul:** `admin` web'de giriş yapmış.
+- **Adımlar:**
+  1. M adında bir kulüp oluştur.
+  2. `ogrenci-b`'ye M kulübünün temsilcisi rolünü ver.
+  3. `ogrenci-b` ile M kulübü adına bir etkinlik oluştur.
+  4. `admin` ile `ogrenci-b`'nin temsilci rolünü geri al.
+- **Beklenen sonuç:**
+  - 3. adımda etkinlik yayımlanır.
+  - 4. adımdan sonra `ogrenci-b` M adına etkinlik oluşturamaz.
+
+#### MT-US12-08 — Admin lokasyon ekler, düzenler, kaldırır; yaklaşan etkinliği olan lokasyon kaldırılamaz
+
+- **Ön koşul:** `admin` web'de giriş yapmış. Yaklaşan bir etkinliğin bulunduğu bir P lokasyonu var.
+- **Adımlar:**
+  1. Ad, kategori, koordinat ve check-in yarıçapıyla yeni bir R lokasyonu ekle.
+  2. R'nin yarıçapını değiştir.
+  3. `kulup-temsilcisi` ile etkinlik oluştururken lokasyon listesine bak.
+  4. `admin` ile P'yi kaldırmayı dene.
+  5. `admin` ile R'yi kaldır.
+- **Beklenen sonuç:**
+  - 3. adımda R, lokasyon listesinde görünür.
+  - 4. adımda kaldırma reddedilir ve yaklaşan etkinlik olduğu söylenir.
+  - 5. adımda R kaldırılır.
+
+### US-13 — Rozetler ve demo modu (P2)
+
+#### MT-US13-04 — İlk check-in lokasyon rozeti verir; tekrarlanan check-in yalnızca aktivite rozetine sayılır
+
+- **Ön koşul:** `ogrenci-a` mobil uygulamada giriş yapmış. Daha önce hiç check-in yapmadığı bir lokasyonun yarıçapı içinde.
+- **Adımlar:**
+  1. Bu lokasyonda check-in yap.
+  2. Rozet koleksiyonunu aç.
+  3. Aynı lokasyonda yeniden check-in yap ve koleksiyonu yeniden aç.
+- **Beklenen sonuç:**
+  - 2. adımda lokasyonun rozeti koleksiyondadır.
+  - 3. adımda ikinci bir lokasyon rozeti verilmez. Check-in, aktivite rozetleri için sayılır.
+
+#### MT-US13-05 — Demo modu yalnızca demo hesabında açılır ve seçilen lokasyonla check-in yapar
+
+- **Ön koşul:** `demo` ve `ogrenci-a` hesapları var. Test eden kişi kampüs dışında.
+- **Adımlar:**
+  1. `ogrenci-a` ile mobil uygulamada demo modunu ara.
+  2. `demo` ile demo modunu aç, bir kampüs lokasyonu seç ve check-in yap.
+- **Beklenen sonuç:**
+  - 1. adımda demo modu görünmez ya da açılamaz.
+  - 2. adımda check-in, seçilen lokasyonda kabul edilir ve gerekiyorsa rozet verilir.
+
+### US-14 — Bildirimler ve profil (P2)
+
+#### MT-US14-01 — Yanıt bildirimi gelir; okununca okunmamış sayısı azalır; tümü okundu işaretlenir
+
+- **Ön koşul:** X'te `ogrenci-a`'nın bir başlığı var. Bildirim merkezinde okunmamış bildirim yok.
+- **Adımlar:**
+  1. `ogrenci-b` ile başlığa iki yorum yaz.
+  2. `ogrenci-a` ile bildirim merkezini aç.
+  3. Bildirimlerden birini aç.
+  4. Bildirim merkezine dön ve "tümünü okundu işaretle"yi seç.
+- **Beklenen sonuç:**
+  - 2. adımda iki bildirim en yenisi üstte olacak biçimde okunmamış olarak işaretli; okunmamış sayısı 2'dir.
+  - 3. adımda ilgili başlık açılır ve okunmamış sayısı 1'e düşer.
+  - 4. adımda okunmamış sayısı 0 olur.
+
+#### MT-US14-02 — FR-36'daki her olay doğru kişiye tek bildirim oluşturur
+
+- **Ön koşul:** Aşağıdaki senaryolar sırasında, olayın tetiklediği kişinin bildirim merkezi açık tutulur.
+- **Adımlar ve beklenen sonuç:** Her olay için, tabloda adı geçen kişiye **tam bir** bildirim gelir; başka kimseye gelmez.
+
+| FR-36 | Olay | Tetikleyen senaryo | Bildirimi alan |
+|---|---|---|---|
+| b | Çalışma grubu daveti | MT-US07-01 | Davet edilen (`ogrenci-b`, `moderator-x`) |
+| b | Özel gruba katılma isteği | MT-US07-03 | Grup sahibi (`ogrenci-a`) |
+| b | İsteğe karar | MT-US07-03 | İstek sahipleri (`ogrenci-b`, `moderator-x`) |
+| c | Gruptan çıkarılma | MT-US07-04 | Çıkarılan (`ogrenci-b`) |
+| d | Açılmayan ders dilekçesinin topluluğu açıldı | MT-US05-04 | İmzalayanlar (`ogrenci-a`, `ogrenci-b`) |
+| e | Moderatör içeriği kaldırdı | MT-US16-01 | Yorumun sahibi (`ogrenci-a`) |
+| f | İlana katılma ve ayrılma | MT-US11-01 | İlan sahibi (`ogrenci-a`) |
+| f | Katılınan ilan düzenlendi ya da iptal edildi | MT-US11-04 | Katılımcı (`ogrenci-b`) |
+| g | Rozet kazanıldı | MT-US13-04 | Rozeti kazanan (`ogrenci-a`) |
+
+#### MT-US14-03 — Profil rozetleri, toplulukları ve aktif ilanları gösterir
+
+- **Ön koşul:** `ogrenci-a`'nın en az bir rozeti, bir topluluğu ve bir aktif ilanı var.
+- **Adımlar:**
+  1. `ogrenci-a` ile kendi profilini aç.
+  2. `ogrenci-b` ile `ogrenci-a`'nın profilini aç.
+- **Beklenen sonuç:**
+  - İki adımda da `ogrenci-a`'nın güncel rozetleri, toplulukları ve aktif ilanları görünür.
+  - İptal edilmiş ya da saati geçmiş ilanlar "aktif" listede görünmez.
+
+#### MT-US14-04 — Gizlenen lokasyon rozetleri başkalarına görünmez
+
+- **Ön koşul:** `ogrenci-a`'nın en az bir lokasyon rozeti var.
+- **Adımlar:**
+  1. `ogrenci-a` ile kendi profilinde lokasyon rozetlerini gizle.
+  2. `ogrenci-b` ile `ogrenci-a`'nın profilini aç.
+  3. `ogrenci-a` ile kendi profilini aç.
+- **Beklenen sonuç:**
+  - 2. adımda lokasyon rozetleri görünmez; aktivite rozetleri görünür.
+  - 3. adımda `ogrenci-a` kendi rozetlerini görmeye devam eder.
+
+#### MT-US14-05 — Artık olmayan bir öğenin bildirimi açılınca mesaj görünür
+
+- **Ön koşul:** `ogrenci-a`'nın, sonradan moderatörce kaldırılan bir yoruma ait okunmamış bir yanıt bildirimi var.
+- **Adımlar:**
+  1. `ogrenci-a` ile bildirimi aç.
+- **Beklenen sonuç:**
+  - Öğenin artık mevcut olmadığını söyleyen bir mesaj görünür; hata sayfası görünmez.
+  - Bildirim okundu olarak işaretlenir.
+
 ## 6. Notlar
 
 - **Otomatik teste bırakılanlar:** Oturum süreleri (NFR-02: web'de 1 gün, mobilde 30 gün) ve e-posta servisinin
@@ -749,3 +989,8 @@
 - **Test verisi `TBD`:**
   - MT-US17-01/02 için örnek CSV dosyaları. CSV'nin sütunları T-02.1 (#13) uygulamasıyla belirlenecek.
   - MT-US16-04 için uygunsuz yorum test metni. Bu metin NFR-06'daki etiketli test setinden seçilebilir.
+- **Aktivite rozetlerinin eşikleri** (kaç check-in'de verileceği) Requirements Specification'da sayı olarak verilmemiştir.
+  MT-US13-04 yalnızca tekrarlanan check-in'in lokasyon rozeti vermediğini kontrol eder. Eşikler belli olunca
+  (T-09.1) bir senaryo eklenmelidir.
+- **Varsayım:** Etkinlik yayımlama ile kulüp ve lokasyon yönetimi yalnızca web'de test edilir. Mobil etkinlik
+  ekranları (WBS-8.4) yalnızca görüntüleme içindir.
