@@ -43,10 +43,10 @@ turlarını ve regresyon penceresini.
 | Mimari kurallar | pytest (AST) | `services/api/tests/test_architecture.py` | — | Evet |
 | API sözleşmesi | `export_openapi.py --check`, generated tip kontrolü | `contracts/openapi.json`, `packages/shared` | #4 (F-04) | Evet |
 | Web bileşen / hook | Vitest + React Testing Library | `apps/web/src/**/*.test.tsx` | Web görevleri | Evet (F-05 sonrası) |
-| Web E2E | Playwright (API `page.route` ile mock) | `apps/web/e2e/` | #37 (Q-02) | `TBD` |
+| Web E2E | Playwright (API `page.route` ile mock) | `apps/web/e2e/` | #37 (Q-02) | Evet (Project Plan v1.2 §2 WBS-14.3; §1.2 D-06 "All tests green in CI") |
 | Mobil bileşen | jest-expo + React Native Testing Library | `apps/mobile/src/**` | Mobil görevler | Evet (F-06 sonrası) |
-| Mobil UI akışı | Maestro | `apps/mobile/.maestro/` | #37 (Q-02)¹ | `TBD` |
-| AI yanıt kalitesi | Değerlendirme seti + insan rubriği | `docs/evaluations/`, `services/api/tests/evaluation/` | #36 (Q-01) | `TBD` |
+| Mobil UI akışı | Maestro | `apps/mobile/.maestro/` | #37 (Q-02)¹ | Evet (Project Plan v1.2 §2 WBS-14.3; §1.2 D-06) |
+| AI yanıt kalitesi | Değerlendirme seti + insan rubriği | `docs/evaluations/`, `services/api/tests/evaluation/` | #36 (Q-01) | Hayır; değerlendirme çoğunlukla manuel (Project Plan v1.2 Changelog v1.1, §2 WBS-6.5) |
 | Manuel fonksiyonel / keşif | Test senaryoları | `docs/qa/manual-test-cases.md` | #47 (Q-07), #48 (Q-08) | Hayır |
 | Kullanılabilirlik | 3–5 öğrenciyle oturum | `TBD` | #49 (Q-09) | Hayır |
 | Kampüs saha testi | Gerçek cihaz, Ayazağa | `docs/qa/campus-field-test.md` | #38 (Q-03) | Hayır |
@@ -101,10 +101,13 @@ Bu planla eklenen kurallar:
 | Alan | Hedef | Zorunlu mu? | Kaynak |
 |---|---|---|---|
 | Backend (`services/api/app`) | ≥ %70 (branch coverage) | Evet, CI'da `fail_under = 70` | `services/api/pyproject.toml` |
-| Web | `TBD` | `TBD` | — |
-| Mobil | `TBD` | `TBD` | — |
+| Web | Eşik yok; coverage raporlanır | Hayır (yine de düşürülemez) | M-05 önerisi (2026-12-03), PR #58 incelemesinde onaylanır; Project Plan v1.2 §1.2 D-06, §2 WBS-14.4 |
+| Mobil | Eşik yok; coverage raporlanır | Hayır (yine de düşürülemez) | M-05 önerisi (2026-12-03), PR #58 incelemesinde onaylanır; Project Plan v1.2 §1.2 D-06, §2 WBS-14.4 |
 
 `app/modules/_template/` coverage hesabına dahil değildir.
+
+Project Plan yalnızca backend için eşik koyar (D-06: "backend coverage ≥ 70%"). Web ve mobil coverage'ı
+WBS-14.4'teki coverage raporunda yayımlanır. Eşik olmasa da `AGENTS.md` altın kural 3 gereği coverage düşürülemez.
 
 ## 7. Test Verisi ve Ortamlar
 
@@ -135,7 +138,7 @@ Bu planla eklenen kurallar:
   - `backend`: ruff, OpenAPI kontrolü, Alembic upgrade → downgrade → upgrade, pytest + coverage
   - `frontend`: generate drift, lint, typecheck, test, build
 - **Bilinen sorun:** `frontend` işi `pnpm-lock.yaml` olmadığı için şu an her PR'da kırmızı (F-01, #1).
-- Kırmızı CI ile merge yapılıp yapılmayacağı: `TBD` (açık soru 6, §15)
+- Kırmızı CI ile merge yapılıp yapılmayacağı: `TBD` (açık soru 2, §15)
 
 ## 9. Manuel Test Turları
 
@@ -173,14 +176,18 @@ Bu planla eklenen kurallar:
 
 ### 10.2 Cihazlar
 
+M-05 önerisi (2026-12-03), PR #58 incelemesinde onaylanır: minimum set, yani her platform için bir gerçek cihaz. Mobil tarayıcı testleri aynı telefonlarda yapılır.
+Web tarayıcıları Requirements Specification v1.1 §2.2 NFR-11'den gelir: güncel Chrome, Firefox ve Safari; masaüstü ve mobil.
+
 | Platform | Ortam | Kimde | Kullanım |
 |---|---|---|---|
 | Web | Chrome (güncel), masaüstü | Tüm ekip | Manuel turlar, Playwright |
-| Web | Safari iOS ve Chrome Android, 360px | `TBD` | Responsive ve embed kontrolü |
-| Android | Gerçek cihaz, Android `TBD`, Expo Go | `TBD` | Manuel turlar, saha testi |
-| Android | Emülatör | `TBD` | Maestro |
-| iOS | Gerçek iPhone, iOS `TBD`, Expo Go | `TBD` | Manuel turlar, saha testi, auth handoff |
-| iOS | Simülatör (macOS + Xcode) | `TBD` | Maestro (yalnızca Mac varsa) |
+| Web | Firefox (güncel), masaüstü | `TBD` | Manuel turlar |
+| Web | Safari (güncel), masaüstü | Mac'i olan üye (`TBD`) | Manuel turlar (yalnızca Mac varsa, §14) |
+| Web | Safari iOS ve Chrome Android, 360px | Aşağıdaki iPhone ve Android cihazın sahipleri | Responsive ve embed kontrolü |
+| Android | 1 gerçek cihaz, Android `TBD`, Expo Go | `TBD` | Manuel turlar, saha testi |
+| Android | 1 emülatör | `TBD` | Maestro |
+| iOS | 1 gerçek iPhone, iOS `TBD`, Expo Go | `TBD` | Manuel turlar, saha testi, auth handoff |
 
 ## 11. Öncelik Kuralları
 
@@ -293,17 +300,15 @@ Bu nedenle sahip, rolden değil WBS numarasından bulunur.
 | Risk | Etki | Önlem |
 |---|---|---|
 | iOS WebView (WKWebView) çerez kısıtları auth handoff akışını bozabilir | Mobilde ders özelliklerine erişilemez | Handoff akışı iOS'ta P1 olarak test edilir |
-| Ekipte Mac yok | iOS simülatörü ve iOS Maestro kullanılamaz | iOS yalnızca gerçek cihazda manuel test edilir |
+| Ekipte Mac yok | iOS simülatörü, iOS Maestro ve masaüstü Safari (NFR-11) kullanılamaz | iOS yalnızca gerçek cihazda manuel test edilir; Safari yalnızca iPhone'da test edilir |
 | Expo Go yalnızca güncel Expo SDK'yı destekler | Eski SDK ile iOS'ta test yapılamaz | SDK yükseltmesi regresyon penceresinden önce yapılır |
 | `frontend` CI işi kırmızı | Web ve mobil testleri CI'da doğrulanmaz | F-01 (#1) ile lock dosyası eklenir |
 
 ## 15. Açık Sorular
 
-3. Kimde iPhone, Mac ve Android cihaz var; sürümleri ne?
-4. Web ve mobil için zorunlu coverage eşiği olacak mı?
-6. Bir PR, CI'daki bir iş kırmızıyken merge edilebilir mi? (Şu an `frontend` işi her PR'da kırmızı; §8.)
-7. Web E2E (Playwright), Maestro ve AI değerlendirme testleri CI'da çalışacak mı? Kullanılabilirlik
-   testi kayıtları nerede tutulacak? (§3; karar Q-01 #36, Q-02 #37 ve Q-09 #49 sahiplerinin)
-9. Manuel test turları nasıl planlanacak? WBS-14.6 penceresine (23 Kasım – 16 Aralık) yalnızca bir sprint sonu
+1. Kimde iPhone, Mac, Android cihaz ve Firefox kurulu bilgisayar var; sürümleri ne? (§10.2)
+2. Bir PR, CI'daki bir iş kırmızıyken merge edilebilir mi? (Şu an `frontend` işi her PR'da kırmızı; §8.)
+3. Kullanılabilirlik testi kayıtları nerede tutulacak? (§3; karar Q-09 #49 sahiplerinin)
+4. Manuel test turları nasıl planlanacak? WBS-14.6 penceresine (23 Kasım – 16 Aralık) yalnızca bir sprint sonu
    (6 Aralık) düşüyor, oysa Project Plan v1.2 §2 birden fazla tur ("test rounds at sprint ends") öngörüyor.
    Öneri: Tur 1 6 Aralık'ta (Sprint 4 sonu) yapılır; Tur 2'nin yerine 14–18 Aralık regresyonu geçer. (§9)
