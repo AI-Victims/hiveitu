@@ -2,6 +2,8 @@
 
 import pytest
 
+from app.modules.auth.security import create_access_token, decode_access_token
+
 
 # --- Giriş (FR-03, UC-02) -----------------------------------------------------
 @pytest.mark.parametrize("client", ["web", "mobile"])
@@ -78,6 +80,25 @@ def test_protected_route_with_bad_token(api, header: str) -> None:
 
     assert response.status_code == 401
     assert response.json()["error"]["code"] in {"INVALID_TOKEN", "UNAUTHORIZED"}
+
+
+def test_token_pointing_to_another_users_session_is_rejected(auth, frozen_clock) -> None:
+    # İmzası geçerli ama `sub` Ayşe'yi, `sid` Mehmet'in oturumunu gösteren bir token
+    # (ör. JWT secret sızarsa). Mehmet'in açık oturumu Ayşe'ye kimlik kazandırmamalı.
+    ayse = auth.verified_user()
+    mehmet = auth.verified_user(email="mehmet@itu.edu.tr")
+    now = frozen_clock()
+    ayse_id = decode_access_token(ayse["access_token"], now=now).user_id
+    mehmet_sid = decode_access_token(mehmet["access_token"], now=now).session_id
+
+    forged = create_access_token(user_id=ayse_id, session_id=mehmet_sid, now=now)
+    response = auth.whoami(forged)
+
+    assert response.status_code == 401
+    assert auth.code(response) == "SESSION_EXPIRED"
+    # Her iki gerçek oturum etkilenmez.
+    assert auth.whoami(ayse["access_token"]).status_code == 200
+    assert auth.whoami(mehmet["access_token"]).status_code == 200
 
 
 # --- Çıkış (FR-03) ------------------------------------------------------------
