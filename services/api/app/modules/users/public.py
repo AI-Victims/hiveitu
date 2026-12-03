@@ -1,0 +1,31 @@
+"""`users` modülünün diğer modüllere açık arayüzü.
+
+Diğer modüller YALNIZCA bu dosyayı import edebilir (`tests/test_architecture.py`).
+Buradaki imzaları değiştirmek, kullanan modülleri (auth, T-12 admin vb.) bozar.
+"""
+
+from .models import Role, User, UserStatus
+from .schemas import UserOut
+from .service import (
+    create_user,
+    get_user,
+    get_user_by_email,
+    mark_email_verified,
+    set_user_roles,
+    set_user_status,
+    to_user_out,
+)
+
+__all__ = [
+    "Role",
+    "User",
+    "UserOut",
+    "UserStatus",
+    "create_user",
+    "get_user",
+    "get_user_by_email",
+    "mark_email_verified",
+    "set_user_roles",
+    "set_user_status",
+    "to_user_out",
+]

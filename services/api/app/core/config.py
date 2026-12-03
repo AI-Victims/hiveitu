@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     env: Literal["dev", "test", "prod"] = "dev"
     app_name: str = "HiveITU API"
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:8081"]
+    # E-postadaki linklerin (ör. doğrulama) açacağı web uygulamasının adresi, sonda `/` yok.
+    web_base_url: str = "http://localhost:5173"
 
     # --- Veritabanı ---
     database_url: str = "mysql+pymysql://hive:hive@localhost:3306/hiveitu"
