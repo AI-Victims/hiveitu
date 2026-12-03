@@ -45,6 +45,11 @@
 | US-08 | Must · P1 | MT-US08-01 … MT-US08-04 |
 | US-09 | Must · P1 | MT-US09-01 … MT-US09-04 |
 | US-10 | Must · P1 | MT-US10-01, MT-US10-02 |
+| US-11 | Should · P2 (kapasite: P1) | MT-US11-01 |
+| US-13 | Should · P2 (check-in ve konum gizliliği: P1) | MT-US13-01 … MT-US13-03 |
+| US-15 | Must · P1 | MT-US15-01, MT-US15-02 (ayrıca MT-US01-06) |
+| US-16 | Must · P1 | MT-US16-01 … MT-US16-04 (ayrıca MT-US10-02) |
+| US-17 | Must · P1 (kulüp ve lokasyon: P2) | MT-US17-01, MT-US17-02 (ayrıca MT-US02-03, MT-US02-04, MT-US05-04) |
 
 ## 4. Senaryo Özeti
 
@@ -90,6 +95,18 @@
 | MT-US09-04 | Topluluk üyesi olmayan dokümanları ve asistanı açamaz | — | FR-27; UC-08 E1 | P1 | ✓ | ✓ | ✓ |
 | MT-US10-01 | Başkasının sorusu listede görünür; tekrar sorulan soru yukarı çıkar | — | FR-25; UC-08 | P1 | ✓ | ✓ | ✓ |
 | MT-US10-02 | Bildirilen cevap moderatörce kaldırılınca aynı soru yeni cevap alır | US-09, US-16 | FR-24, FR-40, FR-42; UC-08 A3, UC-15 | P1 | ✓ | ✓ | ✓ |
+| MT-US11-01 | Kapasitesi dolan ilana katılım reddedilir; ayrılan kişinin yeri açılır | — | FR-29; NFR-07; UC-10 E1, A1 | P1 | ✓ | ✓ | ✓ |
+| MT-US13-01 | Yarıçap içinde check-in yapılır | — | FR-33; NFR-07; UC-13 | P1 | — | ✓ | ✓ |
+| MT-US13-02 | Yarıçap dışında check-in reddedilir ve mesafe gösterilir | — | FR-33; UC-13 E1 | P1 | — | ✓ | ✓ |
+| MT-US13-03 | Konum izni yokken izin istenir; konum yalnızca check-in anında okunur | — | FR-33; NFR-10; UC-13 E2 | P1 | — | ✓ | ✓ |
+| MT-US15-01 | Ders özellikleri uygulamada aynı hesap ve verilerle açılır | US-03, US-04, US-05, US-07, US-09 | FR-39; UC-17 | P1 | — | ✓ | ✓ |
+| MT-US15-02 | Bağlantı yokken ders özelliği yeniden denemeyi önerir | — | FR-39; UC-17 E1 | P1 | — | ✓ | ✓ |
+| MT-US16-01 | Bildirilen başlık ve yorum moderatörün kuyruğuna düşer ve kaldırılır | US-04 | FR-40, FR-42; UC-15 | P1 | ✓ | ✓ | ✓ |
+| MT-US16-02 | Bildirilen ilan yalnızca admin kuyruğuna düşer | US-11 | FR-40, FR-42; UC-15 | P1 | ✓ | ✓ | ✓ |
+| MT-US16-03 | Moderatörün reddettiği bildirim kuyruktan çıkar; içerik görünür kalır | — | FR-42; UC-15 A2 | P1 | ✓ | — | — |
+| MT-US16-04 | Otomatik kontrol uygunsuz yorumu işaretler; yorum görünür kalır | — | FR-41; UC-15 A1 | P1 | ✓ | ✓ | ✓ |
+| MT-US17-01 | Ders listesi CSV'si yüklenir; hatalı satırlar nedenleriyle listelenir | US-03 | FR-44; UC-16 | P1 | ✓ | — | — |
+| MT-US17-02 | Sütunları yanlış CSV tamamen reddedilir | — | FR-44; UC-16 E1 | P1 | ✓ | — | — |
 
 ## 5. Senaryolar
 
@@ -563,6 +580,150 @@
   - 2. adımdan sonra cevap "moderatör tarafından kaldırıldı" olarak görünür.
   - 3. adımda saklanan cevap dönmez; yeni bir cevap üretilir.
 
+### US-11 — İlanlar (P1 akış: kapasite)
+
+#### MT-US11-01 — Kapasitesi dolan ilana katılım reddedilir; ayrılan kişinin yeri açılır
+
+- **Ön koşul:** `ogrenci-a`, `ogrenci-b` ve `ogrenci-c` giriş yapmış.
+- **Adımlar:**
+  1. `ogrenci-a` ile kategori, yer, ileri bir saat ve kapasite 1 olan bir ilan oluştur.
+  2. `ogrenci-b` ile ilana katıl.
+  3. `ogrenci-c` ile ilana katılmayı dene.
+  4. `ogrenci-b` ile ilandan ayrıl.
+  5. `ogrenci-c` ile ilana yeniden katılmayı dene.
+- **Beklenen sonuç:**
+  - 2. adımda katılım kabul edilir ve boş yer 0 olur. Katılım, ilanlar sayfasından en fazla 3 adımda yapılır (NFR-07).
+  - 3. adımda katılım reddedilir ve ilanın dolu olduğu söylenir.
+  - 4. adımdan sonra boş yer 1 olur.
+  - 5. adımda katılım kabul edilir.
+
+### US-13 — Check-in (P1 akışlar: check-in ve konum gizliliği)
+
+#### MT-US13-01 — Yarıçap içinde check-in yapılır
+
+- **Ön koşul:** Test eden kişi, check-in yarıçapı bilinen bir kampüs lokasyonunun yarıçapı içinde. `ogrenci-a` mobil uygulamada giriş yapmış ve konum izni vermiş.
+- **Adımlar:**
+  1. Check-in ekranını aç, lokasyonu seç ve check-in yap.
+- **Beklenen sonuç:**
+  - Check-in kabul edilir ve onaylanır.
+  - Check-in, özelliğin ana ekranından en fazla 3 adımda yapılır (NFR-07).
+
+#### MT-US13-02 — Yarıçap dışında check-in reddedilir ve mesafe gösterilir
+
+- **Ön koşul:** Test eden kişi, lokasyonun yarıçapının belirgin biçimde dışında. `ogrenci-a` mobil uygulamada giriş yapmış ve konum izni vermiş.
+- **Adımlar:**
+  1. Lokasyonu seç ve check-in yapmayı dene.
+- **Beklenen sonuç:**
+  - Check-in reddedilir ve lokasyona olan mesafe gösterilir.
+  - Rozet koleksiyonunda değişiklik olmaz.
+
+#### MT-US13-03 — Konum izni yokken izin istenir; konum yalnızca check-in anında okunur
+
+- **Ön koşul:** `ogrenci-a` mobil uygulamada giriş yapmış. Uygulamanın konum izni işletim sistemi ayarlarından kapatılmış.
+- **Adımlar:**
+  1. Check-in yapmayı dene.
+  2. İzni ver ve check-in yap.
+  3. Uygulamayı arka plana al ve birkaç dakika bekle; işletim sisteminin konum göstergesini izle.
+  4. Uygulamanın konum izni ayarına bak.
+- **Beklenen sonuç:**
+  - 1. adımda uygulama konum izni ister ve check-in yapılmaz.
+  - 3. adımda uygulama arka plandayken konum göstergesi uygulama için yanmaz.
+  - 4. adımda uygulama yalnızca "uygulamayı kullanırken" iznini istemiştir; "her zaman" izni istenmemiştir.
+
+### US-15 — Mobilde ders özellikleri
+
+#### MT-US15-01 — Ders özellikleri uygulamada aynı hesap ve verilerle açılır
+
+- **Ön koşul:** `ogrenci-a` mobil uygulamada ve web'de giriş yapmış. X topluluğuna üye.
+- **Adımlar:**
+  1. Mobil uygulamada sırayla ders kataloğunu, X topluluğunu, dilekçeleri, çalışma gruplarını ve X'in doküman kütüphanesini aç.
+  2. Web'de X topluluğunda bir başlık aç.
+  3. Mobil uygulamada X topluluğunu yeniden aç.
+- **Beklenen sonuç:**
+  - 1. adımda her özellik uygulamanın içinde açılır; yeniden giriş istenmez ve harici tarayıcıya geçilmez.
+  - 1. adımda web'in üst menüsü ve gezinme çubuğu görünmez (embed modu, Project Plan v1.2 WBS-11.2).
+  - 1. adımda ekranlar yatay kaydırma gerektirmez (NFR-08).
+  - 3. adımda web'de açılan başlık görünür.
+
+#### MT-US15-02 — Bağlantı yokken ders özelliği yeniden denemeyi önerir
+
+- **Ön koşul:** `ogrenci-a` mobil uygulamada giriş yapmış.
+- **Adımlar:**
+  1. Telefonu uçak moduna al.
+  2. Bir ders özelliğini açmayı dene.
+  3. Uçak modunu kapat ve yeniden denemeyi seç.
+- **Beklenen sonuç:**
+  - 2. adımda bağlantı olmadığı söylenir ve yeniden deneme seçeneği sunulur; uygulama çökmez ve boş ekran kalmaz.
+  - 3. adımda özellik, yeniden giriş istenmeden açılır.
+
+### US-16 — Moderasyon
+
+#### MT-US16-01 — Bildirilen başlık ve yorum moderatörün kuyruğuna düşer ve kaldırılır
+
+- **Ön koşul:** X'te `ogrenci-a`'nın bir başlığı ve bu başlıkta bir yorumu var. `moderator-x` web'de giriş yapmış.
+- **Adımlar:**
+  1. `ogrenci-b` ile başlığı ve yorumu birer gerekçeyle bildir.
+  2. `moderator-x` ile moderasyon kuyruğunu aç.
+  3. Yorumu kaldır.
+  4. `ogrenci-b` ile başlığı yeniden aç.
+- **Beklenen sonuç:**
+  - 2. adımda iki öğe de gerekçeleriyle kuyrukta görünür.
+  - 4. adımda yorumun yerinde "moderatör tarafından kaldırıldı" yazar ve yorum metni görünmez.
+
+#### MT-US16-02 — Bildirilen ilan yalnızca admin kuyruğuna düşer
+
+- **Ön koşul:** `ogrenci-a`'nın yayımlanmış bir ilanı var. `moderator-x` ve `admin` web'de giriş yapmış.
+- **Adımlar:**
+  1. `ogrenci-b` ile ilanı bir gerekçeyle bildir.
+  2. `moderator-x` ile moderasyon kuyruğunu aç.
+  3. `admin` ile moderasyon kuyruğunu aç ve ilanı kaldır.
+- **Beklenen sonuç:**
+  - 2. adımda ilan `moderator-x`'in kuyruğunda görünmez.
+  - 3. adımda ilan admin kuyruğunda görünür. Kaldırıldıktan sonra ilanlar listesinde "moderatör tarafından kaldırıldı" olarak görünür.
+
+#### MT-US16-03 — Moderatörün reddettiği bildirim kuyruktan çıkar; içerik görünür kalır
+
+- **Ön koşul:** X'te bildirilmiş bir başlık `moderator-x`'in kuyruğunda.
+- **Adımlar:**
+  1. `moderator-x` ile bildirimi reddet.
+  2. Kuyruğu yeniden aç.
+  3. `ogrenci-a` ile başlığı aç.
+- **Beklenen sonuç:**
+  - 2. adımda öğe artık kuyrukta değildir.
+  - 3. adımda başlık değişmeden görünür.
+
+#### MT-US16-04 — Otomatik kontrol uygunsuz yorumu işaretler; yorum görünür kalır
+
+- **Ön koşul:** Railway ortamı (gerçek AI sağlayıcısı). `ogrenci-a` X'e üye. `moderator-x` web'de giriş yapmış.
+- **Adımlar:**
+  1. `ogrenci-a` ile X'teki bir başlığa açıkça uygunsuz bir yorum yaz. Ekipçe önceden seçilmiş bir test metni kullan.
+  2. `ogrenci-b` ile başlığı aç.
+  3. `moderator-x` ile moderasyon kuyruğunu aç.
+- **Beklenen sonuç:**
+  - 2. adımda yorum görünür (işaretlenen içerik incelenene kadar yayında kalır).
+  - 3. adımda yorum "otomatik işaretlendi" olarak kuyrukta görünür.
+
+### US-17 — Yönetim (Must kısmı)
+
+#### MT-US17-01 — Ders listesi CSV'si yüklenir; hatalı satırlar nedenleriyle listelenir
+
+- **Ön koşul:** `admin` web'de giriş yapmış. Beklenen sütunlarla hazırlanmış bir CSV var: çoğu satır geçerli, iki satır hatalı (ör. ders kodu boş, şube numarası metin).
+- **Adımlar:**
+  1. CSV'yi yükle.
+  2. `ogrenci-a` ile ders kataloğunu aç.
+- **Beklenen sonuç:**
+  - 1. adımda geçerli satırların yüklendiği söylenir; iki hatalı satır nedenleriyle listelenir.
+  - 2. adımda geçerli satırlardaki dersler katalogda görünür, hatalı satırlardakiler görünmez.
+
+#### MT-US17-02 — Sütunları yanlış CSV tamamen reddedilir
+
+- **Ön koşul:** `admin` web'de giriş yapmış. Bir sütunu eksik ya da adı farklı bir CSV var.
+- **Adımlar:**
+  1. CSV'yi yükle.
+- **Beklenen sonuç:**
+  - Dosyanın tamamı reddedilir ve beklenen sütunlar gösterilir.
+  - Katalogda hiçbir değişiklik olmaz.
+
 ## 6. Notlar
 
 - **Otomatik teste bırakılanlar:** Oturum süreleri (NFR-02: web'de 1 gün, mobilde 30 gün) ve e-posta servisinin
@@ -579,3 +740,12 @@
   doğruluğu (NFR-13) değerlendirme setiyle ölçülür (#36, WBS-6.5).
 - **Varsayım:** Doküman ekleme, değiştirme ve kaldırma yalnızca web'de test edilir. Moderasyon ekranları yalnızca
   web'dedir (test stratejisi §1). Mobil WebView'de doküman yükleme Requirements Specification'da tanımlı değildir.
+- **Otomatik teste bırakılanlar:**
+  - Check-in kaydında ham koordinat ve konum geçmişi saklanmaması (NFR-10, test stratejisi §4).
+  - Mobil oturumun süresi dolunca yeniden giriş istenmesi (UC-17 E2).
+  - AI servisi çalışmazken içeriğin kontrolsüz yayımlanması (UC-15 E1, FR-41).
+- **Kampüste gerçek yarıçap ölçümü** bu belgede değil, kampüs saha testinde (#38, WBS-9.4) yapılır. MT-US13-01 ve
+  MT-US13-02, yarıçapın içi ve belirgin biçimde dışı ile sınırlıdır.
+- **Test verisi `TBD`:**
+  - MT-US17-01/02 için örnek CSV dosyaları. CSV'nin sütunları T-02.1 (#13) uygulamasıyla belirlenecek.
+  - MT-US16-04 için uygunsuz yorum test metni. Bu metin NFR-06'daki etiketli test setinden seçilebilir.
