@@ -189,7 +189,34 @@ Aşağıdaki riskli akışlar ise gereksinim önceliğinden bağımsız olarak *
 - Dilekçe imzalama; aynı kişinin ikinci kez imzalayamaması (T-04)
 - İlan kapasitesi; kapasite dolunca yeni katılımın reddedilmesi (T-07)
 
-Hikâyelerin MoSCoW önceliği US listesi alındığında `docs/qa/manual-test-cases.md` içinde işaretlenir (#47).
+### Kullanıcı hikâyeleri ve öncelikleri
+
+Bir hikâyenin önceliği, bağlı gereksinimlerin (FR) önceliğidir.
+Kaynak: Requirements Specification v1.1 §2.1 (FR önceliği) ve §3.2 "User Stories Linked to the Project Plan"; Project Plan v1.2 §1.1 "Priorities within the scope".
+
+| US | Hikâye (özet) | Gereksinimler | Öncelik | Test önceliği |
+|---|---|---|---|---|
+| US-01 | ITU adresiyle kayıt, doğrulama, web/mobil giriş | FR-01–FR-03, FR-05 | Must | P1 |
+| US-02 | Her işlemin doğru rollerle sınırlanması | FR-04, FR-43 | Must | P1 |
+| US-03 | Almak istenen dersleri işaretleme ve talebi görme | FR-06–FR-08 | Must | P1 |
+| US-04 | Duyuru ve tartışmaları takip; yorumların kendiliğinden yenilenmesi (web/mobil) | FR-09–FR-12, FR-39 | Must | P1 |
+| US-05 | Taslak metinle dilekçe oluşturma ve imzalama | FR-13–FR-15, FR-17, FR-46 | Must | P1 |
+| US-06 | Dilekçenin PDF'i | FR-16 | Should | P2 |
+| US-07 | Açık/özel çalışma grupları, davet ve katılım istekleri | FR-18–FR-21 | Must | P1 |
+| US-08 | Ders dokümanı ekleme ve değiştirme (moderatör) | FR-22, FR-26 | Must | P1 |
+| US-09 | Dokümandan referanslı cevap; daha önce sorulduysa anında | FR-23, FR-24, FR-27 | Must | P1 |
+| US-10 | Başkalarının aldığı cevapları görme ve bildirme | FR-25, FR-40 | Must | P1 |
+| US-11 | Aktivite ilanı oluşturma ve katılma | FR-28, FR-29 | Should | P2 (kapasite: P1) |
+| US-12 | Kulüp etkinliklerini takvim ve haritada yayınlama | FR-30–FR-32, FR-45, FR-47 | Should | P2 |
+| US-13 | Kampüste check-in ve rozet toplama | FR-33–FR-35 | Should | P2 (check-in ve konum gizliliği: P1) |
+| US-14 | Bildirimler ve profil | FR-36–FR-38, FR-48 | Should | P2 |
+| US-15 | Ders özelliklerinin mobilde yeniden giriş olmadan açılması | FR-39 | Must | P1 |
+| US-16 | Bildirilen ve işaretlenen içeriğin moderatöre toplanması | FR-40–FR-42 | Must | P1 |
+| US-17 | Kullanıcı, rol, kulüp, ders listesi, lokasyon ve eşik yönetimi (web) | FR-43–FR-47 | Must (kulüp ve lokasyon: Should) | P1 (kulüp ve lokasyon: P2) |
+
+- "Test önceliği" sütunu bu bölümdeki P1–P3 tanımından gelir. Parantez içindekiler yukarıdaki "her zaman P1" akışlarıdır.
+- Should hikâyeleri, takvim kayarsa Product Owner ve TA onayıyla ilk çıkarılacak işlerdir. 18 Aralık'a kadar bitmemiş ve regresyondan geçmemiş Should işi v1.0.0'a girmez (Project Plan v1.2 §5.2). Çıkarılan bir hikâyenin senaryoları turlardan da çıkarılır.
+- `docs/qa/manual-test-cases.md` (#47) bu önceliği kullanır.
 
 ## 12. Regresyon Penceresi ve Code Freeze
 
@@ -260,7 +287,6 @@ Issue'lardaki "Suggested owner" alanına göre:
 2. iOS "Must" mı, "Should" mı? (Ürün sahibi kararı)
 3. Kimde iPhone, Mac ve Android cihaz var; sürümleri ne?
 4. Web ve mobil için zorunlu coverage eşiği olacak mı?
-5. Requirements Specification v1.1 (US-01 … US-17) nereden erişilebilir?
 6. Bir PR, CI'daki bir iş kırmızıyken merge edilebilir mi? (Şu an `frontend` işi her PR'da kırmızı; §8.)
 7. Web E2E (Playwright), Maestro ve AI değerlendirme testleri CI'da çalışacak mı? Kullanılabilirlik
    testi kayıtları nerede tutulacak? (§3; karar Q-01 #36, Q-02 #37 ve Q-09 #49 sahiplerinin)
