@@ -1,0 +1,190 @@
+"""Kayıt ve e-posta doğrulama (FR-01, FR-02, UC-01, NFR-09)."""
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.modules.users.public import User
+
+
+# --- Kayıt (FR-01) ------------------------------------------------------------
+def test_register_creates_unverified_student_and_sends_link(auth, email_sender) -> None:
+    response = auth.register(email="Ayse@ITU.edu.tr")
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["verification_email_sent"] is True
+    user = body["user"]
+    assert user["email"] == "ayse@itu.edu.tr"
+    assert user["full_name"] == auth.FULL_NAME
+    assert user["roles"] == ["student"]
+    assert user["email_verified"] is False
+    assert "password" not in response.text.lower()
+
+    [mail] = email_sender.outbox
+    assert mail.to == "ayse@itu.edu.tr"
+    assert mail.link.startswith(f"{get_settings().web_base_url}/verify-email?token=")
+
+
+@pytest.mark.parametrize(
+    "email", ["ayse@gmail.com", "ayse@itu.edu.tr.evil.com", "ayse@student.itu.edu.tr"]
+)
+def test_register_rejects_other_domains(auth, email_sender, email: str) -> None:
+    response = auth.register(email=email)
+
+    assert response.status_code == 422
+    assert auth.code(response) == "EMAIL_DOMAIN_NOT_ALLOWED"
+    assert email_sender.outbox == []
+
+
+def test_same_address_cannot_register_twice(auth) -> None:
+    assert auth.register().status_code == 201
+
+    again = auth.register(email=auth.EMAIL.upper(), full_name="Başka Biri")
+
+    assert again.status_code == 409
+    assert auth.code(again) == "EMAIL_ALREADY_REGISTERED"
+    # UC-01 A1: doğrulanmamış hesap için yeni link istenebileceği bildirilir.
+    assert again.json()["error"]["details"] == {"can_resend_verification": True}
+
+
+def test_duplicate_of_verified_account_offers_login_only(auth, email_sender) -> None:
+    auth.register()
+    auth.verify(email_sender.last_token())
+
+    again = auth.register()
+
+    assert again.status_code == 409
+    assert again.json()["error"]["details"] == {"can_resend_verification": False}
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"email": "ayse@itu.edu.tr", "password": "kisa", "full_name": "Ayşe"},
+        {"email": "ayse@itu.edu.tr", "password": "Guclu-Sifre-123", "full_name": ""},
+        {"email": "ayse@itu.edu.tr", "password": "Guclu-Sifre-123"},
+        {"email": "e-posta-degil", "password": "Guclu-Sifre-123", "full_name": "Ayşe"},
+    ],
+    ids=["short-password", "empty-name", "missing-name", "not-an-email"],
+)
+def test_register_validation(api, payload: dict) -> None:
+    response = api.post("/api/v1/auth/register", json=payload)
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert "Guclu-Sifre-123" not in response.text
+
+
+def test_password_is_not_stored_readably(auth, db: Session) -> None:
+    auth.register()
+
+    user = db.scalar(select(User).where(User.email == auth.EMAIL))
+
+    assert user is not None
+    assert user.password_hash
+    assert auth.PASSWORD not in user.password_hash
+
+
+# --- Doğrulama (FR-02) --------------------------------------------------------
+def test_unverified_account_cannot_log_in_until_link_is_used(auth, email_sender) -> None:
+    auth.register()
+
+    before = auth.login()
+    assert before.status_code == 403
+    assert auth.code(before) == "EMAIL_NOT_VERIFIED"
+
+    verified = auth.verify(email_sender.last_token())
+    assert verified.status_code == 200
+    assert verified.json()["user"]["email_verified"] is True
+
+    assert auth.login().status_code == 200
+
+
+def test_expired_link_is_refused_and_new_link_works(auth, email_sender, frozen_clock) -> None:
+    auth.register()
+    old_token = email_sender.last_token()
+
+    frozen_clock.advance(hours=24, minutes=1)
+    expired = auth.verify(old_token)
+
+    assert expired.status_code == 400
+    assert auth.code(expired) == "VERIFICATION_LINK_EXPIRED"
+    assert auth.code(auth.login()) == "EMAIL_NOT_VERIFIED"
+
+    assert auth.resend().status_code == 202
+    assert auth.verify(email_sender.last_token()).status_code == 200
+
+
+def test_link_is_valid_just_before_expiry(auth, email_sender, frozen_clock) -> None:
+    auth.register()
+    frozen_clock.advance(hours=23, minutes=59)
+
+    assert auth.verify(email_sender.last_token()).status_code == 200
+
+
+def test_link_cannot_be_reused_or_forged(auth, email_sender) -> None:
+    auth.register()
+    token = email_sender.last_token()
+    assert auth.verify(token).status_code == 200
+
+    reused = auth.verify(token)
+    forged = auth.verify("uydurma-token")
+
+    for response in (reused, forged):
+        assert response.status_code == 400
+        assert auth.code(response) == "VERIFICATION_LINK_INVALID"
+
+
+def test_resend_replaces_previous_link(auth, email_sender) -> None:
+    auth.register()
+    old_token = email_sender.last_token()
+
+    assert auth.resend().status_code == 202
+    new_token = email_sender.last_token()
+
+    assert new_token != old_token
+    assert auth.code(auth.verify(old_token)) == "VERIFICATION_LINK_INVALID"
+    assert auth.verify(new_token).status_code == 200
+
+
+@pytest.mark.parametrize("case", ["unknown", "already-verified"])
+def test_resend_does_not_reveal_accounts(auth, email_sender, case: str) -> None:
+    if case == "already-verified":
+        auth.register()
+        auth.verify(email_sender.last_token())
+    sent_before = len(email_sender.outbox)
+
+    response = auth.resend(email="kimse@itu.edu.tr" if case == "unknown" else auth.EMAIL)
+
+    assert response.status_code == 202
+    assert len(email_sender.outbox) == sent_before
+
+
+# --- E-posta servisi çalışmıyor (UC-01 E2, NFR-09) -----------------------------
+def test_account_is_created_when_email_service_is_down(auth, email_sender) -> None:
+    email_sender.fail = True
+
+    response = auth.register()
+
+    assert response.status_code == 201
+    assert response.json()["verification_email_sent"] is False
+    assert response.json()["user"]["email_verified"] is False
+    assert auth.code(auth.login()) == "EMAIL_NOT_VERIFIED"
+
+    # Servis geri gelince link yeniden istenebilir.
+    email_sender.fail = False
+    assert auth.resend().status_code == 202
+    assert auth.verify(email_sender.last_token()).status_code == 200
+    assert auth.login().status_code == 200
+
+
+def test_resend_while_email_service_is_down_reports_failure(auth, email_sender) -> None:
+    auth.register()
+    email_sender.fail = True
+
+    response = auth.resend()
+
+    assert response.status_code == 503
+    assert auth.code(response) == "EMAIL_SERVICE_UNAVAILABLE"

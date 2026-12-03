@@ -1,0 +1,159 @@
+"""Giriş, çıkış, token yenileme ve oturum süreleri (FR-03, FR-05, NFR-02)."""
+
+import pytest
+
+
+# --- Giriş (FR-03, UC-02) -----------------------------------------------------
+@pytest.mark.parametrize("client", ["web", "mobile"])
+def test_verified_user_can_log_in(auth, client: str) -> None:
+    tokens = auth.verified_user(client=client)
+
+    assert tokens["token_type"] == "bearer"
+    assert tokens["access_token"]
+    assert tokens["refresh_token"]
+    assert tokens["expires_in"] == 30 * 60
+
+    me = auth.api.get(f"{auth.API}/users/me", headers=auth.bearer(tokens["access_token"]))
+    assert me.status_code == 200
+    assert me.json() == {
+        "id": me.json()["id"],
+        "email": auth.EMAIL,
+        "full_name": auth.FULL_NAME,
+        "roles": ["student"],
+        "email_verified": True,
+    }
+
+
+def test_login_email_is_case_insensitive(auth) -> None:
+    auth.verified_user()
+
+    assert auth.login(email="  AYSE@itu.edu.tr ").status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("email", "password"),
+    [("ayse@itu.edu.tr", "Yanlis-Sifre-123"), ("kimse@itu.edu.tr", "Guclu-Sifre-123")],
+    ids=["wrong-password", "unknown-user"],
+)
+def test_wrong_credentials_give_the_same_error(auth, email: str, password: str) -> None:
+    auth.verified_user()
+
+    response = auth.login(email=email, password=password)
+
+    assert response.status_code == 401
+    assert auth.code(response) == "INVALID_CREDENTIALS"
+    assert password not in response.text
+
+
+def test_unverified_user_with_wrong_password_gets_invalid_credentials(auth) -> None:
+    auth.register()
+
+    response = auth.login(password="Yanlis-Sifre-123")
+
+    assert auth.code(response) == "INVALID_CREDENTIALS"
+
+
+def test_login_requires_known_client_type(auth) -> None:
+    auth.verified_user()
+
+    response = auth.login(client="desktop")
+
+    assert response.status_code == 422
+    assert auth.code(response) == "VALIDATION_ERROR"
+
+
+# --- Kimlik doğrulama hataları (401) ------------------------------------------
+def test_protected_route_without_token(api) -> None:
+    response = api.get("/api/v1/users/me")
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "UNAUTHORIZED"
+    assert response.json()["error"]["message"] != "Not authenticated"
+    assert response.headers["www-authenticate"] == "Bearer"
+
+
+@pytest.mark.parametrize("header", ["Bearer bozuk-token", "Basic YWJjOmRlZg==", "Bearer "])
+def test_protected_route_with_bad_token(api, header: str) -> None:
+    response = api.get("/api/v1/users/me", headers={"Authorization": header})
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] in {"INVALID_TOKEN", "UNAUTHORIZED"}
+
+
+# --- Çıkış (FR-03) ------------------------------------------------------------
+def test_logout_ends_the_session(auth) -> None:
+    tokens = auth.verified_user()
+
+    assert auth.logout(tokens["access_token"]).status_code == 204
+
+    after = auth.whoami(tokens["access_token"])
+    assert after.status_code == 401
+    assert auth.code(after) == "SESSION_EXPIRED"
+    assert auth.code(auth.refresh(tokens["refresh_token"])) == "SESSION_EXPIRED"
+
+
+def test_logout_only_ends_that_session(auth) -> None:
+    web = auth.verified_user(client="web")
+    mobile = auth.login(client="mobile").json()
+
+    auth.logout(web["access_token"])
+
+    assert auth.whoami(mobile["access_token"]).status_code == 200
+
+
+# --- Access token ve yenileme --------------------------------------------------
+def test_access_token_expires_and_refresh_issues_a_new_one(auth, frozen_clock) -> None:
+    tokens = auth.verified_user()
+
+    frozen_clock.advance(minutes=31)
+    expired = auth.whoami(tokens["access_token"])
+    assert expired.status_code == 401
+    assert auth.code(expired) == "TOKEN_EXPIRED"
+
+    refreshed = auth.refresh(tokens["refresh_token"])
+    assert refreshed.status_code == 200
+    assert auth.whoami(refreshed.json()["access_token"]).status_code == 200
+
+
+def test_refresh_token_is_rotated(auth) -> None:
+    tokens = auth.verified_user()
+
+    first = auth.refresh(tokens["refresh_token"])
+    assert first.status_code == 200
+    assert first.json()["refresh_token"] != tokens["refresh_token"]
+
+    reused = auth.refresh(tokens["refresh_token"])
+    assert reused.status_code == 401
+    assert auth.code(reused) == "SESSION_EXPIRED"
+    assert auth.refresh(first.json()["refresh_token"]).status_code == 200
+
+
+def test_unknown_refresh_token(auth) -> None:
+    response = auth.refresh("uydurma-refresh-token")
+
+    assert response.status_code == 401
+    assert auth.code(response) == "SESSION_EXPIRED"
+
+
+# --- Oturum süresi (NFR-02: web 1 gün, mobil 30 gün) ---------------------------
+def test_web_session_ends_one_day_after_login(auth, frozen_clock) -> None:
+    tokens = auth.verified_user(client="web")
+
+    frozen_clock.advance(hours=23, minutes=45)
+    late = auth.refresh(tokens["refresh_token"])
+    assert late.status_code == 200  # oturum hâlâ geçerli, ama süresi uzamaz
+
+    frozen_clock.advance(minutes=16)  # girişten 24 saat 1 dakika sonra
+    assert auth.code(auth.whoami(late.json()["access_token"])) == "SESSION_EXPIRED"
+    assert auth.code(auth.refresh(late.json()["refresh_token"])) == "SESSION_EXPIRED"
+
+
+def test_mobile_session_lasts_thirty_days(auth, frozen_clock) -> None:
+    tokens = auth.verified_user(client="mobile")
+
+    frozen_clock.advance(days=29, hours=23)
+    still = auth.refresh(tokens["refresh_token"])
+    assert still.status_code == 200
+
+    frozen_clock.advance(hours=1, minutes=1)
+    assert auth.code(auth.refresh(still.json()["refresh_token"])) == "SESSION_EXPIRED"
