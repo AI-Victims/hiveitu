@@ -143,6 +143,8 @@ WBS-14.4'teki coverage raporunda yayımlanır. Eşik olmasa da `AGENTS.md` altı
 ## 9. Manuel Test Turları
 
 - **Zamanlama:** Her sprint sonunda (#48). WBS-14.6 (manuel fonksiyonel ve keşif testleri) 23 Kasım – 16 Aralık arasındadır (Project Plan v1.2 §5.3).
+- **Başlangıç:** Turlar, senaryo tasarımı (#47, WBS-14.5) bittikten sonra başlar. Project Plan v1.2 §5.1: "test case design
+  precedes the manual test rounds"; #48, #47'ye bağlıdır.
 - **Sprint takvimi:** Sprintler iki haftadır ve Sprint 1, 12 Ekim'de başlar (Project Plan v1.2 §1.1).
   Sprint 3 ve 4'ün bitiş tarihleri planda açıkça yazılıdır (§3, §7). Diğer tarihler iki haftalık döngüden hesaplanmıştır.
 
@@ -198,7 +200,7 @@ Aşağıdaki riskli akışlar ise gereksinim önceliğinden bağımsız olarak *
 |---|---|---|
 | P1 | **Must** hikâyeleri + aşağıdaki riskli akışlar | Her turda; web, Android ve iOS |
 | P2 | **Should** hikâyeleri | Her turda web ve Android; iOS'ta regresyondan önce en az bir kez |
-| P3 | **Could** hikâyeleri; görünüm, filtreleme/sıralama, boş ekranlar, metinler | Yalnızca web; regresyon penceresinde |
+| P3 | Görünüm, filtreleme/sıralama, boş ekranlar, metinler (belgelerde Could önceliği yoktur; Requirements Specification v1.1 §2.1) | Yalnızca web; regresyon penceresinde |
 
 **Her zaman P1 olan riskli akışlar:**
 
@@ -244,7 +246,8 @@ Kaynak: Requirements Specification v1.1 §2.1 (FR önceliği) ve §3.2 "User Sto
 | Tarih | Aşama |
 |---|---|
 | 14–18 Aralık | Regresyon penceresi (#50) |
-| 19–24 Aralık | Regresyonda bulunan hataların düzeltilmesi ve yeniden test edilmesi |
+| 19 Aralık | Must işleri ve testleri biter; regresyonda bulunan hataların son düzeltme ve yeniden test günü (Project Plan v1.2 §5.3: "Must work and tests done 2026-12-19") |
+| 20–24 Aralık | Buffer; release hazırlığı (WBS-13.4, 21–24 Aralık) bu sürede yapılır (Project Plan v1.2 §5.2) |
 | 25 Aralık | Code freeze |
 
 ### Giriş kriterleri (14 Aralık)
@@ -259,11 +262,15 @@ Kaynak: Requirements Specification v1.1 §2.1 (FR önceliği) ve §3.2 "User Sto
 - Açık **Kritik** veya **Yüksek** hata yoktur.
 - Backend coverage ≥ %70'tir (§6).
 - Orta ve Düşük hatalar issue olarak açılmış ve triyajda kabul edilmiştir (#50).
+- 18 Aralık'a kadar bitmemiş ve regresyondan geçmemiş Should hikâyeleri v1.0.0'a girmez. Bu hikâyelerin P2 senaryoları
+  çıkış kriterinden çıkarılır (Project Plan v1.2 §5.2).
 
 ### Code freeze (25 Aralık) sonrası
 
 - Yalnızca **Kritik** hatalar düzeltilir.
 - Her düzeltme bir regresyon testiyle gelir (§4) ve ardından tüm P1 senaryoları yeniden test edilir.
+- **İstisna:** Kampüs saha testi (WBS-9.4, #38) 25 Aralık'a kadar sürer ve yalnızca check-in yarıçaplarını
+  (konfigürasyon verisi) değiştirir. Bu değişiklik yeni regresyon gerektirmez (Project Plan v1.2 §5.2).
 
 ### Hata önem dereceleri
 
@@ -312,3 +319,10 @@ Bu nedenle sahip, rolden değil WBS numarasından bulunur.
 4. Manuel test turları nasıl planlanacak? WBS-14.6 penceresine (23 Kasım – 16 Aralık) yalnızca bir sprint sonu
    (6 Aralık) düşüyor, oysa Project Plan v1.2 §2 birden fazla tur ("test rounds at sprint ends") öngörüyor.
    Öneri: Tur 1 6 Aralık'ta (Sprint 4 sonu) yapılır; Tur 2'nin yerine 14–18 Aralık regresyonu geçer. (§9)
+5. WBS-14.4 (performans ve güvenlik, 16–19 Aralık) ve WBS-14.7 (kullanılabilirlik, 6–19 Aralık), regresyon çıkışından
+   (18 Aralık) sonra bitiyor (Project Plan v1.2 §5.3). Bu testlerin bulguları nasıl ele alınacak? Testlerin takvimi
+   öne mi alınacak, yoksa bulgular 19 Aralık'a kadar düzeltilip yalnızca ilgili senaryolar mı yeniden test edilecek? (§12)
+6. Ekipte Mac yoksa masaüstü Safari test edilemez ve Requirements Specification v1.1 §2.2 NFR-11 karşılanmamış olur.
+   Bu sapma TA'ya bildirilecek mi, yoksa test için bir Mac mi bulunacak? (§10.2, §14)
+7. Maestro testleri CI'da yalnızca Android emülatöründe mi çalışacak? iOS için macOS runner gerekir; Project Plan v1.2
+   §2 WBS-14.3 platformu belirtmiyor. (§3, §10.2)
