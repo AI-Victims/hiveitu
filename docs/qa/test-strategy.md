@@ -29,7 +29,7 @@ turlarını ve regresyon penceresini.
 
 | Tarih | Olay | Kaynak |
 |---|---|---|
-| `TBD` | Sprint sonları (manuel test turları) | Project Plan v1.2 (`TBD`) |
+| 6 Aralık | Sprint 4 sonu; WBS-14.6 penceresine (23 Kasım – 16 Aralık) düşen tek sprint sonu (manuel test turu, §9) | Project Plan v1.2 §3, §5.3 |
 | 13 Aralık | Software Design Report | #51 |
 | 14–18 Aralık | Regresyon penceresi | #45, #50 |
 | 25 Aralık | Code freeze | #50 |
@@ -139,7 +139,19 @@ Bu planla eklenen kurallar:
 
 ## 9. Manuel Test Turları
 
-- **Zamanlama:** Her sprint sonunda (#48). Sprint tarihleri: `TBD`
+- **Zamanlama:** Her sprint sonunda (#48). WBS-14.6 (manuel fonksiyonel ve keşif testleri) 23 Kasım – 16 Aralık arasındadır (Project Plan v1.2 §5.3).
+- **Sprint takvimi:** Sprintler iki haftadır ve Sprint 1, 12 Ekim'de başlar (Project Plan v1.2 §1.1).
+  Sprint 3 ve 4'ün bitiş tarihleri planda açıkça yazılıdır (§3, §7). Diğer tarihler iki haftalık döngüden hesaplanmıştır.
+
+| Sprint | Tarihler | Kaynak |
+|---|---|---|
+| Sprint 1 | 12 – 25 Ekim | Plan §1.1 (hesaplanan bitiş) |
+| Sprint 2 | 26 Ekim – 8 Kasım | Hesaplanan |
+| Sprint 3 | 9 – 22 Kasım | Plan §3 ("end of Sprint 3 (22 Nov)") |
+| Sprint 4 | 23 Kasım – 6 Aralık | Plan §3, §7 ("end of Sprint 4 (2026-12-06)") |
+| Sprint 5 | 7 – 20 Aralık | Hesaplanan |
+| Sprint 6 | 21 – 28 Aralık (plan 28 Aralık'ta biter) | Plan §1.1 |
+
 - **Senaryolar:** `docs/qa/manual-test-cases.md` (#47)
 - **Bulunan hatalar:** `[bug]` issue şablonuyla açılır.
 - **Kayıt şablonu** (her tur için, #48 kabul kriteri):
@@ -157,7 +169,7 @@ Bu planla eklenen kurallar:
 | Web (masaüstü) | Tam | `apps/web/AGENTS.md` |
 | Web (mobil tarayıcı, 360px) ve `/embed/*` | Tam | `AGENTS.md` DoD, T-11.2 |
 | Android (Expo) | Tam | #45, #47, #48 |
-| iOS (Expo) | `TBD` (Tam / Yalnızca manuel / Kapsam dışı) | #45, #47, #48 · Karar: `TBD` |
+| iOS (Expo) | Tam (Expo Go ile; mağaza yayını kapsam dışı) | Requirements Specification v1.1 §2.2 NFR-11; Project Plan v1.2 §1.2 D-03 ve D-06, §2 WBS-11.1 ve WBS-14.6, §1.1 "Out of scope" |
 
 ### 10.2 Cihazlar
 
@@ -177,8 +189,8 @@ Aşağıdaki riskli akışlar ise gereksinim önceliğinden bağımsız olarak *
 
 | Öncelik | Tanım | Ne zaman, hangi platformda |
 |---|---|---|
-| P1 | **Must** hikâyeleri + aşağıdaki riskli akışlar | Her turda; web, Android ve iOS (kapsamdaysa) |
-| P2 | **Should** hikâyeleri | Her turda web ve Android; iOS'ta (kapsamdaysa) regresyondan önce en az bir kez |
+| P1 | **Must** hikâyeleri + aşağıdaki riskli akışlar | Her turda; web, Android ve iOS |
+| P2 | **Should** hikâyeleri | Her turda web ve Android; iOS'ta regresyondan önce en az bir kez |
 | P3 | **Could** hikâyeleri; görünüm, filtreleme/sıralama, boş ekranlar, metinler | Yalnızca web; regresyon penceresinde |
 
 **Her zaman P1 olan riskli akışlar:**
@@ -257,37 +269,41 @@ Kaynak: Requirements Specification v1.1 §2.1 (FR önceliği) ve §3.2 "User Sto
 
 ## 13. Sorumluluklar
 
-Issue'lardaki "Suggested owner" alanına göre:
+Sahipler, issue'nun WBS numarasına göre Project Plan v1.2 §4.2'den (Member-to-Activity Assignment) alınmıştır.
+İlk isim sahiptir, diğerleri ortak sahiptir.
 
-| İş | Issue | Sahip |
-|---|---|---|
-| Test stratejisi | #45 (Q-05) | M-05 |
-| Backend entegrasyon ve sözleşme testleri | #46 (Q-06) | M-01 |
-| Manuel test senaryoları | #47 (Q-07) | M-05, M-02 |
-| Manuel test turları | #48 (Q-08) | Tüm ekip |
-| Kullanılabilirlik testi | #49 (Q-09) | M-04, M-02 |
-| Hata triyajı ve regresyon | #50 (Q-10) | M-01, M-02, M-04 |
-| AI yanıt kalitesi | #36 (Q-01) | Dev-2 (M-0x eşlemesi `TBD`) |
-| Web E2E, mobil UI, yük, OWASP | #37 (Q-02) | Dev-4 (M-0x eşlemesi `TBD`) |
-| Kampüs saha testi | #38 (Q-03) | Dev-5 (M-0x eşlemesi `TBD`) |
+| İş | Issue | WBS | Sahip | Yedek |
+|---|---|---|---|---|
+| Test stratejisi | #45 (Q-05) | WBS-14.1 | M-05 | M-01 |
+| Backend entegrasyon ve sözleşme testleri | #46 (Q-06) | WBS-14.2 | M-01 | M-05 |
+| Manuel test senaryoları | #47 (Q-07) | WBS-14.5 | M-05, M-02 | M-01 |
+| Manuel test turları | #48 (Q-08) | WBS-14.6 | Tüm ekip | — |
+| Kullanılabilirlik testi | #49 (Q-09) | WBS-14.7 | M-04, M-02 | M-05 |
+| Hata triyajı ve regresyon | #50 (Q-10) | WBS-14.8 | M-01, M-02, M-04 | M-05 |
+| AI yanıt kalitesi | #36 (Q-01) | WBS-6.5 | M-03, M-04 | M-01 |
+| Web E2E ve mobil UI testleri | #37 (Q-02) | WBS-14.3 | M-04, M-02, M-05 | M-01 |
+| Yük testi, OWASP kontrolleri, coverage raporu | #37 (Q-02) | WBS-14.4 | M-02 | M-04 |
+| Kampüs saha testi | #38 (Q-03) | WBS-9.4 | M-01, M-04 | M-05 |
+
+Eski issue'lardaki `Dev-1` … `Dev-5` rolleri Project Plan'da tanımlı değildir ve belirli bir kişiye karşılık gelmez.
+Bu nedenle sahip, rolden değil WBS numarasından bulunur.
 
 ## 14. Riskler
 
 | Risk | Etki | Önlem |
 |---|---|---|
-| iOS WebView (WKWebView) çerez kısıtları auth handoff akışını bozabilir | Mobilde ders özelliklerine erişilemez | Handoff akışı iOS'ta P1 olarak test edilir (iOS kapsamdaysa) |
+| iOS WebView (WKWebView) çerez kısıtları auth handoff akışını bozabilir | Mobilde ders özelliklerine erişilemez | Handoff akışı iOS'ta P1 olarak test edilir |
 | Ekipte Mac yok | iOS simülatörü ve iOS Maestro kullanılamaz | iOS yalnızca gerçek cihazda manuel test edilir |
 | Expo Go yalnızca güncel Expo SDK'yı destekler | Eski SDK ile iOS'ta test yapılamaz | SDK yükseltmesi regresyon penceresinden önce yapılır |
 | `frontend` CI işi kırmızı | Web ve mobil testleri CI'da doğrulanmaz | F-01 (#1) ile lock dosyası eklenir |
-| Sprint tarihleri belirsiz | Manuel turlar planlanamaz | Açık soru 1 |
 
 ## 15. Açık Sorular
 
-1. Sprint bitiş tarihleri ne? (Project Plan v1.2)
-2. iOS "Must" mı, "Should" mı? (Ürün sahibi kararı)
 3. Kimde iPhone, Mac ve Android cihaz var; sürümleri ne?
 4. Web ve mobil için zorunlu coverage eşiği olacak mı?
 6. Bir PR, CI'daki bir iş kırmızıyken merge edilebilir mi? (Şu an `frontend` işi her PR'da kırmızı; §8.)
 7. Web E2E (Playwright), Maestro ve AI değerlendirme testleri CI'da çalışacak mı? Kullanılabilirlik
    testi kayıtları nerede tutulacak? (§3; karar Q-01 #36, Q-02 #37 ve Q-09 #49 sahiplerinin)
-8. Eski issue'lardaki Dev-1 … Dev-5 rolleri hangi ekip üyelerine (M-01 … M-05) karşılık geliyor? (§13)
+9. Manuel test turları nasıl planlanacak? WBS-14.6 penceresine (23 Kasım – 16 Aralık) yalnızca bir sprint sonu
+   (6 Aralık) düşüyor, oysa Project Plan v1.2 §2 birden fazla tur ("test rounds at sprint ends") öngörüyor.
+   Öneri: Tur 1 6 Aralık'ta (Sprint 4 sonu) yapılır; Tur 2'nin yerine 14–18 Aralık regresyonu geçer. (§9)
