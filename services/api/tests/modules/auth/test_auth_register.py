@@ -124,23 +124,50 @@ def test_link_is_valid_just_before_expiry(auth, email_sender, frozen_clock) -> N
     assert auth.verify(email_sender.last_token()).status_code == 200
 
 
-def test_link_cannot_be_reused_or_forged(auth, email_sender) -> None:
+def test_used_link_reports_success_again(auth, email_sender, db: Session) -> None:
+    # Çift tıklama veya e-posta sistemindeki link tarayıcısı (ör. Safe Links) linki
+    # kullanıcıdan önce açabilir. Hesap zaten doğrulandığı için kullanıcı hata görmemeli.
+    auth.register()
+    token = email_sender.last_token()
+    first = auth.verify(token)
+    assert first.status_code == 200
+    verified_at = db.scalar(select(User.email_verified_at).where(User.email == auth.EMAIL))
+
+    again = auth.verify(token)
+
+    assert again.status_code == 200
+    assert again.json() == first.json()
+    # İkinci açılış doğrulama zamanını değiştirmez.
+    db.expire_all()
+    assert db.scalar(select(User.email_verified_at).where(User.email == auth.EMAIL)) == (
+        verified_at
+    )
+
+
+def test_used_link_is_refused_after_it_expires(auth, email_sender, frozen_clock) -> None:
     auth.register()
     token = email_sender.last_token()
     assert auth.verify(token).status_code == 200
 
-    reused = auth.verify(token)
-    forged = auth.verify("uydurma-token")
+    frozen_clock.advance(hours=24, minutes=1)
+    response = auth.verify(token)
 
-    for response in (reused, forged):
-        assert response.status_code == 400
-        assert auth.code(response) == "VERIFICATION_LINK_INVALID"
+    assert response.status_code == 400
+    assert auth.code(response) == "VERIFICATION_LINK_INVALID"
 
 
-def test_resend_replaces_previous_link(auth, email_sender) -> None:
+def test_forged_link_is_refused(auth) -> None:
+    response = auth.verify("uydurma-token")
+
+    assert response.status_code == 400
+    assert auth.code(response) == "VERIFICATION_LINK_INVALID"
+
+
+def test_resend_replaces_previous_link(auth, email_sender, frozen_clock) -> None:
     auth.register()
     old_token = email_sender.last_token()
 
+    frozen_clock.advance(minutes=1)  # yeniden gönderim bekleme süresinin dışında
     assert auth.resend().status_code == 202
     new_token = email_sender.last_token()
 
@@ -162,6 +189,42 @@ def test_resend_does_not_reveal_accounts(auth, email_sender, case: str) -> None:
     assert len(email_sender.outbox) == sent_before
 
 
+def test_resend_has_a_cooldown(auth, email_sender, frozen_clock) -> None:
+    # Sınırsız yeniden gönderim, e-posta servisinin günlük kotasını tüketebilir (NFR-09).
+    auth.register()
+    first_token = email_sender.last_token()
+
+    frozen_clock.advance(seconds=59)
+    response = auth.resend()
+
+    assert response.status_code == 202  # yanıt değişmez; hesabın durumu sızmaz
+    assert len(email_sender.sent_to(auth.EMAIL)) == 1
+
+    frozen_clock.advance(seconds=1)  # kayıttan 60 sn sonra
+    assert auth.resend().status_code == 202
+    assert len(email_sender.sent_to(auth.EMAIL)) == 2
+    assert email_sender.last_token() != first_token
+
+
+def test_link_sent_before_a_suppressed_resend_still_works(auth, email_sender) -> None:
+    auth.register()
+    token = email_sender.last_token()
+
+    assert auth.resend().status_code == 202  # bekleme süresinde: gönderilmez
+
+    assert auth.verify(token).status_code == 200
+
+
+def test_resend_cooldown_is_per_account(auth, email_sender) -> None:
+    auth.register()
+    auth.register(email="mehmet@itu.edu.tr")
+
+    assert auth.resend(email="mehmet@itu.edu.tr").status_code == 202
+    assert auth.resend().status_code == 202
+
+    assert len(email_sender.outbox) == 2  # yalnızca kayıt e-postaları
+
+
 # --- E-posta servisi çalışmıyor (UC-01 E2, NFR-09) -----------------------------
 def test_account_is_created_when_email_service_is_down(auth, email_sender) -> None:
     email_sender.fail = True
@@ -173,18 +236,28 @@ def test_account_is_created_when_email_service_is_down(auth, email_sender) -> No
     assert response.json()["user"]["email_verified"] is False
     assert auth.code(auth.login()) == "EMAIL_NOT_VERIFIED"
 
-    # Servis geri gelince link yeniden istenebilir.
+    # Servis geri gelince link hemen yeniden istenebilir: gönderilemeyen e-posta
+    # bekleme süresini başlatmaz.
     email_sender.fail = False
     assert auth.resend().status_code == 202
     assert auth.verify(email_sender.last_token()).status_code == 200
     assert auth.login().status_code == 200
 
 
-def test_resend_while_email_service_is_down_reports_failure(auth, email_sender) -> None:
+def test_resend_while_email_service_is_down_reports_failure(
+    auth, email_sender, frozen_clock
+) -> None:
     auth.register()
+    frozen_clock.advance(minutes=1)
     email_sender.fail = True
 
     response = auth.resend()
 
     assert response.status_code == 503
     assert auth.code(response) == "EMAIL_SERVICE_UNAVAILABLE"
+
+    # Başarısız gönderim bekleme süresini başlatmaz; servis dönünce hemen denenebilir.
+    email_sender.fail = False
+    assert auth.resend().status_code == 202
+    assert len(email_sender.sent_to(auth.EMAIL)) == 2
+    assert auth.verify(email_sender.last_token()).status_code == 200
