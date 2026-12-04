@@ -8,16 +8,14 @@
 
 ## 1. Genel Toplam
 
-- **Kayıtlı Oturum / Görev Sayısı:** `3`
-- **Toplam Input + Cache Token:** `5,176,246`
-- **Toplam Output Token:** `64,040`
-- **Genel Toplam Token:** `5,240,286`
-- **Toplam İnsan İnceleme Süresi:** `32` dk
+- **Kayıtlı Oturum / Görev Sayısı:** `1`
+- **Toplam Input + Cache Token:** `3,187,820`
+- **Toplam Output Token:** `48,163`
+- **Genel Toplam Token:** `3,235,983`
+- **Toplam İnsan İnceleme Süresi:** `20` dk
 
 ## 2. Görev / Oturum Bazlı Ayrıntılı Kayıtlar
 
 | Tarih | Üye | Görev / Issue | AI Aracı & Model | Kaynak | AI/İnsan | Input+Cache | Output | Toplam Token | İnceleme (dk) |
 |---|---|---|---|---|---|---:|---:|---:|---:|
 | 2026-12-02 | M-03 (@itu-itis23-canha22) | #2 | Claude Code (AI-01) (claude-opus-5-5) | ccusage | 80/20 | 3,187,820 | 48,163 | **3,235,983** | 20 |
-| 2026-12-04 | M-03 (@itu-itis23-canha22) | #51 | Claude Code (AI-01) (claude-opus-5-5) | ccusage | 80/20 | 1,116,174 | 12,487 | **1,128,661** | 10 |
-| 2026-12-04 | M-03 (@itu-itis23-canha22) | #51 | Claude Code (AI-01) (claude-opus-5-5) | ccusage | 80/20 | 872,252 | 3,390 | **875,642** | 2 |
