@@ -11,8 +11,8 @@
   - `fix(badges): validate geofence radius on check-in (#48)`
   - `contract(listings): add capacity fields to ListingOut (#29)`
 
-## 2. Standart API Hata Zarfı (F-03)
-Tüm `4xx`/`5xx` yanıtları aynı JSON yapısını döner:
+## 2. Standart API Hata Zarfı (F-02)
+Tüm `4xx`/`5xx` yanıtları aynı JSON yapısını döner (F-02 ile `services/api/app/core/errors.py` içinde geldi):
 ```json
 {
   "error": {
@@ -22,7 +22,13 @@ Tüm `4xx`/`5xx` yanıtları aynı JSON yapısını döner:
   }
 }
 ```
+- `code`: makinece okunur, `BÜYÜK_HARF_SNAKE_CASE`; değiştirmek kırıcı değişikliktir. `message`: Türkçe, kullanıcıya gösterilebilir.
+- Hata fırlatmak için `AppError` ve alt sınıfları (`BadRequestError`, `UnauthorizedError`, `ForbiddenError`, `NotFoundError`, `ConflictError`) kullanılır. Router'lar zarfı OpenAPI'de `responses=error_responses(404, ...)` ile belgeler.
+- Validasyon hataları `422 VALIDATION_ERROR` döner, alanlar `details.fields` içindedir. Kullanıcının gönderdiği değer yanıta eklenmez.
+- Beklenmeyen hatalar `500 INTERNAL_ERROR` döner ve iç ayrıntı içermez.
 
 ## 3. Sayfalama ve Polling
-- Liste endpoint'leri: `?cursor=<id_veya_ts>&limit=20` (maksimum `limit=100`).
+- Liste endpoint'leri: `?cursor=<opaque>&limit=20` (varsayılan 20, en fazla `limit=100`). Yardımcı: `services/api/app/core/pagination.py`.
+- Yanıt: `{"items": [...], "next_cursor": "<opaque>" | null}`. `next_cursor` null ise son sayfadır. Sonraki sayfa için `next_cursor` değeri aynen `cursor` olarak geri gönderilir.
+- Cursor **opaktır**: içinde son öğenin sıralama değerleri (ör. `created_at`, `id`) kodlanmıştır. İstemci onu çözmez veya üretmez. Bozuk cursor `400 INVALID_CURSOR` döner.
 - Ders topluluğu tartışma yorumları (`T-03`): Sayfa açıkken 5–10 saniyede bir `?since=<iso8601_utc>` parametresiyle yalnızca yeni/güncellenen kayıtlar çekilir; arka planda sekme gizliyken polling durdurulur.

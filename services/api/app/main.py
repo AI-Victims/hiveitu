@@ -5,6 +5,7 @@ from fastapi.routing import APIRoute
 from app import __version__
 from app.core.config import get_settings
 from app.core.discovery import discover_routers
+from app.core.errors import register_error_handlers
 
 API_PREFIX = "/api/v1"
 
@@ -33,6 +34,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    register_error_handlers(app)
 
     api = APIRouter(prefix=API_PREFIX)
     for router in discover_routers():

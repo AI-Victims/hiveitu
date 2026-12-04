@@ -2,7 +2,8 @@
 
 Her oturum sonunda ve PR açmadan önce çalıştırılır:
 - Backend: ruff format --check, ruff check, OpenAPI sözleşme kontrolü, pytest --cov
-- Opsiyonel (`--db`): Alembic tek head + upgrade -> downgrade -> upgrade
+  (`db` marker'lı, MySQL gerektiren testler hariç)
+- Opsiyonel (`--db`): Alembic tek head + upgrade -> downgrade -> upgrade + `db` testleri
 - Frontend/Shared (kurulduğunda): pnpm generate drift, lint, typecheck, test
 """
 
@@ -64,7 +65,13 @@ def verify_backend(run_db: bool) -> None:
         _run([py, "-m", "alembic", "upgrade", "head"], API_DIR, "DB: alembic upgrade head")
         _run([py, "-m", "alembic", "downgrade", "base"], API_DIR, "DB: alembic downgrade base")
         _run([py, "-m", "alembic", "upgrade", "head"], API_DIR, "DB: alembic upgrade head (tekrar)")
-    _run([py, "-m", "pytest", "--cov"], API_DIR, "Backend: pytest --cov + mimari sınırlar")
+    # `db` marker'lı testler MySQL ister: yerelde yalnızca --db ile koşar. CI filtresiz koşar.
+    pytest_cmd = [py, "-m", "pytest", "--cov"]
+    title = "Backend: pytest --cov + mimari sınırlar"
+    if not run_db:
+        pytest_cmd += ["-m", "not db"]
+        title += " (DB testleri hariç, dahil etmek için --db)"
+    _run(pytest_cmd, API_DIR, title)
 
 
 def verify_frontend() -> None:
@@ -92,7 +99,10 @@ def main() -> int:
     parser.add_argument(
         "--db",
         action="store_true",
-        help="Alembic upgrade/downgrade döngüsünü de çalıştır (MySQL çalışıyor olmalı)",
+        help=(
+            "Alembic upgrade/downgrade döngüsünü ve `db` marker'lı testleri de çalıştır "
+            "(MySQL çalışıyor ve DATABASE_URL '_test' ile biten bir DB'yi gösteriyor olmalı)"
+        ),
     )
     args = parser.parse_args()
 
