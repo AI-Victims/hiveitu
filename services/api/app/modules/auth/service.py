@@ -48,6 +48,8 @@ from .security import (
 logger = logging.getLogger(__name__)
 
 VERIFICATION_LINK_TTL = timedelta(hours=24)
+# Aynı hesaba bu süre içinde ikinci doğrulama e-postası gönderilmez (e-posta kotası, NFR-09).
+RESEND_COOLDOWN = timedelta(seconds=60)
 SESSION_TTL: dict[ClientType, timedelta] = {
     ClientType.WEB: timedelta(days=1),
     ClientType.MOBILE: timedelta(days=30),
@@ -100,14 +102,30 @@ def _issue_verification_token(db: Session, user: User, now: datetime) -> str:
     return token
 
 
-def _send_verification(sender: EmailSender, user: User, token: str) -> bool:
+def _send_verification(db: Session, sender: EmailSender, user: User, token: str) -> bool:
+    """Linki gönderir. Gönderilemezse link silinir: kimseye ulaşmamış bir link olmamalı ve
+    yeniden gönderim bekleme süresini başlatmamalı."""
     link = f"{get_settings().web_base_url.rstrip('/')}/verify-email?token={token}"
     try:
         sender.send_verification(to=user.email, full_name=user.full_name, link=link)
     except EmailDeliveryError as exc:
         logger.warning("Doğrulama e-postası gönderilemedi (user_id=%s): %s", user.id, exc)
+        db.execute(
+            delete(EmailVerification).where(EmailVerification.token_hash == hash_token(token))
+        )
+        db.commit()
         return False
     return True
+
+
+def _recently_sent(db: Session, user: User, now: datetime) -> bool:
+    latest = db.scalar(
+        select(EmailVerification.created_at)
+        .where(EmailVerification.user_id == user.id, EmailVerification.used_at.is_(None))
+        .order_by(EmailVerification.created_at.desc())
+        .limit(1)
+    )
+    return latest is not None and now < latest + RESEND_COOLDOWN
 
 
 def register(db: Session, sender: EmailSender, payload: schemas.RegisterIn) -> schemas.RegisterOut:
@@ -140,7 +158,7 @@ def register(db: Session, sender: EmailSender, payload: schemas.RegisterIn) -> s
             raise
         raise _already_registered(raced) from exc
 
-    sent = _send_verification(sender, user, token)
+    sent = _send_verification(db, sender, user, token)
     return schemas.RegisterOut(user=to_user_out(user), verification_email_sent=sent)
 
 
@@ -157,17 +175,20 @@ def verify_email(db: Session, token: str) -> User:
     row = db.scalar(
         select(EmailVerification).where(EmailVerification.token_hash == hash_token(token))
     )
-    if row is None or row.used_at is not None:
-        raise BadRequestError(
-            "VERIFICATION_LINK_INVALID", "Doğrulama linki geçersiz veya daha önce kullanılmış."
-        )
-    if now >= row.expires_at:
+    expired = row is not None and now >= row.expires_at
+    if row is None or (expired and row.used_at is not None):
+        raise BadRequestError("VERIFICATION_LINK_INVALID", "Doğrulama linki geçersiz.")
+    if expired:
         raise BadRequestError(
             "VERIFICATION_LINK_EXPIRED", "Doğrulama linkinin süresi doldu. Yeni bir link isteyin."
         )
     user = get_user(db, row.user_id)
     if user is None:
         raise BadRequestError("VERIFICATION_LINK_INVALID", "Doğrulama linki geçersiz.")
+    if row.used_at is not None:
+        # Süresi içinde tekrar açılan link (çift tıklama, e-posta link tarayıcısı):
+        # hesap zaten doğrulandı, aynı sonucu döndür.
+        return user
     mark_email_verified(db, user, at=now)
     row.used_at = now
     db.commit()
@@ -175,14 +196,18 @@ def verify_email(db: Session, token: str) -> User:
 
 
 def resend_verification(db: Session, sender: EmailSender, email: str) -> None:
-    """Doğrulanmamış hesaba yeni link gönderir. Hesap yoksa veya doğrulanmışsa sessizce biter
-    (yanıt hesabın varlığını sızdırmaz)."""
+    """Doğrulanmamış hesaba yeni link gönderir. Hesap yoksa, doğrulanmışsa veya son link
+    `RESEND_COOLDOWN` içinde gönderildiyse sessizce biter (yanıt hesabın durumunu sızdırmaz;
+    bekleme süresinde önceki link geçerli kalır)."""
     user = get_user_by_email(db, normalize_email(email))
     if user is None or user.email_verified:
         return
-    token = _issue_verification_token(db, user, clock.utcnow())
+    now = clock.utcnow()
+    if _recently_sent(db, user, now):
+        return
+    token = _issue_verification_token(db, user, now)
     db.commit()
-    if not _send_verification(sender, user, token):
+    if not _send_verification(db, sender, user, token):
         raise AppError(
             "EMAIL_SERVICE_UNAVAILABLE",
             "Doğrulama e-postası şu anda gönderilemiyor. Lütfen biraz sonra tekrar deneyin.",
