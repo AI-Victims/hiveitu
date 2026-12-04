@@ -7,6 +7,7 @@ Kararlar (#66, 2026-12-05):
 - Bitişi veya kapatılışı 30 günden eski oturumlar `delete_finished_sessions` ile silinir.
 """
 
+import logging
 from datetime import timedelta
 
 from sqlalchemy import select
@@ -67,6 +68,36 @@ def test_old_refresh_token_within_grace_keeps_the_session(auth, frozen_clock) ->
     # Oturum açık; güncel token'la devam edilir.
     assert auth.whoami(new["access_token"]).status_code == 200
     assert auth.refresh(new["refresh_token"]).status_code == 200
+
+
+def test_grace_is_counted_from_the_latest_refresh(auth, frozen_clock) -> None:
+    # 0. sn: T0 → T1, 40. sn: T1 → T2. 50. sn'de T1 gelir: son yenilemenin üzerinden 10 sn
+    # geçmiş, tolerans içinde. Süre ilk yenilemeden sayılsaydı oturum kapanırdı.
+    _, t1 = _rotated(auth)
+    frozen_clock.advance(seconds=40)
+    t2 = auth.refresh(t1["refresh_token"]).json()
+
+    frozen_clock.advance(seconds=10)
+    reused = auth.refresh(t1["refresh_token"])
+
+    assert auth.code(reused) == "REFRESH_TOKEN_ROTATED"
+    assert auth.refresh(t2["refresh_token"]).status_code == 200
+
+
+def test_reuse_is_logged_without_the_token(auth, frozen_clock, caplog) -> None:
+    old, new = _rotated(auth)
+
+    frozen_clock.advance(seconds=31)
+    with caplog.at_level(logging.WARNING, logger="app.modules.auth.service"):
+        auth.refresh(old["refresh_token"])
+
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warnings) == 1
+    message = warnings[0].getMessage()
+    assert "oturum kapatıldı" in message
+    assert "session_id=" in message and "user_id=" in message
+    for token in (old["refresh_token"], new["refresh_token"], new["access_token"]):
+        assert token not in caplog.text
 
 
 def test_only_the_previous_token_is_tracked(auth, frozen_clock) -> None:
