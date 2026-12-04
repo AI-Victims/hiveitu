@@ -87,14 +87,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Geçici (#61): pnpm workspace ve pnpm-lock.yaml #1 (F-01) ile gelir. Lockfile yokken
+      # setup-node'un pnpm önbelleği hata verdiği için job her PR'da kırmızı oluyordu.
+      # Lockfile eklenince aşağıdaki adımlar kendiliğinden çalışır; #61 bu kontrolü kaldırıp
+      # `--frozen-lockfile`'ı zorunlu yapar.
+      - name: pnpm-lock.yaml var mı?
+        id: lockfile
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::pnpm-lock.yaml yok (#1 / F-01 bekleniyor). Frontend ve shared kontrolleri atlandı."
+          fi
       - uses: pnpm/action-setup@v4
+        if: steps.lockfile.outputs.present == 'true'
         with:
           version: 10.12.1
       - uses: actions/setup-node@v4
+        if: steps.lockfile.outputs.present == 'true'
         with:
           node-version-file: ".nvmrc"
           cache: "pnpm"
       - name: Kurulum ve Kontroller
+        if: steps.lockfile.outputs.present == 'true'
         run: |
           pnpm install --frozen-lockfile || pnpm install
           pnpm -r --if-present run generate
