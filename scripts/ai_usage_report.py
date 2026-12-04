@@ -31,6 +31,12 @@ REPORT_MD = ROOT / "docs" / "AI_USAGE_REPORT.md"
 
 PROJECT_KEYWORDS = ("hiveitu", "softwareeng-ai-magdurlari")
 
+# Raporun başlığındaki kural satırı. Şablonda olmalı; yoksa her `log` çalıştırması siler (#76).
+LOG_RETENTION_LINE = (
+    "> - **Log Saklama Kuralı:** Tüm ekip üyelerinde `~/.claude/settings.json` içinde "
+    '`"cleanupPeriodDays": 365` aktiftir (`python scripts/ai_usage_report.py --setup-logs`).'
+)
+
 REQUIRED_FIELDS = [
     "AI Aracı",
     "Model",
@@ -144,6 +150,7 @@ def render_markdown_report(sessions: list[dict[str, Any]]) -> None:
         "> (`SoftwareEng-ai-magdurlari`) üzerinde her görev/oturum sonunda güncellenir.",
         "> - **Ölçüm Araçları:** [`ccusage`](https://ccusage.com/) / [`tokscale`](https://github.com/junhoyeo/tokscale) / Online Account Usage",
         "> - **Kapsam Kuralı:** Yalnızca bu dersin projesine (`hiveitu` / `SoftwareEng-ai-magdurlari`) ait oturumlar dahil edilmiştir; diğer ders/kişisel projeler filtrelenerek hariç tutulmuştur.",
+        LOG_RETENTION_LINE,
         "",
         "## 1. Genel Toplam",
         "",
