@@ -13,32 +13,6 @@
       "output_tokens": 48163,
       "total_tokens": 3235983,
       "review_minutes": 20
-    },
-    {
-      "date": "2026-12-02",
-      "member": "M-03 (@itu-itis23-canha22)",
-      "task": "#40",
-      "tool": "Claude (claude.ai sohbet, AI-01)",
-      "model": "claude-opus-5-5",
-      "source": "Online Usage Page",
-      "ratio": "25/75",
-      "input_tokens": 11073833,
-      "output_tokens": 21809,
-      "total_tokens": 11095642,
-      "review_minutes": 15
-    },
-    {
-      "date": "2026-12-04",
-      "member": "M-03 (@itu-itis23-canha22)",
-      "task": "#40",
-      "tool": "Claude Code (AI-01)",
-      "model": "claude-opus-5-5",
-      "source": "ccusage",
-      "ratio": "25/75",
-      "input_tokens": 952837,
-      "output_tokens": 9418,
-      "total_tokens": 962255,
-      "review_minutes": 10
     }
   ]
 }
