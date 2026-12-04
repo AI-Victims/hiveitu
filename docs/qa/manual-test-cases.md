@@ -1,10 +1,12 @@
 # HiveITU Manuel Test Senaryoları
 
 > **Issue:** #47 (Q-07) · **WBS:** WBS-14.5 · **Sahip:** M-05, M-02 · **Durum:** Taslak
-> **Son güncelleme:** 2026-12-03
+> **Son güncelleme:** 2026-12-05
 >
 > **Kaynaklar:** Requirements Specification v1.1 (§2.1 FR doğrulama koşulları, §2.2 NFR'ler, §3.4 use case'ler);
-> test stratejisi `docs/qa/test-strategy.md` (#45).
+> test stratejisi `docs/qa/test-strategy.md` (#45, PR #58); auth API (#7, PR #65).
+>
+> `TBD` ile işaretli alanlar ekip kararı bekler. `TODO` ile işaretli alanlar yalnızca eksik bilgidir.
 
 ---
 
@@ -12,11 +14,21 @@
 
 - **Senaryo kimliği:** `MT-US<no>-<sıra>`. Kimlik ve "İlgili US" kuralları test stratejisinin §5 bölümündedir.
 - **Öncelik:** P1, P2 ve P3 tanımları ile hikâyelerin öncelikleri test stratejisinin §11 bölümündedir.
+  - P1 senaryoları her turda, ✓ işaretli tüm platformlarda çalıştırılır.
+  - Kayıt, giriş ve rol bazlı erişim (US-01, US-02) gereksinim önceliğinden bağımsız olarak her zaman P1'dir.
+  - Bu belgede P3 senaryosu yoktur. P3 kontrolleri (görünüm, boş ekranlar, metinler) yalnızca web'de, regresyon
+    penceresinde yapılır.
 - **Platform sütunları:** ✓ senaryonun o platformda çalıştırılacağını, — özelliğin o platformda olmadığını gösterir.
   P2 senaryoları her turda web ve Android'de, iOS'ta ise regresyondan önce en az bir kez çalıştırılır (test stratejisi §11).
   - Moderasyon ve admin ekranları yalnızca web'dedir.
   - Ders özellikleri mobilde WebView ile açılır.
 - **Sonuçlar:** Senaryolar burada yazılır; her turun sonuçları test stratejisinin §9 bölümündeki kayıt şablonuna yazılır.
+- **Turlar** (test stratejisi §9 ve §12):
+  - **Tur 1 (6 Aralık):** Yalnızca auth API (#65). Hangi senaryoların nasıl çalıştırılacağı §7'dedir.
+    #65 merge edilmezse Tur 1, #65 merge edilene kadar kaydırılır.
+  - **Regresyon penceresi (14–18 Aralık):** Tur 2'nin yerine geçer. Tüm P1 ve P2 senaryoları Railway ortamında
+    çalıştırılır. Çıkış kriteri: tüm P1 ve P2 senaryoları geçmiş, açık Kritik veya Yüksek hata yok.
+  - **Code freeze (25 Aralık) sonrası:** Her Kritik hata düzeltmesinden sonra tüm P1 senaryoları yeniden çalıştırılır.
 
 ## 2. Test Hesapları ve Ortam
 
@@ -30,6 +42,20 @@
 | `demo` | Ekibin demo hesabı | Demo modu (FR-35) bu hesapta açıktır |
 | `admin` | Administrator | Yalnızca web |
 | `dogrulanmamis` | Öğrenci, e-postası doğrulanmamış | US-01 senaryoları için |
+
+- **Hesapların oluşturulması:** Rol atama ve askıya alma için henüz endpoint veya ekran yoktur (§7.4).
+  Moderatör, kulüp temsilcisi ve admin hesaplarının nasıl hazırlanacağı `TBD`.
+- **Cihazlar ve sorumlular** (test stratejisi §10.2'den; asıl kaynak orasıdır):
+
+| Platform | Ortam | Sorumlu |
+|---|---|---|
+| Web | Chrome (güncel), masaüstü | Tüm ekip |
+| Web | Firefox (güncel), masaüstü | M-03 (Hamza) |
+| Web | Safari (güncel), masaüstü | M-01 (Yusuf) |
+| Web | Safari iOS ve Chrome Android, 360px | iOS ve Android cihazlarının sorumluları |
+| Android | Gerçek cihaz, Expo Go | M-03 (Hamza) |
+| iOS | Simülatör, Expo Go | M-01 (Yusuf) |
+| iOS | Gerçek iPhone, Expo Go (check-in senaryoları) | `TODO` (sahibi) |
 
 - **Ortam:** Test stratejisinin §7 bölümüne göre.
   - Railway hazır olana kadar yerel `docker compose up` kullanılır. Doğrulama bağlantısı, e-posta yerine backend konsolunda görünür.
@@ -171,6 +197,8 @@
 - **Beklenen sonuç:**
   - 1. adımda ikinci hesap oluşmaz ve giriş yapma önerilir.
   - 2. adımda ikinci hesap oluşmaz ve doğrulama bağlantısını yeniden gönderme seçeneği sunulur. Bu seçenek kullanılınca yeni bir bağlantı gelir.
+- **#65 ile fark (`TBD`):** #65'te 2. adım reddedilmez. Mevcut doğrulanmamış hesabın adı ve şifresi yenilenir ve
+  otomatik olarak yeni bağlantı gönderilir. Beklenen sonucun UC-01 A1'e mi #65'e mi göre yazılacağına ekip karar verir (§7.5).
 
 #### MT-US01-04 — Doğrulanmamış hesap giriş yapamaz, yeni bağlantı isteyebilir
 
@@ -185,6 +213,8 @@
   - 2. adımda bağlantı kabul edilmez ve yeni bağlantı gönderilir ya da istenebilir.
   - 3. adımdan sonra hesap doğrulanır.
   - 4. adımda giriş başarılı olur.
+- **#65 ile fark (`TBD`):** UC-01 A2'ye göre süresi dolmuş bağlantıda sistem yeni bağlantıyı kendisi gönderir.
+  #65'te yeni bağlantı gönderilmez; kullanıcının yeni bağlantı istemesi gerekir (§7.5).
 
 #### MT-US01-05 — Yanlış şifreyle giriş hata verir
 
@@ -966,9 +996,9 @@
 
 ## 6. Notlar
 
-- **Otomatik teste bırakılanlar:** Oturum süreleri (NFR-02: web'de 1 gün, mobilde 30 gün) ve e-posta servisinin
-  çalışmadığı durum (UC-01 E2, NFR-09) manuel turlarda pratik olarak denenemez. Bunlar #46'daki otomatik testlerde
-  doğrulanmalıdır.
+- **Otomatik teste bırakılanlar:** Oturum süresinin dolması (NFR-02: web'de 1 gün, mobilde 30 gün) ve e-posta
+  servisinin çalışmadığı durum (UC-01 E2, NFR-09) manuel turlarda pratik olarak denenemez. Bunlar #46'daki otomatik
+  testlerde doğrulanmalıdır. Tur 1'de yalnızca giriş yanıtındaki oturum bitiş zamanı kontrol edilir (§7.3).
 - **Otomatik teste bırakılan:** AI taslağı üretilemediğinde gösterilen mesaj (UC-05 E1, NFR-09).
   Manuel turlarda AI servisini durdurmak pratik değildir.
 - **Eşik ayarlanmamışken topluluk oluşmaması** (UC-06 E1) ortak ortamda denenemez; otomatik teste bırakıldı.
@@ -994,3 +1024,77 @@
   (T-09.1) bir senaryo eklenmelidir.
 - **Varsayım:** Etkinlik yayımlama ile kulüp ve lokasyon yönetimi yalnızca web'de test edilir. Mobil etkinlik
   ekranları (WBS-8.4) yalnızca görüntüleme içindir.
+
+## 7. Tur 1 — Auth API (#65)
+
+Bu bölüm PR #65'in (`feat/7-auth-api`) 2026-12-05 tarihli koduyla karşılaştırılarak yazıldı. #65 merge edilmeden önce
+değişirse bu bölüm de güncellenmelidir.
+
+### 7.1 Ortam ve yöntem
+
+- #65 yalnızca backend'dir; web ve mobil kayıt/giriş ekranları henüz yoktur. Bu yüzden Tur 1 senaryoları **API
+  üzerinden** çalıştırılır: Swagger arayüzü (`http://localhost:8000/docs`) veya `curl`.
+  Kayıt şablonunda (test stratejisi §9) Platform sütununa `API` yazılır.
+- Ortam: yerel `docker compose up` (Railway henüz hazır değil, test stratejisi §7). E-posta gönderilmez.
+  Doğrulama e-postası backend konsoluna `--- [dev e-posta] ...` başlığıyla yazılır.
+- E-postadaki bağlantı `WEB_BASE_URL/verify-email?token=<token>` biçimindedir. Bu web sayfası henüz yoktur.
+  `token` değeri kopyalanır ve hesabın şifresiyle birlikte `POST /api/v1/auth/verify-email`'e gönderilir.
+- Hata yanıtları tek biçimdedir: `{"error": {"code": ..., "message": ..., "details": {...}}}`.
+  Aşağıdaki tablolarda HTTP durumu, `code` ve `message` birlikte kontrol edilir.
+- UI'a ait beklenen sonuçlar (ekranın açılması, alanların korunması, yönlendirme) Tur 1'de denenmez.
+  Bu sonuçlar web ve mobil ekranlar geldikten sonra, en geç regresyon penceresinde test edilir.
+
+### 7.2 Endpoint'ler
+
+| Endpoint | İstek gövdesi | Başarılı yanıt |
+|---|---|---|
+| `POST /api/v1/auth/register` | `email`, `password` (8–128 karakter), `full_name` | 201; `user` ve `verification_email_sent` |
+| `POST /api/v1/auth/verify-email` | `token`, `password` | 200; `user` (`email_verified: true`) |
+| `POST /api/v1/auth/resend-verification` | `email` | 202; "Hesap doğrulanmamışsa adresinize yeni bir doğrulama linki gönderildi." |
+| `POST /api/v1/auth/login` | `email`, `password`, `client` (`web` veya `mobile`) | 200; `access_token`, `refresh_token`, `expires_in`, `session_expires_at` |
+| `POST /api/v1/auth/refresh` | `refresh_token` | 200; yeni token çifti |
+| `POST /api/v1/auth/logout` | — (`Authorization: Bearer <access_token>`) | 204 |
+| `GET /api/v1/users/me` | — (`Authorization: Bearer <access_token>`) | 200; `id`, `email`, `full_name`, `roles`, `email_verified` |
+
+### 7.3 Senaryoların Tur 1'deki karşılığı
+
+| Senaryo | Tur 1 | Adım → beklenen yanıt (#65) |
+|---|---|---|
+| MT-US01-01 | Evet | Kayıt → 201, `verification_email_sent: true`. Doğrulama → 200. Giriş (`client: web`) → 200. `users/me` → `roles: ["student"]`. Çıkış → 204; ardından aynı access token ile `users/me` → 401 `SESSION_EXPIRED`. **NFR-02:** `session_expires_at` girişten yaklaşık 1 gün sonradır; `client: mobile` ile giriş yapılınca yaklaşık 30 gün sonradır. |
+| MT-US01-02 | Evet | Üç adres için de 422 `EMAIL_DOMAIN_NOT_ALLOWED`, "Yalnızca @itu.edu.tr uzantılı adreslerle kayıt olunabilir." Ek kontrol: Türkçe karakterli adres (ör. `ayşe@itu.edu.tr`) → 422 `EMAIL_INVALID`, "E-posta adresi geçersiz. İTÜ adresinizi girin." |
+| MT-US01-03 | Kısmen | 1. adım → 409 `EMAIL_ALREADY_REGISTERED`, "Bu adresle zaten bir hesap var. Giriş yapabilirsiniz." 2. adım → 201 (§7.5, fark 1). |
+| MT-US01-04 | Kısmen | 1. adım → 403 `EMAIL_NOT_VERIFIED`, "Giriş yapmadan önce e-posta adresinizi doğrulayın.", `details.can_resend_verification: true`. 2. adım → 400 `VERIFICATION_LINK_EXPIRED`, "Doğrulama linkinin süresi doldu. Yeni bir link isteyin." (§7.5, fark 2). 3. adım → `resend-verification` 202, ardından doğrulama 200. 4. adım → 200. Süresi dolmuş bağlantının nasıl hazırlanacağı `TBD` (§7.4). |
+| MT-US01-05 | Evet | İki deneme de 401 `INVALID_CREDENTIALS`, "E-posta adresi veya şifre hatalı." İki mesaj aynı olmalıdır (kayıtlı adres sızdırılmaz). |
+| MT-US01-06 | Hayır | Mobil uygulama ekranları yok. |
+| MT-US02-01 | Hayır | Moderatör ve admin endpoint'i yok. `require_roles` (403 `FORBIDDEN`) #65'in otomatik testlerinde doğrulanır. |
+| MT-US02-02 | Hayır | Topluluk ve duyuru endpoint'leri yok. |
+| MT-US02-03 | Hayır | Rol atama endpoint'i yok (yalnızca servis fonksiyonu var). |
+| MT-US02-04 | Hayır | Askıya alma endpoint'i yok. #65'teki davranış: giriş → 403 `ACCOUNT_SUSPENDED`, "Hesabınız askıya alındı."; açık oturumlarda sonraki istek de 403 `ACCOUNT_SUSPENDED`. Askı kaldırılınca eski oturumlar geri gelmez, yeniden giriş gerekir. |
+
+Ek olarak Tur 1'de denenebilecek, senaryolarda olmayan kontroller:
+
+- Doğrulama bağlantısı yanlış şifreyle açılırsa → 401 `INVALID_CREDENTIALS`, "Şifre hatalı."
+- Geçersiz token ile doğrulama → 400 `VERIFICATION_LINK_INVALID`, "Doğrulama linki geçersiz."
+- Aynı bağlantı süresi içinde ikinci kez açılırsa → 200 (hata verilmez).
+- `resend-verification` kayıtlı olmayan, doğrulanmış ya da ITU dışı adres için de aynı 202 yanıtını döner.
+  60 saniye içinde ikinci istekte yeni e-posta gelmez.
+
+### 7.4 Tur 1 için eksikler
+
+- **Süresi dolmuş doğrulama bağlantısı** (MT-US01-04, 2. adım): Bağlantı 24 saat geçerlidir. Hazırlamak için 24 saat
+  beklemek ya da yerel veritabanında `expires_at` değerini geçmişe çekmek gerekir. Hangisinin kullanılacağı `TBD`.
+- **Rol ve askı senaryoları** (MT-US02-01 … MT-US02-04): Admin endpoint'leri gelene kadar çalıştırılamaz.
+  Bu senaryolar Tur 1 dışıdır ve regresyon penceresinde çalıştırılır.
+- **Test hesapları** (§2): Moderatör ve admin hesaplarını oluşturmak için seed script'i veya admin ekranı yok (`TBD`).
+
+### 7.5 Requirements Specification ile #65 arasındaki farklar (`TBD`)
+
+Bu farklar için senaryolar değiştirilmedi. Spec mi kod mu esas alınacak, ekip karar verir.
+
+1. **UC-01 A1 (doğrulanmamış adresle yeniden kayıt):** Spec "bağlantıyı yeniden gönderme seçeneği sunulur" diyor.
+   #65'te kayıt 201 döner, mevcut doğrulanmamış hesabın adı ve şifresi yenilenir ve yeni bağlantı otomatik gönderilir.
+   Son bağlantı 60 saniye içinde gönderildiyse yeni e-posta gelmez; önceki bağlantı yeni şifreyle çalışır.
+2. **UC-01 A2 (süresi dolmuş bağlantı):** Spec "sistem yeni bağlantı gönderir" diyor. #65'te 400
+   `VERIFICATION_LINK_EXPIRED` döner; yeni bağlantıyı kullanıcı `resend-verification` ile ister.
+3. **Doğrulamada şifre:** Spec'te doğrulama bağlantısı yalnızca açılır. #65'te bağlantı hesabın şifresiyle birlikte
+   gönderilmelidir. Web'in doğrulama sayfasının şifre istemesi gerekir (UI tasarımı `TBD`).
