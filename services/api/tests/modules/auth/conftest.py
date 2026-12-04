@@ -140,8 +140,10 @@ class AuthFlow:
             json={"email": email, "password": password, "full_name": full_name},
         )
 
-    def verify(self, token: str) -> Response:
-        return self.api.post(f"{API}/auth/verify-email", json={"token": token})
+    def verify(self, token: str, password: str = PASSWORD) -> Response:
+        return self.api.post(
+            f"{API}/auth/verify-email", json={"token": token, "password": password}
+        )
 
     def resend(self, email: str = EMAIL) -> Response:
         return self.api.post(f"{API}/auth/resend-verification", json={"email": email})

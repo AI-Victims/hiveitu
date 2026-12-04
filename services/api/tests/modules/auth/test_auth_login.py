@@ -32,6 +32,16 @@ def test_login_email_is_case_insensitive(auth) -> None:
     assert auth.login(email="  AYSE@itu.edu.tr ").status_code == 200
 
 
+def test_accent_variant_of_address_cannot_log_in(auth) -> None:
+    # MySQL karşılaştırması `ayşe@` ile `ayse@`'yi eşit sayar; giriş bunu kullanmamalı.
+    auth.verified_user()
+
+    response = auth.login(email="ayşe@itu.edu.tr")
+
+    assert response.status_code == 401
+    assert auth.code(response) == "INVALID_CREDENTIALS"
+
+
 @pytest.mark.parametrize(
     ("email", "password"),
     [("ayse@itu.edu.tr", "Yanlis-Sifre-123"), ("kimse@itu.edu.tr", "Guclu-Sifre-123")],

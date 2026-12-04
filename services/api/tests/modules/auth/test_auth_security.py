@@ -140,6 +140,9 @@ def test_tampered_access_token_is_rejected() -> None:
         ("itu.edu.tr", False),
         ("@itu.edu.tr", False),
         ("a@b@itu.edu.tr", False),
+        ("ayşe@itu.edu.tr", False),
+        ("ali veli@itu.edu.tr", False),
+        ("ayse.yilmaz+hive@itu.edu.tr", True),
     ],
 )
 def test_only_itu_addresses_are_allowed(email: str, allowed: bool) -> None:

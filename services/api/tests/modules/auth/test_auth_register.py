@@ -38,25 +38,82 @@ def test_register_rejects_other_domains(auth, email_sender, email: str) -> None:
     assert email_sender.outbox == []
 
 
-def test_same_address_cannot_register_twice(auth) -> None:
-    assert auth.register().status_code == 201
+@pytest.mark.parametrize("email", ["ayşe@itu.edu.tr", "çağrı@itu.edu.tr"])
+def test_register_rejects_non_ascii_addresses(auth, email_sender, email: str) -> None:
+    # MySQL karşılaştırması aksanları yok sayar (`ayşe@` = `ayse@`). Aksanlı bir varyant,
+    # gerçek adresin sahibinin kaydını engellememeli.
+    response = auth.register(email=email)
+
+    assert response.status_code == 422
+    assert auth.code(response) == "EMAIL_INVALID"
+    assert email_sender.outbox == []
+
+
+def test_verified_address_cannot_register_again(auth, email_sender) -> None:
+    auth.register()
+    auth.verify(email_sender.last_token())
 
     again = auth.register(email=auth.EMAIL.upper(), full_name="Başka Biri")
 
     assert again.status_code == 409
     assert auth.code(again) == "EMAIL_ALREADY_REGISTERED"
-    # UC-01 A1: doğrulanmamış hesap için yeni link istenebileceği bildirilir.
-    assert again.json()["error"]["details"] == {"can_resend_verification": True}
+    assert again.json()["error"]["details"] == {}
+    assert auth.login().status_code == 200  # mevcut hesap değişmez
 
 
-def test_duplicate_of_verified_account_offers_login_only(auth, email_sender) -> None:
+def test_registering_an_unverified_address_again_replaces_its_details(auth, email_sender) -> None:
+    # UC-01 A1: doğrulanmamış adres yeniden kaydedilirse akış yeni kayıt gibi sürer.
+    assert auth.register(password="Ilk-Sifre-123", full_name="İlk Ad").status_code == 201
+
+    again = auth.register(email=auth.EMAIL.upper(), full_name="Son Ad")
+
+    assert again.status_code == 201
+    assert again.json()["user"]["full_name"] == "Son Ad"
+    assert again.json()["verification_email_sent"] is True
+    # Bekleme süresinde yeni e-posta gitmez; önceki link yeni şifreyle çalışır.
+    assert len(email_sender.outbox) == 1
+    token = email_sender.last_token()
+    assert auth.code(auth.verify(token, password="Ilk-Sifre-123")) == "INVALID_CREDENTIALS"
+    verified = auth.verify(token)
+    assert verified.status_code == 200
+    assert verified.json()["user"]["full_name"] == "Son Ad"
+    assert auth.code(auth.login(password="Ilk-Sifre-123")) == "INVALID_CREDENTIALS"
+    assert auth.login().status_code == 200
+
+
+def test_preregistered_address_cannot_be_hijacked(auth, email_sender, frozen_clock) -> None:
+    # Saldırgan, Ayşe'nin adresini kendi şifresiyle önceden kaydeder. Link Ayşe'ye gider.
+    auth.register(password="Saldirgan-Sifre-1")
+    frozen_clock.advance(minutes=1)
+
+    # Ayşe kendi şifresiyle kayıt olur ve kendisine gelen linki açar.
+    assert auth.register().status_code == 201
+    assert auth.verify(email_sender.last_token()).status_code == 200
+
+    assert auth.code(auth.login(password="Saldirgan-Sifre-1")) == "INVALID_CREDENTIALS"
+    assert auth.login().status_code == 200
+
+
+def test_attacker_reregistering_cannot_get_their_password_verified(
+    auth, email_sender, frozen_clock
+) -> None:
+    # Ayşe kayıt olur; saldırgan linke tıklanmadan önce aynı adresi kendi şifresiyle
+    # yeniden kaydeder. Ayşe linki kendi şifresiyle açar: doğrulama olmaz, hesap
+    # saldırganın şifresine bağlanmaz.
     auth.register()
-    auth.verify(email_sender.last_token())
+    frozen_clock.advance(minutes=1)
+    auth.register(password="Saldirgan-Sifre-1")
 
-    again = auth.register()
+    first, latest = email_sender.sent_to(auth.EMAIL)
+    assert auth.code(auth.verify(first.token)) == "VERIFICATION_LINK_INVALID"  # yenisi geldi
+    assert auth.code(auth.verify(latest.token)) == "INVALID_CREDENTIALS"
+    assert auth.code(auth.login(password="Saldirgan-Sifre-1")) == "EMAIL_NOT_VERIFIED"
 
-    assert again.status_code == 409
-    assert again.json()["error"]["details"] == {"can_resend_verification": False}
+    # Ayşe yeniden kayıt olunca kendi şifresiyle doğrular.
+    frozen_clock.advance(minutes=1)
+    auth.register()
+    assert auth.verify(email_sender.last_token()).status_code == 200
+    assert auth.login().status_code == 200
 
 
 @pytest.mark.parametrize(
@@ -88,6 +145,29 @@ def test_password_is_not_stored_readably(auth, db: Session) -> None:
 
 
 # --- Doğrulama (FR-02) --------------------------------------------------------
+def test_verification_requires_the_accounts_password(auth, email_sender) -> None:
+    auth.register()
+    token = email_sender.last_token()
+
+    wrong = auth.verify(token, password="Yanlis-Sifre-123")
+
+    assert wrong.status_code == 401
+    assert auth.code(wrong) == "INVALID_CREDENTIALS"
+    assert auth.code(auth.login()) == "EMAIL_NOT_VERIFIED"
+    assert auth.verify(token).status_code == 200
+
+
+def test_verification_without_password_is_a_validation_error(auth, email_sender) -> None:
+    auth.register()
+
+    response = auth.api.post(
+        f"{auth.API}/auth/verify-email", json={"token": email_sender.last_token()}
+    )
+
+    assert response.status_code == 422
+    assert auth.code(response) == "VALIDATION_ERROR"
+
+
 def test_unverified_account_cannot_log_in_until_link_is_used(auth, email_sender) -> None:
     auth.register()
 
@@ -137,6 +217,8 @@ def test_used_link_reports_success_again(auth, email_sender, db: Session) -> Non
 
     assert again.status_code == 200
     assert again.json() == first.json()
+    # Linki ele geçiren biri şifre olmadan kullanıcı bilgisini alamaz.
+    assert auth.code(auth.verify(token, password="Yanlis-Sifre-123")) == "INVALID_CREDENTIALS"
     # İkinci açılış doğrulama zamanını değiştirmez.
     db.expire_all()
     assert db.scalar(select(User.email_verified_at).where(User.email == auth.EMAIL)) == (
@@ -187,6 +269,15 @@ def test_resend_does_not_reveal_accounts(auth, email_sender, case: str) -> None:
 
     assert response.status_code == 202
     assert len(email_sender.outbox) == sent_before
+
+
+def test_resend_ignores_accent_variants_of_an_address(auth, email_sender, frozen_clock) -> None:
+    auth.register()
+    frozen_clock.advance(minutes=1)
+
+    assert auth.resend(email="ayşe@itu.edu.tr").status_code == 202
+
+    assert len(email_sender.outbox) == 1
 
 
 def test_resend_has_a_cooldown(auth, email_sender, frozen_clock) -> None:
