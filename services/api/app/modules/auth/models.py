@@ -26,6 +26,10 @@ class AuthSession(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     client: Mapped[str] = mapped_column(String(16))
     refresh_token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    # Son yenilemeden önceki token'ın hash'i ve yenileme zamanı. Bu token tolerans süresinden
+    # sonra tekrar gelirse token çalınmış sayılır ve oturum kapatılır (#66).
+    previous_refresh_token_hash: Mapped[str | None] = mapped_column(String(64), index=True)
+    refreshed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Kullanıcının girişteki `session_version` değeri; askıya alınınca eşleşmez (FR-43).
     session_version: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
