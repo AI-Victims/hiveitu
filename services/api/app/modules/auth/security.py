@@ -2,6 +2,9 @@
 
 - Şifreler stdlib `hashlib.scrypt` + kullanıcıya özel salt ile saklanır (NFR-02). Yeni
   bağımlılık gerektirmez. Biçim: `scrypt$<n>$<r>$<p>$<salt>$<hash>` (base64url).
+  Parametreler hash'in içinde durduğu için maliyet artırılsa da eski hash'ler doğrulanır.
+- Şifre hash'lenmeden önce NFKC ile normalize edilir: Türkçe harfler cihazdan cihaza farklı
+  Unicode biçimlerinde gelebilir.
 - Refresh ve doğrulama token'ları rastgeledir; DB'de yalnızca SHA-256 hash'leri tutulur.
 - Access token kısa ömürlü bir HS256 JWT'dir: `sub` (kullanıcı), `sid` (oturum), `exp`.
   Süre kontrolü auth saatine (`clock`) göre yapılır, böylece testler saati dondurabilir.
@@ -11,6 +14,7 @@ import base64
 import hashlib
 import hmac
 import secrets
+import unicodedata
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -21,9 +25,16 @@ from app.core.errors import UnauthorizedError
 
 ACCESS_TOKEN_TTL = timedelta(minutes=get_settings().jwt_access_ttl_minutes)
 
-_SCRYPT_N = 2**14
-_SCRYPT_R = 8
-_SCRYPT_P = 1
+
+@dataclass(frozen=True)
+class ScryptParams:
+    n: int
+    r: int
+    p: int
+
+
+# OWASP Password Storage Cheat Sheet: N=2^14 (16 MiB bellek), r=8 için p=5.
+PASSWORD_HASH_PARAMS = ScryptParams(n=2**14, r=8, p=5)
 _SCRYPT_DKLEN = 32
 _JWT_ALGORITHM = "HS256"
 _BEARER = {"WWW-Authenticate": "Bearer"}
@@ -40,14 +51,21 @@ def _unb64(text: str) -> bytes:
 
 def _scrypt(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
     return hashlib.scrypt(
-        password.encode(), salt=salt, n=n, r=r, p=p, dklen=_SCRYPT_DKLEN, maxmem=64 * 1024 * 1024
+        unicodedata.normalize("NFKC", password).encode(),
+        salt=salt,
+        n=n,
+        r=r,
+        p=p,
+        dklen=_SCRYPT_DKLEN,
+        maxmem=64 * 1024 * 1024,
     )
 
 
 def hash_password(password: str) -> str:
+    params = PASSWORD_HASH_PARAMS
     salt = secrets.token_bytes(16)
-    digest = _scrypt(password, salt, _SCRYPT_N, _SCRYPT_R, _SCRYPT_P)
-    return f"scrypt${_SCRYPT_N}${_SCRYPT_R}${_SCRYPT_P}${_b64(salt)}${_b64(digest)}"
+    digest = _scrypt(password, salt, params.n, params.r, params.p)
+    return f"scrypt${params.n}${params.r}${params.p}${_b64(salt)}${_b64(digest)}"
 
 
 def verify_password(password: str, stored: str) -> bool:
