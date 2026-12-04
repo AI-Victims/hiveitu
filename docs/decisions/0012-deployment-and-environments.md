@@ -1,0 +1,132 @@
+# ADR-0012: Deployment and Environments — One Railway Production Environment for the API, MySQL and Chroma; Expo Go for Mobile
+
+- **Status:** Proposed (not implemented yet; to be reviewed in a WBS-17.4 design review: `TBD` which one)
+- **Related:** WBS-13.1 Docker environment, WBS-13.2 CI, **WBS-13.3 Railway deployment, secrets & migrations (#43)**, **WBS-13.4 code freeze & v1.0.0 release (#39)**, WBS-14.4 load and security tests (#37), WBS-17.2 (#51); #67 / PR #78 (production JWT secret); ADR-0001, ADR-0003, ADR-0004, ADR-0005, ADR-0007 (PR #68)
+- **Requirements:** Project Plan v1.2 §1.2 **D-05** (and D-02, D-03), §1.1 Technology / Budget / Out of scope, §1.4 Security, Performance, Reliability and Cost, §6 **R-03**, R-04, R-17; Requirements Specification v1.1 §2.2 **NFR-02, NFR-03, NFR-09, NFR-12** (and NFR-04, NFR-11)
+
+## Context
+
+- **D-05** requires: "Docker environment, mock API server, CI/CD pipelines, Railway deployment with managed secrets and migrations, v1.0.0 release". It is accepted when "main deploys automatically; the application is reachable at a public URL; AI API spending limit and alerts set; v1.0.0 tagged on 2026-12-25" (Project Plan v1.2 §1.2).
+- **WBS-13.3** (owner M-05, backup M-01): "main deploys automatically to Railway; secrets and migrations handled; AI API spending limit and alerts set". **WBS-13.4** (M-01 and M-03, 25% AI): "Code freeze; v1.0.0 release tagged on main and deployed", 2026-12-21 – 2026-12-24 (Project Plan v1.2 §2, §4.2, §5.3).
+- **Technology and budget:** Docker, GitHub Actions and Railway; "only free tiers and small costs: Railway Hobby plan (about 5 USD per month after deployment starts)", Claude Haiku API usage, and an API key "with a monthly spending limit with budget alerts" (Project Plan v1.2 §1.1 Assumptions and constraints).
+- **Non-functional targets that depend on deployment:**
+  - NFR-03 / Plan §1.4 Performance: list and detail pages within **500 ms for 95% of requests with 50 concurrent users**, measured by a load test **on the deployed system**. Comments refresh every 5–10 s "without noticeable load".
+  - NFR-04: stored assistant answers within 1 s, new answers within 10 s (95%).
+  - NFR-09 / Plan §1.4 Reliability: if the AI or email service fails, the user sees a clear message, stored answers still work and all other features keep working. The Plan adds "database migrations reversible; automatic redeploy from main", checked by "deployment checks after each merge (WBS-13.3)".
+  - NFR-12 / Plan §1.4 Cost: AI spending **within 20 USD per month**, alert at **80%**, usage of every AI request recorded, checked in the provider console (WBS-13.3).
+  - NFR-02 / Plan §1.4 Security: sessions expire after **1 day on the web and 30 days on mobile** (ADR-0007); "secrets never stored in the repository", checked by a review of the secrets configuration.
+- **Out of scope:** app store publishing, push notifications and offline mode (Project Plan v1.2 §1.1). The mobile app is accepted when it "runs on Android and iOS via Expo" (D-03).
+- **R-03** (owner M-05, probability 2, impact 3): "Railway deployment problems or plan limits/costs block the cloud deployment". Mitigation: "deploy early; identical Docker images locally and on Railway; spending limit set". Contingency: "run the demo from a local Docker deployment; switch to a free alternative (e.g. Render + Aiven MySQL)" (Project Plan v1.2 §6.1, §6.2).
+- **What is already in the repository:**
+  - `services/api/Dockerfile` builds the API image. AI dependencies are installed only with the build argument `EXTRAS="[ai]"`.
+  - `services/api/railway.json` builds with that Dockerfile, runs `alembic upgrade head` as the pre-deploy command, uses `/api/v1/health` as the health check and restarts on failure.
+  - `.github/workflows/deploy.yml` runs `railway up` for `services/api` on every push to `main` that changes `services/api/**`. It runs only when the repository variable `ENABLE_RAILWAY_DEPLOY` is `true`.
+  - `docker-compose.yml` starts MySQL 8.4 and the API locally; Chroma data is in `./data/chroma`.
+  - `.env.example` and `app/core/config.py` list the settings; `ENV` is `dev`, `test` or `prod`.
+
+## Decision
+
+### 1. Environments
+
+| Environment | Where | Database | AI / email | Purpose |
+|---|---|---|---|---|
+| `dev` | Each member's machine: `docker compose up` (WBS-13.1) | Local MySQL 8.4 (`hiveitu`) | `fake` LLM; emails printed to the console when `BREVO_API_KEY` is empty | Development; manual tests until #43 is done (Test Strategy §7, PR #58) |
+| `test` | GitHub Actions and local `pytest` | MySQL 8.4 `hiveitu_test` (name must end in `_test`) | `fake` only; no network | Automated tests (`ci.yml`) |
+| `prod` | **Railway, one project, one environment** | Railway MySQL | Real providers (Claude Haiku 5.5, Gemini fallback per ADR-0004; Brevo) | Public URL (D-05), manual test rounds after #43, regression 14–18 Dec, campus field test, demo and v1.0.0 |
+
+- **No separate staging environment** on Railway. Test data is written to the production database, and before the release the database is reset and only seed data is loaded (Test Strategy §7, PR #58; release check in WBS-13.4, #39). Reason: Budget (Project Plan v1.2 §1.1). A second Railway environment would double the running cost. Whether the Hobby plan allows a cheap staging environment: `TBD`.
+- `ENV=prod` on Railway. `app/core/config.py` refuses to start in `prod` with the development JWT secret, and after #67 (PR #78) with a secret shorter than 32 bytes.
+
+### 2. Services on Railway
+
+1. **API:** one service built from `services/api/Dockerfile` (`railway.json`), the same image as locally (R-03 mitigation). It listens on Railway's `PORT`.
+2. **Production image with AI dependencies.** Petitions, the document assistant and moderation need the `ai` extras (ADR-0004, ADR-0005), so the production image is built with `EXTRAS="[ai]"`. How the build argument is passed on Railway: `TBD` (must be checked during #43). Where the embedding model is downloaded (image build or first start): `TBD`.
+3. **MySQL:** a Railway MySQL service in the same project. Version: `TBD`; CI and local use 8.4 (ADR-0001: MySQL 8).
+4. **Chroma (RAG data):** a **Railway volume** attached to the API service, mounted at `CHROMA_PATH` (ADR-0005: one collection per course). A volume is attached to one service, so the **API runs as a single instance** (Railway volume limits to be confirmed in #43). Mount path and volume size: `TBD`.
+5. **Web application (static build):** must be reachable at a public URL and work against the deployed API (D-02, D-05). **Where it is hosted is `TBD`**; the documents do not decide it. See *Options considered*. The choice fixes `VITE_API_URL`, the API's `CORS_ORIGINS` and the web URL that the mobile web view opens (ADR-0003, `EXPO_PUBLIC_WEB_URL`).
+6. **Region:** `TBD`. It affects NFR-03 latency for users in Istanbul.
+
+### 3. Deployment pipeline
+
+1. A merge to `main` triggers `deploy.yml`, which runs `railway up` for the API. This is the "automatic redeploy from main" of Plan §1.4 Reliability and D-05. The workflow is turned on by setting `ENABLE_RAILWAY_DEPLOY=true` once Railway is set up (#43).
+2. **Migrations run before the new version starts:** Railway runs `alembic upgrade head` as the pre-deploy command (`railway.json`). If it fails, the new version is not started and the running version keeps serving (Railway behavior; to be confirmed in #43). Migrations are reversible and tested `upgrade → downgrade → upgrade` in CI (ADR-0001).
+3. **Health check:** `/api/v1/health` returns the version and environment and calls no database, AI or email service. A failing AI or email provider therefore does not make the deployment unhealthy (NFR-09).
+4. **Deployment check after each merge** (Plan §1.4 Reliability, WBS-13.3): the health endpoint shows the new version. Who does this check, and whether it is automated: `TBD`.
+5. **Rollback:** `TBD`. The documents do not define it. Candidates: redeploy the previous deployment in Railway; for a schema change, `alembic downgrade` before redeploying.
+6. **Release (WBS-13.4):** code freeze and v1.0.0 tagged on `main` and deployed on 2026-12-25; release preparation 21–24 Dec (Project Plan v1.2 §1.2 D-05, §5.2, §5.3). The release checklist of Project Plan v1.2 §6.2 R-02 applies.
+
+### 4. Secrets and configuration
+
+1. **Secrets live only in Railway service variables and GitHub Actions secrets, never in the repository** (Plan §1.4 Security; `AGENTS.md` golden rule 6). Every new setting is added to `.env.example` and `app/core/config.py`.
+2. **Railway (API service):**
+
+| Variable | Value / rule | Source |
+|---|---|---|
+| `ENV` | `prod` | `config.py` |
+| `JWT_SECRET` | **At least 32 bytes of random data**; the app refuses to start in `prod` otherwise. Generate with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. | #67 / PR #78, RFC 7518 §3.2 |
+| `DATABASE_URL` | `mysql+pymysql://…` built from the Railway MySQL service's connection values | `config.py` |
+| `CORS_ORIGINS` | The web application's public origin (`TBD` until hosting is chosen) | `config.py` |
+| `BREVO_API_KEY`, `EMAIL_FROM` | Brevo key; sender address (`TBD`: a verified sender domain) | `.env.example` |
+| `LLM_PRIMARY_PROVIDER` | `anthropic` | ADR-0004 |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | Claude Haiku 5.5 | ADR-0004 |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Fallback provider | ADR-0004 |
+| `CHROMA_PATH`, `EMBEDDING_MODEL` | Volume mount path; embedding model | ADR-0005 |
+
+3. **GitHub Actions:** secret `RAILWAY_TOKEN`; variables `ENABLE_RAILWAY_DEPLOY` and `RAILWAY_API_SERVICE` (`deploy.yml`).
+4. **Client build settings** (not secret, embedded in the build): `VITE_API_URL` (web), `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_WEB_URL` (mobile) point to the production URLs.
+5. **Changing `JWT_SECRET` logs everyone out:** existing access tokens stop working, and users refresh or log in again. Session lengths of NFR-02 (1 day web, 30 days mobile) are enforced by the server-side sessions of ADR-0007, not by the secret. When and how the secret is rotated: `TBD`.
+6. Who owns the Railway account, the GitHub secrets and the AI provider consoles, and who else can access them: `TBD`.
+
+### 5. Cost limits
+
+1. **Railway:** Hobby plan, about 5 USD per month after deployment starts (Project Plan v1.2 §1.1 Budget). Who pays and which usage limit is set on Railway: `TBD`.
+2. **AI:** a monthly spending limit of **20 USD** with an alert at **80%** is set **in the provider console** (NFR-12; Plan §1.4 Cost; D-05; WBS-13.3). The usage of every AI request is recorded by the LLM layer (ADR-0004). How the 20 USD is split between the Claude and Gemini keys: `TBD`.
+3. If the AI limit is reached, R-17's contingency applies: pause AI petition drafting and moderation calls (Project Plan v1.2 §6.2). The document assistant keeps returning stored answers (NFR-09, FR-24).
+4. Brevo plan and daily email limit: `TBD`.
+
+### 6. Mobile (Expo)
+
+1. The mobile app is **not published to app stores** (Project Plan v1.2 §1.1 Out of scope). Testers and the demo run it on Android and iOS **with Expo Go** (D-03; Test Strategy §10.2, PR #58). Native screens call the production API through `EXPO_PUBLIC_API_URL`; course features open the production web app in the web view (ADR-0003).
+2. How testers get the app (development server with a tunnel, EAS Update or another channel): `TBD`.
+3. Expo Go supports only the current Expo SDK, so the SDK is upgraded before the regression window (Test Strategy §14, PR #58).
+
+## Options considered
+
+### Hosting platform
+
+| Option | For | Against | Result |
+|---|---|---|---|
+| **Railway (API + MySQL + volume in one project)** | Named in the Plan's technology and budget (§1.1) and in D-05; deploys a Dockerfile from GitHub; pre-deploy command for migrations | Hobby plan costs about 5 USD/month; plan limits (R-03); one volume means one API instance | **Chosen** |
+| Render + Aiven MySQL | Free alternative named in R-03's contingency | Two providers to set up; the free tiers' limits are not assessed in the documents (`TBD`) | **Fallback** (R-03) |
+| Local Docker deployment for the demo | No hosting cost; same image (R-03 mitigation) | No public URL (fails D-05); not usable for the campus field test | **Fallback for the demo only** (R-03) |
+| Separate services per module | — | Rejected in ADR-0001: complicates local setup and Railway Hobby deployment | Rejected |
+
+### Web hosting (`TBD`: the documents do not decide it)
+
+| Option | For | Against | Result |
+|---|---|---|---|
+| Static site service on Railway | One provider, one account | Extra running cost on the Hobby plan (`TBD`) | `TBD` |
+| Free static hosting (e.g. Cloudflare Pages, Netlify, Vercel) | No cost; CDN | Another account and secret; separate deploy workflow | `TBD` |
+| Served by the API container | One URL, no CORS | Node build in the Python image; frontend changes redeploy the API | `TBD` |
+
+## Consequences
+
+- **#43 implements this ADR.** Its scope (`.github/workflows/deploy.yml`, `services/api/Dockerfile`, `docs/deploy/**`) covers the pipeline and the image. Railway and provider console settings are documented under `docs/deploy/`.
+- **Schedule risk (R-03):** WBS-13.3 was planned for 2026-10-31 – 11-04 (Project Plan v1.2 §5.3) and is not done; #43 is open. Railway must work before the regression window starts on 14 Dec (Test Strategy §12, PR #58). The WBS-14.4 load test (NFR-03) also needs the deployed system. If Railway is not ready by `TBD`, R-03's contingency applies.
+- **Migrations must not break the running version:** the pre-deploy command migrates the database while the previous version still serves requests. A migration that removes or renames a column the old code uses is split across two releases.
+- **Single API instance:** NFR-03 (50 concurrent users) and the 5–10 s comment polling must be met by one instance. The WBS-14.4 load test checks this on Railway; the instance size is `TBD`.
+- **Image size:** the `ai` extras include sentence-transformers and its dependencies, which make the image large. Build time and memory against the Hobby plan's limits: `TBD`.
+- **Chroma and uploaded documents:** Chroma data is on the volume. Whether the original PDFs are stored (so that the index can be rebuilt), and whether the volume or the database is backed up: `TBD`.
+- **Deploys are not gated on CI.** `deploy.yml` runs on the push to `main`, in parallel with CI. Because branch protection cannot be enabled (free organization), a merge with a red backend job would still deploy. Whether `deploy.yml` should wait for CI: `TBD` (open question 3).
+- **Production test data:** manual tests and the field test write to the production database and spend real AI budget (NFR-12). The reset before the release is part of WBS-13.4 (#39).
+
+## Open questions for the review
+
+1. Where is the web application hosted (Section 2.5)? This also fixes `CORS_ORIGINS` and the URL of the mobile web view.
+2. Rollback procedure (Section 3.5) and who performs the deployment check after each merge (Section 3.4).
+3. Should `deploy.yml` deploy only after CI is green on `main` (for example `workflow_run`)?
+4. Who owns the Railway, Anthropic, Google and Brevo accounts, pays the Railway Hobby plan, and has access to the secrets? How is the 20 USD AI limit split between Claude and Gemini?
+5. How do testers install the mobile app with Expo Go (tunnel, EAS Update)?
+6. Railway region, MySQL version, API instance size and volume size; are the database and the Chroma volume backed up?
+7. How is `EXTRAS="[ai]"` passed to the Railway build, and is the embedding model downloaded at build time?
+8. Is a sender domain verified in Brevo for `EMAIL_FROM`, and what is the daily email limit?
