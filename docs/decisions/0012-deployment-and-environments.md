@@ -130,3 +130,4 @@
 6. Railway region, MySQL version, API instance size and volume size; are the database and the Chroma volume backed up?
 7. How is `EXTRAS="[ai]"` passed to the Railway build, and is the embedding model downloaded at build time?
 8. Is a sender domain verified in Brevo for `EMAIL_FROM`, and what is the daily email limit?
+9. How are periodic jobs run in production, starting with `delete_finished_sessions` (auth session cleanup, #79): a cron job outside the app, a Railway cron job service, or a scheduler inside the API process? A scheduler inside the API relies on the single API instance (Section 2.4).
