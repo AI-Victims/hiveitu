@@ -42,6 +42,20 @@ def _gh_available() -> bool:
     return res.returncode == 0
 
 
+def parse_depends_on(body: str) -> tuple[list[int], list[str]]:
+    """Issue gövdesindeki `Depends-On:` satırından bağımlılıkları çıkarır.
+
+    `(issue numaraları, görev kodları)` döndürür; ör. `#3 (F-03), #13 (T-02.1)` →
+    `([3, 13], ["F-03", "T-02.1"])`. Satır yoksa veya `None` ise iki liste de boştur.
+    Yalnızca `Depends-On:` satırı okunur, sonraki satırlar (ör. `Related:`) dahil edilmez.
+    """
+    match = re.search(r"Depends-On:(.*)", body)
+    line = match.group(1) if match else ""
+    nums = [int(n) for n in re.findall(r"#(\d+)", line)]
+    codes = re.findall(r"\b([FTQ]-\d+(?:\.\d+)?)\b", line)
+    return nums, codes
+
+
 def _load_local_backlog() -> list[dict[str, Any]]:
     if not BACKLOG_FILE.exists():
         return []
@@ -86,11 +100,7 @@ def cmd_next(area: str | None, module: str | None, offline: bool) -> int:
                 continue
             if module and f"module:{module}" not in labels:
                 continue
-            body = i.get("body") or ""
-            dep_match = re.search(r"Depends-On:(.*)", body)
-            dep_line = dep_match.group(1) if dep_match else ""
-            dep_nums = [int(n) for n in re.findall(r"#(\d+)", dep_line)]
-            dep_codes = re.findall(r"\b([FTQ]-\d+(?:\.\d+)?)\b", dep_line)
+            dep_nums, dep_codes = parse_depends_on(i.get("body") or "")
             if any(n not in closed_nums for n in dep_nums) or any(
                 c not in closed_codes for c in dep_codes
             ):
