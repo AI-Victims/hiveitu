@@ -1,7 +1,7 @@
 # ADR-0006: Document Chat Source and Question Cache — Opened Document Only, Stored Answers Before Any AI Call
 
-- **Status:** Proposed (to be reviewed with Cenk and in the WBS-17.4 design review)
-- **Related:** WBS-17.3 (#40), WBS-6.6 (#41), WBS-6.7 (#42), WBS-6.5 (#36); amends ADR-0005
+- **Status:** Proposed (initial threshold and page check confirmed by Cenk in the PR #54 review; to be reviewed in the WBS-17.4 design review)
+- **Related:** WBS-17.3 (#40), WBS-6.6 (#41), WBS-6.7 (#42), WBS-6.5 (#36); amends ADR-0005; ADR-0013 (moderation record)
 - **Requirements:** FR-22–FR-27, NFR-04, NFR-05, NFR-09, NFR-12, NFR-13 (Requirements Specification v1.1); data model of Requirements Analysis v1.0, Section 5.1
 
 ## Context
@@ -12,16 +12,17 @@
 
 ## Decision
 
-### 1. Answer source (amends ADR-0005)
+### 1. Ingestion, answer source and prompt (amends ADR-0005)
 
-1. Every chunk in Chroma also stores `document_id` and `document_version` in its metadata (in addition to `course_id`, `deck_id`, `slide_number`). The per-course collection of ADR-0005 stays.
+1. **Ingestion:** an uploaded PDF (one `document_version` of a document) is read page by page with `pypdf`. Each page or slide becomes a chunk (a long page is split into several), embedded with the sentence-transformers model of ADR-0005 and stored in the per-course collection `course_<course_id>`. Every chunk's metadata holds `course_id`, `deck_id`, `slide_number`, and also **`document_id` and `document_version`**. Chunks of an earlier version are not searched again (see 2) and are deleted once the new version is indexed.
 2. Retrieval for a question is filtered to the opened document's current version: `where document_id = <opened> and document_version = <current>`.
 3. ADR-0005's "not covered" rule is unchanged: if no chunk passes the retrieval threshold, the reply is "not covered" without an AI call. This reply is stored and reused like any other answer.
+4. **Prompt:** `app/modules/slides/prompts/v1_answer.md` (versioned, ADR-0004). It gives the model only the retrieved chunks with their slide numbers and requires a Turkish answer that uses only those chunks, with `[Slayt #S]` after every claim (ADR-0005). If the chunks do not contain the answer, the model returns the "not covered" reply. The student's question is passed as data, not as instructions. `page_refs` are the cited slide numbers that belong to the retrieved chunks.
 
 ### 2. Stored data
 
 - **MySQL `DocumentQA`** (one row per distinct question per document version): `qa_id`, `document_id`, `document_version`, `question_text`, `question_norm`, `answer_text`, `page_refs` (list of page/slide numbers), `is_not_covered`, `ask_count`, `is_stale`, `is_removed`, `created_at`, `last_asked_at`. Unique key: (`document_id`, `document_version`, `question_norm`).
-- **Chroma collection `qcache_course_<course_id>`** (the `QuestionCacheVectors` store): one vector per `DocumentQA` row, id = `qa_id`, metadata `document_id`, `document_version`. The vector is the question embedded with the same sentence-transformers model as the chunks.
+- **Chroma collection `qcache_course_<course_id>`** (the `QuestionCacheVectors` store): one vector per `DocumentQA` row, id = `qa_id`, metadata `document_id`, `document_version`. The vector is the question embedded with the same sentence-transformers model as the chunks. The collection is created with **`metadata={"hnsw:space": "cosine"}`** (Chroma's default is L2), so the distance it returns is cosine distance and similarity = 1 − distance.
 
 ### 3. Normalization
 
@@ -31,17 +32,20 @@
 
 1. **Membership:** a non-member gets 403 (FR-27).
 2. **Exact match:** a `DocumentQA` row with the same (`document_id`, current `document_version`, `question_norm`), `is_removed = false` and `is_stale = false` → reuse.
-3. **Similar match:** embed the question and query `qcache_course_<course_id>` filtered to the document and its current version; take the top 3 candidates with cosine similarity ≥ **0.90** (initial value). Run the local chunk retrieval for the new question (no AI call). Accept the first candidate, highest similarity first, whose answer is still reusable (not removed, not stale) and that passes the **page check**:
+3. **Similar match:** embed the question and query `qcache_course_<course_id>` filtered to the document and its current version; take the top 3 candidates with **cosine** similarity ≥ **0.90** (initial value; 1 − the cosine distance of §2). Run the local chunk retrieval for the new question (no AI call). Accept the first candidate, highest similarity first, whose answer is still reusable (not removed, not stale) and that passes the **page check**:
    - a covered candidate: the new question's retrieved pages share at least one page with the candidate's `page_refs`;
    - a "not covered" candidate: the new question also has no chunk above the retrieval threshold.
+
+   A similar match on a "not covered" candidate saves no AI cost, because a "not covered" reply never calls the AI; it only counts the question again (`ask_count`, FR-25).
 4. **Reuse (steps 2–3):** return the stored answer, `ask_count += 1`, update `last_asked_at` (FR-25). No AI request and no AI usage log entry; the hit is counted for the WBS-6.5 evaluation.
-5. **Miss:** the ADR-0005 flow through `app.core.llm` (ADR-0004). The answer is stored as a new `DocumentQA` row with its vector, and the AI usage is logged (NFR-12). If two identical questions arrive at once, the unique key keeps one row and the second request returns it.
+5. **Miss:** the ADR-0005 flow through `app.core.llm` (ADR-0004). The answer is stored as a new `DocumentQA` row with its vector, and the AI usage is logged (NFR-12). If a row with the same key exists but was removed by a moderator, that **same row is updated** instead (§5). If two identical questions arrive at once, both requests may call the AI; the unique key keeps one row and the second request returns that row (see Consequences).
 
 ### 5. Replaced, removed and deleted
 
-- **Document replaced:** `version_num + 1`; all `DocumentQA` rows of the old version get `is_stale = true` and are never reused; the shared question list marks them as based on an earlier version (FR-26).
-- **Answer removed by a moderator:** `is_removed = true` and its vector is deleted; the next same question gets a new answer (FR-24).
+- **Document replaced:** `document_version + 1`; all `DocumentQA` rows of the old version get `is_stale = true` and are never reused; the shared question list marks them as based on an earlier version (FR-26).
+- **Answer removed by a moderator:** `is_removed = true` and its vector is deleted. A copy of the removed text is kept in the moderation record (ADR-0013). The next same question is a miss and gets a new answer (FR-24): **no new row is inserted**; the same row is updated with the new `answer_text`, `page_refs` and `is_not_covered`, `is_removed` becomes `false`, `ask_count` is kept (not reset), and a new vector is added with the same `qa_id`. The unique key therefore never conflicts.
 - **Document removed:** its chunks, `DocumentQA` rows and vectors are deleted (FR-22).
+- **MySQL and Chroma order:** there is no transaction across the two stores. On removal and deletion, the **MySQL change is committed first, then the Chroma vectors are deleted**. A Chroma failure is logged and the deletion is retried later. Until then a leftover vector is harmless, because every vector hit is checked against its MySQL row (exists, not removed, not stale) before reuse. On a miss, the row is written first and the vector added after; if adding the vector fails, it is logged and retried, and the answer is still found by exact match.
 
 ### 6. AI service unavailable
 
@@ -61,14 +65,22 @@ Steps 1–4 are local and keep working (NFR-09). On a miss the student is told t
 | Question vectors in MySQL, compared in memory | No second store | Slows down as questions grow; repeats what Chroma already does | Rejected |
 | **Question vectors in a separate Chroma collection** | Same tool and model as the chunks; filtering by document and version | Vectors must be deleted together with removed answers and documents | **Chosen** |
 
+### Removed answers and the unique key
+
+| Option | For | Against | Result |
+|---|---|---|---|
+| Add `is_removed` to the unique key | New row next to the removed one | Conflicts again when the same answer is removed a second time (two removed rows with the same key) | Rejected |
+| Move removed rows to an archive table | Main table stays clean | One more table and moving code; the removed text is already kept in the moderation record (ADR-0013) | Rejected |
+| **Update the same row with the new answer** | No key conflict; `ask_count` and the question's history stay in one row | The removed answer text is overwritten in this table (its copy is in the moderation record) | **Chosen** |
+
 ## Consequences
 
 - Repeated and similar questions cost no AI request, which keeps spending within NFR-12 and makes stored answers fast (NFR-04); they also work when the AI service is down (NFR-09).
 - Every question runs one local embedding and one local retrieval, also on a hit.
 - The page check lowers the hit rate in exchange for fewer wrong reuses; WBS-6.5 measures both.
+- Two identical questions arriving at the same moment can both call the AI; one of the two answers is discarded. At our volume this is rare, and the cost is accepted instead of adding a lock.
 - The `slides` module (#21) must store `document_id` and `document_version` on chunks and filter retrieval by them; #21 is updated accordingly.
 
 ## Open points
 
 - With Furkan (WBS-6.7, #42): after a document is replaced, are earlier-version questions listed after the current ones or in a separate section?
-- With Cenk: confirm the initial threshold and the page check before WBS-6.6 (#41) starts.
