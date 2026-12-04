@@ -53,7 +53,7 @@
 
 1. The queue has **one row per item**: the number of reports, their reasons, and the AI score, category and reason together. An item enters the queue when it is reported or flagged.
 2. **Visibility:** items of a community are seen by that community's moderators and by administrators; **listings only by administrators**.
-3. **Remove:** the item is shown as "removed by a moderator" (FR-42). A removed assistant answer is **not reused** from the question cache (ADR-0006); the moderation module asks the slides module to mark it through its public interface.
+3. **Remove:** the item is shown as "removed by a moderator" (FR-42). A removed assistant answer is **not reused** from the question cache (ADR-0006); the moderation module asks the slides module to mark it through its public interface. When an item is removed, a copy of its text is kept in the moderation record, so later edits or cache updates (ADR-0006) do not lose what was removed.
 4. **Dismiss:** the item leaves the queue. It **comes back** if it gets a new report, or if it is edited and flagged again.
 
 ### 7. Module boundaries and logging
