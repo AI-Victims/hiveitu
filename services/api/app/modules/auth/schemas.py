@@ -29,6 +29,9 @@ class RegisterOut(BaseModel):
 
 class VerifyEmailIn(BaseModel):
     token: str = Field(min_length=1, max_length=200)
+    # Linki açan kişinin hesabın şifresini bildiğini kanıtlar: başkasının şifresiyle önceden
+    # açılmış bir hesap, adresin gerçek sahibi tarafından yanlışlıkla doğrulanamaz.
+    password: str = Field(min_length=1, max_length=128)
 
 
 class VerifyEmailOut(BaseModel):

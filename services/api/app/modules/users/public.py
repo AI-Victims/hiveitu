@@ -14,6 +14,7 @@ from .service import (
     set_user_roles,
     set_user_status,
     to_user_out,
+    update_unverified_user,
 )
 
 __all__ = [
@@ -28,4 +29,5 @@ __all__ = [
     "set_user_roles",
     "set_user_status",
     "to_user_out",
+    "update_unverified_user",
 ]

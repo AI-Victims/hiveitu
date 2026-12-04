@@ -1,8 +1,9 @@
 """Kullanıcı işlemleri.
 
-`create_user` ve `mark_email_verified` yalnızca `flush` yapar: çağıran servis (auth) kendi
-transaction'ının parçası olarak commit eder. `set_user_roles` ve `set_user_status` tek başına
-anlamlı işlemlerdir (ör. T-12 admin paneli) ve kendileri commit eder.
+`create_user`, `update_unverified_user` ve `mark_email_verified` yalnızca `flush` yapar:
+çağıran servis (auth) kendi transaction'ının parçası olarak commit eder. `set_user_roles` ve
+`set_user_status` tek başına anlamlı işlemlerdir (ör. T-12 admin paneli) ve kendileri commit
+eder.
 """
 
 from collections.abc import Iterable
@@ -37,6 +38,18 @@ def create_user(db: Session, *, email: str, full_name: str, password_hash: str) 
     db.add(user)
     db.flush()
     return user
+
+
+def update_unverified_user(db: Session, user: User, *, full_name: str, password_hash: str) -> None:
+    """Doğrulanmamış hesabın adını ve şifresini yeni kayıttakilerle değiştirir (UC-01 A1).
+
+    Doğrulanmış hesaplar bu yolla değiştirilemez.
+    """
+    if user.email_verified:
+        raise ValueError("Doğrulanmış hesabın bilgileri kayıtla değiştirilemez.")
+    user.full_name = full_name
+    user.password_hash = password_hash
+    db.flush()
 
 
 def mark_email_verified(db: Session, user: User, *, at: datetime) -> None:

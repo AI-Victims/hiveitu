@@ -31,11 +31,13 @@ def register(
     return service.register(db, sender, payload)
 
 
-@router.post("/verify-email", response_model=schemas.VerifyEmailOut, responses=error_responses(400))
+@router.post(
+    "/verify-email", response_model=schemas.VerifyEmailOut, responses=error_responses(400, 401)
+)
 def verify_email(
     payload: schemas.VerifyEmailIn, db: Session = Depends(get_db)
 ) -> schemas.VerifyEmailOut:
-    user = service.verify_email(db, payload.token)
+    user = service.verify_email(db, payload.token, payload.password)
     return schemas.VerifyEmailOut(user=service.to_user_out(user))
 
 

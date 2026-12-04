@@ -4,11 +4,15 @@ Oturum modeli:
 - Girişte bir `AuthSession` açılır; kesin bitişi girişte sabitlenir (web 1 gün, mobil 30 gün).
 - Access token kısa ömürlüdür (`ACCESS_TOKEN_TTL`); refresh token ile yenilenir. Refresh token
   her kullanımda değişir (rotation), ama oturumun bitişi uzamaz.
+- Doğrulama linki şifreyle birlikte kullanılır ve doğrulanmamış bir adrese yeniden kayıt,
+  hesabın ad/şifresini yeniler. Böylece başkasının şifresiyle önceden açılmış bir hesap,
+  adresin gerçek sahibi linki açtığında saldırganın şifresiyle doğrulanamaz.
 - Her istekte oturum ve kullanıcı DB'den okunur: rol değişikliği bir sonraki istekte geçerli
   olur, askıya alınan kullanıcının oturumları hemen reddedilir (FR-43).
 """
 
 import logging
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -31,6 +35,7 @@ from app.modules.users.public import (
     get_user_by_email,
     mark_email_verified,
     to_user_out,
+    update_unverified_user,
 )
 
 from . import clock, schemas
@@ -76,10 +81,29 @@ def normalize_email(email: str) -> str:
     return email.strip().lower()
 
 
-def is_allowed_email(email: str) -> bool:
+# İTÜ adresleri ASCII'dir. Aksanlı harflere izin verilmez: MySQL karşılaştırması aksanları
+# yok sayar (`ayşe@` = `ayse@`), varyantlar gerçek adresin kaydını engelleyebilirdi.
+_LOCAL_PART = re.compile(r"[a-z0-9._%+-]+", re.ASCII)
+
+
+def _email_problem(email: str) -> AppError | None:
     local, at, domain = normalize_email(email).rpartition("@")
     allowed = get_settings().allowed_email_domain.lower()
-    return bool(at) and bool(local) and "@" not in local and domain == allowed
+    if not at or domain != allowed:
+        return AppError(
+            "EMAIL_DOMAIN_NOT_ALLOWED",
+            f"Yalnızca @{allowed} uzantılı adreslerle kayıt olunabilir.",
+            status_code=422,
+        )
+    if not _LOCAL_PART.fullmatch(local):
+        return AppError(
+            "EMAIL_INVALID", "E-posta adresi geçersiz. İTÜ adresinizi girin.", status_code=422
+        )
+    return None
+
+
+def is_allowed_email(email: str) -> bool:
+    return _email_problem(email) is None
 
 
 # --- Doğrulama linki ----------------------------------------------------------------
@@ -129,48 +153,54 @@ def _recently_sent(db: Session, user: User, now: datetime) -> bool:
 
 
 def register(db: Session, sender: EmailSender, payload: schemas.RegisterIn) -> schemas.RegisterOut:
+    """Yeni hesap açar. Adres doğrulanmamış bir hesaba aitse o hesabın ad ve şifresi yenilenir
+    ve akış yeni kayıt gibi sürer (UC-01 A1). Doğrulanmış hesap varsa 409."""
     email = normalize_email(payload.email)
-    if not is_allowed_email(email):
-        domain = get_settings().allowed_email_domain
-        raise AppError(
-            "EMAIL_DOMAIN_NOT_ALLOWED",
-            f"Yalnızca @{domain} uzantılı adreslerle kayıt olunabilir.",
-            status_code=422,
-        )
+    if (problem := _email_problem(email)) is not None:
+        raise problem
+    password_hash = hash_password(payload.password)
+    now = clock.utcnow()
+
     existing = get_user_by_email(db, email)
     if existing is not None:
-        raise _already_registered(existing)
-
-    now = clock.utcnow()
-    try:
-        user = create_user(
-            db,
-            email=email,
-            full_name=payload.full_name,
-            password_hash=hash_password(payload.password),
+        if existing.email_verified:
+            raise _already_registered()
+        update_unverified_user(
+            db, existing, full_name=payload.full_name, password_hash=password_hash
         )
+        if _recently_sent(db, existing, now):
+            # Bekleme süresinde yeni e-posta yok; az önce gönderilen link yeni şifreyle çalışır.
+            db.commit()
+            return schemas.RegisterOut(user=to_user_out(existing), verification_email_sent=True)
+        user = existing
         token = _issue_verification_token(db, user, now)
-        db.commit()  # e-posta gönderilemese bile hesap kalır (UC-01 E2)
-    except IntegrityError as exc:  # aynı anda iki kayıt isteği
-        db.rollback()
-        raced = get_user_by_email(db, email)
-        if raced is None:
-            raise
-        raise _already_registered(raced) from exc
+        db.commit()
+    else:
+        try:
+            user = create_user(
+                db, email=email, full_name=payload.full_name, password_hash=password_hash
+            )
+            token = _issue_verification_token(db, user, now)
+            db.commit()  # e-posta gönderilemese bile hesap kalır (UC-01 E2)
+        except IntegrityError as exc:  # aynı anda iki kayıt isteği
+            db.rollback()
+            if get_user_by_email(db, email) is None:
+                raise
+            raise _already_registered() from exc
 
     sent = _send_verification(db, sender, user, token)
     return schemas.RegisterOut(user=to_user_out(user), verification_email_sent=sent)
 
 
-def _already_registered(user: User) -> ConflictError:
+def _already_registered() -> ConflictError:
     return ConflictError(
-        "EMAIL_ALREADY_REGISTERED",
-        "Bu adresle zaten bir hesap var. Giriş yapabilirsiniz.",
-        details={"can_resend_verification": not user.email_verified},
+        "EMAIL_ALREADY_REGISTERED", "Bu adresle zaten bir hesap var. Giriş yapabilirsiniz."
     )
 
 
-def verify_email(db: Session, token: str) -> User:
+def verify_email(db: Session, token: str, password: str) -> User:
+    """Linki ve hesabın şifresini birlikte doğrular. Link posta kutusuna, şifre hesaba
+    sahip olunduğunu kanıtlar."""
     now = clock.utcnow()
     row = db.scalar(
         select(EmailVerification).where(EmailVerification.token_hash == hash_token(token))
@@ -185,6 +215,8 @@ def verify_email(db: Session, token: str) -> User:
     user = get_user(db, row.user_id)
     if user is None:
         raise BadRequestError("VERIFICATION_LINK_INVALID", "Doğrulama linki geçersiz.")
+    if not verify_password(password, user.password_hash):
+        raise UnauthorizedError("INVALID_CREDENTIALS", "Şifre hatalı.")
     if row.used_at is not None:
         # Süresi içinde tekrar açılan link (çift tıklama, e-posta link tarayıcısı):
         # hesap zaten doğrulandı, aynı sonucu döndür.
@@ -199,6 +231,8 @@ def resend_verification(db: Session, sender: EmailSender, email: str) -> None:
     """Doğrulanmamış hesaba yeni link gönderir. Hesap yoksa, doğrulanmışsa veya son link
     `RESEND_COOLDOWN` içinde gönderildiyse sessizce biter (yanıt hesabın durumunu sızdırmaz;
     bekleme süresinde önceki link geçerli kalır)."""
+    if not is_allowed_email(email):
+        return
     user = get_user_by_email(db, normalize_email(email))
     if user is None or user.email_verified:
         return
@@ -233,7 +267,10 @@ def _token_out(issued: _IssuedTokens) -> schemas.TokenOut:
 
 
 def login(db: Session, payload: schemas.LoginIn) -> schemas.TokenOut:
-    user = get_user_by_email(db, normalize_email(payload.email))
+    # Geçersiz adres (ör. aksanlı varyant) aranmaz; MySQL karşılaştırması onu başka bir
+    # hesapla eşleştirebilirdi.
+    email = normalize_email(payload.email)
+    user = get_user_by_email(db, email) if is_allowed_email(email) else None
     password_ok = verify_password(
         payload.password, user.password_hash if user else _DUMMY_PASSWORD_HASH
     )
