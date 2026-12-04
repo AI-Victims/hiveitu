@@ -32,6 +32,7 @@
 2. Courses and sections of that term that are **missing from a new upload are deactivated, not deleted**. They disappear from the catalog (FR-06: "the catalog matches the uploaded course list"), but students' demand and the course's community are kept. They come back if a later upload includes them.
 3. Administrators mark which term is **current**. The catalog shows the current term.
 4. Only the Python standard library (`csv`) is used: no new dependency.
+5. **Module ownership:** reading, validating and loading the file belong to the **courses** module (#13), which owns the term, course and section tables, and are exposed as one function in `app.modules.courses.public`. The admin endpoint (#34) only checks the administrator role, receives the file and calls that function. The admin module never writes the course tables itself (ADR-0001). This split is also in the acceptance criteria of #34.
 
 ## Options considered
 
@@ -54,7 +55,7 @@
 
 - **Template:** the admin panel offers a downloadable template with the four columns and an example row, and tells the administrator to save as "CSV UTF-8".
 - **Stable keys:** demand and communities depend on stable course keys. Changing a course's code between uploads creates a new course; the old one is deactivated with its demand kept.
-- **Tests:** the importer is tested with files for each file-level error, each row-level error, a Windows-1254 file, a `;`-separated file and a re-upload that deactivates a course.
+- **Tests:** the importer is tested in the courses module with files for each file-level error, each row-level error, a Windows-1254 file, a `;`-separated file and a re-upload that deactivates a course. The admin endpoint tests cover the role check (401/403) and that the report is returned unchanged.
 - **Seed data:** demo and test data use the same CSV path, so the importer is exercised from the first day.
 
 ## Open questions for the review
