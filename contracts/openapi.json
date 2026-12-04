@@ -319,6 +319,12 @@
       },
       "VerifyEmailIn": {
         "properties": {
+          "password": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          },
           "token": {
             "maxLength": 200,
             "minLength": 1,
@@ -327,7 +333,8 @@
           }
         },
         "required": [
-          "token"
+          "token",
+          "password"
         ],
         "title": "VerifyEmailIn",
         "type": "object"
@@ -644,6 +651,16 @@
               }
             },
             "description": "İstek geçersiz."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
           },
           "422": {
             "content": {
