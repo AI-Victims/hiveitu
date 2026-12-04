@@ -170,11 +170,11 @@ DB'ye dokunan bir değişiklikte PR'dan önce `--db` ile çalıştırın.
 
 - **Kırmızı CI:** Bir PR yalnızca şu durumda kırmızı CI ile merge edilebilir: kırmızı olan tek iş `frontend` ise
   ve #69 henüz merge edilmemişse. `backend` ve `pr-governance` işleri **her zaman** yeşil olmalıdır.
-  #69 merge edildikten sonra kırmızı CI ile merge yapılmaz. (Ekip kararı, 2026-12-05) (M-05 önerisi, PR #58 incelemesinde onaylanır)
+  #69 merge edildikten sonra kırmızı CI ile merge yapılmaz. (M-05 önerisi, PR #58 incelemesinde onaylanır)
 - **Onaysız merge yok:** GitHub, ücretsiz organizasyondaki özel repolarda branch protection'a izin vermediği için
   `main` teknik olarak korunmuyor. Bu nedenle ekip kuralı: hiçbir PR, PR sahibi dışında en az bir ekip üyesinin
   onayı (Approve) olmadan merge edilmez. CODEOWNERS'taki onaylayıcı kuralları da bu kurala dahildir.
-  AI agent'lar PR onaylamaz ve merge etmez (`AGENTS.md` altın kural 10). (Ekip kararı, 2026-12-05) (M-05 önerisi, PR #58 incelemesinde onaylanır)
+  AI agent'lar PR onaylamaz ve merge etmez (`AGENTS.md` altın kural 10). (M-05 önerisi, PR #58 incelemesinde onaylanır)
 
 ## 9. Manuel Test Turları
 
