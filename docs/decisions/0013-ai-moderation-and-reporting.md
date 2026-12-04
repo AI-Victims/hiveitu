@@ -1,0 +1,111 @@
+# ADR-0013: AI Moderation and Content Reporting — Publish First, Check in the Background, Humans Remove
+
+- **Status:** Proposed (not implemented yet; to be reviewed in WBS-17.4 design review 2)
+- **Related:** T-12.1 moderation and admin API (#34), admin web (#35), communities (#15), listings (#23), F-03 LLM layer (#3), Q-01 evaluation sets (#36), document chat question cache (#41), WBS-17.2 (#51); ADR-0001, ADR-0004, ADR-0006, ADR-0008
+- **Requirements:** FR-40, FR-41, FR-42, NFR-06, NFR-09, NFR-12 (Requirements Specification v1.1)
+
+## Context
+
+- **FR-40:** a user reports a listing, thread, comment or assistant answer **with a reason**. The report goes to the **moderators of the community and to administrators**; reports on **listings go only to administrators**.
+- **FR-41:** new listings, threads and comments are **checked automatically**. Suspicious items are flagged for review but **stay visible until reviewed**. If the check is not working, content is **published unchecked**.
+- **FR-42:** a moderator (an administrator acts as a moderator in every community) **removes** or **dismisses** a reported or flagged item. A removed item is shown as **"removed by a moderator"**.
+- **NFR-06:** on a labeled set of at least 100 items, at least 30 of them inappropriate, the check flags **at least 80% of the inappropriate** items and **at most 10% of the appropriate** ones.
+- **NFR-09:** posting keeps working when the AI service is down. **NFR-12:** AI spending is at most **20 USD per month**, with a warning at 80%, and every AI request is logged.
+- All AI calls go through `app.core.llm`: Claude Haiku first, Gemini as fallback, a fake provider in tests, and prompts in `app/modules/<module>/prompts/v1_*.md` (ADR-0004). Modules talk to each other only through `public.py` (ADR-0001). Errors use the ADR-0008 envelope.
+- Volume is small (one university's students), and most content is short Turkish text.
+
+## Decision
+
+### 1. Timing: publish first, check after saving
+
+1. A new or edited listing, thread or comment is **saved and published in the request**, as if there were no moderation. The owning module then calls `moderation.public.check_and_flag_content(...)`, which schedules the AI check as a **FastAPI `BackgroundTasks`** task that runs after the response is sent. The user never waits for the AI.
+2. Reason: FR-41 already requires flagged content to stay visible until reviewed, so a check during the request would only add delay and make posting depend on the AI (NFR-09).
+
+### 2. AI answer and flagging
+
+1. The prompt (`app/modules/moderation/prompts/v1_check.md`) asks for **JSON**: a `score` from 0 to 1, a `category` (`harassment`, `hate`, `sexual`, `spam`, `other`, or `none`) and a short **Turkish `reason`**.
+2. An item is **flagged** when `score` is at or above a configurable threshold (`MODERATION_FLAG_THRESHOLD` in `app/core/config.py`; **initial value 0.5**). An answer that is not valid JSON or has a score outside 0–1 counts as a failed check (see 3).
+3. The threshold is tuned with the NFR-06 set of #36, and the chosen value and its measured rates are added to this ADR.
+4. A score keeps both directions of the decision visible: moderators can sort the queue by it, and the threshold can move without changing the prompt. Category and reason tell the moderator why an item was flagged.
+5. **Only the text** is sent to the AI: the body, plus the title of a listing or thread. The author's name, e-mail and user id are **not** sent.
+6. An **edited** listing, thread or comment is checked again. The new score, category and reason replace the old ones.
+
+### 3. Check status and AI outages
+
+1. Each checked item has a **check status**: `pending` (saved, check scheduled), `checked` (score stored), `unchecked` (the check failed). More states may be added if implementation needs them.
+2. If **both providers fail**, or the **monthly budget is used up** (NFR-12), the item stays published and its status becomes `unchecked` (FR-41, NFR-09).
+3. A **periodic job inside the API process** (for example every 10 minutes) retries `unchecked` items, **oldest first**, with a **limited number per run**. It also retries items that have been `pending` for longer than a few minutes, because a background task is lost if the process restarts.
+4. While the budget is used up, retries **stop until the start of the next month**.
+
+### 4. No pre-filter
+
+1. **Every** new or edited listing, thread and comment goes to the AI. There is no banned-word list and no exemption for short texts.
+2. Reason: with Haiku the cost per item is very small, the volume is low, and NFR-12 already tracks the budget. A word list needs maintenance, gives false alarms in Turkish (words inside longer words, suffixes) and is easy to get around.
+
+### 5. Reports (FR-40)
+
+1. A user reports an item with a reason. A user can report the **same item once**; a second report returns **`409 ALREADY_REPORTED`** (ADR-0008 envelope).
+2. Reports **never hide content automatically**, however many there are. Only a moderator or administrator removes it.
+3. Reason: consistent with FR-41 (content stays visible until reviewed), and a group acting together cannot hide acceptable content.
+4. **Assistant answers** can be reported. The report goes to the queue of the **community of the answer's document**. Assistant answers are **not** checked automatically (they are not in FR-41).
+
+### 6. Moderation queue
+
+1. The queue has **one row per item**: the number of reports, their reasons, and the AI score, category and reason together. An item enters the queue when it is reported or flagged.
+2. **Visibility:** items of a community are seen by that community's moderators and by administrators; **listings only by administrators**.
+3. **Remove:** the item is shown as "removed by a moderator" (FR-42). A removed assistant answer is **not reused** from the question cache (ADR-0006); the moderation module asks the slides module to mark it through its public interface.
+4. **Dismiss:** the item leaves the queue. It **comes back** if it gets a new report, or if it is edited and flagged again.
+
+### 7. Module boundaries and logging
+
+1. Other modules call only `app.modules.moderation.public`: `check_and_flag_content(...)` (#34 acceptance criterion) and the report function. Moderation reads or changes other modules' items only through their `public.py` (ADR-0001).
+2. Every AI call goes through `app.core.llm`, which logs the provider, model and tokens (NFR-12, F-03 #3). Tests use the fake provider (ADR-0004).
+
+## Options considered
+
+### Timing and outages
+
+| Option | For | Against | Result |
+|---|---|---|---|
+| Check during the request (synchronous) | Score is known at once | Adds AI latency to every post; posting depends on the AI; FR-41 keeps flagged items visible anyway | Rejected |
+| Do not publish until checked | Nothing inappropriate is ever visible | Contradicts FR-41 (visible until reviewed, published unchecked when the check is down) and NFR-09 | Rejected |
+| On an outage, publish and do not record or retry | Simplest | Items posted during an outage are never checked; nobody knows which ones | Rejected |
+| **Publish, check in the background, record `unchecked` and retry periodically** | Matches FR-41 and NFR-09; every item is eventually checked; respects the budget | A periodic job to run; a short window before flagging | **Chosen** |
+
+### AI answer
+
+| Option | For | Against | Result |
+|---|---|---|---|
+| Yes/no answer | Simplest prompt and parsing | No threshold to tune for NFR-06; no ordering in the queue; moderator does not see why | Rejected |
+| **Score 0–1 + category + Turkish reason, configurable threshold** | Threshold tuned with the #36 set; queue sortable; reason helps the moderator | Scores of an LLM are not calibrated; the threshold must be measured | **Chosen** |
+
+### Pre-filtering
+
+| Option | For | Against | Result |
+|---|---|---|---|
+| Banned-word list before the AI | Free; catches obvious cases | Maintenance; false alarms in Turkish; easy to get around; the AI call is cheap anyway | Rejected |
+| Skip the AI for short texts | Fewer calls | Short insults are common; small savings at our volume | Rejected |
+| **Every new or edited item to the AI** | One path; simple; NFR-12 watches the cost | Pays for clearly harmless items | **Chosen** |
+
+### Reports
+
+| Option | For | Against | Result |
+|---|---|---|---|
+| Hide automatically after N reports | Fast reaction without a moderator | A coordinated group can hide acceptable content; contradicts FR-41's "visible until reviewed" | Rejected |
+| **Reports only add to the queue; humans remove** | Consistent with FR-41 and FR-42; one decision point | Harmful content stays visible until a moderator acts | **Chosen** |
+
+## Consequences
+
+- **Data (#34):** a migration adds, following this ADR, the check status, score, category and AI reason of each checked item, and a report table with a **unique (user, item)** key. Queue state (open, removed, dismissed) is stored per item.
+- **Threshold (#36):** the NFR-06 set tunes `MODERATION_FLAG_THRESHOLD`; the result is written back to this ADR.
+- **Admin web (#35):** shows the queue, one row per item, with report count, reasons and the AI score, category and reason.
+- **Other modules (#15, #23):** communities and listings call `check_and_flag_content(...)` after saving and editing, and show "removed by a moderator" for removed items. Notifying the author of a removed item (FR-36 e) is done through `notifications.public.notify(...)` (ADR-0009).
+- **Question cache (#41):** exposes a public function to mark an answer as removed, so it is not reused (ADR-0006).
+- **Known risk:** a `BackgroundTasks` task is lost if the process restarts before it runs. Items left in `pending` are therefore retried by the periodic job, like `unchecked` ones.
+- **Tests:** the fake provider covers flagged, not flagged, invalid JSON, both providers failing and budget used up; the retry job is tested for ordering, the per-run limit and stopping when the budget is used up.
+
+## Open questions for the review
+
+1. The periodic job assumes **one API process**. Is that true for the deployment of ADR-0012 (Cenk)? With several processes or replicas, the job needs a lock (for example a database row lock) or must move to a separate worker.
+2. Is 0.5 a reasonable starting threshold, or should it start higher until #36 measures it?
+3. Should moderators also see `unchecked` items, so content posted during an outage can be reviewed by hand?
