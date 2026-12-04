@@ -7,6 +7,8 @@
 - `api`: test DB oturumuna (`db`) ve sahte göndericiye bağlı uygulama istemcisi. Rol
   kontrolünü uçtan uca denemek için yalnızca testlerde var olan korumalı rotalar ekler.
 - `auth`: kayıt → doğrulama → giriş akışını kısaltan yardımcı.
+- `fast_password_hashing` (otomatik): şifre hash maliyetini testlerde düşürür. Prod
+  parametreleri `test_auth_security.py` içinde ayrıca doğrulanır.
 """
 
 from collections.abc import Iterator
@@ -23,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.main import create_app
-from app.modules.auth import clock
+from app.modules.auth import clock, security
 from app.modules.auth.email import EmailDeliveryError, get_email_sender
 from app.modules.auth.public import CurrentUser, get_current_user, require_roles
 from app.modules.users.public import Role
@@ -32,6 +34,12 @@ PASSWORD = "Guclu-Sifre-123"
 EMAIL = "ayse@itu.edu.tr"
 FULL_NAME = "Ayşe Yılmaz"
 API = "/api/v1"
+
+
+@pytest.fixture(autouse=True)
+def fast_password_hashing(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Prod maliyeti (~0,3 sn/hash) her kayıt ve girişte testleri belirgin yavaşlatır.
+    monkeypatch.setattr(security, "PASSWORD_HASH_PARAMS", security.ScryptParams(n=2**14, r=8, p=1))
 
 
 @dataclass

@@ -1,11 +1,13 @@
 """T-01 güvenlik yardımcıları: şifre hash'i, token'lar, JWT, e-posta alan adı (DB'siz)."""
 
+import unicodedata
 from datetime import datetime, timedelta
 
 import jwt
 import pytest
 
 from app.core.errors import UnauthorizedError
+from app.modules.auth import security
 from app.modules.auth.security import (
     create_access_token,
     decode_access_token,
@@ -34,6 +36,35 @@ def test_password_hash_is_salted() -> None:
 
 def test_verify_password_rejects_malformed_hash() -> None:
     assert not verify_password("x", "bozuk-hash")
+
+
+def test_production_hash_meets_owasp_scrypt_cost(monkeypatch: pytest.MonkeyPatch) -> None:
+    # OWASP Password Storage Cheat Sheet: N=2^14 (16 MiB), r=8 için p=5.
+    monkeypatch.undo()  # otomatik `fast_password_hashing` fixture'ını geri al
+    hashed = hash_password("Guclu-Sifre-123")
+
+    algorithm, n, r, p, _salt, _digest = hashed.split("$")
+    assert (algorithm, int(n), int(r), int(p)) == ("scrypt", 2**14, 8, 5)
+    assert verify_password("Guclu-Sifre-123", hashed)
+
+
+def test_hash_with_older_parameters_still_verifies(monkeypatch: pytest.MonkeyPatch) -> None:
+    old = hash_password("Guclu-Sifre-123")  # testlerdeki düşük maliyet (p=1)
+    monkeypatch.undo()
+
+    assert security.PASSWORD_HASH_PARAMS.p == 5
+    assert verify_password("Guclu-Sifre-123", old)
+
+
+def test_password_unicode_forms_are_equivalent() -> None:
+    # "ş", "ğ" gibi harfler bazı cihazlarda tek, bazılarında iki karakter (harf + işaret)
+    # olarak üretilir. Aynı şifre her iki biçimde de doğrulanmalı.
+    composed = unicodedata.normalize("NFC", "Şifre-ğüç-123")
+    decomposed = unicodedata.normalize("NFD", composed)
+    assert composed != decomposed
+
+    assert verify_password(decomposed, hash_password(composed))
+    assert verify_password(composed, hash_password(decomposed))
 
 
 # --- Rastgele token'lar (refresh, doğrulama linki) ---------------------------
