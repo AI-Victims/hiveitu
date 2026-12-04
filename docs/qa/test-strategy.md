@@ -1,9 +1,10 @@
 # HiveITU Test Stratejisi ve Test Planı
 
 > **Issue:** #45 (Q-05) · **WBS:** WBS-14.1 · **Sahip:** M-05 · **Durum:** Taslak
-> **Son güncelleme:** 2026-12-02
+> **Son güncelleme:** 2026-12-05
 >
-> `TBD` ile işaretli alanlar ekip kararı bekler. Hepsi dolmadan PR draft kalır.
+> `TBD` ile işaretli alanlar ekip kararı bekler (§15). `TODO` ile işaretli alanlar yalnızca eksik bilgidir
+> (ör. cihaz sürümü); karar gerektirmez ve öğrenildiğinde doldurulur.
 
 ---
 
@@ -45,13 +46,14 @@ turlarını ve regresyon penceresini.
 | Web bileşen / hook | Vitest + React Testing Library | `apps/web/src/**/*.test.tsx` | Web görevleri | Evet (F-05 sonrası) |
 | Web E2E | Playwright (API `page.route` ile mock) | `apps/web/e2e/` | #37 (Q-02) | Evet (Project Plan v1.2 §2 WBS-14.3; §1.2 D-06 "All tests green in CI") |
 | Mobil bileşen | jest-expo + React Native Testing Library | `apps/mobile/src/**` | Mobil görevler | Evet (F-06 sonrası) |
-| Mobil UI akışı | Maestro | `apps/mobile/.maestro/` | #37 (Q-02)¹ | Evet (Project Plan v1.2 §2 WBS-14.3; §1.2 D-06) |
+| Mobil UI akışı | Maestro | `apps/mobile/.maestro/` | #37 (Q-02)¹ | Yalnızca Android emülatöründe². iOS akışları M-01'in Mac'inde elle koşulur (Project Plan v1.2 §2 WBS-14.3; §1.2 D-06; ekip kararı 2026-12-05) |
 | AI yanıt kalitesi | Değerlendirme seti + insan rubriği | `docs/evaluations/`, `services/api/tests/evaluation/` | #36 (Q-01) | Hayır; değerlendirme çoğunlukla manuel (Project Plan v1.2 Changelog v1.1, §2 WBS-6.5) |
 | Manuel fonksiyonel / keşif | Test senaryoları | `docs/qa/manual-test-cases.md` | #47 (Q-07), #48 (Q-08) | Hayır |
-| Kullanılabilirlik | 3–5 öğrenciyle oturum | `TBD` | #49 (Q-09) | Hayır |
+| Kullanılabilirlik | 3–5 öğrenciyle oturum | `TBD` (açık soru 1, §15) | #49 (Q-09) | Hayır |
 | Kampüs saha testi | Gerçek cihaz, Ayazağa | `docs/qa/campus-field-test.md` | #38 (Q-03) | Hayır |
 
 ¹ `docs/backlog.json` Maestro'yu Q-02'ye, `apps/mobile/AGENTS.md` Q-03'e bağlıyor. Bu belgede Q-02 varsayıldı.
+² iOS için CI'da macOS runner gerekir; Project Plan v1.2 §2 WBS-14.3 platform belirtmediği için CI yalnızca Android ile sınırlandı.
 
 ## 4. Test-First Kuralları
 
@@ -111,9 +113,19 @@ WBS-14.4'teki coverage raporunda yayımlanır. Eşik olmasa da `AGENTS.md` altı
 
 ## 7. Test Verisi ve Ortamlar
 
-- **Backend test veritabanı:** MySQL 8.4; veritabanı adı `_test` ile biter (CI: `hiveitu_test`).
-  Her test bir transaction içinde çalışır ve sonunda geri alınır. Bu fixture ve `db` marker'ı
-  PR #55'te öneriliyor; merge edildikten sonra bu bölüm güncellenecek.
+- **Backend test veritabanı:** MySQL 8.4; veritabanı adı `_test` ile bitmek zorundadır (CI: `hiveitu_test`).
+  Kaynak: `services/api/tests/conftest.py` (F-02, PR #55).
+  - **`_test` koruması:** `DATABASE_URL`'deki veritabanı adı `_test` ile bitmiyorsa DB testleri çalışmadan
+    durur. Böylece dev verisi yanlışlıkla silinmez.
+  - **İzolasyon:** `db` fixture'ı her testi bir dış transaction içinde çalıştırır. Koddaki `commit()` yalnızca
+    bir SAVEPOINT'i kapatır; test sonunda her şey geri alınır. Testlerde DDL (CREATE/ALTER/DROP) çalıştırılmaz,
+    çünkü MySQL'de DDL örtük commit yapar.
+  - **`db` marker'ı:** `db` veya `db_engine` fixture'ını kullanan testler otomatik olarak `db` ile işaretlenir.
+    MySQL'e erişilemezken bir DB testi çalıştırılırsa test **skip edilmez**, açık bir hatayla düşer.
+  - **Yerel kurulum (tek seferlik):**
+    `docker compose up -d db`, ardından `hiveitu_test` veritabanını oluşturup `hive` kullanıcısına yetki verin
+    (komut `conftest.py` içindeki yardım metninde) ve
+    `DATABASE_URL=mysql+pymysql://hive:hive@localhost:3306/hiveitu_test` tanımlayın.
 - **AI:** `LLM_PRIMARY_PROVIDER=fake` (CI ve yerel testlerde zorunlu).
 - **Mock API:** Web ve mobil ekranlar, API'leri hazır olmadan mock sunucuya karşı test edilir (#44, F-08).
 - **Seed verisi:** Migration'da değil, idempotent seed script'lerinde (`app/modules/<modül>/seed.py`).
@@ -132,17 +144,48 @@ WBS-14.4'teki coverage raporunda yayımlanır. Eşik olmasa da `AGENTS.md` altı
 
 ## 8. CI ve Yerel Doğrulama
 
-- **Yerel (PR öncesi zorunlu):** `python scripts/verify.py`; migration varsa `python scripts/verify.py --db`.
-- **CI işleri** (`.github/workflows/ci.yml`):
-  - `pr-governance`: PR'daki AI Kullanım Raporu
-  - `backend`: ruff, OpenAPI kontrolü, Alembic upgrade → downgrade → upgrade, pytest + coverage
-  - `frontend`: generate drift, lint, typecheck, test, build
-- **Bilinen sorun:** `frontend` işi `pnpm-lock.yaml` olmadığı için şu an her PR'da kırmızı (F-01, #1).
-- Kırmızı CI ile merge yapılıp yapılmayacağı: `TBD` (açık soru 2, §15)
+### Yerel doğrulama (PR öncesi zorunlu)
+
+| Komut | Ne koşar | Ne zaman |
+|---|---|---|
+| `python scripts/verify.py` | ruff format/lint, OpenAPI kontrolü, `pytest --cov -m "not db"` (DB testleri **hariç**), frontend kontrolleri (kuruluysa) | Her PR'dan önce; MySQL gerekmez |
+| `python scripts/verify.py --db` | Yukarıdakiler + Alembic tek head + upgrade → downgrade → upgrade + `db` testleri (**tüm** testler) | Migration veya DB'ye dokunan kod varsa; MySQL çalışıyor ve `DATABASE_URL` `_test` ile biten bir DB'yi gösteriyor olmalı (§7) |
+| `cd services/api && pytest -m "not db"` | Yalnızca DB gerektirmeyen backend testleri | Hızlı yerel döngü |
+
+`db` testleri hariç tutulduğunda (`-m "not db"`) bu testler **seçim dışı** kalır, skip sayılmaz.
+Yerelde `verify.py` yeşil olsa bile CI kırmızı olabilir: CI `db` testlerini de koşar.
+DB'ye dokunan bir değişiklikte PR'dan önce `--db` ile çalıştırın.
+
+### CI işleri (`.github/workflows/ci.yml`)
+
+- `pr-governance`: PR'daki AI Kullanım Raporu
+- `backend`: MySQL 8.4 servisiyle (`hiveitu_test`, `ENV=test`, `LLM_PRIMARY_PROVIDER=fake`) ruff, OpenAPI kontrolü,
+  Alembic tek head + upgrade → downgrade → upgrade ve filtresiz `pytest --cov`. Yani `db` testleri dahil
+  **tüm** testler koşar. Backend coverage %70'in altına düşerse iş kırmızı olur (`fail_under = 70`, §6).
+- `frontend`: generate drift, lint, typecheck, test, build
+- **Bilinen sorun:** `frontend` işi `pnpm-lock.yaml` olmadığı için şu an her PR'da kırmızı (F-01, #1). #69 bu işi
+  lock dosyası gelene kadar atlıyor.
+
+### Merge kuralları
+
+- **Kırmızı CI:** Bir PR yalnızca şu durumda kırmızı CI ile merge edilebilir: kırmızı olan tek iş `frontend` ise
+  ve #69 henüz merge edilmemişse. `backend` ve `pr-governance` işleri **her zaman** yeşil olmalıdır.
+  #69 merge edildikten sonra kırmızı CI ile merge yapılmaz. (Ekip kararı, 2026-12-05) (M-05 önerisi, PR #58 incelemesinde onaylanır)
+- **Onaysız merge yok:** GitHub, ücretsiz organizasyondaki özel repolarda branch protection'a izin vermediği için
+  `main` teknik olarak korunmuyor. Bu nedenle ekip kuralı: hiçbir PR, PR sahibi dışında en az bir ekip üyesinin
+  onayı (Approve) olmadan merge edilmez. CODEOWNERS'taki onaylayıcı kuralları da bu kurala dahildir.
+  AI agent'lar PR onaylamaz ve merge etmez (`AGENTS.md` altın kural 10). (Ekip kararı, 2026-12-05) (M-05 önerisi, PR #58 incelemesinde onaylanır)
 
 ## 9. Manuel Test Turları
 
 - **Zamanlama:** Her sprint sonunda (#48). WBS-14.6 (manuel fonksiyonel ve keşif testleri) 23 Kasım – 16 Aralık arasındadır (Project Plan v1.2 §5.3).
+  Bu pencereye yalnızca bir sprint sonu (6 Aralık) düştüğü için iki tur yapılır (ekip kararı, 2026-12-05):
+
+| Tur | Tarih | Kapsam | Koşul |
+|---|---|---|---|
+| Tur 1 | 6 Aralık (Sprint 4 sonu) | Auth API (T-01.1): kayıt, doğrulama, giriş, roller | #55 `main`'de. #65 hafta sonu merge edilirse Tur 1 auth API üzerinden yapılır; edilmezse Tur 1, #65 merge edilene kadar kaydırılır. |
+| Tur 2 | 14–18 Aralık | Regresyon penceresi (§12) Tur 2'nin yerine geçer | — |
+
 - **Başlangıç:** Turlar, senaryo tasarımı (#47, WBS-14.5) bittikten sonra başlar. Project Plan v1.2 §5.1: "test case design
   precedes the manual test rounds"; #48, #47'ye bağlıdır.
 - **Sprint takvimi:** Sprintler iki haftadır ve Sprint 1, 12 Ekim'de başlar (Project Plan v1.2 §1.1).
@@ -180,16 +223,21 @@ WBS-14.4'teki coverage raporunda yayımlanır. Eşik olmasa da `AGENTS.md` altı
 
 M-05 önerisi (2026-12-03), PR #58 incelemesinde onaylanır: minimum set, yani her platform için bir gerçek cihaz. Mobil tarayıcı testleri aynı telefonlarda yapılır.
 Web tarayıcıları Requirements Specification v1.1 §2.2 NFR-11'den gelir: güncel Chrome, Firefox ve Safari; masaüstü ve mobil.
+Cihaz sahipleri ekip grup mesajından alınmıştır (2026-12-05). `TODO` alanları yalnızca eksik bilgidir (belgenin başındaki nota bakın).
 
-| Platform | Ortam | Kimde | Kullanım |
+| Platform | Ortam | Sorumlu | Kullanım |
 |---|---|---|---|
 | Web | Chrome (güncel), masaüstü | Tüm ekip | Manuel turlar, Playwright |
-| Web | Firefox (güncel), masaüstü | `TBD` | Manuel turlar |
-| Web | Safari (güncel), masaüstü | Mac'i olan üye (`TBD`) | Manuel turlar (yalnızca Mac varsa, §14) |
-| Web | Safari iOS ve Chrome Android, 360px | Aşağıdaki iPhone ve Android cihazın sahipleri | Responsive ve embed kontrolü |
-| Android | 1 gerçek cihaz, Android `TBD`, Expo Go | `TBD` | Manuel turlar, saha testi |
-| Android | 1 emülatör | `TBD` | Maestro |
-| iOS | 1 gerçek iPhone, iOS `TBD`, Expo Go | `TBD` | Manuel turlar, saha testi, auth handoff |
+| Web | Firefox (güncel), masaüstü (Windows) | M-03 (Hamza) | Manuel turlar |
+| Web | Safari (güncel), masaüstü (macOS) | M-01 (Yusuf) | Manuel turlar |
+| Web | Safari iOS ve Chrome Android, 360px | Aşağıdaki iOS ve Android cihazların sorumluları | Responsive ve embed kontrolü |
+| Android | 1 gerçek cihaz, Android `TODO` (sürüm), Expo Go | M-03 (Hamza) | Manuel turlar, saha testi |
+| Android | 1 emülatör | CI (`TODO`: yerelde koşacak üye) | Maestro (CI'da yalnızca Android, §3) |
+| iOS | iOS simülatörü (Xcode), Expo Go | M-01 (Yusuf) | Manuel turlar, iOS Maestro akışlarının elle testi, auth handoff |
+| iOS | 1 gerçek iPhone, iOS `TODO` (sürüm), Expo Go | `TODO` (sahibi) | Saha testi (check-in konum gerektirir), auth handoff |
+
+- Simülatör gerçek konum vermez; check-in ve geofence (P1, §11) gerçek iPhone'da test edilmelidir. Gerçek iPhone
+  bulunana kadar iOS check-in'i simülatörün konum simülasyonuyla ve mobil demo moduyla (T-09.2) test edilir.
 
 ## 11. Öncelik Kuralları
 
@@ -250,6 +298,12 @@ Kaynak: Requirements Specification v1.1 §2.1 (FR önceliği) ve §3.2 "User Sto
 | 20–24 Aralık | Buffer; release hazırlığı (WBS-13.4, 21–24 Aralık) bu sürede yapılır (Project Plan v1.2 §5.2) |
 | 25 Aralık | Code freeze |
 
+### Regresyondan sonra biten testler
+
+WBS-14.4 (performans ve güvenlik, 16–19 Aralık) ve WBS-14.7 (kullanılabilirlik, 6–19 Aralık), regresyon çıkışından
+(18 Aralık) sonra biter (Project Plan v1.2 §5.3). Bu testlerin bulguları **19 Aralık'a kadar** düzeltilir ve yalnızca
+ilgili senaryolar yeniden test edilir; tüm regresyon tekrarlanmaz. (Ekip kararı, 2026-12-05)
+
 ### Giriş kriterleri (14 Aralık)
 
 - Tüm **Must** özellikleri `main`'e merge edilmiştir.
@@ -307,22 +361,11 @@ Bu nedenle sahip, rolden değil WBS numarasından bulunur.
 | Risk | Etki | Önlem |
 |---|---|---|
 | iOS WebView (WKWebView) çerez kısıtları auth handoff akışını bozabilir | Mobilde ders özelliklerine erişilemez | Handoff akışı iOS'ta P1 olarak test edilir |
-| Ekipte Mac yok | iOS simülatörü, iOS Maestro ve masaüstü Safari (NFR-11) kullanılamaz | iOS yalnızca gerçek cihazda manuel test edilir; Safari yalnızca iPhone'da test edilir |
+| Ekipte gerçek iPhone sahibi henüz belli değil (§10.2) | iOS'ta check-in ve geofence gerçek konumla test edilemez | Sahibi bulunana kadar simülatörde konum simülasyonu ve demo modu kullanılır; saha testinden (#38) önce bir iPhone ayarlanır |
+| Tek Mac M-01'de | iOS simülatörü ve masaüstü Safari testleri tek kişiye bağlı | iOS ve Safari senaryoları M-01'in tur planına önceden konur; M-01 yoksa bu senaryolar bir sonraki tura kayar |
 | Expo Go yalnızca güncel Expo SDK'yı destekler | Eski SDK ile iOS'ta test yapılamaz | SDK yükseltmesi regresyon penceresinden önce yapılır |
 | `frontend` CI işi kırmızı | Web ve mobil testleri CI'da doğrulanmaz | F-01 (#1) ile lock dosyası eklenir |
 
 ## 15. Açık Sorular
 
-1. Kimde iPhone, Mac, Android cihaz ve Firefox kurulu bilgisayar var; sürümleri ne? (§10.2)
-2. Bir PR, CI'daki bir iş kırmızıyken merge edilebilir mi? (Şu an `frontend` işi her PR'da kırmızı; §8.)
-3. Kullanılabilirlik testi kayıtları nerede tutulacak? (§3; karar Q-09 #49 sahiplerinin)
-4. Manuel test turları nasıl planlanacak? WBS-14.6 penceresine (23 Kasım – 16 Aralık) yalnızca bir sprint sonu
-   (6 Aralık) düşüyor, oysa Project Plan v1.2 §2 birden fazla tur ("test rounds at sprint ends") öngörüyor.
-   Öneri: Tur 1 6 Aralık'ta (Sprint 4 sonu) yapılır; Tur 2'nin yerine 14–18 Aralık regresyonu geçer. (§9)
-5. WBS-14.4 (performans ve güvenlik, 16–19 Aralık) ve WBS-14.7 (kullanılabilirlik, 6–19 Aralık), regresyon çıkışından
-   (18 Aralık) sonra bitiyor (Project Plan v1.2 §5.3). Bu testlerin bulguları nasıl ele alınacak? Testlerin takvimi
-   öne mi alınacak, yoksa bulgular 19 Aralık'a kadar düzeltilip yalnızca ilgili senaryolar mı yeniden test edilecek? (§12)
-6. Ekipte Mac yoksa masaüstü Safari test edilemez ve Requirements Specification v1.1 §2.2 NFR-11 karşılanmamış olur.
-   Bu sapma TA'ya bildirilecek mi, yoksa test için bir Mac mi bulunacak? (§10.2, §14)
-7. Maestro testleri CI'da yalnızca Android emülatöründe mi çalışacak? iOS için macOS runner gerekir; Project Plan v1.2
-   §2 WBS-14.3 platformu belirtmiyor. (§3, §10.2)
+1. Kullanılabilirlik testi kayıtları nerede tutulacak? (§3; karar Q-09 #49 sahiplerinin, M-04 ve M-02)
