@@ -7,9 +7,12 @@ Gerçek adaptör kodu, `sys.modules` üzerinden enjekte edilen sahte SDK modüll
 import socket
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 from app.core.config import Settings
-from app.core.llm import FakeProvider, LLMResult, get_llm_service
+from app.core.errors import AppError, register_error_handlers
+from app.core.llm import FakeProvider, LLMResult, LLMUnavailableError, get_llm_service
 
 
 @pytest.fixture
@@ -61,3 +64,33 @@ def test_fake_mode_service_returns_result_without_network(no_network: None) -> N
 
     assert result.provider == "fake"
     assert result.input_tokens == 3
+
+
+# ---------------------------------------------------------------------------
+# LLMUnavailableError
+# ---------------------------------------------------------------------------
+def test_llm_unavailable_error_is_app_error_with_503() -> None:
+    err = LLMUnavailableError()
+
+    assert isinstance(err, AppError)
+    assert err.status_code == 503
+    assert err.code == "LLM_UNAVAILABLE"
+    assert err.details == {}
+    assert "Yapay zekâ servisi" in err.message
+
+
+def test_llm_unavailable_error_renders_standard_envelope() -> None:
+    app = FastAPI()
+    register_error_handlers(app)
+
+    @app.get("/boom")
+    def boom() -> None:
+        raise LLMUnavailableError()
+
+    response = TestClient(app).get("/boom")
+
+    assert response.status_code == 503
+    body = response.json()["error"]
+    assert body["code"] == "LLM_UNAVAILABLE"
+    assert body["message"] == LLMUnavailableError().message
+    assert body["details"] == {}

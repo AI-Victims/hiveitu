@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from app.core.config import Settings, get_settings
+from app.core.errors import AppError
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +35,14 @@ class LLMResult:
     model: str
     input_tokens: int
     output_tokens: int
+
+
+class LLMUnavailableError(AppError):
+    """Kullanıcıya dönen tek LLM hatası. İç ayrıntı (sağlayıcı, status) yalnızca logda."""
+
+    status_code = 503
+    default_code = "LLM_UNAVAILABLE"
+    default_message = "Yapay zekâ servisi şu anda kullanılamıyor. Lütfen daha sonra tekrar deneyin."
 
 
 class LLMProvider(Protocol):
