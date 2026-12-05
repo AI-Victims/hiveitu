@@ -6,6 +6,8 @@
 - Gönderim hatası `EmailDeliveryError` olarak yükselir; servis bunu yakalar ve hesabı yine
   oluşturur (UC-01 E2). E-posta adresleri ve token'lar loglanmaz.
 - Testler `get_email_sender` bağımlılığını sahte göndericiyle değiştirir (ağ yok).
+- Kayıt formundaki ad e-postaya (alıcı adı dahil) yazılmaz: aksi halde ad alanına yazılan
+  bir metin, HiveITU'nun resmî e-postasıyla başkasının kutusuna taşınabilirdi.
 """
 
 import html
@@ -27,18 +29,18 @@ class EmailDeliveryError(Exception):
 
 
 class EmailSender(Protocol):
-    def send_verification(self, *, to: str, full_name: str, link: str) -> None: ...
+    def send_verification(self, *, to: str, link: str) -> None: ...
 
 
-def _bodies(full_name: str, link: str) -> tuple[str, str]:
+def _bodies(link: str) -> tuple[str, str]:
     text = (
-        f"Merhaba {full_name},\n\n"
+        "Merhaba,\n\n"
         f"HiveITU hesabını doğrulamak için bu linki aç (24 saat geçerli):\n{link}\n\n"
         "Bu kaydı sen yapmadıysan bu e-postayı yok sayabilirsin."
     )
-    name, url = html.escape(full_name), html.escape(link, quote=True)
+    url = html.escape(link, quote=True)
     body = (
-        f"<p>Merhaba {name},</p>"
+        "<p>Merhaba,</p>"
         f'<p>HiveITU hesabını doğrulamak için <a href="{url}">bu linki</a> aç '
         "(24 saat geçerli).</p>"
         "<p>Bu kaydı sen yapmadıysan bu e-postayı yok sayabilirsin.</p>"
@@ -50,15 +52,15 @@ class BrevoEmailSender:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
 
-    def send_verification(self, *, to: str, full_name: str, link: str) -> None:
-        text, body = _bodies(full_name, link)
+    def send_verification(self, *, to: str, link: str) -> None:
+        text, body = _bodies(link)
         try:
             response = httpx.post(
                 BREVO_URL,
                 headers={"api-key": self._settings.brevo_api_key, "accept": "application/json"},
                 json={
                     "sender": {"email": self._settings.email_from, "name": "HiveITU"},
-                    "to": [{"email": to, "name": full_name}],
+                    "to": [{"email": to}],
                     "subject": SUBJECT,
                     "textContent": text,
                     "htmlContent": body,
@@ -74,13 +76,13 @@ class BrevoEmailSender:
 class ConsoleEmailSender:
     """Yalnızca dev/test: e-postayı standart çıktıya yazar."""
 
-    def send_verification(self, *, to: str, full_name: str, link: str) -> None:
-        text, _ = _bodies(full_name, link)
+    def send_verification(self, *, to: str, link: str) -> None:
+        text, _ = _bodies(link)
         print(f"\n--- [dev e-posta] Kime: {to} | Konu: {SUBJECT} ---\n{text}\n---\n")  # noqa: T201
 
 
 class UnconfiguredEmailSender:
-    def send_verification(self, *, to: str, full_name: str, link: str) -> None:
+    def send_verification(self, *, to: str, link: str) -> None:
         raise EmailDeliveryError("BREVO_API_KEY tanımlı değil.")
 
 

@@ -84,7 +84,10 @@ def normalize_email(email: str) -> str:
 
 # İTÜ adresleri ASCII'dir. Aksanlı harflere izin verilmez: MySQL karşılaştırması aksanları
 # yok sayar (`ayşe@` = `ayse@`), varyantlar gerçek adresin kaydını engelleyebilirdi.
-_LOCAL_PART = re.compile(r"[a-z0-9._%+-]+", re.ASCII)
+# `+` ve `%` da yok: posta sunucusu `ali+1@` gibi adresleri aynı kutuya teslim eder; tek
+# kutuyla sınırsız hesap açılıp imza/talep sayıları şişirilebilirdi. İTÜ kullanıcı
+# adlarında bu karakterler bulunmaz.
+_LOCAL_PART = re.compile(r"[a-z0-9._-]+", re.ASCII)
 
 
 def _email_problem(email: str) -> AppError | None:
@@ -132,7 +135,7 @@ def _send_verification(db: Session, sender: EmailSender, user: User, token: str)
     yeniden gönderim bekleme süresini başlatmamalı."""
     link = f"{get_settings().web_base_url.rstrip('/')}/verify-email?token={token}"
     try:
-        sender.send_verification(to=user.email, full_name=user.full_name, link=link)
+        sender.send_verification(to=user.email, link=link)
     except EmailDeliveryError as exc:
         logger.warning("Doğrulama e-postası gönderilemedi (user_id=%s): %s", user.id, exc)
         db.execute(

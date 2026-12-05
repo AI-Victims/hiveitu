@@ -88,7 +88,13 @@ def test_unconfigured_sender_fails() -> None:
 def test_sender_selection(
     monkeypatch: pytest.MonkeyPatch, env: str, api_key: str, expected: type
 ) -> None:
-    settings = Settings(_env_file=None, env=env, brevo_api_key=api_key, jwt_secret="x" * 32)
+    settings = Settings(
+        _env_file=None,
+        env=env,
+        brevo_api_key=api_key,
+        jwt_secret="x" * 32,
+        web_base_url="https://hiveitu.up.railway.app",  # prod'da https zorunlu
+    )
     monkeypatch.setattr(email_module, "get_settings", lambda: settings)
 
     assert isinstance(get_email_sender(), expected)

@@ -4,6 +4,7 @@ Zaman alanları UTC'dir ve naive `datetime` olarak tutulur (MySQL `DATETIME` saa
 saklamaz). API'ye çıkarken UTC olarak işaretlenir.
 """
 
+import logging
 from datetime import UTC, datetime
 from enum import StrEnum
 
@@ -11,6 +12,8 @@ from sqlalchemy import DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+
+logger = logging.getLogger(__name__)
 
 
 class Role(StrEnum):
@@ -56,7 +59,15 @@ class User(Base):
 
     @property
     def role_set(self) -> frozenset[Role]:
-        return frozenset(Role(r.role) for r in self.roles)
+        # Bilinmeyen bir rol (ör. o rolü ekleyen sürüm geri alındı) her isteği 500'e
+        # çevirmesin: hiçbir yetki vermez ve loglanır.
+        roles = set()
+        for row in self.roles:
+            try:
+                roles.add(Role(row.role))
+            except ValueError:
+                logger.warning("Bilinmeyen rol yok sayıldı: user_id=%s role=%r", self.id, row.role)
+        return frozenset(roles)
 
     @property
     def is_suspended(self) -> bool:

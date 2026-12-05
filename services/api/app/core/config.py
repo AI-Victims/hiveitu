@@ -8,6 +8,7 @@ Yeni bir ortam değişkeni eklerken:
 
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -17,6 +18,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 _DEV_JWT_SECRET = "dev-only-change-me-never-use-in-production"  # noqa: S105
 # HS256 anahtarı en az özet uzunluğu kadar olmalı: 256 bit = 32 bayt (RFC 7518 §3.2).
 _MIN_JWT_SECRET_BYTES = 32
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "0.0.0.0", "::1"}  # noqa: S104
 
 
 class Settings(BaseSettings):
@@ -65,6 +67,14 @@ class Settings(BaseSettings):
             raise ValueError(
                 f"Prod ortamında JWT_SECRET en az {_MIN_JWT_SECRET_BYTES} bayt olmalı. "
                 'Üretmek için: python -c "import secrets; print(secrets.token_urlsafe(48))"'
+            )
+        # Doğrulama e-postasındaki link bu adresi açar ve token taşır: yerel adres ya da
+        # şifresiz bağlantı prod'da kimsenin kayıt olamaması veya token sızması demek.
+        url = urlsplit(self.web_base_url)
+        if url.scheme != "https" or not url.hostname or url.hostname in _LOCAL_HOSTS:
+            raise ValueError(
+                "Prod ortamında WEB_BASE_URL web uygulamasının https adresi olmalı "
+                "(ör. https://hiveitu.up.railway.app)."
             )
         return self
 
