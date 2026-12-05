@@ -13,6 +13,7 @@ Modüller `anthropic` / `google-genai` SDK'larını doğrudan çağırmaz; yaln�
 import hashlib
 import logging
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Protocol
 
 from app.core.config import Settings, get_settings
@@ -21,6 +22,8 @@ from app.core.errors import AppError
 logger = logging.getLogger(__name__)
 
 DEFAULT_MAX_TOKENS = 1024
+LLM_TIMEOUT_SECONDS = 30.0
+DEFAULT_ANTHROPIC_MODEL = "claude-haiku-5-5"
 
 _FAKE_MODEL = "fake-1"
 _FAKE_ECHO_CHARS = 80
@@ -45,6 +48,41 @@ class LLMUnavailableError(AppError):
     default_message = "Yapay zekâ servisi şu anda kullanılamıyor. Lütfen daha sonra tekrar deneyin."
 
 
+class ProviderErrorKind(StrEnum):
+    TRANSIENT = "transient"  # timeout, bağlantı, 408, 429, 5xx → fallback (WARNING)
+    CONFIG = "config"  # anahtar/model/SDK yok, 401, 403 → fallback (ERROR)
+    REQUEST = "request"  # 400, 404, 422 ve diğer 4xx → fallback YOK (ERROR)
+
+
+class LLMProviderError(Exception):
+    """Sağlayıcı hatasının iç temsili. Bu modülün dışına çıkmaz.
+
+    Yalnızca sabit alanlar taşır; SDK'nın hata mesajı (anahtar içerebilir) burada tutulmaz.
+    """
+
+    def __init__(
+        self,
+        provider: str,
+        kind: ProviderErrorKind,
+        reason: str,
+        *,
+        status_code: int | None = None,
+    ) -> None:
+        self.provider = provider
+        self.kind = kind
+        self.reason = reason
+        self.status_code = status_code
+        super().__init__(f"{provider}: {kind} ({reason}, status={status_code})")
+
+
+def _kind_for_status(status_code: int) -> ProviderErrorKind:
+    if status_code in (401, 403):
+        return ProviderErrorKind.CONFIG
+    if status_code in (408, 429) or status_code >= 500:
+        return ProviderErrorKind.TRANSIENT
+    return ProviderErrorKind.REQUEST
+
+
 class LLMProvider(Protocol):
     name: str
     model: str
@@ -55,6 +93,65 @@ class LLMProvider(Protocol):
 # ---------------------------------------------------------------------------
 # Sağlayıcılar
 # ---------------------------------------------------------------------------
+class AnthropicProvider:
+    """Claude API. SDK (`[ai]` extra'sı) yalnızca çağrı anında import edilir."""
+
+    name = "anthropic"
+
+    def __init__(self, api_key: str, model: str) -> None:
+        self._api_key = api_key
+        self.model = model
+
+    def __repr__(self) -> str:  # anahtar repr'a da sızmasın
+        return f"AnthropicProvider(model={self.model!r})"
+
+    def _error(
+        self, kind: ProviderErrorKind, reason: str, status: int | None = None
+    ) -> LLMProviderError:
+        return LLMProviderError(self.name, kind, reason, status_code=status)
+
+    def generate(self, prompt: str, *, system: str | None, max_tokens: int) -> LLMResult:
+        if not self._api_key:
+            raise self._error(ProviderErrorKind.CONFIG, "api_key_missing")
+        try:
+            import anthropic
+        except ImportError:
+            raise self._error(ProviderErrorKind.CONFIG, "sdk_missing") from None
+
+        # SDK kendi retry'ını yapmasın: fallback kararını bu katman verir.
+        client = anthropic.Anthropic(
+            api_key=self._api_key, timeout=LLM_TIMEOUT_SECONDS, max_retries=0
+        )
+        request: dict = {
+            "model": self.model,
+            "max_tokens": max_tokens,
+            "messages": [{"role": "user", "content": prompt}],
+        }
+        if system:
+            request["system"] = system
+        # `from None`: SDK istisnası (mesajı anahtar/istek içerebilir) zincire eklenmez.
+        try:
+            response = client.messages.create(**request)
+        except anthropic.APITimeoutError:
+            raise self._error(ProviderErrorKind.TRANSIENT, "timeout") from None
+        except anthropic.APIConnectionError:
+            raise self._error(ProviderErrorKind.TRANSIENT, "connection") from None
+        except anthropic.APIStatusError as exc:
+            status = exc.status_code
+            raise self._error(_kind_for_status(status), "status", status) from None
+
+        text = "".join(
+            block.text for block in response.content if getattr(block, "type", None) == "text"
+        )
+        return LLMResult(
+            text=text,
+            provider=self.name,
+            model=self.model,
+            input_tokens=response.usage.input_tokens,
+            output_tokens=response.usage.output_tokens,
+        )
+
+
 def _count_words(*parts: str | None) -> int:
     return sum(len(p.split()) for p in parts if p)
 
