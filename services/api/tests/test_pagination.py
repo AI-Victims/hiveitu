@@ -192,6 +192,20 @@ def test_decode_cursor_rejects_invalid(cursor: str) -> None:
     assert exc_info.value.status_code == 400
 
 
+NON_FINITE_CURSORS = [
+    encode_cursor([float("nan"), 1]),  # '[NaN,1]'
+    encode_cursor([1, float("inf")]),  # '[1,Infinity]'
+    encode_cursor([float("-inf"), 1]),  # '[-Infinity,1]'
+]
+
+
+@pytest.mark.parametrize("cursor", NON_FINITE_CURSORS, ids=["nan", "inf", "-inf"])
+def test_decode_cursor_rejects_non_finite_numbers(cursor: str) -> None:
+    with pytest.raises(BadRequestError) as exc_info:
+        decode_cursor(cursor, expected_len=2)
+    assert exc_info.value.code == INVALID_CURSOR
+
+
 def test_paginate_requires_order_by(sqlite_session: Session) -> None:
     with pytest.raises(ValueError, match="order_by"):
         paginate(sqlite_session, select(Item), _params(), order_by=())
@@ -200,8 +214,8 @@ def test_paginate_requires_order_by(sqlite_session: Session) -> None:
 # ---------------------------------------------------------------------------
 # HTTP katmanı (CursorParams + Page + hata zarfı)
 # ---------------------------------------------------------------------------
-@pytest.fixture
-def http_client(sqlite_session: Session) -> TestClient:
+def _items_client(session: Session) -> TestClient:
+    """`/items` listesini `session` üzerinde sunan küçük uygulama (veri tohumlanmış)."""
     app = FastAPI()
     register_error_handlers(app)
 
@@ -212,9 +226,14 @@ def http_client(sqlite_session: Session) -> TestClient:
         page = paginate(db, select(Item), params, order_by=(Item.created_at, Item.id))
         return Page[ItemOut].model_validate(page, from_attributes=True)
 
-    _seed(sqlite_session)
-    app.dependency_overrides[get_db] = lambda: sqlite_session
+    _seed(session)
+    app.dependency_overrides[get_db] = lambda: session
     return TestClient(app)
+
+
+@pytest.fixture
+def http_client(sqlite_session: Session) -> TestClient:
+    return _items_client(sqlite_session)
 
 
 def test_http_pages_through_items(http_client: TestClient) -> None:
@@ -273,6 +292,15 @@ def mysql_table(db_engine: Engine) -> Iterator[None]:
 @pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda f: f.__name__)
 def test_paginate_mysql(mysql_table: None, db: Session, scenario) -> None:
     scenario(db)
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("cursor", NON_FINITE_CURSORS, ids=["nan", "inf", "-inf"])
+def test_http_rejects_bad_cursor_values_mysql(mysql_table: None, db: Session, cursor: str) -> None:
+    # Bozuk değer MySQL'e ulaşırsa 500 olur; 400 INVALID_CURSOR beklenir.
+    response = _items_client(db).get("/items", params={"cursor": cursor})
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == INVALID_CURSOR
 
 
 @pytest.mark.db

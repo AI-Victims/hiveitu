@@ -120,11 +120,18 @@ def encode_cursor(values: Sequence[Any]) -> str:
     return base64.urlsafe_b64encode(payload.encode()).decode().rstrip("=")
 
 
+def _reject_constant(name: str) -> Any:
+    # `json.loads` NaN/Infinity/-Infinity'yi kabul eder; MySQL sürücüsü bunlarda 500'e yol açar.
+    raise ValueError(f"Cursor'da sonlu olmayan sayı: {name}")
+
+
 def decode_cursor(cursor: str, *, expected_len: int) -> list[Any]:
     """Cursor'ı çözer. Bozuksa `BadRequestError(INVALID_CURSOR)` fırlatır."""
     try:
         padded = cursor + "=" * (-len(cursor) % 4)
-        raw = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")))
+        raw = json.loads(
+            base64.urlsafe_b64decode(padded.encode("ascii")), parse_constant=_reject_constant
+        )
     except (binascii.Error, UnicodeError, ValueError) as exc:
         raise _invalid_cursor() from exc
     if not isinstance(raw, list) or len(raw) != expected_len:
