@@ -305,3 +305,13 @@ def test_db_fixture_survives_rollback_in_code(mysql_table: None, db: Session) ->
 def test_client_uses_test_session(db: Session, client: TestClient) -> None:
     override = client.app.dependency_overrides[get_db]  # type: ignore[attr-defined]
     assert override() is db
+
+
+def test_client_without_db_fixture_refuses_database(client: TestClient) -> None:
+    # `db` istenmediyse endpoint DATABASE_URL'e bağlanmamalı; açık bir hatayla düşmeli.
+    @client.app.get("/_needs_db")  # type: ignore[attr-defined]
+    def needs_db(session: Session = Depends(get_db)) -> dict[str, bool]:
+        return {"ok": session is not None}
+
+    with pytest.raises(RuntimeError, match="`db` fixture'ını ekleyin"):
+        client.get("/_needs_db")
