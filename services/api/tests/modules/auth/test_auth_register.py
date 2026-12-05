@@ -197,6 +197,61 @@ def test_expired_link_is_refused_and_new_link_works(auth, email_sender, frozen_c
     assert auth.verify(email_sender.last_token()).status_code == 200
 
 
+def test_expired_link_sends_a_new_link_automatically(auth, email_sender, frozen_clock) -> None:
+    # UC-01 A2 (Requirements Spec v1.1): süresi dolmuş link açılınca yeni linki sistem
+    # kendisi gönderir; kullanıcının ayrıca "yeni link iste" demesi gerekmez.
+    auth.register()
+    old_token = email_sender.last_token()
+
+    frozen_clock.advance(hours=24, minutes=1)
+    expired = auth.verify(old_token)
+
+    assert expired.status_code == 400
+    assert auth.code(expired) == "VERIFICATION_LINK_EXPIRED"
+    error = expired.json()["error"]
+    assert error["details"] == {"new_link_sent": True}
+    assert "gönderildi" in error["message"]
+    assert len(email_sender.sent_to(auth.EMAIL)) == 2
+    new_token = email_sender.last_token()
+    assert new_token != old_token
+    assert auth.verify(new_token).status_code == 200
+
+
+def test_expired_link_opened_again_sends_no_more_emails(auth, email_sender, frozen_clock) -> None:
+    # Yeni link gönderilince eski link geçersiz olur; aynı eski linki tekrar açmak (ör. e-posta
+    # link tarayıcısı) e-posta yağdıramaz.
+    auth.register()
+    old_token = email_sender.last_token()
+    frozen_clock.advance(hours=24, minutes=1)
+    assert auth.code(auth.verify(old_token)) == "VERIFICATION_LINK_EXPIRED"
+
+    again = auth.verify(old_token)
+
+    assert again.status_code == 400
+    assert auth.code(again) == "VERIFICATION_LINK_INVALID"
+    assert len(email_sender.sent_to(auth.EMAIL)) == 2
+
+
+def test_expired_link_when_email_service_is_down(auth, email_sender, frozen_clock) -> None:
+    # Yeni link gönderilemezse kullanıcı bunu öğrenir ve sonra yeni link isteyebilir (NFR-09).
+    auth.register()
+    old_token = email_sender.last_token()
+    frozen_clock.advance(hours=24, minutes=1)
+    email_sender.fail = True
+
+    expired = auth.verify(old_token)
+
+    assert expired.status_code == 400
+    assert auth.code(expired) == "VERIFICATION_LINK_EXPIRED"
+    error = expired.json()["error"]
+    assert error["details"] == {"new_link_sent": False}
+    assert "Yeni bir link isteyin" in error["message"]
+
+    email_sender.fail = False
+    assert auth.resend().status_code == 202
+    assert auth.verify(email_sender.last_token()).status_code == 200
+
+
 def test_link_is_valid_just_before_expiry(auth, email_sender, frozen_clock) -> None:
     auth.register()
     frozen_clock.advance(hours=23, minutes=59)
