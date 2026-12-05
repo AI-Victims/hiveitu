@@ -4,10 +4,11 @@ Oturum modeli:
 - Girişte bir `AuthSession` açılır; kesin bitişi girişte sabitlenir (web 1 gün, mobil 30 gün).
 - Access token kısa ömürlüdür (`ACCESS_TOKEN_TTL`); refresh token ile yenilenir. Refresh token
   her kullanımda değişir (rotation), ama oturumun bitişi uzamaz.
-- Yenilemeden önceki token da saklanır (#66). `REFRESH_REUSE_GRACE` içinde tekrar gelirse
-  (ör. iki sekme, ağ tekrarı) yeni token verilmez ama oturum açık kalır; daha sonra gelirse
-  token çalınmış sayılır ve oturum kapatılır. Aynı token'la eşzamanlı iki yenilemeden
-  yalnızca biri başarılı olur (koşullu `UPDATE`).
+- Yerine yenisi verilmiş her refresh token hatırlanır (`UsedRefreshToken`, #66). Böyle bir
+  token, değiştirildikten sonraki `REFRESH_REUSE_GRACE` içinde gelirse (ör. iki sekme, ağ
+  tekrarı) yeni token verilmez ama oturum açık kalır; daha sonra gelirse token çalınmış
+  sayılır ve oturum kapatılır. Aynı token'la eşzamanlı iki yenilemeden yalnızca biri
+  başarılı olur ve kapatılmış bir oturum yenilenmez (koşullu `UPDATE`).
 - Doğrulama linki şifreyle birlikte kullanılır ve doğrulanmamış bir adrese yeniden kayıt,
   hesabın ad/şifresini yeniler. Böylece başkasının şifresiyle önceden açılmış bir hesap,
   adresin gerçek sahibi linki açtığında saldırganın şifresiyle doğrulanamaz.
@@ -45,7 +46,7 @@ from app.modules.users.public import (
 
 from . import clock, schemas
 from .email import EmailDeliveryError, EmailSender
-from .models import AuthSession, ClientType, EmailVerification
+from .models import AuthSession, ClientType, EmailVerification, UsedRefreshToken
 from .security import (
     ACCESS_TOKEN_TTL,
     create_access_token,
@@ -64,7 +65,8 @@ SESSION_TTL: dict[ClientType, timedelta] = {
     ClientType.WEB: timedelta(days=1),
     ClientType.MOBILE: timedelta(days=30),
 }
-# Yenilemeden sonra eski refresh token'ın oturumu kapatmadan gelebileceği süre (#66).
+# Bir refresh token'ın, yerine yenisi verildikten sonra oturumu kapatmadan gelebileceği
+# süre (#66).
 REFRESH_REUSE_GRACE = timedelta(seconds=30)
 # Bitişi veya kapatılışı bu süreden eski oturumlar `delete_finished_sessions` ile silinir.
 FINISHED_SESSION_RETENTION = timedelta(days=30)
@@ -365,22 +367,24 @@ def refresh(db: Session, refresh_token: str) -> schemas.TokenOut:
     token_hash = hash_token(refresh_token)
     session = db.scalar(select(AuthSession).where(AuthSession.refresh_token_hash == token_hash))
     if session is None:
-        _reject_previous_or_unknown_token(db, token_hash, now)
+        _reject_used_or_unknown_token(db, token_hash, now)
     user = check_session(db, session, now)
     new_refresh = new_token()
-    # Koşullu güncelleme: aynı token'la az önce tamamlanan bir yenileme varsa satır
-    # değişmez ve bu istek yarışı kaybetmiş olur.
+    # Koşullu güncelleme: aynı token'la az önce tamamlanan bir yenileme varsa ya da oturum bu
+    # arada kapatıldıysa satır değişmez ve yeni token verilmez. İstemci sakladığı token'ı
+    # tekrar okur; değişmemişse çıkış yapmış sayar.
     rotated = db.execute(
         update(AuthSession)
-        .where(AuthSession.id == session.id, AuthSession.refresh_token_hash == token_hash)
-        .values(
-            refresh_token_hash=hash_token(new_refresh),
-            previous_refresh_token_hash=token_hash,
-            refreshed_at=now,
+        .where(
+            AuthSession.id == session.id,
+            AuthSession.refresh_token_hash == token_hash,
+            AuthSession.revoked_at.is_(None),
         )
+        .values(refresh_token_hash=hash_token(new_refresh))
     )
     if rotated.rowcount != 1:
         raise _refresh_token_rotated()
+    db.add(UsedRefreshToken(session_id=session.id, token_hash=token_hash, replaced_at=now))
     issued = _IssuedTokens(
         create_access_token(user_id=user.id, session_id=session.id, now=now), new_refresh, session
     )
@@ -388,18 +392,17 @@ def refresh(db: Session, refresh_token: str) -> schemas.TokenOut:
     return _token_out(issued)
 
 
-def _reject_previous_or_unknown_token(db: Session, token_hash: str, now: datetime) -> NoReturn:
+def _reject_used_or_unknown_token(db: Session, token_hash: str, now: datetime) -> NoReturn:
     """Güncel olmayan bir refresh token geldi. Her durumda hata fırlatır."""
-    session = db.scalar(
-        select(AuthSession).where(AuthSession.previous_refresh_token_hash == token_hash)
-    )
-    if session is None:
+    used = db.scalar(select(UsedRefreshToken).where(UsedRefreshToken.token_hash == token_hash))
+    if used is None:
         raise _session_expired()
+    session = db.get(AuthSession, used.session_id)
     check_session(db, session, now)  # kapatılmış/bitmiş → 401, askıya alınmış → 403
-    if session.refreshed_at is not None and now - session.refreshed_at <= REFRESH_REUSE_GRACE:
+    if now - used.replaced_at <= REFRESH_REUSE_GRACE:
         raise _refresh_token_rotated()
-    # Eski token tolerans süresinden sonra geldi: token çalınmış olabilir. Hem saldırganı hem
-    # kullanıcıyı dışarı atmak için oturumun tamamı kapatılır.
+    # Kullanılmış token tolerans süresinden sonra geldi: token çalınmış olabilir. Hem
+    # saldırganı hem kullanıcıyı dışarı atmak için oturumun tamamı kapatılır.
     session.revoked_at = now
     db.commit()
     logger.warning(
@@ -414,6 +417,8 @@ def delete_finished_sessions(
     db: Session, *, older_than: timedelta = FINISHED_SESSION_RETENTION
 ) -> int:
     """Bitişi veya kapatılışı `older_than`'dan eski oturumları siler; silinen sayıyı döndürür.
+
+    Oturumların kullanılmış refresh token kayıtları da silinir (CASCADE).
 
     Periyodik çalıştırma bu modülün işi değildir (#66); bir iş bu fonksiyonu çağırır.
     """
