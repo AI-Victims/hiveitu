@@ -29,6 +29,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 logger = logging.getLogger(__name__)
 
@@ -186,6 +187,43 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     logger.error("Beklenmeyen hata: %s %s", request.method, request.url.path, exc_info=exc)
     code, message = _HTTP_DEFAULTS[500]
     return _json(500, code, message)
+
+
+class InternalErrorMiddleware:
+    """Beklenmeyen istisnaları CORS katmanının İÇİNDE zarfa çevirir.
+
+    `Exception` handler'ı Starlette'in en dıştaki `ServerErrorMiddleware`'inde, yani
+    `CORSMiddleware`'in DIŞINDA çalışır: 500 yanıtında CORS başlığı olmaz ve tarayıcı zarfı
+    göremez. Bu middleware `CORSMiddleware`'den ÖNCE eklenir (önce eklenen içte kalır) ve
+    yanıt henüz başlamadıysa aynı `INTERNAL_ERROR` zarfını CORS'tan geçerek gönderir.
+
+    İstisna sonra yeniden fırlatılır: dıştaki `unhandled_exception_handler` onu bir kez loglar
+    (yanıt başladığı için ikinci bir yanıt göndermez) ve `TestClient` istisnayı görmeye devam eder.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        response_started = False
+
+        async def tracking_send(message: Message) -> None:
+            nonlocal response_started
+            if message["type"] == "http.response.start":
+                response_started = True
+            await send(message)
+
+        try:
+            await self.app(scope, receive, tracking_send)
+        except Exception:
+            if not response_started:
+                code, message = _HTTP_DEFAULTS[500]
+                await _json(500, code, message)(scope, receive, send)
+            raise
 
 
 def register_error_handlers(app: FastAPI) -> None:

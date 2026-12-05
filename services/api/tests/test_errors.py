@@ -7,6 +7,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, Field
 
+from app.core.config import get_settings
 from app.core.errors import (
     AppError,
     BadRequestError,
@@ -187,6 +188,41 @@ def test_error_responses_helper() -> None:
     assert set(responses) == {404, 409, 418}
     assert responses[404] == {"model": ErrorResponse, "description": "Kayıt bulunamadı."}
     assert responses[418]["description"] == "I'm a Teapot"
+
+
+def _main_app_with_boom() -> FastAPI:
+    app = create_app()
+
+    @app.get("/_boom")
+    def boom() -> None:
+        raise RuntimeError("gizli iç ayrıntı: db şifresi=hunter2")
+
+    return app
+
+
+def test_unhandled_exception_keeps_cors_headers(caplog: pytest.LogCaptureFixture) -> None:
+    # Tarayıcı CORS başlığı olmayan 500'ü ağ hatası sayar; istemci zarfı hiç göremez.
+    origin = get_settings().cors_origins[0]
+    client = TestClient(_main_app_with_boom(), raise_server_exceptions=False)
+    with caplog.at_level(logging.ERROR, logger="app.core.errors"):
+        response = client.get("/_boom", headers={"Origin": origin})
+    assert response.status_code == 500
+    assert response.headers["access-control-allow-origin"] == origin
+    assert _assert_envelope(response.json()) == {
+        "code": "INTERNAL_ERROR",
+        "message": "Beklenmeyen bir hata oluştu.",
+        "details": {},
+    }
+    assert "hunter2" not in response.text
+    # Hata bir kez loglanır (yalnızca yöntem + yol + traceback).
+    assert [r.getMessage() for r in caplog.records] == ["Beklenmeyen hata: GET /_boom"]
+
+
+def test_unhandled_exception_still_raises_in_test_client() -> None:
+    # Testlerde istisna 500'ün arkasında kaybolmamalı (ör. conftest'in `db` uyarısı).
+    client = TestClient(_main_app_with_boom())
+    with pytest.raises(RuntimeError, match="hunter2"):
+        client.get("/_boom")
 
 
 def test_main_app_registers_handlers() -> None:
