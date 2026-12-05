@@ -652,3 +652,86 @@ def test_anthropic_mode_without_gemini_model_has_no_working_fallback(
         service.complete("Merhaba")
 
     assert genai_sdk.client_kwargs == {}
+
+
+# ---------------------------------------------------------------------------
+# Gizlilik: API anahtarı ve prompt loglara / hata yanıtına sızmaz
+# ---------------------------------------------------------------------------
+PROMPT = "GİZLİ-KULLANICI-METNİ öğrenci no 150230000"
+
+
+def _assert_no_leak(caplog: pytest.LogCaptureFixture, err: LLMUnavailableError) -> None:
+    surfaces = [caplog.text, err.message, str(err), repr(err), repr(err.details)]
+    for surface in surfaces:
+        assert API_KEY not in surface
+        assert PROMPT not in surface
+
+
+def _real_providers_service() -> LLMService:
+    return get_llm_service(
+        Settings(
+            llm_primary_provider="anthropic",
+            anthropic_api_key=API_KEY,
+            gemini_api_key=API_KEY,
+            gemini_model="gemini-test",
+        )
+    )
+
+
+def test_sdk_error_messages_with_key_and_prompt_do_not_leak(
+    caplog: pytest.LogCaptureFixture,
+    anthropic_sdk: _FakeAnthropicSDK,
+    genai_sdk: _FakeGenAISDK,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    leaky = f"invalid x-api-key {API_KEY} for prompt {PROMPT}"
+    anthropic_sdk.error = anthropic_sdk.APIStatusError(leaky, status_code=503)
+    genai_sdk.error = genai_sdk.errors.APIError(500, leaky)
+
+    with pytest.raises(LLMUnavailableError) as exc_info:
+        _real_providers_service().complete(PROMPT, system=f"sistem {API_KEY}")
+
+    _assert_no_leak(caplog, exc_info.value)
+
+
+def test_request_error_with_key_in_message_does_not_leak(
+    caplog: pytest.LogCaptureFixture, anthropic_sdk: _FakeAnthropicSDK
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    anthropic_sdk.error = anthropic_sdk.APIStatusError(f"bad request {API_KEY}", status_code=400)
+
+    with pytest.raises(LLMUnavailableError) as exc_info:
+        _real_providers_service().complete(PROMPT)
+
+    _assert_no_leak(caplog, exc_info.value)
+
+
+def test_unexpected_exception_with_key_does_not_leak(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+    primary = _StubProvider("primary", RuntimeError(f"boom {API_KEY} {PROMPT}"))
+
+    with pytest.raises(LLMUnavailableError) as exc_info:
+        LLMService(primary).complete(PROMPT)
+
+    _assert_no_leak(caplog, exc_info.value)
+    assert not any(r.exc_info for r in caplog.records)
+
+
+def test_successful_call_does_not_log_prompt_or_key(
+    caplog: pytest.LogCaptureFixture, anthropic_sdk: _FakeAnthropicSDK
+) -> None:
+    caplog.set_level(logging.DEBUG)
+
+    _real_providers_service().complete(PROMPT, system="sistem")
+
+    assert API_KEY not in caplog.text
+    assert PROMPT not in caplog.text
+
+
+def test_provider_repr_and_internal_error_do_not_contain_key() -> None:
+    service = _real_providers_service()
+    internal = LLMProviderError("anthropic", ProviderErrorKind.CONFIG, "status", status_code=401)
+
+    assert API_KEY not in repr(service.primary)
+    assert API_KEY not in repr(service.fallback)
+    assert API_KEY not in str(internal)
