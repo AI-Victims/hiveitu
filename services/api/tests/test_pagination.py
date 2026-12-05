@@ -42,6 +42,7 @@ class Item(_TestBase):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
     name: Mapped[str] = mapped_column(String(50))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    note: Mapped[str | None] = mapped_column(String(50))  # nullable: sıralamada yasak
 
 
 class ItemOut(BaseModel):
@@ -209,6 +210,12 @@ def test_decode_cursor_rejects_non_finite_numbers(cursor: str) -> None:
 def test_paginate_requires_order_by(sqlite_session: Session) -> None:
     with pytest.raises(ValueError, match="order_by"):
         paginate(sqlite_session, select(Item), _params(), order_by=())
+
+
+def test_paginate_rejects_nullable_sort_column(sqlite_session: Session) -> None:
+    # NULL içeren sütunda `(col, id) < (NULL, 5)` NULL olur: sayfalar boş gelir / satır atlanır.
+    with pytest.raises(ValueError, match="note"):
+        paginate(sqlite_session, select(Item), _params(), order_by=(Item.note, Item.id))
 
 
 # ---------------------------------------------------------------------------

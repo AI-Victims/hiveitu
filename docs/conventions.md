@@ -30,5 +30,8 @@ Tüm `4xx`/`5xx` yanıtları aynı JSON yapısını döner (F-02 ile `services/a
 ## 3. Sayfalama ve Polling
 - Liste endpoint'leri: `?cursor=<opaque>&limit=20` (varsayılan 20, en fazla `limit=100`). Yardımcı: `services/api/app/core/pagination.py`.
 - Yanıt: `{"items": [...], "next_cursor": "<opaque>" | null}`. `next_cursor` null ise son sayfadır. Sonraki sayfa için `next_cursor` değeri aynen `cursor` olarak geri gönderilir.
-- Cursor **opaktır**: içinde son öğenin sıralama değerleri (ör. `created_at`, `id`) kodlanmıştır. İstemci onu çözmez veya üretmez. Bozuk cursor `400 INVALID_CURSOR` döner.
+- Cursor **opaktır**: içinde son öğenin sıralama değerleri (ör. `created_at`, `id`) kodlanmıştır. İstemci onu çözmez veya üretmez. Bozuk cursor (NaN/Infinity veya sütun tipine uymayan değer dahil) `400 INVALID_CURSOR` döner.
+- `paginate(..., order_by=(...))` kuralları (ADR-0008):
+  - **Son sütun benzersiz olmalı** (genelde `id`), örneğin `(Item.created_at, Item.id)`. `paginate` bunu kontrol edemez, çağıran sağlar. Aksi halde eşit değerli öğeler sayfa sınırında kaybolur veya tekrarlanır.
+  - **Tüm sıralama sütunları `NOT NULL` olmalı.** Nullable sütun verilirse `paginate` `ValueError` fırlatır.
 - Ders topluluğu tartışma yorumları (`T-03`): Sayfa açıkken 5–10 saniyede bir `?since=<iso8601_utc>` parametresiyle yalnızca yeni/güncellenen kayıtlar çekilir; arka planda sekme gizliyken polling durdurulur.
