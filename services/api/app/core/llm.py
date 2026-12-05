@@ -236,6 +236,12 @@ class FakeProvider:
 # Servis
 # ---------------------------------------------------------------------------
 class LLMService:
+    """Birincil sağlayıcıyı dener; geçici veya yapılandırma hatasında yedeğe düşer.
+
+    Dışarıya yalnızca `LLMResult` veya `LLMUnavailableError` çıkar. Sağlayıcı ayrıntısı
+    (ad, model, hata türü, status) yalnızca loglanır; prompt ve SDK mesajı loglanmaz.
+    """
+
     def __init__(self, primary: LLMProvider, fallback: LLMProvider | None = None) -> None:
         self.primary = primary
         self.fallback = fallback
@@ -247,17 +253,65 @@ class LLMService:
         system: str | None = None,
         max_tokens: int = DEFAULT_MAX_TOKENS,
     ) -> LLMResult:
-        result = self.primary.generate(prompt, system=system, max_tokens=max_tokens)
-        logger.info(
-            "LLM çağrısı: provider=%s model=%s input_tokens=%d output_tokens=%d",
-            result.provider,
-            result.model,
-            result.input_tokens,
-            result.output_tokens,
-        )
-        return result
+        providers = [p for p in (self.primary, self.fallback) if p is not None]
+        for index, provider in enumerate(providers):
+            has_next = index + 1 < len(providers)
+            try:
+                result = provider.generate(prompt, system=system, max_tokens=max_tokens)
+            except LLMProviderError as exc:
+                fall_back = has_next and exc.kind is not ProviderErrorKind.REQUEST
+                level = (
+                    logging.WARNING if exc.kind is ProviderErrorKind.TRANSIENT else logging.ERROR
+                )
+                logger.log(
+                    level,
+                    "LLM sağlayıcısı başarısız: provider=%s model=%s kind=%s reason=%s "
+                    "status=%s fallback=%s",
+                    provider.name,
+                    provider.model,
+                    exc.kind,
+                    exc.reason,
+                    exc.status_code,
+                    fall_back,
+                )
+                if not fall_back:
+                    break
+                continue
+            except Exception as exc:  # sağlayıcı hatası bu modülden çıkmaz
+                # Yalnızca sınıf adı: istisna mesajı/traceback anahtar veya prompt içerebilir.
+                logger.error(
+                    "LLM sağlayıcısında beklenmeyen hata: provider=%s model=%s error=%s "
+                    "fallback=%s",
+                    provider.name,
+                    provider.model,
+                    type(exc).__name__,
+                    has_next,
+                )
+                continue
+
+            logger.info(
+                "LLM çağrısı: provider=%s model=%s input_tokens=%d output_tokens=%d",
+                result.provider,
+                result.model,
+                result.input_tokens,
+                result.output_tokens,
+            )
+            return result
+
+        raise LLMUnavailableError() from None
 
 
 def get_llm_service(settings: Settings | None = None) -> LLMService:
+    """fake → yalnız Fake; aksi halde seçilen sağlayıcı birincil, diğeri yedek."""
     settings = settings or get_settings()
-    return LLMService(FakeProvider())
+    if settings.llm_primary_provider == "fake":
+        return LLMService(FakeProvider())
+
+    claude = AnthropicProvider(
+        api_key=settings.anthropic_api_key,
+        model=settings.anthropic_model or DEFAULT_ANTHROPIC_MODEL,
+    )
+    gemini = GeminiProvider(api_key=settings.gemini_api_key, model=settings.gemini_model)
+    if settings.llm_primary_provider == "gemini":
+        return LLMService(gemini, fallback=claude)
+    return LLMService(claude, fallback=gemini)

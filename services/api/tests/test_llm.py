@@ -4,6 +4,7 @@ Ağ ve gerçek SDK kullanılmaz: `anthropic` / `google-genai` CI'da kurulu deği
 Gerçek adaptör kodu, `sys.modules` üzerinden enjekte edilen sahte SDK modülleriyle sınanır.
 """
 
+import logging
 import socket
 import sys
 import types
@@ -23,6 +24,7 @@ from app.core.llm import (
     GeminiProvider,
     LLMProviderError,
     LLMResult,
+    LLMService,
     LLMUnavailableError,
     ProviderErrorKind,
     get_llm_service,
@@ -434,3 +436,219 @@ def test_gemini_without_sdk_is_config_error(monkeypatch: pytest.MonkeyPatch) -> 
         _gemini().generate("Merhaba", system=None, max_tokens=50)
 
     assert exc_info.value.kind is ProviderErrorKind.CONFIG
+
+
+# ---------------------------------------------------------------------------
+# Fallback orkestrasyonu
+# ---------------------------------------------------------------------------
+class _StubProvider:
+    """Ya sabit bir sonuç döner ya da verilen istisnayı fırlatır; çağrıları sayar."""
+
+    def __init__(self, name: str, error: Exception | None = None) -> None:
+        self.name = name
+        self.model = f"{name}-model"
+        self.error = error
+        self.calls = 0
+
+    def generate(self, prompt: str, *, system: str | None, max_tokens: int) -> LLMResult:
+        self.calls += 1
+        if self.error is not None:
+            raise self.error
+        return LLMResult(f"{self.name} yanıtı", self.name, self.model, 3, 2)
+
+
+def _provider_error(kind: ProviderErrorKind, status: int | None = None) -> LLMProviderError:
+    return LLMProviderError("primary", kind, "status" if status else kind.value, status_code=status)
+
+
+def _levels(caplog: pytest.LogCaptureFixture) -> list[int]:
+    return [r.levelno for r in caplog.records if r.name == "app.core.llm"]
+
+
+def test_primary_success_does_not_call_fallback() -> None:
+    primary, fallback = _StubProvider("primary"), _StubProvider("fallback")
+
+    result = LLMService(primary, fallback).complete("Merhaba")
+
+    assert result.provider == "primary"
+    assert fallback.calls == 0
+
+
+@pytest.mark.parametrize(
+    ("kind", "status", "level"),
+    [
+        (ProviderErrorKind.TRANSIENT, None, logging.WARNING),  # timeout / bağlantı
+        (ProviderErrorKind.TRANSIENT, 408, logging.WARNING),
+        (ProviderErrorKind.TRANSIENT, 429, logging.WARNING),
+        (ProviderErrorKind.TRANSIENT, 500, logging.WARNING),
+        (ProviderErrorKind.TRANSIENT, 529, logging.WARNING),
+        (ProviderErrorKind.CONFIG, None, logging.ERROR),  # anahtar/model/SDK yok
+        (ProviderErrorKind.CONFIG, 401, logging.ERROR),
+        (ProviderErrorKind.CONFIG, 403, logging.ERROR),
+    ],
+)
+def test_fallback_is_used_for_transient_and_config_errors(
+    caplog: pytest.LogCaptureFixture, kind: ProviderErrorKind, status: int | None, level: int
+) -> None:
+    primary = _StubProvider("primary", _provider_error(kind, status))
+    fallback = _StubProvider("fallback")
+    caplog.set_level(logging.INFO, logger="app.core.llm")
+
+    result = LLMService(primary, fallback).complete("Merhaba")
+
+    assert result.provider == "fallback"
+    assert fallback.calls == 1
+    assert level in _levels(caplog)
+
+
+@pytest.mark.parametrize("status", [400, 404, 422])
+def test_request_errors_do_not_fall_back_and_raise_unavailable(
+    caplog: pytest.LogCaptureFixture, status: int
+) -> None:
+    primary = _StubProvider("primary", _provider_error(ProviderErrorKind.REQUEST, status))
+    fallback = _StubProvider("fallback")
+
+    with pytest.raises(LLMUnavailableError):
+        LLMService(primary, fallback).complete("Merhaba")
+
+    assert fallback.calls == 0
+    assert logging.ERROR in _levels(caplog)
+
+
+def test_both_providers_failing_raises_unavailable_without_internal_details(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    primary = _StubProvider("primary", _provider_error(ProviderErrorKind.TRANSIENT, 503))
+    fallback = _StubProvider("fallback", _provider_error(ProviderErrorKind.TRANSIENT, 500))
+
+    with pytest.raises(LLMUnavailableError) as exc_info:
+        LLMService(primary, fallback).complete("Merhaba")
+
+    err = exc_info.value
+    assert err.status_code == 503
+    assert err.code == "LLM_UNAVAILABLE"
+    assert err.details == {}
+    for leak in ("primary", "fallback", "503", "500"):
+        assert leak not in err.message
+    # Sağlayıcı istisnası zincirde de taşınmaz.
+    assert err.__cause__ is None
+    assert err.__suppress_context__ is True
+    # Ayrıntı logda.
+    assert "primary" in caplog.text
+    assert "fallback" in caplog.text
+
+
+def test_failure_without_fallback_raises_unavailable() -> None:
+    primary = _StubProvider("primary", _provider_error(ProviderErrorKind.TRANSIENT))
+
+    with pytest.raises(LLMUnavailableError):
+        LLMService(primary).complete("Merhaba")
+
+
+def test_unexpected_provider_exception_is_contained_and_falls_back(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    primary = _StubProvider("primary", AttributeError("beklenmeyen SDK yanıt şekli"))
+    fallback = _StubProvider("fallback")
+
+    result = LLMService(primary, fallback).complete("Merhaba")
+
+    assert result.provider == "fallback"
+    assert logging.ERROR in _levels(caplog)
+
+
+def test_success_logs_provider_model_and_tokens(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="app.core.llm")
+
+    LLMService(_StubProvider("primary")).complete("Merhaba")
+
+    assert "provider=primary" in caplog.text
+    assert "model=primary-model" in caplog.text
+    assert "input_tokens=3" in caplog.text
+    assert "output_tokens=2" in caplog.text
+
+
+# ---------------------------------------------------------------------------
+# Sağlayıcı seçimi
+# ---------------------------------------------------------------------------
+def test_fake_mode_has_no_fallback() -> None:
+    service = get_llm_service(Settings(llm_primary_provider="fake"))
+
+    assert isinstance(service.primary, FakeProvider)
+    assert service.fallback is None
+
+
+def test_anthropic_mode_uses_claude_primary_and_gemini_fallback() -> None:
+    service = get_llm_service(
+        Settings(
+            llm_primary_provider="anthropic",
+            anthropic_api_key=API_KEY,
+            gemini_api_key=API_KEY,
+            gemini_model="gemini-test",
+        )
+    )
+
+    assert isinstance(service.primary, AnthropicProvider)
+    assert isinstance(service.fallback, GeminiProvider)
+    assert service.fallback.model == "gemini-test"
+
+
+def test_gemini_mode_uses_gemini_primary_and_claude_fallback() -> None:
+    service = get_llm_service(
+        Settings(llm_primary_provider="gemini", gemini_api_key=API_KEY, gemini_model="g")
+    )
+
+    assert isinstance(service.primary, GeminiProvider)
+    assert isinstance(service.fallback, AnthropicProvider)
+
+
+def test_anthropic_model_defaults_to_haiku() -> None:
+    service = get_llm_service(Settings(llm_primary_provider="anthropic", anthropic_model=""))
+
+    assert service.primary.model == "claude-haiku-5-5"
+
+
+def test_configured_anthropic_model_is_used() -> None:
+    service = get_llm_service(
+        Settings(llm_primary_provider="anthropic", anthropic_model="claude-custom")
+    )
+
+    assert service.primary.model == "claude-custom"
+
+
+def test_anthropic_mode_falls_back_to_gemini_on_claude_timeout(
+    anthropic_sdk: _FakeAnthropicSDK, genai_sdk: _FakeGenAISDK
+) -> None:
+    anthropic_sdk.error = anthropic_sdk.APITimeoutError("zaman aşımı")
+    service = get_llm_service(
+        Settings(
+            llm_primary_provider="anthropic",
+            anthropic_api_key=API_KEY,
+            gemini_api_key=API_KEY,
+            gemini_model="gemini-test",
+        )
+    )
+
+    result = service.complete("Merhaba")
+
+    assert result.provider == "gemini"
+    assert result.model == "gemini-test"
+
+
+def test_anthropic_mode_without_gemini_model_has_no_working_fallback(
+    anthropic_sdk: _FakeAnthropicSDK, genai_sdk: _FakeGenAISDK
+) -> None:
+    anthropic_sdk.error = anthropic_sdk.APIStatusError("aşırı yük", status_code=529)
+    service = get_llm_service(
+        Settings(
+            llm_primary_provider="anthropic",
+            anthropic_api_key=API_KEY,
+            gemini_api_key=API_KEY,
+            gemini_model="",
+        )
+    )
+
+    with pytest.raises(LLMUnavailableError):
+        service.complete("Merhaba")
+
+    assert genai_sdk.client_kwargs == {}
