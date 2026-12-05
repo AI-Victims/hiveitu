@@ -152,6 +152,64 @@ class AnthropicProvider:
         )
 
 
+class GeminiProvider:
+    """Gemini API (yedek). Model ayarlanmamışsa yapılandırılmamış sayılır."""
+
+    name = "gemini"
+
+    def __init__(self, api_key: str, model: str) -> None:
+        self._api_key = api_key
+        self.model = model
+
+    def __repr__(self) -> str:  # anahtar repr'a da sızmasın
+        return f"GeminiProvider(model={self.model!r})"
+
+    def _error(
+        self, kind: ProviderErrorKind, reason: str, status: int | None = None
+    ) -> LLMProviderError:
+        return LLMProviderError(self.name, kind, reason, status_code=status)
+
+    def generate(self, prompt: str, *, system: str | None, max_tokens: int) -> LLMResult:
+        if not self._api_key:
+            raise self._error(ProviderErrorKind.CONFIG, "api_key_missing")
+        if not self.model:
+            raise self._error(ProviderErrorKind.CONFIG, "model_missing")
+        try:
+            import httpx
+            from google import genai
+            from google.genai import errors, types
+        except ImportError:
+            raise self._error(ProviderErrorKind.CONFIG, "sdk_missing") from None
+
+        client = genai.Client(
+            api_key=self._api_key,
+            http_options=types.HttpOptions(timeout=int(LLM_TIMEOUT_SECONDS * 1000)),
+        )
+        config = types.GenerateContentConfig(
+            max_output_tokens=max_tokens, system_instruction=system
+        )
+        try:
+            response = client.models.generate_content(
+                model=self.model, contents=prompt, config=config
+            )
+        except httpx.TimeoutException:
+            raise self._error(ProviderErrorKind.TRANSIENT, "timeout") from None
+        except httpx.TransportError:
+            raise self._error(ProviderErrorKind.TRANSIENT, "connection") from None
+        except errors.APIError as exc:
+            status = exc.code
+            raise self._error(_kind_for_status(status), "status", status) from None
+
+        usage = response.usage_metadata
+        return LLMResult(
+            text=response.text or "",
+            provider=self.name,
+            model=self.model,
+            input_tokens=getattr(usage, "prompt_token_count", None) or 0,
+            output_tokens=getattr(usage, "candidates_token_count", None) or 0,
+        )
+
+
 def _count_words(*parts: str | None) -> int:
     return sum(len(p.split()) for p in parts if p)
 

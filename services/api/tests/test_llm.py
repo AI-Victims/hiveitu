@@ -9,6 +9,7 @@ import sys
 import types
 from typing import Any
 
+import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -19,6 +20,7 @@ from app.core.llm import (
     LLM_TIMEOUT_SECONDS,
     AnthropicProvider,
     FakeProvider,
+    GeminiProvider,
     LLMProviderError,
     LLMResult,
     LLMUnavailableError,
@@ -264,5 +266,171 @@ def test_anthropic_without_sdk_is_config_error(monkeypatch: pytest.MonkeyPatch) 
 
     with pytest.raises(LLMProviderError) as exc_info:
         _anthropic().generate("Merhaba", system=None, max_tokens=50)
+
+    assert exc_info.value.kind is ProviderErrorKind.CONFIG
+
+
+# ---------------------------------------------------------------------------
+# Sahte google-genai SDK
+# ---------------------------------------------------------------------------
+class _FakeGenAISDK:
+    """`google.genai` paketinin kullandığımız yüzeyi. `error` verilirse çağrı onu fırlatır."""
+
+    def __init__(self) -> None:
+        self.client_kwargs: dict[str, Any] = {}
+        self.call_kwargs: dict[str, Any] = {}
+        self.error: Exception | None = None
+        self.text: str | None = "Gemini yanıtı"
+        sdk = self
+
+        class APIError(Exception):
+            def __init__(self, code: int, message: str) -> None:
+                super().__init__(message)
+                self.code = code
+
+        self.errors = types.ModuleType("google.genai.errors")
+        self.errors.APIError = APIError
+
+        self.types = types.ModuleType("google.genai.types")
+        self.types.HttpOptions = lambda **kw: ("HttpOptions", kw)
+        self.types.GenerateContentConfig = lambda **kw: ("GenerateContentConfig", kw)
+
+        class _Models:
+            def generate_content(self, **kwargs: Any) -> Any:
+                sdk.call_kwargs = kwargs
+                if sdk.error is not None:
+                    raise sdk.error
+                return types.SimpleNamespace(
+                    text=sdk.text,
+                    usage_metadata=types.SimpleNamespace(
+                        prompt_token_count=9, candidates_token_count=4
+                    ),
+                )
+
+        class Client:
+            def __init__(self, **kwargs: Any) -> None:
+                sdk.client_kwargs = kwargs
+                self.models = _Models()
+
+        self.genai = types.ModuleType("google.genai")
+        self.genai.Client = Client
+        self.genai.errors = self.errors
+        self.genai.types = self.types
+        self.google = types.ModuleType("google")
+        self.google.genai = self.genai
+
+    def install(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setitem(sys.modules, "google", self.google)
+        monkeypatch.setitem(sys.modules, "google.genai", self.genai)
+        monkeypatch.setitem(sys.modules, "google.genai.errors", self.errors)
+        monkeypatch.setitem(sys.modules, "google.genai.types", self.types)
+
+
+@pytest.fixture
+def genai_sdk(monkeypatch: pytest.MonkeyPatch) -> _FakeGenAISDK:
+    sdk = _FakeGenAISDK()
+    sdk.install(monkeypatch)
+    return sdk
+
+
+def _gemini(model: str = "gemini-test") -> GeminiProvider:
+    return GeminiProvider(api_key=API_KEY, model=model)
+
+
+# ---------------------------------------------------------------------------
+# Gemini adaptörü
+# ---------------------------------------------------------------------------
+def test_gemini_returns_text_provider_model_and_tokens(genai_sdk: _FakeGenAISDK) -> None:
+    result = _gemini().generate("Merhaba", system="Sistem", max_tokens=50)
+
+    assert result == LLMResult(
+        text="Gemini yanıtı",
+        provider="gemini",
+        model="gemini-test",
+        input_tokens=9,
+        output_tokens=4,
+    )
+    assert genai_sdk.call_kwargs == {
+        "model": "gemini-test",
+        "contents": "Merhaba",
+        "config": (
+            "GenerateContentConfig",
+            {"max_output_tokens": 50, "system_instruction": "Sistem"},
+        ),
+    }
+
+
+def test_gemini_client_uses_timeout_in_milliseconds(genai_sdk: _FakeGenAISDK) -> None:
+    _gemini().generate("Merhaba", system=None, max_tokens=50)
+
+    assert genai_sdk.client_kwargs == {
+        "api_key": API_KEY,
+        "http_options": ("HttpOptions", {"timeout": int(LLM_TIMEOUT_SECONDS * 1000)}),
+    }
+
+
+def test_gemini_treats_missing_text_as_empty(genai_sdk: _FakeGenAISDK) -> None:
+    genai_sdk.text = None
+
+    assert _gemini().generate("Merhaba", system=None, max_tokens=50).text == ""
+
+
+@pytest.mark.parametrize(
+    ("status", "kind"),
+    [
+        (408, ProviderErrorKind.TRANSIENT),
+        (429, ProviderErrorKind.TRANSIENT),
+        (500, ProviderErrorKind.TRANSIENT),
+        (503, ProviderErrorKind.TRANSIENT),
+        (401, ProviderErrorKind.CONFIG),
+        (403, ProviderErrorKind.CONFIG),
+        (400, ProviderErrorKind.REQUEST),
+        (404, ProviderErrorKind.REQUEST),
+        (422, ProviderErrorKind.REQUEST),
+    ],
+)
+def test_gemini_maps_status_errors(
+    genai_sdk: _FakeGenAISDK, status: int, kind: ProviderErrorKind
+) -> None:
+    genai_sdk.error = genai_sdk.errors.APIError(status, "sdk hata")
+
+    with pytest.raises(LLMProviderError) as exc_info:
+        _gemini().generate("Merhaba", system=None, max_tokens=50)
+
+    assert exc_info.value.kind is kind
+    assert exc_info.value.status_code == status
+    assert exc_info.value.provider == "gemini"
+
+
+@pytest.mark.parametrize(
+    "error", [httpx.ReadTimeout("zaman aşımı"), httpx.ConnectError("bağlantı yok")]
+)
+def test_gemini_maps_timeout_and_connection_errors_to_transient(
+    genai_sdk: _FakeGenAISDK, error: Exception
+) -> None:
+    genai_sdk.error = error
+
+    with pytest.raises(LLMProviderError) as exc_info:
+        _gemini().generate("Merhaba", system=None, max_tokens=50)
+
+    assert exc_info.value.kind is ProviderErrorKind.TRANSIENT
+
+
+@pytest.mark.parametrize(("api_key", "model"), [("", "gemini-test"), (API_KEY, "")])
+def test_gemini_without_key_or_model_is_config_error(
+    genai_sdk: _FakeGenAISDK, api_key: str, model: str
+) -> None:
+    with pytest.raises(LLMProviderError) as exc_info:
+        GeminiProvider(api_key=api_key, model=model).generate("Merhaba", system=None, max_tokens=50)
+
+    assert exc_info.value.kind is ProviderErrorKind.CONFIG
+    assert genai_sdk.client_kwargs == {}
+
+
+def test_gemini_without_sdk_is_config_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "google.genai", None)  # import → ImportError
+
+    with pytest.raises(LLMProviderError) as exc_info:
+        _gemini().generate("Merhaba", system=None, max_tokens=50)
 
     assert exc_info.value.kind is ProviderErrorKind.CONFIG
