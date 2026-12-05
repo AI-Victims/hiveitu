@@ -221,9 +221,11 @@ def test_anthropic_client_uses_timeout_and_no_sdk_retries(
         (503, ProviderErrorKind.TRANSIENT),
         (529, ProviderErrorKind.TRANSIENT),
         (401, ProviderErrorKind.CONFIG),
+        (402, ProviderErrorKind.CONFIG),  # kredi bitti / ödeme sorunu
         (403, ProviderErrorKind.CONFIG),
+        (404, ProviderErrorKind.CONFIG),  # yanlış/erişilemeyen model adı
         (400, ProviderErrorKind.REQUEST),
-        (404, ProviderErrorKind.REQUEST),
+        (413, ProviderErrorKind.REQUEST),
         (422, ProviderErrorKind.REQUEST),
     ],
 )
@@ -385,9 +387,11 @@ def test_gemini_treats_missing_text_as_empty(genai_sdk: _FakeGenAISDK) -> None:
         (500, ProviderErrorKind.TRANSIENT),
         (503, ProviderErrorKind.TRANSIENT),
         (401, ProviderErrorKind.CONFIG),
+        (402, ProviderErrorKind.CONFIG),  # kredi bitti / ödeme sorunu
         (403, ProviderErrorKind.CONFIG),
+        (404, ProviderErrorKind.CONFIG),  # yanlış/erişilemeyen model adı
         (400, ProviderErrorKind.REQUEST),
-        (404, ProviderErrorKind.REQUEST),
+        (413, ProviderErrorKind.REQUEST),
         (422, ProviderErrorKind.REQUEST),
     ],
 )
@@ -484,7 +488,9 @@ def test_primary_success_does_not_call_fallback() -> None:
         (ProviderErrorKind.TRANSIENT, 529, logging.WARNING),
         (ProviderErrorKind.CONFIG, None, logging.ERROR),  # anahtar/model/SDK yok
         (ProviderErrorKind.CONFIG, 401, logging.ERROR),
+        (ProviderErrorKind.CONFIG, 402, logging.ERROR),
         (ProviderErrorKind.CONFIG, 403, logging.ERROR),
+        (ProviderErrorKind.CONFIG, 404, logging.ERROR),
     ],
 )
 def test_fallback_is_used_for_transient_and_config_errors(
@@ -501,7 +507,7 @@ def test_fallback_is_used_for_transient_and_config_errors(
     assert level in _levels(caplog)
 
 
-@pytest.mark.parametrize("status", [400, 404, 422])
+@pytest.mark.parametrize("status", [400, 413, 422])
 def test_request_errors_do_not_fall_back_and_raise_unavailable(
     caplog: pytest.LogCaptureFixture, status: int
 ) -> None:
@@ -633,6 +639,34 @@ def test_anthropic_mode_falls_back_to_gemini_on_claude_timeout(
 
     assert result.provider == "gemini"
     assert result.model == "gemini-test"
+
+
+@pytest.mark.parametrize("status", [402, 404])
+def test_anthropic_mode_falls_back_to_gemini_on_billing_and_model_errors(
+    caplog: pytest.LogCaptureFixture,
+    anthropic_sdk: _FakeAnthropicSDK,
+    genai_sdk: _FakeGenAISDK,
+    status: int,
+) -> None:
+    anthropic_sdk.error = anthropic_sdk.APIStatusError("sdk hata", status_code=status)
+
+    result = _real_providers_service().complete("Merhaba")
+
+    assert result.provider == "gemini"
+    assert result.text == "Gemini yanıtı"
+    assert logging.ERROR in _levels(caplog)
+
+
+@pytest.mark.parametrize("status", [400, 413, 422])
+def test_anthropic_mode_does_not_fall_back_on_request_errors(
+    anthropic_sdk: _FakeAnthropicSDK, genai_sdk: _FakeGenAISDK, status: int
+) -> None:
+    anthropic_sdk.error = anthropic_sdk.APIStatusError("sdk hata", status_code=status)
+
+    with pytest.raises(LLMUnavailableError):
+        _real_providers_service().complete("Merhaba")
+
+    assert genai_sdk.call_kwargs == {}
 
 
 def test_anthropic_mode_without_gemini_model_has_no_working_fallback(

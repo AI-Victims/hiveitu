@@ -50,8 +50,9 @@ class LLMUnavailableError(AppError):
 
 class ProviderErrorKind(StrEnum):
     TRANSIENT = "transient"  # timeout, bağlantı, 408, 429, 5xx → fallback (WARNING)
-    CONFIG = "config"  # anahtar/model/SDK yok, 401, 403 → fallback (ERROR)
-    REQUEST = "request"  # 400, 404, 422 ve diğer 4xx → fallback YOK (ERROR)
+    # anahtar/model/SDK yok, 401, 402 (kredi), 403, 404 (yanlış model) → fallback (ERROR)
+    CONFIG = "config"
+    REQUEST = "request"  # 400, 413, 422 ve diğer 4xx → fallback YOK (ERROR)
 
 
 class LLMProviderError(Exception):
@@ -76,7 +77,7 @@ class LLMProviderError(Exception):
 
 
 def _kind_for_status(status_code: int) -> ProviderErrorKind:
-    if status_code in (401, 403):
+    if status_code in (401, 402, 403, 404):
         return ProviderErrorKind.CONFIG
     if status_code in (408, 429) or status_code >= 500:
         return ProviderErrorKind.TRANSIENT
