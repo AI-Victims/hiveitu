@@ -12,7 +12,11 @@ from typing import Literal
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-_DEV_JWT_SECRET = "dev-only-change-me"  # noqa: S105 - yalnızca geliştirme varsayılanı
+# Yalnızca geliştirme/test varsayılanı; prod'da reddedilir. PyJWT kısa anahtarda uyarı verdiği için
+# o da en az 32 bayt.
+_DEV_JWT_SECRET = "dev-only-change-me-never-use-in-production"  # noqa: S105
+# HS256 anahtarı en az özet uzunluğu kadar olmalı: 256 bit = 32 bayt (RFC 7518 §3.2).
+_MIN_JWT_SECRET_BYTES = 32
 
 
 class Settings(BaseSettings):
@@ -34,7 +38,6 @@ class Settings(BaseSettings):
     # --- Auth ---
     jwt_secret: str = _DEV_JWT_SECRET
     jwt_access_ttl_minutes: int = 30
-    jwt_refresh_ttl_days: int = 14
     allowed_email_domain: str = "itu.edu.tr"
 
     # --- E-posta (Brevo) ---
@@ -52,8 +55,15 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _guard_prod(self) -> "Settings":
-        if self.env == "prod" and self.jwt_secret == _DEV_JWT_SECRET:
+        if self.env != "prod":
+            return self
+        if self.jwt_secret == _DEV_JWT_SECRET:
             raise ValueError("Prod ortamında JWT_SECRET ayarlanmalı.")
+        if len(self.jwt_secret.encode("utf-8")) < _MIN_JWT_SECRET_BYTES:
+            raise ValueError(
+                f"Prod ortamında JWT_SECRET en az {_MIN_JWT_SECRET_BYTES} bayt olmalı. "
+                'Üretmek için: python -c "import secrets; print(secrets.token_urlsafe(48))"'
+            )
         return self
 
 
