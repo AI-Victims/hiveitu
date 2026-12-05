@@ -3,7 +3,8 @@
 import logging
 
 import pytest
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, Field
 
@@ -58,6 +59,10 @@ def _build_app() -> FastAPI:
     @app.get("/http-error-unmapped")
     def raise_http_error_unmapped() -> None:
         raise HTTPException(status_code=418)
+
+    @app.get("/secured")
+    def secured(_: HTTPAuthorizationCredentials = Depends(HTTPBearer())) -> None:
+        return None
 
     @app.post("/login")
     def login(payload: LoginIn) -> dict[str, str]:
@@ -131,7 +136,22 @@ def test_http_exception_default_message_is_turkish(err_client: TestClient) -> No
 def test_http_exception_unmapped_status(err_client: TestClient) -> None:
     response = err_client.get("/http-error-unmapped")
     assert response.status_code == 418
-    assert _assert_envelope(response.json())["code"] == "IM_A_TEAPOT"
+    error = _assert_envelope(response.json())
+    assert error["code"] == "IM_A_TEAPOT"
+    assert error["message"] == "İstek işlenemedi."
+
+
+def test_framework_security_message_is_turkish(err_client: TestClient) -> None:
+    # `HTTPBearer()` kimliksiz istekte İngilizce "Not authenticated" fırlatır.
+    response = err_client.get("/secured")
+    assert response.status_code == 401
+    error = _assert_envelope(response.json())
+    assert error == {
+        "code": "UNAUTHORIZED",
+        "message": "Bu işlem için giriş yapmalısınız.",
+        "details": {},
+    }
+    assert "Not authenticated" not in response.text
 
 
 def test_unknown_route_returns_not_found(err_client: TestClient) -> None:

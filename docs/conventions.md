@@ -24,6 +24,8 @@ Tüm `4xx`/`5xx` yanıtları aynı JSON yapısını döner (F-02 ile `services/a
 ```
 - `code`: makinece okunur, `BÜYÜK_HARF_SNAKE_CASE`; değiştirmek kırıcı değişikliktir. `message`: Türkçe, kullanıcıya gösterilebilir.
 - Hata fırlatmak için `AppError` ve alt sınıfları (`BadRequestError`, `UnauthorizedError`, `ForbiddenError`, `NotFoundError`, `ConflictError`) kullanılır. Router'lar zarfı OpenAPI'de `responses=error_responses(404, ...)` ile belgeler.
+- **`HTTPException` yerine `AppError` alt sınıflarını kullanın.** `HTTPException`'ın İngilizce varsayılan metinleri ve tanımsız durum kodları (ör. 418) genel bir Türkçe mesaja düşer. Bu yalnızca bir güvenlik ağıdır.
+- **Güvenlik bağımlılıklarında `auto_error=False` + `UnauthorizedError` kullanın.** Örnek: `HTTPBearer(auto_error=False)`, kimlik bilgisi yoksa `raise UnauthorizedError()`. Varsayılan `auto_error=True`, framework'ün İngilizce `"Not authenticated"` hatasını fırlatır.
 - Validasyon hataları `422 VALIDATION_ERROR` döner, alanlar `details.fields` içindedir. Kullanıcının gönderdiği değer yanıta eklenmez.
 - Beklenmeyen hatalar `500 INTERNAL_ERROR` döner ve iç ayrıntı içermez.
 

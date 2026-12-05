@@ -52,6 +52,28 @@ _HTTP_DEFAULTS: dict[int, tuple[str, str]] = {
     503: ("SERVICE_UNAVAILABLE", "Servis şu anda kullanılamıyor."),
 }
 
+# `_HTTP_DEFAULTS`'ta olmayan durum kodları için Türkçe genel mesajlar.
+_GENERIC_CLIENT_ERROR_MESSAGE = "İstek işlenemedi."
+_GENERIC_SERVER_ERROR_MESSAGE = _HTTP_DEFAULTS[500][1]
+
+# FastAPI/Starlette'in kendi ürettiği İngilizce `detail` metinleri. Bunlar "özel mesaj"
+# sayılmaz; yerine durum kodunun Türkçe varsayılanı döner. Örnek: `HTTPBearer()` kimliksiz
+# istekte `401 "Not authenticated"` fırlatır (yeni kodda `auto_error=False` + `UnauthorizedError`).
+_FRAMEWORK_MESSAGES = frozenset(
+    {
+        "Not authenticated",
+        "Invalid authentication credentials",
+        "There was an error parsing the body",
+    }
+)
+
+
+def _http_default(status_code: int) -> tuple[str, str]:
+    if status_code in _HTTP_DEFAULTS:
+        return _HTTP_DEFAULTS[status_code]
+    message = _GENERIC_SERVER_ERROR_MESSAGE if status_code >= 500 else _GENERIC_CLIENT_ERROR_MESSAGE
+    return HTTPStatus(status_code).name, message
+
 
 # ---------------------------------------------------------------------------
 # Şemalar (OpenAPI)
@@ -161,13 +183,15 @@ async def app_error_handler(_: Request, exc: AppError) -> JSONResponse:
 
 
 async def http_exception_handler(_: Request, exc: StarletteHTTPException) -> JSONResponse:
-    code, default_message = _HTTP_DEFAULTS.get(
-        exc.status_code,
-        (HTTPStatus(exc.status_code).name, HTTPStatus(exc.status_code).phrase),
-    )
+    code, default_message = _http_default(exc.status_code)
     # `raise HTTPException(404, "Ders bulunamadı.")` gibi özel bir mesaj verildiyse onu kullan.
+    # HTTP ifadesi ("Not Found") ve framework'ün İngilizce metinleri özel mesaj sayılmaz.
     detail = exc.detail
-    is_custom = isinstance(detail, str) and detail != HTTPStatus(exc.status_code).phrase
+    is_custom = (
+        isinstance(detail, str)
+        and detail != HTTPStatus(exc.status_code).phrase
+        and detail not in _FRAMEWORK_MESSAGES
+    )
     message = detail if is_custom else default_message
     return _json(exc.status_code, code, message, headers=getattr(exc, "headers", None))
 
