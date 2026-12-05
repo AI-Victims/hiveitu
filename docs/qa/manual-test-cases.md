@@ -44,7 +44,8 @@
 | `dogrulanmamis` | Öğrenci, e-postası doğrulanmamış | US-01 senaryoları için |
 
 - **Hesapların oluşturulması:** Rol atama ve askıya alma için henüz endpoint veya ekran yoktur (§7.4).
-  Moderatör, kulüp temsilcisi ve admin hesaplarının nasıl hazırlanacağı `TBD`.
+  Moderatör, kulüp temsilcisi ve admin hesapları, var olan bir hesaba rol atayan komut satırı aracıyla hazırlanacak
+  (#81, `scripts/manage_users.py set-roles … / set-status …`). #81 bekleniyor.
 - **Cihazlar ve sorumlular** (test stratejisi §10.2'den; asıl kaynak orasıdır):
 
 | Platform | Ortam | Sorumlu |
@@ -188,33 +189,35 @@
   - Ad ve şifre alanları korunur.
   - Hesap oluşmaz ve doğrulama e-postası gelmez.
 
-#### MT-US01-03 — Kayıtlı adresle ikinci kayıt reddedilir
+#### MT-US01-03 — Kayıtlı adresle ikinci kayıt
 
 - **Ön koşul:** `ogrenci-a` (doğrulanmış) ve `dogrulanmamis` hesapları var.
 - **Adımlar:**
   1. `ogrenci-a`'nın adresiyle yeniden kaydolmayı dene.
-  2. `dogrulanmamis` hesabın adresiyle yeniden kaydolmayı dene.
+  2. `dogrulanmamis` hesabın adresiyle, farklı bir ad ve şifreyle yeniden kaydol.
+  3. Gelen bağlantıyı önce eski şifreyle, sonra yeni şifreyle aç.
 - **Beklenen sonuç:**
   - 1. adımda ikinci hesap oluşmaz ve giriş yapma önerilir.
-  - 2. adımda ikinci hesap oluşmaz ve doğrulama bağlantısını yeniden gönderme seçeneği sunulur. Bu seçenek kullanılınca yeni bir bağlantı gelir.
-- **#65 ile fark (`TBD`):** #65'te 2. adım reddedilmez. Mevcut doğrulanmamış hesabın adı ve şifresi yenilenir ve
-  otomatik olarak yeni bağlantı gönderilir. Beklenen sonucun UC-01 A1'e mi #65'e mi göre yazılacağına ekip karar verir (§7.5).
+  - 2. adımda ikinci hesap oluşmaz. Mevcut doğrulanmamış hesabın adı ve şifresi yenilenir ve yeni bir doğrulama
+    bağlantısı gönderilir. Son bağlantı 60 saniye içinde gönderildiyse yeni e-posta gelmez; önceki bağlantı geçerli kalır.
+  - 3. adımda eski şifreyle doğrulama reddedilir, yeni şifreyle hesap doğrulanır.
+- **Not:** Bu davranış UC-01 A1'deki "yeniden gönderme seçeneği"nden bilinçli olarak farklıdır. Ekip kararı
+  ADR-0007 §3.4'e (#68) dayanır: hesabın başkasının şifresiyle doğrulanmasını (account pre-hijacking) engeller.
 
-#### MT-US01-04 — Doğrulanmamış hesap giriş yapamaz, yeni bağlantı isteyebilir
+#### MT-US01-04 — Doğrulanmamış hesap giriş yapamaz, süresi dolmuş bağlantıda yeni bağlantı gelir
 
 - **Ön koşul:** `dogrulanmamis` hesabı var. Bu hesabın süresi dolmuş bir doğrulama bağlantısı da var.
 - **Adımlar:**
   1. `dogrulanmamis` ile giriş yapmayı dene.
   2. Süresi dolmuş bağlantıyı aç.
-  3. Yeni bağlantı iste ve gelen bağlantıyı aç.
+  3. E-postayla kendiliğinden gelen yeni bağlantıyı aç.
   4. Yeniden giriş yap.
 - **Beklenen sonuç:**
   - 1. adımda giriş reddedilir ve yeni doğrulama bağlantısı isteme seçeneği sunulur.
-  - 2. adımda bağlantı kabul edilmez ve yeni bağlantı gönderilir ya da istenebilir.
+  - 2. adımda bağlantı kabul edilmez, kullanıcıdan bir şey istenmeden yeni bağlantı gönderilir ve bu söylenir
+    (UC-01 A2). Aynı eski bağlantı tekrar açılırsa geçersiz sayılır ve yeni e-posta gelmez.
   - 3. adımdan sonra hesap doğrulanır.
   - 4. adımda giriş başarılı olur.
-- **#65 ile fark (`TBD`):** UC-01 A2'ye göre süresi dolmuş bağlantıda sistem yeni bağlantıyı kendisi gönderir.
-  #65'te yeni bağlantı gönderilmez; kullanıcının yeni bağlantı istemesi gerekir (§7.5).
 
 #### MT-US01-05 — Yanlış şifreyle giriş hata verir
 
@@ -1027,8 +1030,8 @@
 
 ## 7. Tur 1 — Auth API (#65)
 
-Bu bölüm PR #65'in (`feat/7-auth-api`) 2026-12-05 tarihli koduyla karşılaştırılarak yazıldı. #65 merge edilmeden önce
-değişirse bu bölüm de güncellenmelidir.
+Bu bölüm PR #65'in (`feat/7-auth-api`) `bb46d6c` commit'indeki (2026-12-06) koduyla karşılaştırılarak yazıldı. #65 merge
+edilmeden önce değişirse bu bölüm de güncellenmelidir.
 
 ### 7.1 Ortam ve yöntem
 
@@ -1036,7 +1039,8 @@ değişirse bu bölüm de güncellenmelidir.
   üzerinden** çalıştırılır: Swagger arayüzü (`http://localhost:8000/docs`) veya `curl`.
   Kayıt şablonunda (test stratejisi §9) Platform sütununa `API` yazılır.
 - Ortam: yerel `docker compose up` (Railway henüz hazır değil, test stratejisi §7). E-posta gönderilmez.
-  Doğrulama e-postası backend konsoluna `--- [dev e-posta] ...` başlığıyla yazılır.
+  Doğrulama e-postası backend konsoluna `--- [dev e-posta] ...` başlığıyla yazılır. E-posta kayıtta girilen adı
+  içermez; "Merhaba," ile başlar.
 - E-postadaki bağlantı `WEB_BASE_URL/verify-email?token=<token>` biçimindedir. Bu web sayfası henüz yoktur.
   `token` değeri kopyalanır ve hesabın şifresiyle birlikte `POST /api/v1/auth/verify-email`'e gönderilir.
 - Hata yanıtları tek biçimdedir: `{"error": {"code": ..., "message": ..., "details": {...}}}`.
@@ -1061,9 +1065,9 @@ değişirse bu bölüm de güncellenmelidir.
 | Senaryo | Tur 1 | Adım → beklenen yanıt (#65) |
 |---|---|---|
 | MT-US01-01 | Evet | Kayıt → 201, `verification_email_sent: true`. Doğrulama → 200. Giriş (`client: web`) → 200. `users/me` → `roles: ["student"]`. Çıkış → 204; ardından aynı access token ile `users/me` → 401 `SESSION_EXPIRED`. **NFR-02:** `session_expires_at` girişten yaklaşık 1 gün sonradır; `client: mobile` ile giriş yapılınca yaklaşık 30 gün sonradır. |
-| MT-US01-02 | Evet | Üç adres için de 422 `EMAIL_DOMAIN_NOT_ALLOWED`, "Yalnızca @itu.edu.tr uzantılı adreslerle kayıt olunabilir." Ek kontrol: Türkçe karakterli adres (ör. `ayşe@itu.edu.tr`) → 422 `EMAIL_INVALID`, "E-posta adresi geçersiz. İTÜ adresinizi girin." |
-| MT-US01-03 | Kısmen | 1. adım → 409 `EMAIL_ALREADY_REGISTERED`, "Bu adresle zaten bir hesap var. Giriş yapabilirsiniz." 2. adım → 201 (§7.5, fark 1). |
-| MT-US01-04 | Kısmen | 1. adım → 403 `EMAIL_NOT_VERIFIED`, "Giriş yapmadan önce e-posta adresinizi doğrulayın.", `details.can_resend_verification: true`. 2. adım → 400 `VERIFICATION_LINK_EXPIRED`, "Doğrulama linkinin süresi doldu. Yeni bir link isteyin." (§7.5, fark 2). 3. adım → `resend-verification` 202, ardından doğrulama 200. 4. adım → 200. Süresi dolmuş bağlantının nasıl hazırlanacağı `TBD` (§7.4). |
+| MT-US01-02 | Evet | Üç adres için de 422 `EMAIL_DOMAIN_NOT_ALLOWED`, "Yalnızca @itu.edu.tr uzantılı adreslerle kayıt olunabilir." Ek kontrol: Türkçe karakterli adres (ör. `ayşe@itu.edu.tr`) ve `+` ya da `%` içeren adres (ör. `ayse+1@itu.edu.tr`, `ayse%x@itu.edu.tr`) → 422 `EMAIL_INVALID`, "E-posta adresi geçersiz. İTÜ adresinizi girin." Nokta, alt çizgi ve tire içeren adres (ör. `ayse.yilmaz_1-a@itu.edu.tr`) kabul edilir. |
+| MT-US01-03 | Evet | 1. adım → 409 `EMAIL_ALREADY_REGISTERED`, "Bu adresle zaten bir hesap var. Giriş yapabilirsiniz." 2. adım → 201, `user.full_name` yeni ad, `verification_email_sent: true`. Hesap 60 saniyeden önce açıldıysa konsola yeni e-posta düşer ve eski bağlantı geçersiz olur; 3. adımda en son bağlantı kullanılır. 3. adım → eski şifreyle 401 `INVALID_CREDENTIALS`, "Şifre hatalı."; yeni şifreyle 200 (§7.5, madde 1). |
+| MT-US01-04 | Evet | 1. adım → 403 `EMAIL_NOT_VERIFIED`, "Giriş yapmadan önce e-posta adresinizi doğrulayın.", `details.can_resend_verification: true`. 2. adım → 400 `VERIFICATION_LINK_EXPIRED`, "Doğrulama linkinin süresi doldu. Yeni bir link e-posta adresinize gönderildi.", `details.new_link_sent: true`; konsola yeni doğrulama e-postası düşer. Aynı eski bağlantı tekrar gönderilirse → 400 `VERIFICATION_LINK_INVALID` ve yeni e-posta gelmez. 3. adım → yeni token ve şifreyle doğrulama 200. Bu adımda `resend-verification` kullanılmaz: 60 saniye içinde 202 döner ama e-posta göndermez. 4. adım → 200. Süresi dolmuş bağlantının nasıl hazırlanacağı `TBD` (§7.4). |
 | MT-US01-05 | Evet | İki deneme de 401 `INVALID_CREDENTIALS`, "E-posta adresi veya şifre hatalı." İki mesaj aynı olmalıdır (kayıtlı adres sızdırılmaz). |
 | MT-US01-06 | Hayır | Mobil uygulama ekranları yok. |
 | MT-US02-01 | Hayır | Moderatör ve admin endpoint'i yok. `require_roles` (403 `FORBIDDEN`) #65'in otomatik testlerinde doğrulanır. |
@@ -1078,6 +1082,9 @@ Ek olarak Tur 1'de denenebilecek, senaryolarda olmayan kontroller:
 - Aynı bağlantı süresi içinde ikinci kez açılırsa → 200 (hata verilmez).
 - `resend-verification` kayıtlı olmayan, doğrulanmış ya da ITU dışı adres için de aynı 202 yanıtını döner.
   60 saniye içinde ikinci istekte yeni e-posta gelmez.
+- Süresi dolmuş bağlantı açılırken e-posta servisi çalışmıyorsa → 400 `VERIFICATION_LINK_EXPIRED`, "Doğrulama linkinin
+  süresi doldu. Yeni bir link isteyin.", `details.new_link_sent: false`. Yerelde e-posta konsola yazıldığı için bu
+  durum Tur 1'de oluşturulamaz; #65'in otomatik testlerinde doğrulanır.
 
 ### 7.4 Tur 1 için eksikler
 
@@ -1085,16 +1092,21 @@ Ek olarak Tur 1'de denenebilecek, senaryolarda olmayan kontroller:
   beklemek ya da yerel veritabanında `expires_at` değerini geçmişe çekmek gerekir. Hangisinin kullanılacağı `TBD`.
 - **Rol ve askı senaryoları** (MT-US02-01 … MT-US02-04): Admin endpoint'leri gelene kadar çalıştırılamaz.
   Bu senaryolar Tur 1 dışıdır ve regresyon penceresinde çalıştırılır.
-- **Test hesapları** (§2): Moderatör ve admin hesaplarını oluşturmak için seed script'i veya admin ekranı yok (`TBD`).
+- **Test hesapları** (§2): Moderatör, kulüp temsilcisi ve admin hesapları #81'deki komut satırı aracıyla
+  (`scripts/manage_users.py`) hazırlanacak. #81 bekleniyor; #65 merge edilene kadar `status:blocked`.
 
-### 7.5 Requirements Specification ile #65 arasındaki farklar (`TBD`)
+### 7.5 Requirements Specification ile #65 arasındaki farklar (kararlar)
 
-Bu farklar için senaryolar değiştirilmedi. Spec mi kod mu esas alınacak, ekip karar verir.
+Üç fark için ekip kararı #65'teki yanıtta verildi (2026-12-05). Senaryolar bu kararlara göre yazıldı. Gerekçe ADR-0007'de
+(#68). ADR-0007 henüz merge edilmedi.
 
-1. **UC-01 A1 (doğrulanmamış adresle yeniden kayıt):** Spec "bağlantıyı yeniden gönderme seçeneği sunulur" diyor.
-   #65'te kayıt 201 döner, mevcut doğrulanmamış hesabın adı ve şifresi yenilenir ve yeni bağlantı otomatik gönderilir.
-   Son bağlantı 60 saniye içinde gönderildiyse yeni e-posta gelmez; önceki bağlantı yeni şifreyle çalışır.
-2. **UC-01 A2 (süresi dolmuş bağlantı):** Spec "sistem yeni bağlantı gönderir" diyor. #65'te 400
-   `VERIFICATION_LINK_EXPIRED` döner; yeni bağlantıyı kullanıcı `resend-verification` ile ister.
-3. **Doğrulamada şifre:** Spec'te doğrulama bağlantısı yalnızca açılır. #65'te bağlantı hesabın şifresiyle birlikte
-   gönderilmelidir. Web'in doğrulama sayfasının şifre istemesi gerekir (UI tasarımı `TBD`).
+1. **UC-01 A1 (doğrulanmamış adresle yeniden kayıt): bilinçli sapma.** Spec "bağlantıyı yeniden gönderme seçeneği
+   sunulur" diyor. #65'te kayıt 201 döner, mevcut doğrulanmamış hesabın adı ve şifresi yenilenir ve yeni bağlantı
+   otomatik gönderilir. Son bağlantı 60 saniye içinde gönderildiyse yeni e-posta gelmez; önceki bağlantı yeni şifreyle
+   çalışır. Gerekçe: ADR-0007 §3.4 (account pre-hijacking). MT-US01-03 buna göre yazıldı.
+2. **UC-01 A2 (süresi dolmuş bağlantı): artık fark yok.** Spec'teki gibi sistem yeni bağlantıyı kendisi gönderir
+   (#65, `2f13f60`). MT-US01-04 buna göre yazıldı.
+3. **Doğrulamada şifre: bilinçli sapma.** Spec'te doğrulama bağlantısı yalnızca açılır. #65'te bağlantı hesabın
+   şifresiyle birlikte gönderilmelidir (ADR-0007 §3.4). Web (#8) ve mobil (#9) doğrulama ekranı şifre alanı içermeli
+   ve `VERIFICATION_LINK_EXPIRED` yanıtında `details.new_link_sent`'e göre "yeni bağlantı gönderildi" ya da "yeni
+   bağlantı iste" göstermelidir. Ekranların ayrıntısı #8 ve #9'un işidir.
