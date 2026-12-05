@@ -3,10 +3,12 @@
 import logging
 
 import pytest
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, Field
 
+from app.core.config import get_settings
 from app.core.errors import (
     AppError,
     BadRequestError,
@@ -57,6 +59,10 @@ def _build_app() -> FastAPI:
     @app.get("/http-error-unmapped")
     def raise_http_error_unmapped() -> None:
         raise HTTPException(status_code=418)
+
+    @app.get("/secured")
+    def secured(_: HTTPAuthorizationCredentials = Depends(HTTPBearer())) -> None:
+        return None
 
     @app.post("/login")
     def login(payload: LoginIn) -> dict[str, str]:
@@ -130,7 +136,22 @@ def test_http_exception_default_message_is_turkish(err_client: TestClient) -> No
 def test_http_exception_unmapped_status(err_client: TestClient) -> None:
     response = err_client.get("/http-error-unmapped")
     assert response.status_code == 418
-    assert _assert_envelope(response.json())["code"] == "IM_A_TEAPOT"
+    error = _assert_envelope(response.json())
+    assert error["code"] == "IM_A_TEAPOT"
+    assert error["message"] == "İstek işlenemedi."
+
+
+def test_framework_security_message_is_turkish(err_client: TestClient) -> None:
+    # `HTTPBearer()` kimliksiz istekte İngilizce "Not authenticated" fırlatır.
+    response = err_client.get("/secured")
+    assert response.status_code == 401
+    error = _assert_envelope(response.json())
+    assert error == {
+        "code": "UNAUTHORIZED",
+        "message": "Bu işlem için giriş yapmalısınız.",
+        "details": {},
+    }
+    assert "Not authenticated" not in response.text
 
 
 def test_unknown_route_returns_not_found(err_client: TestClient) -> None:
@@ -187,6 +208,41 @@ def test_error_responses_helper() -> None:
     assert set(responses) == {404, 409, 418}
     assert responses[404] == {"model": ErrorResponse, "description": "Kayıt bulunamadı."}
     assert responses[418]["description"] == "I'm a Teapot"
+
+
+def _main_app_with_boom() -> FastAPI:
+    app = create_app()
+
+    @app.get("/_boom")
+    def boom() -> None:
+        raise RuntimeError("gizli iç ayrıntı: db şifresi=hunter2")
+
+    return app
+
+
+def test_unhandled_exception_keeps_cors_headers(caplog: pytest.LogCaptureFixture) -> None:
+    # Tarayıcı CORS başlığı olmayan 500'ü ağ hatası sayar; istemci zarfı hiç göremez.
+    origin = get_settings().cors_origins[0]
+    client = TestClient(_main_app_with_boom(), raise_server_exceptions=False)
+    with caplog.at_level(logging.ERROR, logger="app.core.errors"):
+        response = client.get("/_boom", headers={"Origin": origin})
+    assert response.status_code == 500
+    assert response.headers["access-control-allow-origin"] == origin
+    assert _assert_envelope(response.json()) == {
+        "code": "INTERNAL_ERROR",
+        "message": "Beklenmeyen bir hata oluştu.",
+        "details": {},
+    }
+    assert "hunter2" not in response.text
+    # Hata bir kez loglanır (yalnızca yöntem + yol + traceback).
+    assert [r.getMessage() for r in caplog.records] == ["Beklenmeyen hata: GET /_boom"]
+
+
+def test_unhandled_exception_still_raises_in_test_client() -> None:
+    # Testlerde istisna 500'ün arkasında kaybolmamalı (ör. conftest'in `db` uyarısı).
+    client = TestClient(_main_app_with_boom())
+    with pytest.raises(RuntimeError, match="hunter2"):
+        client.get("/_boom")
 
 
 def test_main_app_registers_handlers() -> None:

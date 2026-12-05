@@ -123,15 +123,30 @@ def db(db_engine: Engine) -> Iterator[Session]:
 # ---------------------------------------------------------------------------
 # HTTP istemcisi
 # ---------------------------------------------------------------------------
+_NO_DB_MESSAGE = (
+    "Bu test DB kullanan bir endpoint çağırıyor: test fonksiyonuna `db` fixture'ını ekleyin."
+)
+
+
+def _db_not_requested() -> Session:
+    raise RuntimeError(_NO_DB_MESSAGE)
+
+
 @pytest.fixture
 def client(request: pytest.FixtureRequest) -> TestClient:
-    """Uygulama istemcisi. Test `db` fixture'ını da kullanıyorsa `get_db` o oturuma bağlanır,
-    böylece endpoint'in yazdıkları da test sonunda geri alınır. Aksi halde DB'ye dokunmaz.
+    """Uygulama istemcisi.
+
+    - Test `db` fixture'ını da kullanıyorsa `get_db` o oturuma bağlanır; endpoint'in
+      yazdıkları da test sonunda geri alınır.
+    - Kullanmıyorsa `get_db` açık bir `RuntimeError` fırlatır: endpoint `DATABASE_URL`'e
+      (dev DB'si dahil) asla bağlanmaz ve geri alınmayan yazılar testler arasına sızmaz.
     """
     app = create_app()
     if "db" in request.fixturenames:
         session: Session = request.getfixturevalue("db")
         app.dependency_overrides[get_db] = lambda: session
+    else:
+        app.dependency_overrides[get_db] = _db_not_requested
     return TestClient(app)
 
 

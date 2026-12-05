@@ -42,6 +42,7 @@ class Item(_TestBase):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
     name: Mapped[str] = mapped_column(String(50))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    note: Mapped[str | None] = mapped_column(String(50))  # nullable: sıralamada yasak
 
 
 class ItemOut(BaseModel):
@@ -192,16 +193,36 @@ def test_decode_cursor_rejects_invalid(cursor: str) -> None:
     assert exc_info.value.status_code == 400
 
 
+NON_FINITE_CURSORS = [
+    encode_cursor([float("nan"), 1]),  # '[NaN,1]'
+    encode_cursor([1, float("inf")]),  # '[1,Infinity]'
+    encode_cursor([float("-inf"), 1]),  # '[-Infinity,1]'
+]
+
+
+@pytest.mark.parametrize("cursor", NON_FINITE_CURSORS, ids=["nan", "inf", "-inf"])
+def test_decode_cursor_rejects_non_finite_numbers(cursor: str) -> None:
+    with pytest.raises(BadRequestError) as exc_info:
+        decode_cursor(cursor, expected_len=2)
+    assert exc_info.value.code == INVALID_CURSOR
+
+
 def test_paginate_requires_order_by(sqlite_session: Session) -> None:
     with pytest.raises(ValueError, match="order_by"):
         paginate(sqlite_session, select(Item), _params(), order_by=())
 
 
+def test_paginate_rejects_nullable_sort_column(sqlite_session: Session) -> None:
+    # NULL içeren sütunda `(col, id) < (NULL, 5)` NULL olur: sayfalar boş gelir / satır atlanır.
+    with pytest.raises(ValueError, match="note"):
+        paginate(sqlite_session, select(Item), _params(), order_by=(Item.note, Item.id))
+
+
 # ---------------------------------------------------------------------------
 # HTTP katmanı (CursorParams + Page + hata zarfı)
 # ---------------------------------------------------------------------------
-@pytest.fixture
-def http_client(sqlite_session: Session) -> TestClient:
+def _items_client(session: Session) -> TestClient:
+    """`/items` listesini `session` üzerinde sunan küçük uygulama (veri tohumlanmış)."""
     app = FastAPI()
     register_error_handlers(app)
 
@@ -212,9 +233,14 @@ def http_client(sqlite_session: Session) -> TestClient:
         page = paginate(db, select(Item), params, order_by=(Item.created_at, Item.id))
         return Page[ItemOut].model_validate(page, from_attributes=True)
 
-    _seed(sqlite_session)
-    app.dependency_overrides[get_db] = lambda: sqlite_session
+    _seed(session)
+    app.dependency_overrides[get_db] = lambda: session
     return TestClient(app)
+
+
+@pytest.fixture
+def http_client(sqlite_session: Session) -> TestClient:
+    return _items_client(sqlite_session)
 
 
 def test_http_pages_through_items(http_client: TestClient) -> None:
@@ -275,6 +301,31 @@ def test_paginate_mysql(mysql_table: None, db: Session, scenario) -> None:
     scenario(db)
 
 
+# Sıralama (created_at: datetime, id: int) için sütun tipine uymayan değerler.
+WRONG_TYPE_CURSORS = {
+    "text-for-datetime": encode_cursor(["2026-01-01 12:00:00", 3]),
+    "int-for-datetime": encode_cursor([1, 3]),
+    "text-for-int": encode_cursor([T0, "3"]),
+    "bool-for-int": encode_cursor([T0, True]),
+    "float-for-int": encode_cursor([T0, 2.5]),
+    "null-for-int": encode_cursor([T0, None]),
+    "null-for-datetime": encode_cursor([None, 3]),
+}
+
+
+@pytest.mark.db
+@pytest.mark.parametrize(
+    "cursor",
+    NON_FINITE_CURSORS + list(WRONG_TYPE_CURSORS.values()),
+    ids=["nan", "inf", "-inf", *WRONG_TYPE_CURSORS],
+)
+def test_http_rejects_bad_cursor_values_mysql(mysql_table: None, db: Session, cursor: str) -> None:
+    # Bozuk değer MySQL'e ulaşırsa 500 olur; 400 INVALID_CURSOR beklenir.
+    response = _items_client(db).get("/items", params={"cursor": cursor})
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == INVALID_CURSOR
+
+
 @pytest.mark.db
 def test_db_fixture_starts_empty_and_isolates_commits(
     mysql_table: None, db: Session, db_engine: Engine
@@ -305,3 +356,13 @@ def test_db_fixture_survives_rollback_in_code(mysql_table: None, db: Session) ->
 def test_client_uses_test_session(db: Session, client: TestClient) -> None:
     override = client.app.dependency_overrides[get_db]  # type: ignore[attr-defined]
     assert override() is db
+
+
+def test_client_without_db_fixture_refuses_database(client: TestClient) -> None:
+    # `db` istenmediyse endpoint DATABASE_URL'e bağlanmamalı; açık bir hatayla düşmeli.
+    @client.app.get("/_needs_db")  # type: ignore[attr-defined]
+    def needs_db(session: Session = Depends(get_db)) -> dict[str, bool]:
+        return {"ok": session is not None}
+
+    with pytest.raises(RuntimeError, match="`db` fixture'ını ekleyin"):
+        client.get("/_needs_db")
