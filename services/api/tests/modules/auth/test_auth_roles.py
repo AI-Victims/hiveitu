@@ -1,6 +1,9 @@
 """Roller ve hesap durumu (FR-04, FR-43'ün oturuma etkisi)."""
 
+import logging
+
 import pytest
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.modules.users.public import Role, UserStatus, set_user_roles, set_user_status
@@ -40,6 +43,28 @@ def test_role_change_applies_at_next_request(auth, db: Session) -> None:
 
     set_user_roles(db, auth.user_id(tokens["access_token"]), {Role.STUDENT})
     assert auth.api.get("/_test/admin-only", headers=headers).status_code == 403
+
+
+def test_unknown_role_in_database_is_ignored(auth, db: Session, caplog) -> None:
+    # Ör. yeni bir rol ekleyen sürüm geri alındı: o kullanıcının her isteği 500 olmamalı.
+    # Bilinmeyen rol hiçbir yetki vermez (güvenli taraf) ve loglanır.
+    tokens = auth.verified_user()
+    user_id = auth.user_id(tokens["access_token"])
+    db.execute(
+        text("INSERT INTO user_roles (user_id, role) VALUES (:user_id, 'superhero')"),
+        {"user_id": user_id},
+    )
+    db.commit()
+    db.expire_all()
+
+    with caplog.at_level(logging.WARNING):
+        response = auth.whoami(tokens["access_token"])
+
+    assert response.status_code == 200
+    assert response.json()["roles"] == ["student"]
+    headers = auth.bearer(tokens["access_token"])
+    assert auth.api.get("/_test/admin-only", headers=headers).status_code == 403
+    assert "superhero" in caplog.text
 
 
 @pytest.mark.parametrize(

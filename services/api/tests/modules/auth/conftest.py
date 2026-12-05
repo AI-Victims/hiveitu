@@ -45,7 +45,6 @@ def fast_password_hashing(monkeypatch: pytest.MonkeyPatch) -> None:
 @dataclass
 class SentEmail:
     to: str
-    full_name: str
     link: str
 
     @property
@@ -58,10 +57,10 @@ class FakeEmailSender:
     outbox: list[SentEmail] = field(default_factory=list)
     fail: bool = False
 
-    def send_verification(self, *, to: str, full_name: str, link: str) -> None:
+    def send_verification(self, *, to: str, link: str) -> None:
         if self.fail:
             raise EmailDeliveryError("E-posta servisi kapalı (test).")
-        self.outbox.append(SentEmail(to=to, full_name=full_name, link=link))
+        self.outbox.append(SentEmail(to=to, link=link))
 
     def sent_to(self, email: str) -> list[SentEmail]:
         return [m for m in self.outbox if m.to == email]

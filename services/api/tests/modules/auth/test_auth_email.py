@@ -29,19 +29,19 @@ def test_brevo_sender_posts_expected_request(monkeypatch: pytest.MonkeyPatch) ->
 
     monkeypatch.setattr(email_module.httpx, "post", fake_post)
 
-    BrevoEmailSender(_settings()).send_verification(
-        to="ayse@itu.edu.tr", full_name="Ayşe <b>Yılmaz</b>", link=LINK
-    )
+    BrevoEmailSender(_settings()).send_verification(to="ayse@itu.edu.tr", link=LINK)
 
     [call] = calls
     assert call["url"] == email_module.BREVO_URL
     assert call["headers"]["api-key"] == "test-key"
     assert call["timeout"] <= 10
     body = call["json"]
-    assert body["to"] == [{"email": "ayse@itu.edu.tr", "name": "Ayşe <b>Yılmaz</b>"}]
+    # Kayıt formundaki ad e-postaya (alıcı adı dahil) hiç girmez: kayıt olan herkes
+    # ad alanına metin yazıp HiveITU'nun resmî e-postasıyla başkasına taşıyamaz.
+    assert body["to"] == [{"email": "ayse@itu.edu.tr"}]
+    assert body["textContent"].startswith("Merhaba,\n")
     assert LINK in body["textContent"]
-    assert "&lt;b&gt;" in body["htmlContent"]  # ad HTML olarak kaçışlanır
-    assert "<b>Yılmaz" not in body["htmlContent"]
+    assert f'href="{LINK}"' in body["htmlContent"]
 
 
 @pytest.mark.parametrize(
@@ -60,20 +60,18 @@ def test_brevo_failures_become_delivery_errors(
     monkeypatch.setattr(email_module.httpx, "post", fake_post)
 
     with pytest.raises(EmailDeliveryError):
-        BrevoEmailSender(_settings()).send_verification(
-            to="ayse@itu.edu.tr", full_name="Ayşe", link=LINK
-        )
+        BrevoEmailSender(_settings()).send_verification(to="ayse@itu.edu.tr", link=LINK)
 
 
 def test_console_sender_prints_the_link(capsys: pytest.CaptureFixture[str]) -> None:
-    ConsoleEmailSender().send_verification(to="ayse@itu.edu.tr", full_name="Ayşe", link=LINK)
+    ConsoleEmailSender().send_verification(to="ayse@itu.edu.tr", link=LINK)
 
     assert LINK in capsys.readouterr().out
 
 
 def test_unconfigured_sender_fails() -> None:
     with pytest.raises(EmailDeliveryError):
-        UnconfiguredEmailSender().send_verification(to="a@itu.edu.tr", full_name="A", link=LINK)
+        UnconfiguredEmailSender().send_verification(to="a@itu.edu.tr", link=LINK)
 
 
 @pytest.mark.parametrize(

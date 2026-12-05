@@ -49,6 +49,25 @@ def test_register_rejects_non_ascii_addresses(auth, email_sender, email: str) ->
     assert email_sender.outbox == []
 
 
+@pytest.mark.parametrize("email", ["ayse+1@itu.edu.tr", "ayse+oy@itu.edu.tr", "ayse%x@itu.edu.tr"])
+def test_register_rejects_plus_and_percent_addresses(auth, email_sender, email: str) -> None:
+    # Posta sunucusu `+` adreslerini aynı kutuya teslim eder (plus addressing). Kabul
+    # edilseydi bir öğrenci tek kutuyla sınırsız doğrulanmış hesap açıp imza ve talep
+    # sayılarını şişirebilirdi. İTÜ kullanıcı adlarında `+` ve `%` yok.
+    response = auth.register(email=email)
+
+    assert response.status_code == 422
+    assert auth.code(response) == "EMAIL_INVALID"
+    assert email_sender.outbox == []
+
+
+@pytest.mark.parametrize(
+    "email", ["ayse.yilmaz@itu.edu.tr", "ayse_y@itu.edu.tr", "a-yilmaz23@itu.edu.tr"]
+)
+def test_register_accepts_dots_underscores_and_hyphens(auth, email: str) -> None:
+    assert auth.register(email=email).status_code == 201
+
+
 def test_verified_address_cannot_register_again(auth, email_sender) -> None:
     auth.register()
     auth.verify(email_sender.last_token())
