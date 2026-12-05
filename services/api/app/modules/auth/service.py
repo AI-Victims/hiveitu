@@ -15,6 +15,7 @@ import logging
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import NoReturn
 
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
@@ -198,9 +199,10 @@ def _already_registered() -> ConflictError:
     )
 
 
-def verify_email(db: Session, token: str, password: str) -> User:
+def verify_email(db: Session, sender: EmailSender, token: str, password: str) -> User:
     """Linki ve hesabın şifresini birlikte doğrular. Link posta kutusuna, şifre hesaba
-    sahip olunduğunu kanıtlar."""
+    sahip olunduğunu kanıtlar. Süresi dolmuş link açılırsa yeni link kendiliğinden
+    gönderilir (UC-01 A2)."""
     now = clock.utcnow()
     row = db.scalar(
         select(EmailVerification).where(EmailVerification.token_hash == hash_token(token))
@@ -209,9 +211,7 @@ def verify_email(db: Session, token: str, password: str) -> User:
     if row is None or (expired and row.used_at is not None):
         raise BadRequestError("VERIFICATION_LINK_INVALID", "Doğrulama linki geçersiz.")
     if expired:
-        raise BadRequestError(
-            "VERIFICATION_LINK_EXPIRED", "Doğrulama linkinin süresi doldu. Yeni bir link isteyin."
-        )
+        _send_new_link_for_expired(db, sender, row, now)
     user = get_user(db, row.user_id)
     if user is None:
         raise BadRequestError("VERIFICATION_LINK_INVALID", "Doğrulama linki geçersiz.")
@@ -225,6 +225,28 @@ def verify_email(db: Session, token: str, password: str) -> User:
     row.used_at = now
     db.commit()
     return user
+
+
+def _send_new_link_for_expired(
+    db: Session, sender: EmailSender, row: EmailVerification, now: datetime
+) -> NoReturn:
+    """Süresi dolmuş, kullanılmamış link: yeni link gönderip hatayı fırlatır (UC-01 A2).
+
+    Yeni link eski linki siler; aynı eski link tekrar açılırsa geçersiz sayılır ve e-posta
+    gönderilmez. Şifre sorulmaz: `resend-verification` da şifresiz çalışır.
+    """
+    user = get_user(db, row.user_id)
+    sent = False
+    if user is not None and not user.email_verified:
+        token = _issue_verification_token(db, user, now)
+        db.commit()
+        sent = _send_verification(db, sender, user, token)
+    message = (
+        "Doğrulama linkinin süresi doldu. Yeni bir link e-posta adresinize gönderildi."
+        if sent
+        else "Doğrulama linkinin süresi doldu. Yeni bir link isteyin."
+    )
+    raise BadRequestError("VERIFICATION_LINK_EXPIRED", message, details={"new_link_sent": sent})
 
 
 def resend_verification(db: Session, sender: EmailSender, email: str) -> None:

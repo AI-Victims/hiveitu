@@ -35,9 +35,11 @@ def register(
     "/verify-email", response_model=schemas.VerifyEmailOut, responses=error_responses(400, 401)
 )
 def verify_email(
-    payload: schemas.VerifyEmailIn, db: Session = Depends(get_db)
+    payload: schemas.VerifyEmailIn,
+    db: Session = Depends(get_db),
+    sender: EmailSender = Depends(get_email_sender),
 ) -> schemas.VerifyEmailOut:
-    user = service.verify_email(db, payload.token, payload.password)
+    user = service.verify_email(db, sender, payload.token, payload.password)
     return schemas.VerifyEmailOut(user=service.to_user_out(user))
 
 
