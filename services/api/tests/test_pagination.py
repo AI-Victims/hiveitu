@@ -294,8 +294,24 @@ def test_paginate_mysql(mysql_table: None, db: Session, scenario) -> None:
     scenario(db)
 
 
+# Sıralama (created_at: datetime, id: int) için sütun tipine uymayan değerler.
+WRONG_TYPE_CURSORS = {
+    "text-for-datetime": encode_cursor(["2026-01-01 12:00:00", 3]),
+    "int-for-datetime": encode_cursor([1, 3]),
+    "text-for-int": encode_cursor([T0, "3"]),
+    "bool-for-int": encode_cursor([T0, True]),
+    "float-for-int": encode_cursor([T0, 2.5]),
+    "null-for-int": encode_cursor([T0, None]),
+    "null-for-datetime": encode_cursor([None, 3]),
+}
+
+
 @pytest.mark.db
-@pytest.mark.parametrize("cursor", NON_FINITE_CURSORS, ids=["nan", "inf", "-inf"])
+@pytest.mark.parametrize(
+    "cursor",
+    NON_FINITE_CURSORS + list(WRONG_TYPE_CURSORS.values()),
+    ids=["nan", "inf", "-inf", *WRONG_TYPE_CURSORS],
+)
 def test_http_rejects_bad_cursor_values_mysql(mysql_table: None, db: Session, cursor: str) -> None:
     # Bozuk değer MySQL'e ulaşırsa 500 olur; 400 INVALID_CURSOR beklenir.
     response = _items_client(db).get("/items", params={"cursor": cursor})

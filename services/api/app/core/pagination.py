@@ -142,6 +142,21 @@ def decode_cursor(cursor: str, *, expected_len: int) -> list[Any]:
 # ---------------------------------------------------------------------------
 # Sorgu
 # ---------------------------------------------------------------------------
+def _matches_column_type(column: InstrumentedAttribute[Any], value: Any) -> bool:
+    """Cursor'dan çözülen `value` sütunun Python tipine uyuyor mu?"""
+    try:
+        expected = column.type.python_type
+    except NotImplementedError:  # tipi bilinmeyen özel sütun: kontrol edilemez
+        return True
+    if value is None:  # sıralama sütunları NOT NULL olmak zorunda
+        return False
+    if isinstance(value, bool) or expected is bool:  # bool, int'in alt sınıfıdır
+        return isinstance(value, bool) and expected is bool
+    if expected is float:
+        return isinstance(value, int | float)
+    return isinstance(value, expected)
+
+
 def paginate(
     db: Session,
     stmt: Select[Any],
@@ -159,6 +174,8 @@ def paginate(
 
     if params.cursor is not None:
         values = decode_cursor(params.cursor, expected_len=len(columns))
+        if not all(_matches_column_type(c, v) for c, v in zip(columns, values, strict=True)):
+            raise _invalid_cursor()
         # Sağ taraf düz tuple: bind parametreleri sol taraftaki sütun tiplerini alır.
         key = tuple_(*columns)
         bound = tuple(values)
