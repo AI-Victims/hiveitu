@@ -8,6 +8,9 @@ Modüller `anthropic` / `google-genai` SDK'larını doğrudan çağırmaz; yaln�
     result.text, result.provider, result.model, result.input_tokens, result.output_tokens
 
 `LLM_PRIMARY_PROVIDER=fake` (dev/test varsayılanı) ağa çıkmadan deterministik yanıt döner.
+
+`complete()` senkron; `async def` içinden çağırmayın, normal `def` endpoint veya
+`BackgroundTasks` kullanın (en kötü durumda ~2×30 sn bloklar).
 """
 
 import hashlib
