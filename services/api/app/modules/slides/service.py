@@ -5,6 +5,7 @@ yetki kontrolü yapmaz. Embedder ve vektör deposu enjekte edilebilir; verilmezs
 uygulamalar (`SentenceTransformerEmbedder`, `ChromaStore`) ilk kullanımda oluşturulur.
 """
 
+import logging
 import re
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -17,6 +18,8 @@ from .chunking import chunk_pages
 from .embedding import Embedder, SentenceTransformerEmbedder
 from .pdf import ReaderFactory, pages
 from .vector_store import ChromaStore, ScoredChunk, VectorStore
+
+logger = logging.getLogger(__name__)
 
 # Başlangıç değerleri; WBS-6.5 değerlendirme setinde ayarlanır.
 SIMILARITY_THRESHOLD = 0.35  # kosinüs benzerliği; altı "not covered" (ADR-0005 §3)
@@ -216,11 +219,20 @@ def answer(question: str, retrieval: Retrieval, *, llm: LLM | None = None) -> An
     text = _SLIDE_REF_WITH_SPACE.sub(
         lambda m: m.group(0) if int(m.group(1)) in retrieved else "", result.text
     )
+    page_refs = sorted(cited & retrieved)
+    if not page_refs:
+        # Prompt her iddiaya referans istiyor; yoksa cevap slayta dayanmıyor olabilir.
+        # Soru ve cevap metni loglanmaz.
+        logger.warning(
+            "Slayt cevabında geçerli [Slayt #S] referansı yok: document_id=%s document_version=%s",
+            retrieval.document_id,
+            retrieval.document_version,
+        )
     return AnswerResult(
         document_id=retrieval.document_id,
         document_version=retrieval.document_version,
         answer_text=text.strip(),
-        page_refs=sorted(cited & retrieved),
+        page_refs=page_refs,
         is_not_covered=False,
         **usage,
     )

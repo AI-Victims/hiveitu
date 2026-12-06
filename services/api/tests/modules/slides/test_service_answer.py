@@ -1,5 +1,7 @@
 """Cevaplama (service.answer): ADR-0005 §3–4, ADR-0006 §1.3–1.4, NFR-09, NFR-12."""
 
+import logging
+
 import pytest
 
 from app.core.llm import LLMResult, LLMUnavailableError
@@ -155,3 +157,38 @@ def test_removing_refs_keeps_punctuation_tidy() -> None:
 
     assert result.answer_text == "Üç adımdır [Slayt #5]. Bağlantılıdır."
     assert result.page_refs == [5]
+
+
+def test_answer_without_valid_refs_logs_warning_without_text(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    llm = FakeLLM("Gizli cevap metni [Slayt #99]")
+
+    with caplog.at_level(logging.WARNING, logger="app.modules.slides"):
+        result = service.answer("gizli soru", _retrieval(_hit(2, "x")), llm=llm)
+
+    # davranış değişmez: cevap döner, not covered değildir
+    assert not result.is_not_covered
+    assert result.answer_text == "Gizli cevap metni"
+    assert result.page_refs == []
+    (record,) = [r for r in caplog.records if r.levelno == logging.WARNING]
+    message = record.getMessage()
+    assert "document_id=10" in message
+    assert "document_version=2" in message
+    assert "Gizli" not in message
+    assert "gizli soru" not in message
+
+
+def test_answer_with_valid_refs_logs_no_warning(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.WARNING, logger="app.modules.slides"):
+        service.answer("?", _retrieval(_hit(2, "x")), llm=FakeLLM("doğru [Slayt #2]"))
+
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+
+
+def test_not_covered_reply_logs_no_warning(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.WARNING, logger="app.modules.slides"):
+        service.answer("?", _retrieval(_hit(2, "x")), llm=FakeLLM(NOT_COVERED))
+        service.answer("?", _retrieval(), llm=FakeLLM())
+
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
