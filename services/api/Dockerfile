@@ -68,6 +68,22 @@ RUN groupadd --system --gid 10001 app \
     && mkdir -p /data/chroma \
     && chown app:app /data/chroma
 
+# Container root olarak başlar, yalnızca Chroma klasörünü `app`'e verir ve komutu `app`
+# kullanıcısına geçerek çalıştırır. Railway volume'u `root:root 755` olarak bağlıyor; imajdaki
+# `chown` volume'un altında kalır ve `app` yazamaz (#43). `setpriv` util-linux'tan, imajda var.
+# Komut zaten root olmayan bir kullanıcıyla başlatılırsa (`docker run --user`) dokunmadan çalıştırır.
+RUN printf '%s\n' \
+      '#!/bin/sh' \
+      'set -e' \
+      'if [ "$(id -u)" = "0" ]; then' \
+      '  mkdir -p "$CHROMA_PATH"' \
+      '  find "$CHROMA_PATH" ! -user app -exec chown app:app {} +' \
+      '  exec setpriv --reuid=app --regid=app --init-groups "$@"' \
+      'fi' \
+      'exec "$@"' \
+      > /usr/local/bin/hiveitu-entrypoint \
+    && chmod 0755 /usr/local/bin/hiveitu-entrypoint
+
 COPY --from=builder /opt/venv /opt/venv
 COPY --from=builder /opt/hf /opt/hf
 
@@ -77,8 +93,7 @@ COPY alembic.ini ./
 COPY alembic ./alembic
 COPY scripts ./scripts
 
-USER app
-
 EXPOSE 8000
-# Railway `PORT`'u kendisi verir; yerelde 8000.
+ENTRYPOINT ["/usr/local/bin/hiveitu-entrypoint"]
+# Railway `PORT`'u kendisi verir (8080); yerelde 8000.
 CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
