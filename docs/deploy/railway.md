@@ -35,26 +35,29 @@ GitHub main ──merge──▶ CI (ci.yml) ──yeşil──▶ deploy.yml �
 
 ### 3.1 MySQL
 1. Projede **New → Database → MySQL**.
-2. Sürüm: CI ve yerel ortam MySQL **8.4** kullanıyor. Railway'in sunduğu sürümü kontrol et; 8.x olmalı (ADR-0001). Doğrulanacak.
+2. Sürüm: CI ve yerel ortam MySQL **8.4** kullanıyor; 8.x olmalı (ADR-0001). Railway'in `mysql:8` imajı 2026-12-06'da **8.4.13** çıktı ✅.
 3. Karakter seti `utf8mb4`, collation `utf8mb4_0900_ai_ci` olmalı (yereldeki `docker-compose.yml` ile aynı). MySQL 8'in varsayılanı bu; ilk bağlantıda kontrol et:
    `SELECT @@character_set_server, @@collation_server;`
+   2026-12-06: sunucu ve `railway` veritabanı `utf8mb4` / `utf8mb4_0900_ai_ci` ✅.
 
 ### 3.2 API servisi
-1. **New → GitHub Repo →** `AI-Victims/hiveitu`.
-2. **Settings → Source → Root Directory:** `services/api` (Railway `railway.json`'u burada bulur: Dockerfile ile build, pre-deploy migration, health check `/api/v1/health`).
-3. **Settings → Source → auto-deploy: KAPALI.** Deploy'u `deploy.yml` yapar; ikisi açık olursa her merge'de iki deploy olur ve CI beklenmez.
-4. **Region:** İstanbul'a en yakın bölge (NFR-03 gecikmesi). Seçilen bölgeyi buraya yaz: `TBD`.
-5. **Replicas: 1.** Volume tek servise bağlanır; API tek instance çalışır (ADR-0012 §2.4).
-6. **Networking → Generate Domain:** API'nin public adresi. Bu adres GitHub variable'ı `RAILWAY_API_URL` olur (§6).
+1. **New → Empty Service**, adı **`api`**. GitHub repo'ya **bağlanmaz**: kod her zaman CLI ile `services/api` klasöründen yüklenir (`railway up`; ilk deploy elle, sonrakiler `deploy.yml` ile). Bu yüzden Railway'de Root Directory ve auto-deploy ayarı yoktur; her merge'de çift deploy riski de yoktur. `railway.json` yüklenen klasörün kökünde olduğu için bulunur (Dockerfile ile build, pre-deploy migration, health check `/api/v1/health`).
+2. **Region:** **EU West** (`europe-west4`, Hollanda). İstanbul'a en yakın seçenek (NFR-03 gecikmesi).
+3. **Replicas: 1.** Volume tek servise bağlanır; API tek instance çalışır (ADR-0012 §2.4).
+4. **Networking → Generate Domain**, **hedef port `8080`**. Railway servise `PORT=8080` verir ve imaj bu portu dinler (`${PORT:-8000}`). Hedef port başka olursa deploy `Active` görünür ama domain `502 Application failed to respond` döner. `PORT` değişkenini elle ayarlama.
+5. Adres: `https://api-production-fbd71ded.up.railway.app`. Bu adres GitHub variable'ı `RAILWAY_API_URL` olur (§6).
+6. Panel değişiklikleri hemen uygulanmaz: proje sayfasındaki **"Apply changes"** ile onayla. Uygulanmamış bir servis CLI'da görünmez (`railway link` → "Service not found").
 
 ### 3.3 Chroma volume
 1. API servisine **volume** ekle. **Mount path: `/data/chroma`** (imajdaki `CHROMA_PATH` varsayılanı).
-2. Boyut: `TBD` (ADR-0012 açık soru 6).
-3. **Yazma izni kontrolü (ilk deploy'dan sonra mutlaka):** İmaj root olmayan `app` kullanıcısıyla (uid 10001) çalışır. Railway volume'u root olarak mount ediyorsa `app` yazamaz. Kontrol:
+2. Boyut: **500 MB** (Hobby varsayılanı). Yetmezse büyütülür (ADR-0012 açık soru 6).
+3. **Yazma izni kontrolü (ilk deploy'dan sonra mutlaka):** İmaj root olmayan `app` kullanıcısıyla (uid 10001) çalışır. Railway volume'u root olarak mount ediyorsa `app` yazamaz. **Dikkat:** `railway ssh` oturumu **root** olarak açılır; orada `touch` çalışması `app`'in yazabildiğini göstermez. Testi uid 10001 ile yap:
    ```bash
    railway ssh --service api   # ya da panelden servis shell'i
-   id && ls -ld /data/chroma && touch /data/chroma/.yazma-testi && rm /data/chroma/.yazma-testi
+   grep Uid /proc/1/status && ls -ld /data/chroma
+   python -c "import os;os.setgid(10001);os.setuid(10001);p='/data/chroma/.yazma-testi';open(p,'w').close();os.remove(p);print('OK')"
    ```
+   **2026-12-06 sonucu: ❌ `Permission denied`.** Uygulama süreci uid 10001 ile çalışıyor ama Railway volume'u `root:root 755` olarak mount ediyor. Düzeltme bekliyor (#43).
    `Permission denied` alınırsa: #43'e not düş. Çözüm Dockerfile'da yapılır (süreç root olarak başlar, `/data/chroma`'yı `app`'e verir, sonra `app` kullanıcısına geçer). Volume'u root ile çalıştırarak geçiştirme.
 
 ### 3.4 Web servisi (`TBD`)
@@ -62,6 +65,11 @@ Ekip kararı: web uygulaması da Railway'de **ayrı bir servis** olacak. Bu, #43
 - API'de `CORS_ORIGINS` ve `WEB_BASE_URL` web servisinin adresine ayarlanır (§4).
 - Web build'inde `VITE_API_URL` = API'nin public adresi.
 - Mobil: `EXPO_PUBLIC_API_URL` = API adresi, `EXPO_PUBLIC_WEB_URL` = web adresi (ADR-0003).
+
+### 3.5 `railway ssh` kurulumu
+- Railway hesabına bir SSH açık anahtarı kayıtlı olmalı: `railway ssh keys github` (GitHub'da anahtar varsa) ya da `railway ssh keys add --key ~/.ssh/id_ed25519.pub`.
+- İlk bağlantıda `Host key verification failed` alınırsa `ssh.railway.com`'un host anahtarı henüz `known_hosts`'ta yoktur. Bir kez etkileşimli `railway ssh --service api` ile bağlanıp anahtarı onayla.
+- Oturum container'da **root** olarak açılır (uygulama süreci ise `app`).
 
 ## 4. API servisinin değişkenleri
 
@@ -77,7 +85,7 @@ Railway → api → **Variables**. Gerçek değerler yalnızca burada durur.
 | `WEB_BASE_URL` | `https://<web-adresi>` | **`TBD`.** #65 merge edilince zorunlu: prod'da https ve yerel olmayan bir adres değilse API açılmaz. Doğrulama e-postasındaki link bu adresi açar. |
 | `BREVO_API_KEY` | Brevo anahtarı | Boşsa e-posta gönderilmez. |
 | `EMAIL_FROM` | Doğrulanmış gönderici adresi | `TBD`: Brevo'da gönderici alan adı (ADR-0012 açık soru 8). |
-| `LLM_PRIMARY_PROVIDER` | `anthropic` | **Elle kontrol et:** `fake` kalırsa prod sahte yanıt verir. #84 gelene kadar uygulama bunu engellemiyor. |
+| `LLM_PRIMARY_PROVIDER` | **Şimdilik `fake`**; limit kararından sonra `anthropic` | AI anahtarları harcama limiti kararına (ekip toplantısı) kadar **boş**, bu yüzden şimdilik `fake`. Karardan sonra `anthropic` yap ve anahtarları gir. `fake` kalırsa prod sahte yanıt verir; #84 gelene kadar uygulama bunu engellemiyor. |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | Claude Haiku 5.5 | ADR-0004. |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Yedek sağlayıcı | ADR-0004. |
 | `EMBEDDING_MODEL` | Ayarlama (imajdaki varsayılan) | Değiştirmek **yeniden build** gerektirir (§8). |
@@ -88,7 +96,8 @@ Railway → api → **Variables**. Gerçek değerler yalnızca burada durur.
 ## 5. Migration
 
 - Her deploy'da yeni sürüm başlamadan önce `alembic upgrade head` çalışır (`railway.json` → `preDeployCommand`).
-- **Migration başarısız olursa** yeni sürüm başlamaz, eski sürüm çalışmaya devam eder (Railway davranışı, doğrulanacak). `deploy.yml`'ın health kontrolü bunu **yakalamaz** (§7). Railway → api → Deployments'ta son deploy'un durumuna bak.
+- 2026-12-06 ilk deploy: pre-deploy adımı hatasız geçti, ama repo'da henüz migration dosyası olmadığı için `alembic current` boş ve veritabanında tablo yok (beklenen durum).
+- **Migration başarısız olursa** yeni sürüm başlamaz, eski sürüm çalışmaya devam eder (Railway davranışı; prod'da bilinçli olarak denenmedi). `deploy.yml`'ın health kontrolü bunu **yakalamaz** (§7). Railway → api → Deployments'ta son deploy'un durumuna bak.
 - Eski sürüm migration sırasında hâlâ çalışır. Eski kodun kullandığı bir kolonu silen ya da yeniden adlandıran migration iki sürüme bölünür (ADR-0012 Consequences).
 
 ## 6. GitHub ayarları
@@ -105,7 +114,8 @@ Repo → Settings → Secrets and variables → Actions.
 ## 7. İlk deploy ve her deploy sonrası kontrol
 
 1. §3–§6 tamamlandı mı kontrol et (`ENABLE_RAILWAY_DEPLOY=true` en son).
-2. GitHub → Actions → **Deploy API to Railway → Run workflow** (`main`). İlk deploy elle tetiklenir; `workflow_dispatch` yalnızca `main`'deki workflow ile çalışır.
+2. **İlk deploy (CLI):** `railway login` → `cd services/api && railway link` (proje `hiveitu`, ortam `production`, servis `api`) → `railway up --service api --ci`. 2026-12-06'daki ilk deploy, `deploy.yml` henüz `main`'de olmadığı için böyle yapıldı (#87).
+   Sonraki elle deploy'lar: GitHub → Actions → **Deploy API to Railway → Run workflow** (`main`). `workflow_dispatch` yalnızca `main`'deki workflow ile çalışır.
 3. Workflow'un üç job'u: **API değişti mi?** → **Railway Deploy** (`railway up --ci`, build logları) → **Deploy sonrası kontrol** (`/api/v1/health` 5 dk boyunca yoklanır, `"env":"prod"` beklenir).
 4. Railway → api → **Deployments:** son deploy `Active` mi, pre-deploy (migration) logu temiz mi?
 5. Volume yazma izni (§3.3), yalnızca ilk deploy'da.
