@@ -136,3 +136,22 @@ def test_answer_uses_core_llm_service_by_default() -> None:
     assert result.provider == "fake"
     assert result.answer_text.startswith("[fake:")
     assert result.page_refs == []
+
+
+def test_refs_to_unretrieved_slides_are_removed_from_answer_text() -> None:
+    llm = FakeLLM("[Slayt #2] doğru [Slayt #99]")
+
+    result = service.answer("?", _retrieval(_hit(2, "x")), llm=llm)
+
+    assert "#99" not in result.answer_text
+    assert result.answer_text == "[Slayt #2] doğru"
+    assert result.page_refs == [2]
+
+
+def test_removing_refs_keeps_punctuation_tidy() -> None:
+    llm = FakeLLM("Üç adımdır [Slayt #5] [Slayt #99]. Bağlantılıdır [slayt # 7].")
+
+    result = service.answer("?", _retrieval(_hit(5, "x")), llm=llm)
+
+    assert result.answer_text == "Üç adımdır [Slayt #5]. Bağlantılıdır."
+    assert result.page_refs == [5]

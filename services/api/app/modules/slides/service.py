@@ -27,6 +27,8 @@ NOT_COVERED_ANSWER = "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamad
 PROMPT_PATH = Path(__file__).parent / "prompts" / "v1_answer.md"
 
 _SLIDE_REF = re.compile(r"\[\s*slayt\s*#\s*(\d+)\s*\]", re.IGNORECASE)
+# Metinden atılacak referans, önündeki boşlukla birlikte ("x [Slayt #9]." → "x.").
+_SLIDE_REF_WITH_SPACE = re.compile(r"\s*" + _SLIDE_REF.pattern, re.IGNORECASE)
 # Soru ve parça metni prompt'taki sınır etiketlerini kapatıp açamasın.
 _DELIMITER_TAG = re.compile(r"</?\s*(?:soru|parca)\b[^>]*>", re.IGNORECASE)
 _PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
@@ -179,7 +181,8 @@ def answer(question: str, retrieval: Retrieval, *, llm: LLM | None = None) -> An
     """Getirilen parçalardan cevap üretir (ADR-0005 §3–4, ADR-0006 §1.3–1.4).
 
     Eşik üstü parça yoksa LLM çağrılmaz. `page_refs`, cevaptaki `[Slayt #S]` referanslarından
-    getirilen parçalara ait olanlardır. `LLMUnavailableError` çağırana olduğu gibi yükselir.
+    getirilen parçalara ait olanlardır; diğer referanslar cevap metninden de çıkarılır.
+    `LLMUnavailableError` çağırana olduğu gibi yükselir.
     """
     if retrieval.is_not_covered:
         return AnswerResult(
@@ -210,10 +213,13 @@ def answer(question: str, retrieval: Retrieval, *, llm: LLM | None = None) -> An
 
     retrieved = set(retrieval.slide_numbers)
     cited = {int(n) for n in _SLIDE_REF.findall(result.text)}
+    text = _SLIDE_REF_WITH_SPACE.sub(
+        lambda m: m.group(0) if int(m.group(1)) in retrieved else "", result.text
+    )
     return AnswerResult(
         document_id=retrieval.document_id,
         document_version=retrieval.document_version,
-        answer_text=result.text.strip(),
+        answer_text=text.strip(),
         page_refs=sorted(cited & retrieved),
         is_not_covered=False,
         **usage,
