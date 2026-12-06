@@ -64,6 +64,7 @@
 4. **Remove:** the item is shown as "removed by a moderator" (FR-42). A removed assistant answer is **not reused** from the question cache (ADR-0006); the moderation module asks the slides module to mark it through its public interface. When an item is removed, a copy of its text is kept in the moderation record, so later edits or cache updates (ADR-0006) do not lose what was removed.
 5. **A removed item cannot be edited.** The owning module rejects an edit of a removed listing, thread or comment (ADR-0008 envelope; for example `409 ITEM_REMOVED`), so no new check is scheduled and the removal is never changed by an edit.
 6. **Dismiss:** the item leaves the queue. It **comes back** if it gets a new report, or if it is edited and flagged again.
+7. **Unchecked filter:** the queue has a filter that lists `unchecked` items (Section 3.2) even when nobody reported them, so content posted during an AI outage or after the budget is used up can be reviewed by hand. Without it, a whole month of new content could stay unchecked unseen. These items are not in the default view of the queue.
 
 ### 7. Module boundaries and logging
 
@@ -115,7 +116,7 @@
 
 - **Data (#34):** a migration adds, following this ADR, the check status, `check_started_at`, `content_version`, score, category and AI reason of each checked item, and a report table with a **unique (user, item type, item id, answer version)** key. The answer version is the `answer_version` of an assistant answer (Section 5.5) and a fixed value (for example 0) for other item types, not `NULL`, because a MySQL unique key does not stop repeated `NULL` values. Queue rows are keyed the same way. Each report row and each AI flag stores a copy of the text it was made on, with its `content_version` (Section 6.2). Queue state (open, removed, dismissed) is stored per item.
 - **Threshold (#36):** the NFR-06 set tunes `MODERATION_FLAG_THRESHOLD`; the result is written back to this ADR. The set also contains prompt injection attempts (Section 2.8).
-- **Admin web (#35):** shows the queue, one row per item, with report count, reasons and the AI score, category and reason.
+- **Admin web (#35):** shows the queue, one row per item, with report count, reasons, the AI score, category and reason, the reported text next to the current text, and an `unchecked` filter.
 - **Other modules (#15, #23):** communities and listings call `check_and_flag_content(...)` after saving and editing, show "removed by a moderator" for removed items and reject edits of removed items (Section 6.5). Notifying the author of a removed item (FR-36 e) is done through `notifications.public.notify(...)` (ADR-0009).
 - **Question cache (#41):** exposes a public function to mark an answer, identified by (`qa_id`, `answer_version`), as removed, so it is not reused (ADR-0006 §5).
 - **Known risk:** a `BackgroundTasks` task is lost if the process restarts before it runs. Items left in `pending` are therefore retried by the periodic job, like `unchecked` ones.
@@ -126,4 +127,4 @@
 
 1. ~~The periodic job assumes **one API process**. Is that true for the deployment of ADR-0012 (Cenk)?~~ Answered in the review of PR #72: the job no longer assumes one process. Items are claimed with a conditional update (Section 3.5) and the job is scheduled like the session cleanup (Section 3.6, ADR-0012 question 9).
 2. Is 0.5 a reasonable starting threshold, or should it start higher until #36 measures it?
-3. Should moderators also see `unchecked` items, so content posted during an outage can be reviewed by hand?
+3. ~~Should moderators also see `unchecked` items, so content posted during an outage can be reviewed by hand?~~ Answered in the review of PR #72: yes, through a separate filter in the queue (Section 6.7).
