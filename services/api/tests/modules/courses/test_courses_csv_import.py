@@ -302,6 +302,9 @@ def test_failure_midway_keeps_the_previous_catalog(db, monkeypatch: pytest.Monke
 
     with pytest.raises(RuntimeError):
         _import(db, make_csv(rows))
+    # Aynı oturumda sonradan yapılan bir commit yarım kalan değişiklikleri yazmamalı.
+    monkeypatch.undo()
+    db.commit()
 
     assert _active_courses(db)["BLG 101E"] == "Bilgisayar Mühendisliğine Giriş"
     assert _active_sections(db)["21345"] == ("BLG 101E", "Ayşe Yılmaz")
