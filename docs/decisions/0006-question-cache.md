@@ -21,7 +21,7 @@
 
 ### 2. Stored data
 
-- **MySQL `DocumentQA`** (one row per distinct question per document version): `qa_id`, `document_id`, `document_version`, `question_text`, `question_norm`, `answer_text`, `page_refs` (list of page/slide numbers), `is_not_covered`, `ask_count`, `is_stale`, `is_removed`, `created_at`, `last_asked_at`. Unique key: (`document_id`, `document_version`, `question_norm`).
+- **MySQL `DocumentQA`** (one row per distinct question per document version): `qa_id`, `document_id`, `document_version`, `question_text`, `question_norm`, `answer_text`, `answer_version` (integer, starts at 1), `page_refs` (list of page/slide numbers), `is_not_covered`, `ask_count`, `is_stale`, `is_removed`, `created_at`, `last_asked_at`. Unique key: (`document_id`, `document_version`, `question_norm`).
 - **Chroma collection `qcache_course_<course_id>`** (the `QuestionCacheVectors` store): one vector per `DocumentQA` row, id = `qa_id`, metadata `document_id`, `document_version`. The vector is the question embedded with the same sentence-transformers model as the chunks. The collection is created with **`metadata={"hnsw:space": "cosine"}`** (Chroma's default is L2), so the distance it returns is cosine distance and similarity = 1 − distance.
 
 ### 3. Normalization
@@ -43,7 +43,8 @@
 ### 5. Replaced, removed and deleted
 
 - **Document replaced:** `document_version + 1`; all `DocumentQA` rows of the old version get `is_stale = true` and are never reused; the shared question list marks them as based on an earlier version (FR-26).
-- **Answer removed by a moderator:** `is_removed = true` and its vector is deleted. A copy of the removed text is kept in the moderation record (ADR-0013). The next same question is a miss and gets a new answer (FR-24): **no new row is inserted**; the same row is updated with the new `answer_text`, `page_refs` and `is_not_covered`, `is_removed` becomes `false`, `ask_count` is kept (not reset), and a new vector is added with the same `qa_id`. The unique key therefore never conflicts.
+- **Answer removed by a moderator:** `is_removed = true` and its vector is deleted. A copy of the removed text is kept in the moderation record (ADR-0013). The next same question is a miss and gets a new answer (FR-24): **no new row is inserted**; the same row is updated with the new `answer_text`, `page_refs` and `is_not_covered`, **`answer_version + 1`**, `is_removed` becomes `false`, `ask_count` is kept (not reset), and a new vector is added with the same `qa_id`. The unique key therefore never conflicts.
+- **Moderation identity of an answer:** because `qa_id` stays the same when an answer is regenerated, reports, moderation records and the "removed" state of an assistant answer are keyed by **(`qa_id`, `answer_version`)**, not by `qa_id` alone (ADR-0013, PR #72). A student who reported the old answer can report the new one, and the "removed" mark of the old answer is not applied to the new one; the new answer starts as a new moderation item.
 - **Document removed:** its chunks, `DocumentQA` rows and vectors are deleted (FR-22).
 - **MySQL and Chroma order:** there is no transaction across the two stores. On removal and deletion, the **MySQL change is committed first, then the Chroma vectors are deleted**. A Chroma failure is logged and the deletion is retried later. Until then a leftover vector is harmless, because every vector hit is checked against its MySQL row (exists, not removed, not stale) before reuse. On a miss, the row is written first and the vector added after; if adding the vector fails, it is logged and retried, and the answer is still found by exact match.
 
@@ -71,7 +72,7 @@ Steps 1–4 are local and keep working (NFR-09). On a miss the student is told t
 |---|---|---|---|
 | Add `is_removed` to the unique key | New row next to the removed one | Conflicts again when the same answer is removed a second time (two removed rows with the same key) | Rejected |
 | Move removed rows to an archive table | Main table stays clean | One more table and moving code; the removed text is already kept in the moderation record (ADR-0013) | Rejected |
-| **Update the same row with the new answer** | No key conflict; `ask_count` and the question's history stay in one row | The removed answer text is overwritten in this table (its copy is in the moderation record) | **Chosen** |
+| **Update the same row with the new answer** | No key conflict; `ask_count` and the question's history stay in one row | The removed answer text is overwritten in this table (its copy is in the moderation record). `qa_id` no longer identifies one answer, so reports and the "removed" state keyed by `qa_id` alone would carry over to the new answer; solved by `answer_version` and keying moderation by (`qa_id`, `answer_version`) (§5) | **Chosen** |
 
 ## Consequences
 
@@ -79,6 +80,7 @@ Steps 1–4 are local and keep working (NFR-09). On a miss the student is told t
 - Every question runs one local embedding and one local retrieval, also on a hit.
 - The page check lowers the hit rate in exchange for fewer wrong reuses; WBS-6.5 measures both.
 - Two identical questions arriving at the same moment can both call the AI; one of the two answers is discarded. At our volume this is rare, and the cost is accepted instead of adding a lock.
+- Moderation of assistant answers (ADR-0013, PR #72) uses (`qa_id`, `answer_version`) as the item key for reports, moderation records and the "removed" state. A regenerated answer is a new item: earlier reports and the earlier removal do not apply to it, and the same student may report it again.
 - The `slides` module (#21) must store `document_id` and `document_version` on chunks and filter retrieval by them; #21 is updated accordingly.
 
 ## Open points
