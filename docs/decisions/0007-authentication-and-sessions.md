@@ -42,7 +42,7 @@
 
 1. The address is normalized to lower case and accepted only if the domain is exactly `itu.edu.tr` and the local part uses only `a-z 0-9 . _ -`. ITU user names contain nothing else.
    - Accented letters are refused because MySQL's default collation ignores accents (`ayşe@` = `ayse@`), so accented variants would collide with real addresses.
-   - `+` and `%` are refused because the mail server delivers addresses such as `ali+1@` to the mailbox of `ali@` (plus addressing). One person could otherwise open many verified accounts and inflate petition signatures, course demand counts and badges, which all assume one student, one account.
+   - `+` and `%` are refused because the mail server may deliver addresses such as `ali+1@` to the mailbox of `ali@` (plus addressing, on by default in Microsoft 365). One person could otherwise open many verified accounts and inflate petition signatures, course demand counts and badges, which all assume one student, one account.
 2. A new account is created **unverified**, with the student role, and is committed **before** the email is sent. If sending fails, the account stays and a new link can be requested (UC-01 E2, NFR-09).
 3. A verification link is valid for 24 hours. Requesting a new one replaces the unused old one. At most one email per account is sent per 60 seconds; a failed send does not start this wait.
    - **Opening an expired link sends a new one automatically** (UC-01 A2): the response is `400 VERIFICATION_LINK_EXPIRED` with `details.new_link_sent` (`false` if the email service is down). No password is asked, as with "resend link". The new link replaces the expired one, so opening the same expired link again is refused as invalid and sends no further email.
