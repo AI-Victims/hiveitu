@@ -201,7 +201,9 @@ def test_unverified_account_cannot_log_in_until_link_is_used(auth, email_sender)
     assert auth.login().status_code == 200
 
 
-def test_expired_link_is_refused_and_new_link_works(auth, email_sender, frozen_clock) -> None:
+def test_expired_link_is_refused_and_resend_after_cooldown_sends_a_working_link(
+    auth, email_sender, frozen_clock
+) -> None:
     auth.register()
     old_token = email_sender.last_token()
 
@@ -211,9 +213,17 @@ def test_expired_link_is_refused_and_new_link_works(auth, email_sender, frozen_c
     assert expired.status_code == 400
     assert auth.code(expired) == "VERIFICATION_LINK_EXPIRED"
     assert auth.code(auth.login()) == "EMAIL_NOT_VERIFIED"
+    auto_token = email_sender.last_token()  # UC-01 A2: kendiliğinden giden link
 
+    # Otomatik linkten sonraki 60 sn'lik bekleme süresinin dışında: resend gerçekten gönderir.
+    frozen_clock.advance(seconds=61)
     assert auth.resend().status_code == 202
-    assert auth.verify(email_sender.last_token()).status_code == 200
+    assert len(email_sender.sent_to(auth.EMAIL)) == 3
+    resent_token = email_sender.last_token()
+    assert resent_token not in (old_token, auto_token)
+
+    assert auth.code(auth.verify(auto_token)) == "VERIFICATION_LINK_INVALID"
+    assert auth.verify(resent_token).status_code == 200
 
 
 def test_expired_link_sends_a_new_link_automatically(auth, email_sender, frozen_clock) -> None:
