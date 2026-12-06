@@ -126,5 +126,5 @@
 ## Open questions for the review
 
 1. ~~The periodic job assumes **one API process**. Is that true for the deployment of ADR-0012 (Cenk)?~~ Answered in the review of PR #72: the job no longer assumes one process. Items are claimed with a conditional update (Section 3.5) and the job is scheduled like the session cleanup (Section 3.6, ADR-0012 question 9).
-2. Is 0.5 a reasonable starting threshold, or should it start higher until #36 measures it?
+2. ~~Is 0.5 a reasonable starting threshold, or should it start higher until #36 measures it?~~ Answered in the review of PR #72: 0.5 is kept as the starting value; #36 tunes it.
 3. ~~Should moderators also see `unchecked` items, so content posted during an outage can be reviewed by hand?~~ Answered in the review of PR #72: yes, through a separate filter in the queue (Section 6.7).
