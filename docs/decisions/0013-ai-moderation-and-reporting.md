@@ -28,7 +28,8 @@
 3. The threshold is tuned with the NFR-06 set of #36, and the chosen value and its measured rates are added to this ADR.
 4. A score keeps both directions of the decision visible: moderators can sort the queue by it, and the threshold can move without changing the prompt. Category and reason tell the moderator why an item was flagged.
 5. **Only the text** is sent to the AI: the body, plus the title of a listing or thread. The author's name, e-mail and user id are **not** sent.
-6. An **edited** listing, thread or comment is checked again. The new score, category and reason replace the old ones.
+6. An **edited** listing, thread or comment is checked again: the edit sets its check status back to `pending` and schedules a new check. The new score, category and reason replace the old ones (see 7).
+7. **A check result is written only to the version it checked.** Each checked item has a `content_version` counter that starts at 1 and is increased by every edit. A check carries the `content_version` of the text it sent to the AI and stores its result with a conditional update (`UPDATE ... WHERE id = ? AND content_version = ?`). If no row is updated, the item was edited meanwhile and the result is discarded; the edit has already scheduled a check of the new text. Without this, a check of the old text that finishes after the check of the edited text would overwrite the newer result. The same rule applies to the periodic retry job (Section 3).
 
 ### 3. Check status and AI outages
 
@@ -96,13 +97,13 @@
 
 ## Consequences
 
-- **Data (#34):** a migration adds, following this ADR, the check status, score, category and AI reason of each checked item, and a report table with a **unique (user, item)** key. Queue state (open, removed, dismissed) is stored per item.
+- **Data (#34):** a migration adds, following this ADR, the check status, `content_version`, score, category and AI reason of each checked item, and a report table with a **unique (user, item)** key. Queue state (open, removed, dismissed) is stored per item.
 - **Threshold (#36):** the NFR-06 set tunes `MODERATION_FLAG_THRESHOLD`; the result is written back to this ADR.
 - **Admin web (#35):** shows the queue, one row per item, with report count, reasons and the AI score, category and reason.
 - **Other modules (#15, #23):** communities and listings call `check_and_flag_content(...)` after saving and editing, and show "removed by a moderator" for removed items. Notifying the author of a removed item (FR-36 e) is done through `notifications.public.notify(...)` (ADR-0009).
 - **Question cache (#41):** exposes a public function to mark an answer as removed, so it is not reused (ADR-0006).
 - **Known risk:** a `BackgroundTasks` task is lost if the process restarts before it runs. Items left in `pending` are therefore retried by the periodic job, like `unchecked` ones.
-- **Tests:** the fake provider covers flagged, not flagged, invalid JSON, both providers failing and budget used up; the retry job is tested for ordering, the per-run limit and stopping when the budget is used up.
+- **Tests:** the fake provider covers flagged, not flagged, invalid JSON, both providers failing and budget used up; a check of an older `content_version` does not overwrite the result of a newer one; the retry job is tested for ordering, the per-run limit and stopping when the budget is used up.
 
 ## Open questions for the review
 
