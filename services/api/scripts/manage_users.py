@@ -6,8 +6,9 @@ Kullanım (services/api klasöründen; veritabanı `DATABASE_URL` ile seçilir):
     python scripts/manage_users.py show <email>
 
 Roller: student, community_moderator, club_representative, admin.
-Rol verilen kümeyle değiştirilir (ekleme değil). Hesap oluşturmaz, şifre almaz: kullanıcı
-önce uygulamadan kayıt olup e-postasını doğrulamalı. Ayrıntılar: docs/qa/test-accounts.md.
+Rol verilen kümeyle değiştirilir (ekleme değil); listede student yoksa uyarı yazılır.
+Hesap oluşturmaz, şifre almaz: kullanıcı önce uygulamadan kayıt olup e-postasını
+doğrulamalı. Ayrıntılar: docs/qa/test-accounts.md.
 
 Başarılı olursa sonuç tek satırda yazılır ve çıkış kodu 0 olur. Hata olursa Türkçe mesaj
 stderr'e yazılır, çıkış kodu 1 olur ve hiçbir şey değişmez.
@@ -105,7 +106,15 @@ def _run(db: Session, args: argparse.Namespace) -> User:
                 f"{user.email} hesabının e-postası doğrulanmamış. "
                 "Rol atamadan önce kullanıcı e-postasını doğrulamalı."
             )
-        return set_user_roles(db, user.id, roles)
+        had_student = any(r.role == Role.STUDENT.value for r in user.roles)
+        user = set_user_roles(db, user.id, roles)
+        if had_student and Role.STUDENT not in roles:
+            # Rol kümesi olduğu gibi uygulanır; yanlışlıkla düşürüldüyse fark edilsin.
+            print(
+                f"Uyarı: listede student yok; {user.email} hesabının öğrenci rolü kaldırıldı.",
+                file=sys.stderr,
+            )
+        return user
     if args.command == "set-status":
         status = _parse_status(args.status)
         user = _find_user(db, args.email)
@@ -119,9 +128,20 @@ def main(argv: list[str] | None = None, *, session: Session | None = None) -> in
     if session is not None:
         return _execute(session, args)
 
+    from sqlalchemy.exc import OperationalError
+
     from app.db.session import get_sessionmaker
 
     with get_sessionmaker()() as db:
+        try:
+            db.connection()
+        except OperationalError:
+            print(
+                "Hata: Veritabanına bağlanılamadı. DATABASE_URL'i ve veritabanının "
+                "çalıştığını kontrol et.",
+                file=sys.stderr,
+            )
+            return 1
         return _execute(db, args)
 
 
