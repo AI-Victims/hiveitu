@@ -53,9 +53,11 @@
 ### 6. Moderation queue
 
 1. The queue has **one row per item**: the number of reports, their reasons, and the AI score, category and reason together. An item enters the queue when it is reported or flagged.
-2. **Visibility:** items of a community are seen by that community's moderators and by administrators; **listings only by administrators**.
-3. **Remove:** the item is shown as "removed by a moderator" (FR-42). A removed assistant answer is **not reused** from the question cache (ADR-0006); the moderation module asks the slides module to mark it through its public interface. When an item is removed, a copy of its text is kept in the moderation record, so later edits or cache updates (ADR-0006) do not lose what was removed.
-4. **Dismiss:** the item leaves the queue. It **comes back** if it gets a new report, or if it is edited and flagged again.
+2. **Reported text and current text:** every report stores a copy of the item's text (and its `content_version`) at the moment of the report, and an AI flag stores a copy of the text it checked. The queue shows the **reported text** (for each version that was reported or flagged) next to the **current text**. An author therefore cannot hide what was reported by editing the item before a moderator looks at it.
+3. **Visibility:** items of a community are seen by that community's moderators and by administrators; **listings only by administrators**.
+4. **Remove:** the item is shown as "removed by a moderator" (FR-42). A removed assistant answer is **not reused** from the question cache (ADR-0006); the moderation module asks the slides module to mark it through its public interface. When an item is removed, a copy of its text is kept in the moderation record, so later edits or cache updates (ADR-0006) do not lose what was removed.
+5. **A removed item cannot be edited.** The owning module rejects an edit of a removed listing, thread or comment (ADR-0008 envelope; for example `409 ITEM_REMOVED`), so no new check is scheduled and the removal is never changed by an edit.
+6. **Dismiss:** the item leaves the queue. It **comes back** if it gets a new report, or if it is edited and flagged again.
 
 ### 7. Module boundaries and logging
 
@@ -97,10 +99,10 @@
 
 ## Consequences
 
-- **Data (#34):** a migration adds, following this ADR, the check status, `content_version`, score, category and AI reason of each checked item, and a report table with a **unique (user, item)** key. Queue state (open, removed, dismissed) is stored per item.
+- **Data (#34):** a migration adds, following this ADR, the check status, `content_version`, score, category and AI reason of each checked item, and a report table with a **unique (user, item)** key. Each report row and each AI flag stores a copy of the text it was made on, with its `content_version` (Section 6.2). Queue state (open, removed, dismissed) is stored per item.
 - **Threshold (#36):** the NFR-06 set tunes `MODERATION_FLAG_THRESHOLD`; the result is written back to this ADR.
 - **Admin web (#35):** shows the queue, one row per item, with report count, reasons and the AI score, category and reason.
-- **Other modules (#15, #23):** communities and listings call `check_and_flag_content(...)` after saving and editing, and show "removed by a moderator" for removed items. Notifying the author of a removed item (FR-36 e) is done through `notifications.public.notify(...)` (ADR-0009).
+- **Other modules (#15, #23):** communities and listings call `check_and_flag_content(...)` after saving and editing, show "removed by a moderator" for removed items and reject edits of removed items (Section 6.5). Notifying the author of a removed item (FR-36 e) is done through `notifications.public.notify(...)` (ADR-0009).
 - **Question cache (#41):** exposes a public function to mark an answer as removed, so it is not reused (ADR-0006).
 - **Known risk:** a `BackgroundTasks` task is lost if the process restarts before it runs. Items left in `pending` are therefore retried by the periodic job, like `unchecked` ones.
 - **Tests:** the fake provider covers flagged, not flagged, invalid JSON, both providers failing and budget used up; a check of an older `content_version` does not overwrite the result of a newer one; the retry job is tested for ordering, the per-run limit and stopping when the budget is used up.
