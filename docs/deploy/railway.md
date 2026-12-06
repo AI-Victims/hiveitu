@@ -57,8 +57,8 @@ GitHub main ──merge──▶ CI (ci.yml) ──yeşil──▶ deploy.yml �
    grep Uid /proc/1/status && ls -ld /data/chroma
    python -c "import os;os.setgid(10001);os.setuid(10001);p='/data/chroma/.yazma-testi';open(p,'w').close();os.remove(p);print('OK')"
    ```
-   **2026-12-06 sonucu: ❌ `Permission denied`.** Uygulama süreci uid 10001 ile çalışıyor ama Railway volume'u `root:root 755` olarak mount ediyor. Düzeltme bekliyor (#43).
-   `Permission denied` alınırsa: #43'e not düş. Çözüm Dockerfile'da yapılır (süreç root olarak başlar, `/data/chroma`'yı `app`'e verir, sonra `app` kullanıcısına geçer). Volume'u root ile çalıştırarak geçiştirme.
+   **2026-12-06 sonucu:** Railway volume'u `root:root 755` olarak mount ediyor; ilk deploy'da `app` yazamadı (`Permission denied`). Düzeltme (`8eba482`): imajın entrypoint'i (`/usr/local/bin/hiveitu-entrypoint`) root olarak başlar, `/data/chroma`'da `app`'e ait olmayanları `app`'e verir ve komutu `setpriv` ile `app` kullanıcısına geçerek çalıştırır. `alembic` gibi komutlar da bu yoldan `app` olarak çalışır (yerelde doğrulandı; Railway'in pre-deploy komutunun entrypoint'ten geçtiği doğrulanmadı). Yeniden deploy sonrası: süreç uid 10001, `/data/chroma` `app:app`, uid 10001 ile yazma ✅.
+   Yine `Permission denied` alınırsa entrypoint atlanmış olabilir (ör. Railway'de özel bir start komutu ya da `RAILWAY_RUN_UID`): Dockerfile'daki `ENTRYPOINT`'e ve servis ayarlarına bak. Volume'u root ile çalıştırarak (`RAILWAY_RUN_UID=0`) geçiştirme.
 
 ### 3.4 Web servisi (`TBD`)
 Ekip kararı: web uygulaması da Railway'de **ayrı bir servis** olacak. Bu, #43'ün kapsamında değil. Web servisi kurulunca:
