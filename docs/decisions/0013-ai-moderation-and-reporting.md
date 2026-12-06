@@ -53,6 +53,8 @@
 3. Reason: consistent with FR-41 (content stays visible until reviewed), and a group acting together cannot hide acceptable content.
 4. **Assistant answers** can be reported. The report goes to the queue of the **community of the answer's document**. Assistant answers are **not** checked automatically (they are not in FR-41).
 5. **Item identity of an assistant answer** is (`qa_id`, `answer_version`) ([ADR-0006](0006-question-cache.md) §5, PR #54). When a removed answer is regenerated, the question cache keeps the same `qa_id` and increases `answer_version`, so the new answer is a **new moderation item**: earlier reports and the earlier removal do not apply to it, and a user who reported the old answer can report the new one. Reports, queue rows, text copies and the "removed" state of an answer all use this pair.
+6. **A user cannot report their own item.** Such a report is rejected (ADR-0008 envelope; the code is chosen in #34).
+7. **The reporter stays anonymous to the author.** Who reported an item is shown only to moderators and administrators, never to the author of the item, including in the removal notice (FR-36 e).
 
 ### 6. Moderation queue
 
