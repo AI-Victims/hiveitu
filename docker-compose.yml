@@ -30,6 +30,9 @@ services:
     environment:
       DATABASE_URL: mysql+pymysql://hive:hive@db:3306/hiveitu
       CHROMA_PATH: /data/chroma
+      # Windows'ta (Docker Desktop) bağlanan klasördeki değişiklikler container'a olay olarak
+      # gelmez; polling olmadan `--reload` kod değişikliğini görmez (#62).
+      WATCHFILES_FORCE_POLLING: "true"
     ports:
       - "8000:8000"
     depends_on:
