@@ -9,6 +9,81 @@
         "title": "ClientType",
         "type": "string"
       },
+      "CourseDetailOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sections": {
+            "description": "Aktif şubeler, CRN sırasıyla.",
+            "items": {
+              "$ref": "#/components/schemas/SectionOut"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "term": {
+            "$ref": "#/components/schemas/TermOut"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "term",
+          "sections"
+        ],
+        "title": "CourseDetailOut",
+        "type": "object"
+      },
+      "CourseSummaryOut": {
+        "description": "Katalog listesindeki ders (FR-06).",
+        "properties": {
+          "code": {
+            "examples": [
+              "BLG 101E"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "instructors": {
+            "description": "Aktif şubelerin eğitmenleri, tekrarsız ve sıralı.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Instructors",
+            "type": "array"
+          },
+          "name": {
+            "examples": [
+              "Bilgisayar Mühendisliğine Giriş"
+            ],
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "instructors"
+        ],
+        "title": "CourseSummaryOut",
+        "type": "object"
+      },
       "ErrorBody": {
         "properties": {
           "code": {
@@ -126,6 +201,33 @@
         "title": "MessageOut",
         "type": "object"
       },
+      "Page_CourseSummaryOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CourseSummaryOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[CourseSummaryOut]",
+        "type": "object"
+      },
       "RefreshIn": {
         "properties": {
           "refresh_token": {
@@ -202,6 +304,54 @@
           "email"
         ],
         "title": "ResendVerificationIn",
+        "type": "object"
+      },
+      "SectionOut": {
+        "properties": {
+          "crn": {
+            "examples": [
+              "21345"
+            ],
+            "title": "Crn",
+            "type": "string"
+          },
+          "instructor": {
+            "examples": [
+              "Ayşe Yılmaz"
+            ],
+            "title": "Instructor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "crn",
+          "instructor"
+        ],
+        "title": "SectionOut",
+        "type": "object"
+      },
+      "TermOut": {
+        "properties": {
+          "code": {
+            "examples": [
+              "2026-2027-bahar"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "examples": [
+              "2026–2027 Bahar"
+            ],
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "TermOut",
         "type": "object"
       },
       "TokenOut": {
@@ -676,6 +826,238 @@
         "summary": "Verify Email",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/courses": {
+      "get": {
+        "operationId": "courses_list_courses",
+        "parameters": [
+          {
+            "description": "Ders kodu (boşluksuz da olur) veya adında arama.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ders kodu (boşluksuz da olur) veya adında arama.",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Sayfa başına öğe sayısı (en fazla 100).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Sayfa başına öğe sayısı (en fazla 100).",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_CourseSummaryOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "İstek geçersiz."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Güncel dönemin ders kataloğu",
+        "tags": [
+          "courses"
+        ]
+      }
+    },
+    "/api/v1/courses/terms/current": {
+      "get": {
+        "operationId": "courses_get_current_term",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Güncel dönem",
+        "tags": [
+          "courses"
+        ]
+      }
+    },
+    "/api/v1/courses/{course_id}": {
+      "get": {
+        "operationId": "courses_get_course",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {
+              "title": "Course Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ders detayı ve şubeleri",
+        "tags": [
+          "courses"
         ]
       }
     },
