@@ -1,7 +1,7 @@
 # ADR-0013: AI Moderation and Content Reporting — Publish First, Check in the Background, Humans Remove
 
 - **Status:** Proposed (not implemented yet; to be reviewed in WBS-17.4 design review 2)
-- **Related:** T-12.1 moderation and admin API (#34), admin web (#35), communities (#15), listings (#23), F-03 LLM layer (#3), Q-01 evaluation sets (#36), document chat question cache (#41), WBS-17.2 (#51); ADR-0001, ADR-0004, ADR-0006, ADR-0007, ADR-0008, ADR-0012
+- **Related:** T-12.1 moderation and admin API (#34), admin web (#35), communities (#15), listings (#23), F-03 LLM layer (#3), Q-01 evaluation sets (#36), document chat question cache (#41), WBS-17.2 (#51); ADR-0001, ADR-0004, ADR-0006, ADR-0007, ADR-0008, ADR-0009, ADR-0012
 - **Requirements:** FR-40, FR-41, FR-42, NFR-06, NFR-09, NFR-12 (Requirements Specification v1.1)
 
 ## Context
