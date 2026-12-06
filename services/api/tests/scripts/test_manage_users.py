@@ -10,7 +10,8 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
-from sqlalchemy.orm import Session
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.modules.auth.security import hash_password
 from app.modules.users.public import (
@@ -64,8 +65,22 @@ def test_set_roles_replaces_roles_and_prints_the_result(manage_users, db, capsys
 
     assert code == 0
     assert _roles(db) == ["community_moderator", "student"]
-    out = capsys.readouterr().out
-    assert EMAIL in out and "community_moderator" in out and "student" in out
+    captured = capsys.readouterr()
+    assert EMAIL in captured.out and "community_moderator" in captured.out
+    assert "student" in captured.out
+    assert captured.err == ""  # student korunduğu için uyarı yok
+
+
+def test_set_roles_without_student_warns_but_applies(manage_users, db, capsys) -> None:
+    # Rol kümesi olduğu gibi uygulanır; öğrenci rolünün düştüğü yine de söylenir.
+    _user(db)
+
+    code = _run(manage_users, db, "set-roles", EMAIL, "admin")
+
+    assert code == 0
+    assert _roles(db) == ["admin"]
+    err = capsys.readouterr().err
+    assert "Uyarı" in err and "student" in err
 
 
 def test_set_roles_can_remove_a_role_and_is_repeatable(manage_users, db) -> None:
@@ -148,6 +163,42 @@ def test_show_prints_roles_status_and_verification(manage_users, db, capsys) -> 
     assert "club_representative" in out and "student" in out
     assert "active" in out
     assert "doğrulandı" in out
+
+
+def test_show_marks_an_unverified_account(manage_users, db, capsys) -> None:
+    _user(db, verified=False)
+
+    assert _run(manage_users, db, "show", EMAIL) == 0
+
+    assert "doğrulanmadı" in capsys.readouterr().out
+
+
+# --- Oturum verilmeden çalıştırma (DATABASE_URL) ------------------------------------------
+def test_without_a_session_the_app_database_is_used(manage_users, db, monkeypatch) -> None:
+    # Gerçek kullanımda `main()` oturumu `app.db.session`'dan açar. Test, aynı bağlantıda
+    # SAVEPOINT'li bir oturum fabrikası vererek yazılanları test sonunda geri alır.
+    _user(db)
+    factory = sessionmaker(
+        bind=db.connection(), join_transaction_mode="create_savepoint", expire_on_commit=False
+    )
+    monkeypatch.setattr("app.db.session.get_sessionmaker", lambda: factory)
+
+    assert manage_users.main(["set-roles", EMAIL, "student", "admin"]) == 0
+
+    assert _roles(db) == ["admin", "student"]
+
+
+def test_unreachable_database_gives_a_clear_error(manage_users, monkeypatch, capsys) -> None:
+    # Kapalı bir porta bağlanmaya çalışır; SQLAlchemy'nin uzun hata çıktısı yerine kısa mesaj.
+    engine = create_engine("mysql+pymysql://hive:yanlis@127.0.0.1:1/yok")
+    monkeypatch.setattr("app.db.session.get_sessionmaker", lambda: sessionmaker(bind=engine))
+
+    code = manage_users.main(["show", EMAIL])
+
+    assert code == 1
+    err = capsys.readouterr().err
+    assert "Veritabanına bağlanılamadı" in err and "DATABASE_URL" in err
+    assert "Traceback" not in err
 
 
 # --- Hatalar: çıkış kodu 1, hiçbir şey değişmez ------------------------------------------
