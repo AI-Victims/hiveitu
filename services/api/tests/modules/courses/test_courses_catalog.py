@@ -38,6 +38,34 @@ def test_instructor_with_several_sections_is_listed_once(api, load_term) -> None
     assert item["instructors"] == ["Zeynep Kaya"]
 
 
+def test_instructors_are_sorted_in_turkish_alphabetical_order(api, load_term) -> None:
+    names = [
+        "Zeynep Kaya",
+        "Şule Er",
+        "Ömer Can",
+        "Çağrı Ak",
+        "Pınar Su",
+        "Oğuz Ay",
+        "Can Ak",
+        "Ali Er",
+    ]
+    rows = [("MAT 103E", "Matematik I", str(30000 + i), name) for i, name in enumerate(names)]
+    load_term(rows)
+
+    item = api.get(COURSES).json()["items"][0]
+
+    assert item["instructors"] == [
+        "Ali Er",
+        "Can Ak",
+        "Çağrı Ak",
+        "Oğuz Ay",
+        "Ömer Can",
+        "Pınar Su",
+        "Şule Er",
+        "Zeynep Kaya",
+    ]
+
+
 def test_catalog_is_paginated_with_a_cursor(api, load_term) -> None:
     load_term()
 
@@ -203,6 +231,19 @@ def test_unknown_course_is_not_found(api, load_term) -> None:
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "COURSE_NOT_FOUND"
+
+
+def test_active_course_of_another_term_still_has_a_detail_page(api, db, load_term) -> None:
+    # Liste yalnızca güncel dönemi gösterir; eski dönemin topluluğu (#15) derse bağlantı verebilir.
+    load_term(term_code="2026-2027-guz", term_name="2026–2027 Güz")
+    old_id = db.scalar(select(Course.id).where(Course.code == "FIZ 101E"))
+    load_term([CATALOG_ROWS[2]])
+
+    response = api.get(f"{COURSES}/{old_id}")
+
+    assert response.status_code == 200
+    assert response.json()["term"] == {"code": "2026-2027-guz", "name": "2026–2027 Güz"}
+    assert "FIZ 101E" not in _codes(api.get(COURSES))
 
 
 def _codes_to_ids(api) -> dict[str, int]:

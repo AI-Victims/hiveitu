@@ -3,9 +3,11 @@
 Yönetici ucu #34'te; burada `courses.public.import_course_csv` doğrudan test edilir.
 """
 
+from datetime import UTC, datetime
+
 import pytest
 from courses_testdata import CATALOG_ROWS, EXPECTED_COLUMNS, TERM_CODE, TERM_NAME, make_csv
-from sqlalchemy import select
+from sqlalchemy import Engine, delete, func, insert, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
@@ -274,6 +276,69 @@ def test_section_moved_to_another_course_follows_the_new_course(db) -> None:
     _import(db, make_csv(rows))
 
     assert _active_sections(db)["21346"] == ("MAT 103E", "Mehmet Öztürk")
+
+
+def test_blank_lines_between_rows_are_ignored(db) -> None:
+    data = make_csv([CATALOG_ROWS[0], ("", "", "", ""), CATALOG_ROWS[2]]) + b"\r\n\r\n"
+
+    report = _import(db, data)
+
+    assert report.skipped_rows == []
+    assert report.sections_loaded == 2
+
+
+def test_reupload_updates_the_term_name(db) -> None:
+    _import(db, make_csv(CATALOG_ROWS))
+
+    import_course_csv(db, term_code=TERM_CODE, term_name="Bahar 2027", data=make_csv(CATALOG_ROWS))
+
+    assert db.scalar(select(Term.name).where(Term.code == TERM_CODE)) == "Bahar 2027"
+
+
+@pytest.mark.parametrize(
+    ("term_code", "term_name"),
+    [
+        ("x" * 33, TERM_NAME),
+        ("", TERM_NAME),
+        ("   ", TERM_NAME),
+        (TERM_CODE, "y" * 65),
+        (TERM_CODE, ""),
+    ],
+    ids=["uzun-kod", "bos-kod", "bosluk-kod", "uzun-ad", "bos-ad"],
+)
+def test_invalid_term_code_or_name_is_rejected(db, term_code: str, term_name: str) -> None:
+    # #34'teki yönetici ucu kendi şemasında da doğrular; burada 500 yerine 422 döner.
+    with pytest.raises(AppError) as exc:
+        import_course_csv(db, term_code=term_code, term_name=term_name, data=make_csv(CATALOG_ROWS))
+
+    assert exc.value.status_code == 422
+    assert exc.value.code == "TERM_INVALID"
+    assert db.scalar(select(func.count()).select_from(Term)) == 0
+
+
+RACE_TERM = "eszamanli-yukleme-test"
+
+
+def test_concurrent_upload_of_the_same_new_term_returns_409(db, db_engine: Engine) -> None:
+    # Çift tıklama: ilk yükleme dönemi bizden önce commit eder. Bu oturum onu görmez
+    # (InnoDB anlık görüntüsü) ve aynı dönemi eklemeye çalışır: tekil kısıt 500 vermemeli.
+    db.scalar(select(func.count()).select_from(Term))  # anlık görüntüyü başlatır
+    with db_engine.begin() as other:
+        other.execute(
+            insert(Term).values(
+                code=RACE_TERM, name=TERM_NAME, is_current=False, created_at=datetime.now(UTC)
+            )
+        )
+    try:
+        with pytest.raises(AppError) as exc:
+            _import(db, make_csv(CATALOG_ROWS), term_code=RACE_TERM)
+
+        assert exc.value.status_code == 409
+        assert exc.value.code == "CATALOG_IMPORT_CONFLICT"
+        assert "tekrar deneyin" in exc.value.message
+    finally:
+        with db_engine.begin() as other:
+            other.execute(delete(Term).where(Term.code == RACE_TERM))
 
 
 def test_terms_are_independent(db) -> None:
