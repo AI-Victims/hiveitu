@@ -1,7 +1,7 @@
 """add courses tables (#13)
 
 Revision ID: 80a5940289ed
-Revises: 687598fd57d7
+Revises: c7448dbe16bf
 Create Date: 2026-12-06 21:49:44.300754
 
 Kural: Her migration geri alınabilir olmalı (downgrade dolu). CI upgrade → downgrade → upgrade çalıştırır.
@@ -15,7 +15,7 @@ from alembic import op
 
 
 revision: str = "80a5940289ed"
-down_revision: str | None = "687598fd57d7"
+down_revision: str | None = "c7448dbe16bf"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
