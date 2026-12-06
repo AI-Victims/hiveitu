@@ -25,16 +25,16 @@ python scripts/manage_users.py show <email>
 - **Roller:** `student`, `community_moderator`, `club_representative`, `admin`. Bir hesabın
   birden çok rolü olabilir.
 - **`set-roles` rolleri verilen kümeyle değiştirir, ekleme yapmaz.** Öğrenci rolünü korumak için
-  onu da yaz: `set-roles ali@itu.edu.tr student community_moderator`. Aynı komutu tekrar
-  çalıştırmak sonucu değiştirmez.
+  onu da yaz: `set-roles ali@itu.edu.tr student community_moderator`. Listede `student`
+  yoksa araç uyarı yazar ama komutu uygular. Aynı komutu tekrar çalıştırmak sonucu değiştirmez.
 - **`set-status suspended`:** kullanıcının açık oturumları bir sonraki istekte
   `403 ACCOUNT_SUSPENDED` alır. `active` hesabı geri açar, ama eski oturumlar geri gelmez;
   kullanıcı yeniden giriş yapmalı (ADR-0007 §4, FR-43).
 - **`show`:** e-posta, roller, durum ve doğrulama bilgisini yazar.
 - E-posta büyük/küçük harf ve baştaki/sondaki boşluklardan bağımsız eşleşir.
 - Başarılı komut sonucu tek satırda yazar ve 0 ile çıkar. Bilinmeyen e-posta, geçersiz rol ya da
-  durum, rol verilmemesi veya doğrulanmamış hesaba rol atama Türkçe hata mesajıyla 1 ile çıkar
-  ve hiçbir şeyi değiştirmez.
+  durum, rol verilmemesi, doğrulanmamış hesaba rol atama veya veritabanına bağlanılamaması
+  Türkçe hata mesajıyla 1 ile çıkar ve hiçbir şeyi değiştirmez.
 
 Örnek:
 
@@ -57,4 +57,7 @@ python scripts/manage_users.py set-roles <email> student admin
 ```
 
 - Prod'da rol atayan kişi, kime hangi rolü verdiğini ilgili PR'a ya da issue'ya yazar.
-- Prod'da test hesabı açılmaz; test hesapları yerel ve test ortamı içindir.
+- Ayrı bir staging ortamı yok: test turları ve regresyon testleri prod'da yapılır ve test
+  hesapları da prod'da açılır. Sürümden önce veritabanı sıfırlanır ve yalnızca seed verisi
+  yüklenir (ADR-0012 taslağı, #80; Test Strategy §7, #58). İlk admin sıfırlamadan sonra
+  yeniden atanır.
