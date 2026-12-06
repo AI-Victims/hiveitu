@@ -1,7 +1,7 @@
 # ADR-0013: AI Moderation and Content Reporting — Publish First, Check in the Background, Humans Remove
 
 - **Status:** Proposed (not implemented yet; to be reviewed in WBS-17.4 design review 2)
-- **Related:** T-12.1 moderation and admin API (#34), admin web (#35), communities (#15), listings (#23), F-03 LLM layer (#3), Q-01 evaluation sets (#36), document chat question cache (#41), WBS-17.2 (#51); ADR-0001, ADR-0004, ADR-0006, ADR-0008
+- **Related:** T-12.1 moderation and admin API (#34), admin web (#35), communities (#15), listings (#23), F-03 LLM layer (#3), Q-01 evaluation sets (#36), document chat question cache (#41), WBS-17.2 (#51); ADR-0001, ADR-0004, ADR-0006, ADR-0007, ADR-0008, ADR-0012
 - **Requirements:** FR-40, FR-41, FR-42, NFR-06, NFR-09, NFR-12 (Requirements Specification v1.1)
 
 ## Context
@@ -35,8 +35,10 @@
 
 1. Each checked item has a **check status**: `pending` (saved, check scheduled), `checked` (score stored), `unchecked` (the check failed). More states may be added if implementation needs them.
 2. If **both providers fail**, or the **monthly budget is used up** (NFR-12), the item stays published and its status becomes `unchecked` (FR-41, NFR-09).
-3. A **periodic job inside the API process** (for example every 10 minutes) retries `unchecked` items, **oldest first**, with a **limited number per run**. It also retries items that have been `pending` for longer than a few minutes, because a background task is lost if the process restarts.
+3. A **periodic job inside the API process** (about every 10 minutes) retries `unchecked` items, **oldest first**, with a **limited number per run**. It also retries items that have been `pending` for longer than a few minutes (by a `check_started_at` time), because a background task is lost if the process restarts.
 4. While the budget is used up, retries **stop until the start of the next month**.
+5. **Claiming:** more than one API process can run at the same time; for example, during a Railway deploy the old and the new container overlap for a short time. Before calling the AI, the job therefore claims each item with a conditional update: `UPDATE ... SET check_status = 'pending', check_started_at = now() WHERE id = ? AND check_status = 'unchecked'` (for a stuck `pending` item: `WHERE id = ? AND check_status = 'pending' AND check_started_at < ?`). Only the process whose update changed a row calls the AI; the others skip the item. `SELECT ... FOR UPDATE SKIP LOCKED` (MySQL 8) is an equivalent way to claim. The result is then written with the `content_version` rule of Section 2.7.
+6. **Scheduling:** the job is an `asyncio` loop started and stopped in the FastAPI `lifespan`; **no new package** is added. Periodic jobs use one mechanism in this project: this job uses the same one as the auth session cleanup of ADR-0007 (`delete_finished_sessions`, #79), which ADR-0012 open question 9 (#80) is deciding. If ADR-0012 chooses another mechanism (for example a Railway cron service), this job follows it. Because of the claiming in 5, the job is safe with more than one process.
 
 ### 4. No pre-filter
 
@@ -76,6 +78,14 @@
 | On an outage, publish and do not record or retry | Simplest | Items posted during an outage are never checked; nobody knows which ones | Rejected |
 | **Publish, check in the background, record `unchecked` and retry periodically** | Matches FR-41 and NFR-09; every item is eventually checked; respects the budget | A periodic job to run; a short window before flagging | **Chosen** |
 
+### Scheduling the periodic job
+
+| Option | For | Against | Result |
+|---|---|---|---|
+| APScheduler (or a similar scheduler package) | Ready-made intervals, cron syntax, missed-run handling | Needs a new dependency (`AGENTS.md` golden rule 9); more than one or two simple interval jobs need | Rejected |
+| Cron outside the app or a separate Railway cron service | Runs independently of API restarts | Another service to set up and pay for; still open in ADR-0012 question 9 | Not chosen now; adopted if ADR-0012 decides so |
+| **`asyncio` loop in the FastAPI `lifespan`, items claimed with a conditional update** | No new package; same mechanism as the session cleanup (ADR-0007); safe with overlapping containers | Runs only while the API runs; the loop must handle its own errors | **Chosen** |
+
 ### AI answer
 
 | Option | For | Against | Result |
@@ -100,16 +110,17 @@
 
 ## Consequences
 
-- **Data (#34):** a migration adds, following this ADR, the check status, `content_version`, score, category and AI reason of each checked item, and a report table with a **unique (user, item type, item id, answer version)** key. The answer version is the `answer_version` of an assistant answer (Section 5.5) and a fixed value (for example 0) for other item types, not `NULL`, because a MySQL unique key does not stop repeated `NULL` values. Queue rows are keyed the same way. Each report row and each AI flag stores a copy of the text it was made on, with its `content_version` (Section 6.2). Queue state (open, removed, dismissed) is stored per item.
+- **Data (#34):** a migration adds, following this ADR, the check status, `check_started_at`, `content_version`, score, category and AI reason of each checked item, and a report table with a **unique (user, item type, item id, answer version)** key. The answer version is the `answer_version` of an assistant answer (Section 5.5) and a fixed value (for example 0) for other item types, not `NULL`, because a MySQL unique key does not stop repeated `NULL` values. Queue rows are keyed the same way. Each report row and each AI flag stores a copy of the text it was made on, with its `content_version` (Section 6.2). Queue state (open, removed, dismissed) is stored per item.
 - **Threshold (#36):** the NFR-06 set tunes `MODERATION_FLAG_THRESHOLD`; the result is written back to this ADR.
 - **Admin web (#35):** shows the queue, one row per item, with report count, reasons and the AI score, category and reason.
 - **Other modules (#15, #23):** communities and listings call `check_and_flag_content(...)` after saving and editing, show "removed by a moderator" for removed items and reject edits of removed items (Section 6.5). Notifying the author of a removed item (FR-36 e) is done through `notifications.public.notify(...)` (ADR-0009).
 - **Question cache (#41):** exposes a public function to mark an answer, identified by (`qa_id`, `answer_version`), as removed, so it is not reused (ADR-0006 §5).
 - **Known risk:** a `BackgroundTasks` task is lost if the process restarts before it runs. Items left in `pending` are therefore retried by the periodic job, like `unchecked` ones.
-- **Tests:** the fake provider covers flagged, not flagged, invalid JSON, both providers failing and budget used up; a check of an older `content_version` does not overwrite the result of a newer one; the retry job is tested for ordering, the per-run limit and stopping when the budget is used up.
+- **Background tasks open their own database session:** a `BackgroundTasks` task runs after the response is sent, when the request's database session is already closed. The check task and the periodic job open and close their own session and never reuse the request's session.
+- **Tests:** the fake provider covers flagged, not flagged, invalid JSON, both providers failing and budget used up; a check of an older `content_version` does not overwrite the result of a newer one; the retry job is tested for ordering, the per-run limit, stopping when the budget is used up, and an item claimed by one process not being checked again by another.
 
 ## Open questions for the review
 
-1. The periodic job assumes **one API process**. Is that true for the deployment of ADR-0012 (Cenk)? With several processes or replicas, the job needs a lock (for example a database row lock) or must move to a separate worker.
+1. ~~The periodic job assumes **one API process**. Is that true for the deployment of ADR-0012 (Cenk)?~~ Answered in the review of PR #72: the job no longer assumes one process. Items are claimed with a conditional update (Section 3.5) and the job is scheduled like the session cleanup (Section 3.6, ADR-0012 question 9).
 2. Is 0.5 a reasonable starting threshold, or should it start higher until #36 measures it?
 3. Should moderators also see `unchecked` items, so content posted during an outage can be reviewed by hand?
