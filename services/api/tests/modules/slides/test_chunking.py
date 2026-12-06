@@ -55,4 +55,4 @@ def test_chunk_ids_are_unique_and_identify_document_version() -> None:
 
 
 def test_default_size_and_overlap() -> None:
-    assert (CHUNK_SIZE, CHUNK_OVERLAP) == (800, 100)
+    assert (CHUNK_SIZE, CHUNK_OVERLAP) == (500, 80)

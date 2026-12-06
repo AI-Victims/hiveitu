@@ -6,8 +6,8 @@ parçalara bölünür. Değerler WBS-6.5 değerlendirmesinde ayarlanır.
 
 from dataclasses import dataclass, field
 
-CHUNK_SIZE = 800
-CHUNK_OVERLAP = 100
+CHUNK_SIZE = 500  # MiniLM-L12 ~128 token okur ≈ 500 Türkçe karakter
+CHUNK_OVERLAP = 80
 
 
 @dataclass(frozen=True)
