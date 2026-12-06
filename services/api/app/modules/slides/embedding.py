@@ -12,7 +12,7 @@ from typing import Any, Protocol
 
 from app.core.config import get_settings
 
-_FAKE_DIMENSIONS = 256
+_FAKE_DIMENSIONS = 1024  # az çakışma: farklı kelimeler nadiren aynı boyuta düşer
 _WORD = re.compile(r"\w+")
 
 
