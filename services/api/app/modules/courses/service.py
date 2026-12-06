@@ -3,17 +3,32 @@
 from dataclasses import dataclass
 
 from sqlalchemy import exists, func, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.errors import NotFoundError
+from app.core.errors import AppError, ConflictError, NotFoundError
 from app.core.pagination import CursorPage, CursorParams, paginate
 
 from .csv_import import CsvRow, parse_course_csv
-from .models import Course, Section, Term
+from .models import TERM_CODE_MAX, TERM_NAME_MAX, Course, Section, Term
 from .schemas import CourseDetailOut, CourseImportReport, CourseSummaryOut, SectionOut, TermOut
 
 COURSE_LIST_NOT_AVAILABLE = "COURSE_LIST_NOT_AVAILABLE"
 _LIKE_ESCAPE = "!"
+
+# Türkçe alfabe (q, w, x yabancı adlar için araya eklendi). Harf dışı karakterler (boşluk,
+# rakam, noktalama) harflerden önce gelir; listede olmayan harfler en sona.
+_TR_ALPHABET = {ch: i for i, ch in enumerate("abcçdefgğhıijklmnoöpqrsştuüvwxyz")}
+
+
+def turkish_sort_key(text: str) -> tuple[tuple[int, int], ...]:
+    lowered = text.replace("I", "ı").replace("İ", "i").lower()
+    return tuple(
+        (1, _TR_ALPHABET[ch])
+        if ch in _TR_ALPHABET
+        else ((2, ord(ch)) if ch.isalpha() else (0, ord(ch)))
+        for ch in lowered
+    )
 
 
 @dataclass(frozen=True)
@@ -31,6 +46,18 @@ class CourseRef:
 # ---------------------------------------------------------------------------
 # CSV yükleme (ADR-0011 §3)
 # ---------------------------------------------------------------------------
+def _validated_term(code: str, name: str) -> tuple[str, str]:
+    code, name = code.strip(), " ".join(name.split())
+    if not code or not name or len(code) > TERM_CODE_MAX or len(name) > TERM_NAME_MAX:
+        raise AppError(
+            "TERM_INVALID",
+            f"Dönem kodu (en fazla {TERM_CODE_MAX} karakter) ve dönem adı (en fazla "
+            f"{TERM_NAME_MAX} karakter) boş olamaz.",
+            status_code=422,
+        )
+    return code, name
+
+
 def _upsert_term(db: Session, code: str, name: str) -> Term:
     term = db.scalars(select(Term).where(Term.code == code)).first()
     if term is None:
@@ -76,8 +103,10 @@ def import_course_csv(
 
     Dosya seviyesi hatada `CsvInvalidError` (422) fırlatır ve hiçbir şey yazmaz. Geçerli
     satırlar tek transaction'da upsert edilir; dosyada olmayan ders ve şubeler pasifleşir.
-    `term_code` ve `term_name` çağıranın (#34 yönetici ucu) şemasında doğrulanır.
+    Dönem kodu veya adı geçersizse `422 TERM_INVALID`; aynı dönem aynı anda başka bir
+    yüklemeyle eklendiyse (ör. çift tıklama) `409 CATALOG_IMPORT_CONFLICT`.
     """
+    term_code, term_name = _validated_term(term_code, term_name)
     parsed = parse_course_csv(data)
     report = CourseImportReport(
         term_code=term_code,
@@ -115,6 +144,12 @@ def import_course_csv(
                 section.is_active = False
                 report.sections_deactivated += 1
         db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise ConflictError(
+            "CATALOG_IMPORT_CONFLICT",
+            "Bu dönem için aynı anda başka bir yükleme yapıldı. Lütfen tekrar deneyin.",
+        ) from exc
     except Exception:
         db.rollback()
         raise
@@ -163,7 +198,9 @@ def _like_pattern(text: str) -> str:
 
 
 def _summary(course: Course) -> CourseSummaryOut:
-    instructors = sorted({s.instructor for s in course.sections if s.is_active})
+    instructors = sorted(
+        {s.instructor for s in course.sections if s.is_active}, key=turkish_sort_key
+    )
     return CourseSummaryOut(
         id=course.id, code=course.code, name=course.name, instructors=instructors
     )
