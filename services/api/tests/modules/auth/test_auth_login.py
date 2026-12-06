@@ -153,9 +153,11 @@ def test_refresh_token_is_rotated(auth) -> None:
     assert first.status_code == 200
     assert first.json()["refresh_token"] != tokens["refresh_token"]
 
+    # Eski token artık yeni token vermez. Hemen (30 sn tolerans içinde) tekrar gelmesi
+    # oturumu kapatmaz (#66); tolerans dışı durumlar test_auth_refresh_reuse.py'de.
     reused = auth.refresh(tokens["refresh_token"])
     assert reused.status_code == 401
-    assert auth.code(reused) == "SESSION_EXPIRED"
+    assert auth.code(reused) == "REFRESH_TOKEN_ROTATED"
     assert auth.refresh(first.json()["refresh_token"]).status_code == 200
 
 
