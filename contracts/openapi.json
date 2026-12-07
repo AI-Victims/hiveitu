@@ -15,9 +15,33 @@
             "title": "Code",
             "type": "string"
           },
+          "demand_count": {
+            "description": "Dersi listesine ekleyen öğrenci sayısı (FR-08).",
+            "title": "Demand Count",
+            "type": "integer"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "instructor_preferences": {
+            "description": "Aktif şubelerin eğitmenleri ve tercih sayıları; eğitmen adına göre toplanır, Türkçe alfabe sırasıyla.",
+            "items": {
+              "$ref": "#/components/schemas/InstructorPreferenceOut"
+            },
+            "title": "Instructor Preferences",
+            "type": "array"
+          },
+          "my_demand": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DemandChoiceOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "İsteği yapanın seçimi; ders listesinde değilse `null`."
           },
           "name": {
             "title": "Name",
@@ -40,7 +64,10 @@
           "code",
           "name",
           "term",
-          "sections"
+          "sections",
+          "demand_count",
+          "instructor_preferences",
+          "my_demand"
         ],
         "title": "CourseDetailOut",
         "type": "object"
@@ -54,6 +81,11 @@
             ],
             "title": "Code",
             "type": "string"
+          },
+          "demand_count": {
+            "description": "Dersi 'almak istiyorum' listesine ekleyen öğrenci sayısı.",
+            "title": "Demand Count",
+            "type": "integer"
           },
           "id": {
             "title": "Id",
@@ -79,9 +111,68 @@
           "id",
           "code",
           "name",
-          "instructors"
+          "instructors",
+          "demand_count"
         ],
         "title": "CourseSummaryOut",
+        "type": "object"
+      },
+      "DemandChoiceOut": {
+        "description": "Öğrencinin bu dersteki seçimi; eğitmen seçmediyse iki alan da boştur.",
+        "properties": {
+          "crn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crn"
+          },
+          "instructor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructor"
+          }
+        },
+        "required": [
+          "crn",
+          "instructor"
+        ],
+        "title": "DemandChoiceOut",
+        "type": "object"
+      },
+      "DemandIn": {
+        "additionalProperties": false,
+        "description": "'Almak istiyorum' listesine ekleme veya eğitmen değiştirme (FR-07, UC-03 A1).",
+        "properties": {
+          "crn": {
+            "anyOf": [
+              {
+                "maxLength": 10,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tercih edilen şubenin CRN'si; `null` ya da yoksa eğitmen seçilmez.",
+            "examples": [
+              "21345"
+            ],
+            "title": "Crn"
+          }
+        },
+        "title": "DemandIn",
         "type": "object"
       },
       "ErrorBody": {
@@ -162,6 +253,29 @@
         "title": "HealthResponse",
         "type": "object"
       },
+      "InstructorPreferenceOut": {
+        "description": "Eğitmen tercihi yalnızca sayaçtır: puan veya yorum yoktur (#91).",
+        "properties": {
+          "count": {
+            "description": "Bu eğitmenin bir şubesini tercih eden öğrenci sayısı.",
+            "title": "Count",
+            "type": "integer"
+          },
+          "instructor": {
+            "examples": [
+              "Ayşe Yılmaz"
+            ],
+            "title": "Instructor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instructor",
+          "count"
+        ],
+        "title": "InstructorPreferenceOut",
+        "type": "object"
+      },
       "LoginIn": {
         "properties": {
           "client": {
@@ -201,6 +315,68 @@
         "title": "MessageOut",
         "type": "object"
       },
+      "MyDemandOut": {
+        "description": "Öğrencinin listesindeki ders (#91).",
+        "properties": {
+          "code": {
+            "examples": [
+              "BLG 101E"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          },
+          "crn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crn"
+          },
+          "demand_count": {
+            "title": "Demand Count",
+            "type": "integer"
+          },
+          "instructor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructor"
+          },
+          "is_active": {
+            "description": "Ders son yüklemede kaldırıldıysa `false`; talep korunur.",
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "course_id",
+          "code",
+          "name",
+          "is_active",
+          "crn",
+          "instructor",
+          "demand_count"
+        ],
+        "title": "MyDemandOut",
+        "type": "object"
+      },
       "Page_CourseSummaryOut_": {
         "properties": {
           "items": {
@@ -226,6 +402,33 @@
           "items"
         ],
         "title": "Page[CourseSummaryOut]",
+        "type": "object"
+      },
+      "Page_MyDemandOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MyDemandOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[MyDemandOut]",
         "type": "object"
       },
       "RefreshIn": {
@@ -948,6 +1151,116 @@
         ]
       }
     },
+    "/api/v1/courses/demands/me": {
+      "get": {
+        "operationId": "courses_list_my_demands",
+        "parameters": [
+          {
+            "description": "Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Sayfa başına öğe sayısı (en fazla 100).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Sayfa başına öğe sayısı (en fazla 100).",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_MyDemandOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "İstek geçersiz."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "'Almak istiyorum' listem (güncel dönem)",
+        "tags": [
+          "courses"
+        ]
+      }
+    },
     "/api/v1/courses/terms/current": {
       "get": {
         "operationId": "courses_get_current_term",
@@ -1056,6 +1369,151 @@
           }
         ],
         "summary": "Ders detayı ve şubeleri",
+        "tags": [
+          "courses"
+        ]
+      }
+    },
+    "/api/v1/courses/{course_id}/demand": {
+      "delete": {
+        "operationId": "courses_remove_demand",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {
+              "title": "Course Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dersi listemden çıkar",
+        "tags": [
+          "courses"
+        ]
+      },
+      "put": {
+        "operationId": "courses_set_demand",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {
+              "title": "Course Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemandIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyDemandOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dersi listeme ekle veya eğitmen seçimimi değiştir",
         "tags": [
           "courses"
         ]
