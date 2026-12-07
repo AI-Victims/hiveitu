@@ -29,12 +29,12 @@ Check-in is possible only at **predefined campus locations**. Each location is a
 1. The server computes the **Haversine distance** between the sent position and the location's point. It accepts the check-in if the distance is **at most the radius**. Otherwise it refuses with `422 OUTSIDE_CHECKIN_RADIUS` and `details.distance_m`, rounded to 10 m, so the app can show how far away the student is (UC-13 E1).
 2. **The position is discarded after this check.** It is not written to the database or to logs (ADR-0008 §2.5 already forbids logging request bodies) and is not passed to other modules or services.
 3. A check-in row stores only `user_id`, `location_id`, the time and `is_demo` (Requirements Analysis data model).
-4. **At most one counted check-in per user, location and day.** A second one on the same day is accepted without a new row, so activity badges cannot be farmed by repeated taps.
+4. **Activity badges count distinct locations, not check-ins.** FR-34's "number of check-ins" is read as the number of different locations a student has checked in at, so the next activity badge is earned on the first check-in at a new location. Repeated check-ins at a location already visited are accepted, at most one row per user, location and day, but do not advance any badge. Badges therefore cannot be farmed by repeated taps.
 5. Badges are awarded in the same transaction as the check-in. The "badge earned" notification (FR-36 g) is sent after commit (ADR-0009).
 
 ### 4. Demo mode (FR-35)
 
-Only accounts marked as **demo accounts** can call the check-in endpoint without a position. The server skips the distance check, stores the check-in with `is_demo = true`, and refuses the same request from any other account (`403`). Demo check-ins are kept out of any later statistics.
+Only accounts marked as **demo accounts** can call the check-in endpoint without a position. The mark is a **flag on the user account set by administrators**, not a list in configuration, so a demo account can be added or removed without a deploy. The server skips the distance check, stores the check-in with `is_demo = true`, and refuses the same request from any other account (`403`). Demo check-ins are kept out of any later statistics.
 
 ### 5. Badge visibility
 
@@ -58,7 +58,7 @@ Users can hide their location badges from other users (FR-48). The profile endpo
 - **Accuracy:** `accuracy_m` is received but not used in the decision in v1. If the field test shows many false refusals indoors, the rule can become "distance minus a capped accuracy ≤ radius" without an API change.
 - **Testing:** the distance check is a pure function tested with known coordinate pairs. Endpoint tests confirm that no position is stored and that non-demo accounts cannot use demo mode.
 
-## Open questions for the review
+## Answered review questions (Furkan, review of PR #70, 2026-12-07)
 
-1. Is "one counted check-in per location per day" the right anti-farming rule, or should activity badges count distinct locations only?
-2. How is a demo account marked: a flag set by administrators, or a fixed list in configuration?
+1. **Activity badges count distinct locations only** (§3.4). Repeated check-ins at the same place do not count, which prevents farming.
+2. **A demo account is marked by a flag that administrators set** (§4), not by a list in configuration.

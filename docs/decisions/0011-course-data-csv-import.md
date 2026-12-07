@@ -28,7 +28,7 @@
 
 ### 3. Loading and re-uploading
 
-1. Rows are **upserted**: a course by (term, `course_code`) and a section by (term, `crn`). Uploading the term again updates names and instructors.
+1. Rows are **upserted**: a course by (term, `course_code`) and a section by (term, `crn`). A course code is **unique within a term**; the sections of one course are told apart by their CRN. Uploading the term again updates names and instructors.
 2. Courses and sections of that term that are **missing from a new upload are deactivated, not deleted**. They disappear from the catalog (FR-06: "the catalog matches the uploaded course list"), but students' demand and the course's community are kept. They come back if a later upload includes them.
 3. Administrators mark which term is **current**. The catalog shows the current term.
 4. Only the Python standard library (`csv`) is used: no new dependency.
@@ -58,7 +58,7 @@
 - **Tests:** the importer is tested in the courses module with files for each file-level error, each row-level error, a Windows-1254 file, a `;`-separated file and a re-upload that deactivates a course. The admin endpoint tests cover the role check (401/403) and that the report is returned unchanged.
 - **Seed data:** demo and test data use the same CSV path, so the importer is exercised from the first day.
 
-## Open questions for the review
+## Answered review questions (Furkan, review of PR #70, 2026-12-07)
 
-1. Do the column names match the export administrators can actually get (for example the CRN-based schedule ITU publishes)? Should the course name have both Turkish and English columns?
-2. Is a course's code unique within a term, or can two courses share a code (for example different languages of the same course)?
+1. **The header names must match the export ITU gives administrators.** The four required columns stay; when a real export is available, the column names are checked against it before the first upload. An optional `course_name_en` column is added only if that export contains an English name; otherwise the four columns are enough.
+2. **A course's code is unique within a term** (§3.1); sections are told apart by CRN.
