@@ -382,7 +382,8 @@ def list_my_invitations(
         )
     )
     page = paginate(db, stmt, params, order_by=(GroupInvitation.id,))
-    invited_groups = [db.get(StudyGroup, i.group_id) for i in page.items]
+    group_ids = [i.group_id for i in page.items]
+    invited_groups = list(db.scalars(select(StudyGroup).where(StudyGroup.id.in_(group_ids))))
     groups = {g.id: g for g in _outs(db, user, invited_groups)}
     items = [
         GroupInvitationOut(
