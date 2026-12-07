@@ -10,21 +10,8 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+# PR açıklaması (AI Kullanım Raporu) kontrolü ayrı dosyada: pr-governance.yml (#96).
 jobs:
-  pr-governance:
-    name: "PR Kuralları ve AI Kullanım Raporu"
-    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: PR açıklamasındaki AI Kullanım Raporunu doğrula
-        env:
-          PR_BODY: ${{ github.event.pull_request.body }}
-        run: python scripts/ai_usage_report.py --check-env PR_BODY
-
   backend:
     name: "Backend (Ruff · Pytest ≥70% · OpenAPI · Alembic MySQL 8)"
     runs-on: ubuntu-latest

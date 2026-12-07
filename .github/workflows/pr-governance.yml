@@ -1,0 +1,34 @@
+name: PR Kuralları
+
+# PR açıklamasındaki AI Kullanım Raporunu doğrular (#96).
+# `ci.yml`'den ayrı tutulur: açıklama düzenlenince (`edited`) yalnızca bu kontrol çalışır,
+# backend ve frontend işleri yeniden çalışmaz ya da yarıda kesilmez. Draft PR'larda atlanır;
+# PR ready yapılınca (`ready_for_review`) çalışır.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+concurrency:
+  group: pr-governance-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pr-governance:
+    name: "PR Kuralları ve AI Kullanım Raporu"
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false # yalnızca betik okunuyor; token diskte kalmasın
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: PR açıklamasındaki AI Kullanım Raporunu doğrula
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: python scripts/ai_usage_report.py --check-env PR_BODY
