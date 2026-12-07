@@ -2006,7 +2006,7 @@
         ]
       },
       "post": {
-        "operationId": "communities_write_comment",
+        "operationId": "communities_create_comment",
         "parameters": [
           {
             "in": "path",
@@ -2775,7 +2775,7 @@
         ]
       },
       "post": {
-        "operationId": "communities_open_thread",
+        "operationId": "communities_create_thread",
         "parameters": [
           {
             "in": "path",

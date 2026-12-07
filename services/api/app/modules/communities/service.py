@@ -393,7 +393,7 @@ def list_threads(
     return CursorPage(items=_thread_outs(db, page.items), next_cursor=page.next_cursor)
 
 
-def open_thread(
+def create_thread(
     db: Session, user: CurrentUser, community_id: int, payload: ThreadCreate
 ) -> ThreadOut:
     community = _community_or_404(db, community_id)
@@ -430,7 +430,7 @@ def _comment_out(comment: ThreadComment) -> CommentOut:
     )
 
 
-def write_comment(
+def create_comment(
     db: Session, user: CurrentUser, thread_id: int, payload: CommentCreate
 ) -> CommentOut:
     thread = _accessible_thread(db, user, thread_id)

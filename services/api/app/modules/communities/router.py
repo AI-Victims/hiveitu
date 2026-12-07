@@ -89,13 +89,13 @@ def list_comments(
     responses=error_responses(401, 403, 404, 409, 422),
     summary="Yorum yaz",
 )
-def write_comment(
+def create_comment(
     thread_id: int,
     payload: CommentCreate,
     user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> CommentOut:
-    return service.write_comment(db, user, thread_id, payload)
+    return service.create_comment(db, user, thread_id, payload)
 
 
 @router.get(
@@ -238,10 +238,10 @@ def list_threads(
     responses=error_responses(401, 403, 404, 422),
     summary="Başlık aç",
 )
-def open_thread(
+def create_thread(
     community_id: int,
     payload: ThreadCreate,
     user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ThreadOut:
-    return service.open_thread(db, user, community_id, payload)
+    return service.create_thread(db, user, community_id, payload)
