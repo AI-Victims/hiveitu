@@ -97,7 +97,7 @@ $env:DATABASE_URL="mysql+pymysql://hive:hive@127.0.0.1:3306/hiveitu_test"; pytho
 | Platform | Durum |
 |---|---|
 | macOS (Apple Silicon, Docker Desktop 28) | ✅ 2026-12-06: `up -d`, `/docs` 200, health, `--reload`, `verify.py --db` |
-| Windows (Docker Desktop, WSL 2) | ⏳ Bir ekip üyesi tarafından denenecek (#56 merge edildikten sonra) |
+| Windows 10 Pro (Docker Desktop) | ✅ 2026-12-06 (Hamza): `up -d --build`, db `healthy`, `/docs` 200, container içinde `alembic upgrade head`, polling ile `--reload` |
 
 ---
 
