@@ -11,7 +11,7 @@ name: Deploy API to Railway
 #   secrets.RAILWAY_TOKEN          Railway proje token'ı
 #   vars.ENABLE_RAILWAY_DEPLOY     "true" olunca deploy çalışır
 #   vars.RAILWAY_API_SERVICE       Railway'deki API servisinin adı (varsayılan: api)
-#   vars.RAILWAY_API_URL           API'nin public adresi, sonda `/` yok (deploy sonrası kontrol)
+#   vars.RAILWAY_API_URL           API'nin public adresi, sonda `/` yok (prod'daki commit, deploy sonrası kontrol)
 
 on:
   workflow_run:
@@ -21,7 +21,9 @@ on:
   # Elle deploy (ilk kurulum, tekrar deneme). Yalnızca main'den çalıştırılır.
   workflow_dispatch:
 
-# Deploy'lar üst üste binmesin; sıradaki beklesin, yarıda kesilmesin.
+# Deploy'lar üst üste binmesin; çalışan yarıda kesilmesin. GitHub bir grupta en fazla bir bekleyen
+# tutar: yenisi gelince bekleyen iptal edilir. `changes` job'u prod'daki commit'e baktığı için iptal
+# edilen değişiklik bir sonraki çalışmada deploy edilir (#88).
 concurrency:
   group: deploy-prod
   cancel-in-progress: false
@@ -50,41 +52,39 @@ jobs:
           RUN_SHA: ${{ github.event.workflow_run.head_sha }}
         run: echo "sha=${RUN_SHA:-$GITHUB_SHA}" >> "$GITHUB_OUTPUT"
 
+      # Tam geçmiş: prod'daki commit ile hedef arasındaki fark hesaplanabilsin.
       - uses: actions/checkout@v4
         with:
           ref: ${{ steps.target.outputs.sha }}
-          fetch-depth: 2
+          fetch-depth: 0
+          persist-credentials: false
 
-      # `workflow_run` `paths` filtresini desteklemez. main'e yalnızca PR merge'ü geldiği için
-      # commit'in ilk ebeveyniyle karşılaştırmak yeterli. Elle tetiklemede her zaman deploy edilir.
+      # Prod'da çalışan commit health'ten okunur ve `<prod>..<hedef>` aralığına bakılır (#88).
+      # Yalnızca son merge'e bakmak yetmez: art arda merge'lerde bekleyen deploy iptal edilince
+      # aradaki API değişikliği hiç deploy edilmeyebiliyordu (Yusuf'un #87 incelemesi, bulgu 1).
+      # Prod'daki commit okunamazsa deploy edilir; prod daha yeniyse atlanır. Elle tetikleme her
+      # zaman deploy eder. Karar mantığı ve testleri: scripts/deploy_changes.py.
       - name: services/api değişikliklerini kontrol et
         id: diff
-        run: |
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-            echo "api=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          changed=$(git diff --name-only HEAD^1 HEAD)
-          echo "$changed"
-          if echo "$changed" | grep -qE '^(services/api/|\.github/workflows/deploy\.yml$)'; then
-            echo "api=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "api=false" >> "$GITHUB_OUTPUT"
-            echo "services/api değişmedi; deploy atlandı." >> "$GITHUB_STEP_SUMMARY"
-          fi
+        env:
+          API_URL: ${{ vars.RAILWAY_API_URL }}
+          TARGET: ${{ steps.target.outputs.sha }}
+        run: python3 scripts/deploy_changes.py --event "$GITHUB_EVENT_NAME" --target "$TARGET"
 
   deploy:
     name: "Railway Deploy (main)"
     needs: changes
     if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
-    container: ghcr.io/railwayapp/cli:latest
+    # Sabit sürüm: CLI'daki beklenmedik bir değişiklik deploy'u bozmasın (bulgu 2).
+    container: ghcr.io/railwayapp/cli:5.77.2
     env:
       RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.changes.outputs.sha }}
+          persist-credentials: false
 
       # Railway servis değişkenlerini Dockerfile'daki ARG'lara verir: `ARG GIT_SHA` imaja gömülür.
       # `--skip-deploys`: değişkeni yazmak tek başına yeni bir deploy başlatmasın (#88).
@@ -95,9 +95,11 @@ jobs:
 
       # `--ci`: build loglarını akıtır ve build bitince çıkar; build hatası job'u kırmızı yapar.
       # (Eskiden `--detach` vardı: hata GitHub'da görünmüyordu.)
+      # `. --path-as-root`: yüklenen klasör açıkça `services/api` olsun. CI'da `railway link` yok;
+      # repo kökü yüklenirse Railpack onu Node projesi sanıp build'i düşürüyor (2026-12-07, #43).
       - name: Deploy services/api
         working-directory: services/api
-        run: railway up --service "${{ vars.RAILWAY_API_SERVICE || 'api' }}" --ci
+        run: railway up . --path-as-root --service "${{ vars.RAILWAY_API_SERVICE || 'api' }}" --ci
 
   verify:
     name: "Deploy sonrası kontrol (/api/v1/health)"
