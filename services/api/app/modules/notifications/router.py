@@ -28,24 +28,7 @@ def list_notifications(
 ) -> Page[schemas.NotificationOut]:
     """Bildirimlerim, en yeni önce; `is_read` okunmamışları işaretler (FR-37)."""
     page = service.list_notifications(db, user_id=user.id, params=params)
-    return Page[schemas.NotificationOut](
-        items=[
-            schemas.NotificationOut.model_validate(
-                {
-                    "id": n.id,
-                    "event_type": n.event_type,
-                    "target_type": n.target_type,
-                    "target_id": n.target_id,
-                    "target_title": n.target_title,
-                    "actor": n.actor,
-                    "created_at": n.created_at,
-                    "is_read": n.read_at is not None,
-                }
-            )
-            for n in page.items
-        ],
-        next_cursor=page.next_cursor,
-    )
+    return Page[schemas.NotificationOut].model_validate(page, from_attributes=True)
 
 
 @router.get("/unread-count", response_model=schemas.UnreadCount, responses=error_responses(401))
