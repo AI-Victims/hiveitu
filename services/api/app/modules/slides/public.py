@@ -1,0 +1,31 @@
+"""`slides` modülünün diğer modüllere açık arayüzü (ADR-0005, ADR-0006).
+
+Soru önbelleği (#41) bu fonksiyonları kullanır. Üyelik kontrolü (FR-27) çağıranın işidir.
+
+    n = index_document(pdf_bytes, course_id=..., deck_id=..., document_id=..., document_version=...)
+    retrieval = retrieve(question, course_id=..., document_id=..., document_version=...)
+    result = answer(question, retrieval)   # LLMUnavailableError yükselebilir (NFR-09)
+    delete_document_vectors(course_id=..., document_id=...)
+
+`retrieval.slide_numbers` ADR-0006 §4.3'teki sayfa kontrolü için LLM çağırmadan kullanılabilir.
+"""
+
+from .service import (
+    NOT_COVERED_ANSWER,
+    AnswerResult,
+    Retrieval,
+    answer,
+    delete_document_vectors,
+    index_document,
+    retrieve,
+)
+
+__all__ = [
+    "NOT_COVERED_ANSWER",
+    "AnswerResult",
+    "Retrieval",
+    "answer",
+    "delete_document_vectors",
+    "index_document",
+    "retrieve",
+]
