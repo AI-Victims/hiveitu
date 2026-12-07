@@ -737,12 +737,13 @@
             "type": "integer"
           },
           "my_status": {
-            "description": "`invited`: bekleyen davetim var. `requested`: bekleyen katılma isteğim var.",
+            "description": "`invited`: bekleyen davetim var. `requested`: bekleyen katılma isteğim var. `removed`: sahip beni çıkardı; ancak davetle (özel grupta istekle de) dönebilirim.",
             "enum": [
               "owner",
               "member",
               "invited",
               "requested",
+              "removed",
               "none"
             ],
             "title": "My Status",
@@ -5167,7 +5168,7 @@
     },
     "/api/v1/study-groups/{group_id}/members/{user_id}": {
       "delete": {
-        "description": "Çıkarılan üye grubun başlığına erişimi kaybeder (FR-20).",
+        "description": "Çıkarılan üye grubun başlığına erişimi kaybeder ve açık gruba kendisi geri katılamaz (`my_status: removed`); davetini kabul edince ya da sahip isteğini onaylayınca döner (FR-20).",
         "operationId": "study_groups_remove_member",
         "parameters": [
           {
@@ -5326,7 +5327,7 @@
         ]
       },
       "put": {
-        "description": "Özel grupta `403 GROUP_PRIVATE`: katılma isteği gönderilir (FR-19).",
+        "description": "Özel grupta `403 GROUP_PRIVATE`: katılma isteği gönderilir (FR-19). Sahibin çıkardığı kullanıcı `403 REMOVED_FROM_GROUP` alır; ancak sahibin davetiyle dönebilir (FR-20).",
         "operationId": "study_groups_join_group",
         "parameters": [
           {

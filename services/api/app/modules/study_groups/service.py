@@ -177,6 +177,7 @@ def _outs(db: Session, user: CurrentUser, groups: list[StudyGroup]) -> list[Grou
     member = _ids(db, GroupMember, user.id, group_ids)
     invited = _ids(db, GroupInvitation, user.id, group_ids)
     requested = _ids(db, JoinRequest, user.id, group_ids)
+    removed = _ids(db, GroupRemoval, user.id, group_ids)
 
     def status(group: StudyGroup) -> MyStatus:
         if group.owner_id == user.id:
@@ -185,7 +186,9 @@ def _outs(db: Session, user: CurrentUser, groups: list[StudyGroup]) -> list[Grou
             return "member"
         if group.id in invited:
             return "invited"
-        return "requested" if group.id in requested else "none"
+        if group.id in requested:
+            return "requested"
+        return "removed" if group.id in removed else "none"
 
     return [
         GroupOut(

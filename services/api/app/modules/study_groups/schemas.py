@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from .models import BODY_MAX, DESCRIPTION_MAX, NAME_MAX
 
 VisibilityValue = Literal["public", "private"]
-MyStatus = Literal["owner", "member", "invited", "requested", "none"]
+MyStatus = Literal["owner", "member", "invited", "requested", "removed", "none"]
 
 
 class GroupUserOut(BaseModel):
@@ -41,7 +41,10 @@ class GroupOut(BaseModel):
     owner: GroupUserOut
     member_count: int
     my_status: MyStatus = Field(
-        description="`invited`: bekleyen davetim var. `requested`: bekleyen katılma isteğim var."
+        description=(
+            "`invited`: bekleyen davetim var. `requested`: bekleyen katılma isteğim var. "
+            "`removed`: sahip beni çıkardı; ancak davetle (özel grupta istekle de) dönebilirim."
+        )
     )
     created_at: datetime
 

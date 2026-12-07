@@ -109,7 +109,10 @@ def get_group(
     response_model=GroupOut,
     responses=error_responses(401, 403, 404, 422),
     summary="Açık gruba katıl",
-    description="Özel grupta `403 GROUP_PRIVATE`: katılma isteği gönderilir (FR-19).",
+    description=(
+        "Özel grupta `403 GROUP_PRIVATE`: katılma isteği gönderilir (FR-19). Sahibin çıkardığı "
+        "kullanıcı `403 REMOVED_FROM_GROUP` alır; ancak sahibin davetiyle dönebilir (FR-20)."
+    ),
 )
 def join_group(
     group_id: int, user: CurrentUser = Depends(_students), db: Session = Depends(get_db)
@@ -152,7 +155,11 @@ def list_members(
     **_NO_CONTENT,
     responses=error_responses(401, 403, 404, 409, 422),
     summary="Üyeyi çıkar (sahip)",
-    description="Çıkarılan üye grubun başlığına erişimi kaybeder (FR-20).",
+    description=(
+        "Çıkarılan üye grubun başlığına erişimi kaybeder ve açık gruba kendisi geri katılamaz "
+        "(`my_status: removed`); davetini kabul edince ya da sahip isteğini onaylayınca döner "
+        "(FR-20)."
+    ),
 )
 def remove_member(
     group_id: int,
