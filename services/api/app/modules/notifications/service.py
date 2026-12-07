@@ -37,7 +37,8 @@ def notify(
 ) -> None:
     """`user_id`'ye bir bildirim yazar (FR-36).
 
-    Çağıran **kendi işlemini commit ettikten sonra** çağırır (ADR-0009 §2.2). Bu fonksiyon
+    Çağıran **kendi işlemini commit ettikten sonra** çağırır (ADR-0009 §2.2); oturumda commit
+    edilmemiş değişiklik varsa `RuntimeError` (kod hatası). Bu fonksiyon
     bildirimi commit eder; veritabanı hatasında geri alır, loglar ve hata **fırlatmaz**:
     bildirim yazılamadı diye asıl işlem başarısız olmamalı. Olayı yapan kişi alıcıysa
     (`actor_id == user_id`) bir şey yazılmaz.
@@ -72,6 +73,9 @@ def notify_many(
     """
     event = NotificationEvent(event)
     target_type = NotificationTarget(target_type)
+    if db.new or db.dirty or db.deleted:
+        # Kod hatası: aşağıdaki commit çağıranın yarım işini de commit ederdi.
+        raise RuntimeError("notify, çağıranın işlemi commit edildikten sonra çağrılmalı.")
     recipients = [uid for uid in dict.fromkeys(user_ids) if uid != actor_id]
     if not recipients:
         return
@@ -99,16 +103,24 @@ def notify_many(
             db.rollback()
             raise
     except Exception as exc:
-        # Yalnızca hata türü loglanır: SQLAlchemy hata metni SQL parametrelerini (başlık gibi
-        # kullanıcı içeriğini) taşır; kullanıcı girdisi loglanmaz (services/api/AGENTS.md).
+        # Yalnızca hata türü ve veritabanı hata kodu loglanır: SQLAlchemy hata metni SQL
+        # parametrelerini (başlık gibi kullanıcı içeriğini) taşır; kullanıcı girdisi loglanmaz
+        # (services/api/AGENTS.md).
         logger.error(
-            "Bildirim yazılamadı: event=%s target=%s:%s alıcı_sayısı=%d hata=%s",
+            "Bildirim yazılamadı: event=%s target=%s:%s alıcı_sayısı=%d hata=%s hata_kodu=%s",
             event.value,
             target_type.value,
             target_id,
             len(recipients),
             type(exc).__name__,
+            _db_error_code(exc),
         )
+
+
+def _db_error_code(exc: Exception) -> int | str:
+    """MySQL hata kodu (ör. 1452 yabancı anahtar, 2013 bağlantı koptu); yoksa `-`."""
+    args = getattr(getattr(exc, "orig", None), "args", ())
+    return args[0] if args and isinstance(args[0], int) else "-"
 
 
 # ---------------------------------------------------------------------------
