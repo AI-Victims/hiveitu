@@ -26,6 +26,7 @@ from .schemas import AnnouncementCreate, AnnouncementOut, AuthorOut, CommunityOu
 
 COMMUNITY_NOT_FOUND = "COMMUNITY_NOT_FOUND"
 COURSE_NOT_FOUND = "COURSE_NOT_FOUND"
+_MYSQL_DUPLICATE_ENTRY = 1062  # ER_DUP_ENTRY: unique ihlali
 
 
 @dataclass(frozen=True)
@@ -63,14 +64,16 @@ def _insert_once(db: Session, row: object) -> bool:
     """Satırı SAVEPOINT içinde ekler; unique ihlalinde (zaten var) `False` döner.
 
     Eşzamanlı iki istek aynı satırı eklemeye çalışırsa biri unique'e takılır; transaction'ın
-    geri kalanı bozulmaz.
+    geri kalanı bozulmaz. Diğer bütünlük hataları (ör. olmayan kullanıcıya FK) yeniden fırlatılır.
     """
     try:
         with db.begin_nested():
             db.add(row)
         return True
-    except IntegrityError:
-        return False
+    except IntegrityError as exc:
+        if getattr(exc.orig, "args", (None,))[0] == _MYSQL_DUPLICATE_ENTRY:
+            return False
+        raise
 
 
 # ---------------------------------------------------------------------------
@@ -301,7 +304,10 @@ def is_member(db: Session, user_id: int, course_id: int) -> bool:
 
 
 def can_moderate(db: Session, user_id: int, course_id: int) -> bool:
-    """Kullanıcı dersin topluluğunda moderasyon yapabilir mi (admin veya atanmış moderatör)."""
+    """Kullanıcı dersin topluluğunda moderasyon yapabilir mi (admin veya atanmış moderatör).
+
+    Admin için dersin varlığına bakılmaz (olmayan derste de `True`); dersi çağıran doğrular.
+    """
     user = get_user(db, user_id)
     if user is None:
         return False

@@ -7,6 +7,7 @@ Kullananlar: #21 slaytlar (`can_moderate`, `is_member`), #17 dilekçeler (FR-17,
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError
@@ -125,6 +126,14 @@ def test_ensure_creates_a_community_for_a_course_not_offered(student, courses, d
     assert (ref.code, ref.name) == ("BLG 499E", "Bitirme Projesi")
     assert again.id == ref.id
     assert [c.id for c in list_user_communities(db, student.id)] == [ref.id]
+
+
+def test_ensure_does_not_hide_an_unknown_member(student, courses, db) -> None:
+    """Yalnızca "zaten üye" (unique) yutulur; olmayan kullanıcı (FK) çağırana hata olarak döner."""
+    with pytest.raises(IntegrityError):
+        ensure_community_for_course(
+            db, course_id=courses["BLG 101E"], member_ids=[student.id, 999_999]
+        )
 
 
 def test_ensure_rejects_an_unknown_course(courses, db) -> None:
