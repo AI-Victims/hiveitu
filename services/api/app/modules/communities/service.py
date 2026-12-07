@@ -545,6 +545,17 @@ def is_member(db: Session, user_id: int, course_id: int) -> bool:
     )
 
 
+def get_community_ref(db: Session, community_id: int) -> CommunityRef | None:
+    """Topluluk, id ile; ders satırı olmayanlar da dahil (#19 çalışma grupları)."""
+    community = db.get(Community, community_id)
+    return None if community is None else _ref(community)
+
+
+def is_community_member(db: Session, user_id: int, community_id: int) -> bool:
+    """Kullanıcı topluluğun üyesi mi; olmayan toplulukta `False` (#19)."""
+    return bool(_ids_with_user(db, CommunityMember, user_id, [community_id]))
+
+
 def can_moderate(db: Session, user_id: int, course_id: int) -> bool:
     """Kullanıcı dersin topluluğunda moderasyon yapabilir mi (admin veya atanmış moderatör).
 
