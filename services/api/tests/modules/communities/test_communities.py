@@ -203,3 +203,20 @@ def test_non_numeric_ids_are_rejected(as_student, courses, path: str) -> None:
     response = getattr(as_student, method)(path)
 
     assert response.status_code == 422
+
+
+# --- Eşzamanlı ilk erişim ----------------------------------------------------------------------
+def test_concurrent_first_access_reuses_the_other_requests_community(
+    as_student, courses, db, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """İlk okuma topluluğu görmedi ama başka bir istek onu oluşturdu: unique'e takılan ekleme
+    geri alınır ve var olan topluluk döner (iki gerçek bağlantılı sürümü PR açıklamasında)."""
+    from app.modules.communities import service
+
+    existing = _community(as_student, courses["BLG 101E"])
+    monkeypatch.setattr(service, "_community_of_course", lambda _db, _course_id: None)
+
+    again = _community(as_student, courses["BLG 101E"])
+
+    assert again["id"] == existing["id"]
+    assert _count(db, Community) == 1
