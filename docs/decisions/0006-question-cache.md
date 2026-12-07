@@ -1,6 +1,6 @@
 # ADR-0006: Document Chat Source and Question Cache — Opened Document Only, Stored Answers Before Any AI Call
 
-- **Status:** Proposed (initial threshold and page check confirmed by Cenk in the PR #54 review; to be reviewed in the WBS-17.4 design review)
+- **Status:** Proposed (initial threshold and page check confirmed by Cenk in the PR #54 review; shared question list after a document is replaced decided by Furkan (WBS-6.7, #42) in PR #70; to be reviewed in the WBS-17.4 design review)
 - **Related:** WBS-17.3 (#40), WBS-6.6 (#41), WBS-6.7 (#42), WBS-6.5 (#36); amends ADR-0005; ADR-0013 (moderation record)
 - **Requirements:** FR-22–FR-27, NFR-04, NFR-05, NFR-09, NFR-12, NFR-13 (Requirements Specification v1.1); data model of Requirements Analysis v1.0, Section 5.1
 
@@ -43,6 +43,7 @@
 ### 5. Replaced, removed and deleted
 
 - **Document replaced:** `document_version + 1`; all `DocumentQA` rows of the old version get `is_stale = true` and are never reused; the shared question list marks them as based on an earlier version (FR-26).
+- **Shared question list after a document is replaced** (decided by Furkan, WBS-6.7, #42): earlier-version questions are not mixed into the current-version list. They appear after the current-version questions in a separate, collapsed section labelled with the document version and "based on an earlier version"; they are never reused. The API returns them after the current-version questions and marks each with `is_stale = true`. On web, the section is an accordion collapsed by default; at 360 px it stacks under the current list.
 - **Answer removed by a moderator:** `is_removed = true` and its vector is deleted. A copy of the removed text is kept in the moderation record (ADR-0013). The next same question is a miss and gets a new answer (FR-24): **no new row is inserted**; the same row is updated with the new `answer_text`, `page_refs` and `is_not_covered`, **`answer_version + 1`**, `is_removed` becomes `false`, `ask_count` is kept (not reset), and a new vector is added with the same `qa_id`. The unique key therefore never conflicts.
 - **Moderation identity of an answer:** because `qa_id` stays the same when an answer is regenerated, reports, moderation records and the "removed" state of an assistant answer are keyed by **(`qa_id`, `answer_version`)**, not by `qa_id` alone (ADR-0013, PR #72). A student who reported the old answer can report the new one, and the "removed" mark of the old answer is not applied to the new one; the new answer starts as a new moderation item.
 - **Document removed:** its chunks, `DocumentQA` rows and vectors are deleted (FR-22).
@@ -82,7 +83,3 @@ Steps 1–4 are local and keep working (NFR-09). On a miss the student is told t
 - Two identical questions arriving at the same moment can both call the AI; one of the two answers is discarded. At our volume this is rare, and the cost is accepted instead of adding a lock.
 - Moderation of assistant answers (ADR-0013, PR #72) uses (`qa_id`, `answer_version`) as the item key for reports, moderation records and the "removed" state. A regenerated answer is a new item: earlier reports and the earlier removal do not apply to it, and the same student may report it again.
 - The `slides` module (#21) must store `document_id` and `document_version` on chunks and filter retrieval by them; #21 is updated accordingly.
-
-## Open points
-
-- With Furkan (WBS-6.7, #42): after a document is replaced, are earlier-version questions listed after the current ones or in a separate section?
