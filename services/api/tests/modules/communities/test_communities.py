@@ -1,11 +1,17 @@
 """T-03.1 (#15): ders topluluğu, katılma ve ayrılma (FR-09)."""
 
+import threading
+import time
+import uuid
+
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import Engine, delete, func, select
 from sqlalchemy.orm import Session
 
+from app.modules.communities import service
 from app.modules.communities.models import Community, CommunityMember
+from app.modules.courses.models import Course, Term
 from app.modules.users.public import Role, set_user_roles
 
 API = "/api/v1/communities"
@@ -239,9 +245,7 @@ def test_concurrent_first_access_reuses_the_other_requests_community(
     as_student, courses, db, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """İlk okuma topluluğu görmedi ama başka bir istek onu oluşturdu: unique'e takılan ekleme
-    geri alınır ve var olan topluluk döner (iki gerçek bağlantılı sürümü PR açıklamasında)."""
-    from app.modules.communities import service
-
+    geri alınır ve var olan topluluk döner (gerçek bağlantılı sürümü aşağıda)."""
     existing = _community(as_student, courses["BLG 101E"])
     monkeypatch.setattr(service, "_community_of_course", lambda _db, _course_id: None)
 
@@ -249,3 +253,72 @@ def test_concurrent_first_access_reuses_the_other_requests_community(
 
     assert again["id"] == existing["id"]
     assert _count(db, Community) == 1
+
+
+def test_many_concurrent_first_accesses_on_separate_connections_get_one_community(
+    db_engine: Engine,
+) -> None:
+    """Gerçek MySQL, ayrı bağlantı ve thread'lerle (#101 incelemesi, M-05).
+
+    İlk bağlantı topluluğu ekler, commit etmez. Diğer üçü aynı dersi ekler ve onun kilidinde
+    bekler. İlki commit edince üçü de unique'e takılır ve var olanı okur. `FOR UPDATE` ile
+    okusalardı, unique hatasında aldıkları paylaşımlı kilidi yükseltmeye çalışıp birbirini
+    beklerlerdi: MySQL birini `1213 Deadlock` ile geri alırdı (kullanıcıya 500).
+
+    Test DB'ye gerçekten yazar ve sonunda dönemi (dersler CASCADE) ve topluluğu siler.
+    """
+    waiting = 3
+    term_code = f"eszamanli-{uuid.uuid4().hex[:8]}"
+    with Session(db_engine) as setup:
+        term = Term(code=term_code, name="Eşzamanlılık testi")
+        setup.add(term)
+        setup.flush()
+        course = Course(term_id=term.id, code="YRS 101E", name="Yarış Dersi")
+        setup.add(course)
+        setup.commit()
+        course_id, term_id = course.id, term.id
+
+    def create(db: Session) -> Community:
+        return service._create_for_course(
+            db, course_id=course_id, code="YRS 101E", name="Yarış Dersi"
+        )
+
+    outcomes: dict[int, object] = {}
+
+    def in_own_connection(i: int) -> None:
+        with Session(db_engine) as own:
+            try:
+                # Gerçek istekteki gibi önce bir okuma: REPEATABLE READ anlık görüntüsü sabitlenir.
+                own.scalars(select(Community).where(Community.course_id == course_id)).first()
+                community = create(own)
+                own.commit()
+                outcomes[i] = community.id
+            except Exception as exc:  # noqa: BLE001 — sonucu karşılaştırmak için saklanır
+                own.rollback()
+                outcomes[i] = exc
+
+    try:
+        with Session(db_engine) as first:
+            created = create(first)  # commit yok: satır kilidi bu bağlantıda
+            threads = [
+                threading.Thread(target=in_own_connection, args=(i,)) for i in range(waiting)
+            ]
+            for thread in threads:
+                thread.start()
+            time.sleep(1.0)  # hepsi ilkinin kilidinde beklesin (kilit tablosunu okuma yetkisi yok)
+            first.commit()
+            first_id = created.id
+        for thread in threads:
+            thread.join(30)
+
+        assert outcomes == dict.fromkeys(range(waiting), first_id)
+        with Session(db_engine) as check:
+            count = check.scalar(
+                select(func.count()).select_from(Community).where(Community.course_id == course_id)
+            )
+            assert count == 1
+    finally:
+        with Session(db_engine) as cleanup:
+            cleanup.execute(delete(Community).where(Community.course_id == course_id))
+            cleanup.execute(delete(Term).where(Term.id == term_id))
+            cleanup.commit()

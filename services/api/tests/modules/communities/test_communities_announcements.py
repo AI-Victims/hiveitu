@@ -115,6 +115,37 @@ def test_losing_the_moderator_role_ends_moderation(
     assert client_for(moderator).get(f"{API}/{community_id}").json()["can_moderate"] is False
 
 
+def test_moderator_without_the_role_cannot_publish(
+    as_admin, moderator, client_for, courses, db
+) -> None:
+    """Asıl yetki yolu: rolü alınan moderatörün duyurusu 403 alır ve yazılmaz (#101 incelemesi)."""
+    community_id = _community_id(as_admin, courses["BLG 101E"])
+    _assign(as_admin, community_id, moderator.id)
+    set_user_roles(db, moderator.id, [Role.STUDENT])
+    db.refresh(moderator)
+
+    response = client_for(moderator).post(f"{API}/{community_id}/announcements", json=ANNOUNCEMENT)
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "FORBIDDEN"
+    assert _count(db, Announcement) == 0
+
+
+def test_restoring_the_role_makes_the_old_assignment_valid_again(
+    as_admin, moderator, client_for, courses, db
+) -> None:
+    """Rol alınınca atama satırı kalır; rol geri verilirse atama yeniden geçerli (Varsayımlar)."""
+    community_id = _community_id(as_admin, courses["BLG 101E"])
+    _assign(as_admin, community_id, moderator.id)
+    set_user_roles(db, moderator.id, [Role.STUDENT])
+    set_user_roles(db, moderator.id, [Role.STUDENT, Role.COMMUNITY_MODERATOR])
+    db.refresh(moderator)
+
+    response = client_for(moderator).post(f"{API}/{community_id}/announcements", json=ANNOUNCEMENT)
+
+    assert response.status_code == 201, response.text
+
+
 # --- Duyuru yayımlama --------------------------------------------------------------------------
 def test_assigned_moderator_publishes_an_announcement(
     as_admin, as_moderator, moderator, courses
