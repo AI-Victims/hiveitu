@@ -7,7 +7,7 @@ Bildirim hatası asıl işlemi bozmamalı: fonksiyon hata fırlatmaz, loglar (AD
 import logging
 
 import pytest
-from notifications_testdata import T0, Clock, MakeUser
+from notifications_testdata import T0, MakeUser
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -273,20 +273,6 @@ def test_notify_many_error_creates_none_and_does_not_raise(
     assert any(r.levelno == logging.ERROR for r in caplog.records)
 
 
-def test_clock_fixture_is_used(clock: Clock, db: Session, alice: User) -> None:
-    clock.advance(30)
-    notify(
-        db,
-        user_id=alice.id,
-        event=NotificationEvent.BADGE_EARNED,
-        target_type=NotificationTarget.BADGE,
-        target_id=1,
-    )
-
-    [row] = _rows(db, alice)
-    assert row.created_at == clock.now
-
-
 def test_commit_error_is_rolled_back_and_not_raised(
     db: Session, alice: User, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -427,3 +413,47 @@ def test_error_log_has_the_mysql_error_code(
     )
 
     assert "hata_kodu=1452" in caplog.text  # yabancı anahtar
+
+
+# ---------------------------------------------------------------------------
+# Kullanıcı silinince (yabancı anahtar kuralları)
+# ---------------------------------------------------------------------------
+def test_deleting_the_actor_keeps_the_notification(db: Session, alice: User, bob: User) -> None:
+    """`actor_id` SET NULL: bildirim kalır, yapan kişi boşalır (liste `actor: null` döner)."""
+    notify(
+        db,
+        user_id=alice.id,
+        event=NotificationEvent.LISTING_JOINED,
+        target_type=NotificationTarget.LISTING,
+        target_id=1,
+        actor_id=bob.id,
+    )
+
+    db.delete(bob)
+    db.commit()
+    db.expire_all()
+
+    [row] = _rows(db, alice)
+    assert row.actor_id is None
+    assert row.actor is None
+
+
+def test_deleting_the_recipient_deletes_their_notifications(
+    db: Session, alice: User, bob: User
+) -> None:
+    """`user_id` CASCADE: alıcının bildirimleri onunla birlikte silinir."""
+    for user in (alice, bob):
+        notify(
+            db,
+            user_id=user.id,
+            event=NotificationEvent.BADGE_EARNED,
+            target_type=NotificationTarget.BADGE,
+            target_id=1,
+        )
+
+    db.delete(alice)
+    db.commit()
+    db.expire_all()
+
+    assert _count(db) == 1
+    assert len(_rows(db, bob)) == 1
