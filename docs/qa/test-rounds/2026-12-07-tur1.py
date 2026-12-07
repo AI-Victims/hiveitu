@@ -1,8 +1,9 @@
 """Manuel Test Turu 1 — Auth API (#65, #79), yerel API'ye karşı (#48).
 
-Senaryolar ve beklenen yanıtlar: `docs/qa/manual-test-cases.md` §7 (#47). Turun madde 2–7'si
-(MT-US01-01, -05, -03, §7.3 ek kontroller, refresh token yeniden kullanımı, MT-US01-04) sırayla
-çalışır. Madde 1 (MT-US01-02) elle `curl` ile yapıldı; sonucu JSON'a eklenmiştir.
+Senaryolar ve beklenen yanıtlar: `docs/qa/manual-test-cases.md` §7 (#47). Turun madde 2–8'i
+(MT-US01-01, -05, -03, §7.3 ek kontroller, refresh token yeniden kullanımı, MT-US01-04 ve
+MT-US02-04'ün API karşılığı) sırayla çalışır. Madde 1 (MT-US01-02) elle `curl` ile yapıldı;
+sonucu JSON'a eklenmiştir. Madde 8, #95 (`manage_users.py`) merge edildikten sonra eklendi.
 
 Kullanım (repo kökünden, boş bir yerel veritabanıyla):
     docker compose up -d --build
@@ -11,7 +12,9 @@ Kullanım (repo kökünden, boş bir yerel veritabanıyla):
 - Yalnızca yerelde çalıştırılır (`BASE` localhost). E-postalar backend konsolundan okunur.
 - Şifreler yalnızca bu turda açılan yerel test hesaplarına aittir; sır değildir.
   Token ve şifre ekrana veya çıktıya yazılmaz.
-- Hesaplar yeniden kullanılamaz: ikinci çalıştırma için boş bir veritabanı gerekir.
+- Hesaplar yeniden kullanılamaz: ikinci çalıştırma için boş bir veritabanı gerekir. Madde 4, madde 1'de
+  açılan `ayse.yilmaz_1-a` hesabına dayanır: boş veritabanında önce madde 1'in kaydını yap
+  (`AYSE`, `AYSE_OLD_PW`) ve 60 sn'den fazla bekle.
 - Bir maddede beklenmeyen sonuç çıkarsa o maddeden sonra durur (exit 1).
 """
 
@@ -40,6 +43,8 @@ AYSE_OLD_PW = "Tur1-Sifre!"
 AYSE_NEW_PW = "Tur1-YeniSifre!"
 D = "tur1.dogrulanmamis@itu.edu.tr"
 D_PW = "Tur1-Dogrulanmamis!"
+B = "tur1.ogrenci-b@itu.edu.tr"
+B_PW = "Tur1-OgrenciB!"
 
 MSG = {
     "creds": "E-posta adresi veya şifre hatalı.",
@@ -51,6 +56,7 @@ MSG = {
     "resend": "Hesap doğrulanmamışsa adresinize yeni bir doğrulama linki gönderildi.",
     "rotated": "Oturumunuz az önce yenilendi. Lütfen tekrar deneyin.",
     "session": "Oturumunuz sona erdi. Lütfen yeniden giriş yapın.",
+    "suspended": "Hesabınız askıya alındı.",
 }
 
 c = httpx.Client(base_url=BASE, timeout=15)
@@ -117,6 +123,16 @@ def me(access):
 
 def refresh(rt):
     return c.post("/auth/refresh", json={"refresh_token": rt})
+
+
+def manage_users(*args: str) -> subprocess.CompletedProcess[str]:
+    """#95'in komut satırı aracı, API konteynerinde (yerel veritabanı)."""
+    return subprocess.run(
+        ["docker", "compose", "exec", "-T", "api", "python", "scripts/manage_users.py", *args],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+    )
 
 
 def days_until(iso: str) -> float:
@@ -465,5 +481,77 @@ check(
 )
 r = login(D, D_PW)
 check("4. Yeniden giriş", "200", str(r.status_code), r.status_code == 200)
+finish_item()
+
+# --- Madde 8: MT-US02-04 (API karşılığı, #95) ----------------------------------------
+# Admin ekranı yok: askıya alma `manage_users.py set-status` ile yapılır (§7.4). Web ve mobil
+# oturumlar iki ayrı girişle temsil edilir; "sayfayı yenile" = `users/me` ve refresh.
+current = "8 MT-US02-04"
+r = register(B, B_PW, "Tur Bir B")
+check("(hazırlık) ogrenci-b kaydı", "201", str(r.status_code), r.status_code == 201)
+r = verify(emails(B)[-1], B_PW)
+check("(hazırlık) ogrenci-b doğrulama", "200", str(r.status_code), r.status_code == 200)
+web = login(B, B_PW, "web").json()
+mob = login(B, B_PW, "mobile").json()
+check(
+    "Ön koşul: web ve mobil oturum açık",
+    "users/me 200 / 200",
+    f"{me(web['access_token']).status_code} / {me(mob['access_token']).status_code}",
+    me(web["access_token"]).status_code == 200 and me(mob["access_token"]).status_code == 200,
+)
+p = manage_users("set-status", B, "suspended")
+check(
+    "1. Askıya al (manage_users.py set-status suspended)",
+    "çıkış 0",
+    f"çıkış {p.returncode}: {(p.stdout or p.stderr).strip()[-120:]}",
+    p.returncode == 0,
+)
+rw, rm = me(web["access_token"]), me(mob["access_token"])
+check(
+    "2. Açık web ve mobil oturumda users/me",
+    "403 ACCOUNT_SUSPENDED (ikisi de)",
+    f"{err(rw)} / {err(rm)}",
+    is_err(rw, 403, "ACCOUNT_SUSPENDED", MSG["suspended"])
+    and is_err(rm, 403, "ACCOUNT_SUSPENDED", MSG["suspended"]),
+)
+r = refresh(mob["refresh_token"])
+check(
+    "2. Mobil oturumda refresh",
+    "403 ACCOUNT_SUSPENDED",
+    err(r),
+    is_err(r, 403, "ACCOUNT_SUSPENDED", MSG["suspended"]),
+)
+r = login(B, B_PW)
+check(
+    "3. Yeniden giriş",
+    "403 ACCOUNT_SUSPENDED",
+    err(r),
+    is_err(r, 403, "ACCOUNT_SUSPENDED", MSG["suspended"]),
+)
+p = manage_users("set-status", B, "active")
+check(
+    "4. Askıyı kaldır (set-status active)",
+    "çıkış 0",
+    f"çıkış {p.returncode}: {(p.stdout or p.stderr).strip()[-120:]}",
+    p.returncode == 0,
+)
+rw, rr = me(web["access_token"]), refresh(mob["refresh_token"])
+check(
+    "4. Eski oturumlar geri gelmez (users/me, refresh)",
+    "401 SESSION_EXPIRED (ikisi de)",
+    f"{err(rw)} / {err(rr)}",
+    is_err(rw, 401, "SESSION_EXPIRED", MSG["session"])
+    and is_err(rr, 401, "SESSION_EXPIRED", MSG["session"]),
+)
+r = login(B, B_PW)
+ok = r.status_code == 200 and me(r.json()["access_token"]).status_code == 200
+check("4. Yeni giriş ve users/me", "200 / 200", str(r.status_code), ok)
+p = manage_users("show", B)
+check(
+    "(son durum) manage_users.py show",
+    "durum active, roller student",
+    (p.stdout or p.stderr).strip()[-120:],
+    p.returncode == 0 and "active" in p.stdout and "student" in p.stdout,
+)
 finish_item()
 print("TÜMÜ BİTTİ")

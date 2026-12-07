@@ -8,9 +8,21 @@
  "alembic_head": "80a5940289ed",
  "scenarios_doc": "docs/qa/manual-test-cases.md §7 (PR #60, ddd9547)",
  "summary": {
-  "checks": 54,
-  "passed": 54
+  "checks": 65,
+  "passed": 65
  },
+ "addenda": [
+  {
+   "items": [
+    "8 MT-US02-04"
+   ],
+   "date": "2026-12-07",
+   "commit": "main cd5d666",
+   "alembic_head": "80a5940289ed",
+   "reason": "#95 (manage_users.py) merge edildikten sonra eklendi (§7.4).",
+   "rerun": "Boş veritabanında madde 2–8 yeniden çalıştırıldı (madde 1'in ayse.yilmaz_1-a kaydı elle, ardından 61 sn beklendi): 58/58 geçti; madde 2–7 sonuçları ilk çalıştırmayla aynı. JSON'daki madde 1–7 kayıtları ilk çalıştırmanındır (752243c)."
+  }
+ ],
  "results": [
   {
    "item": "1 MT-US01-02",
@@ -388,6 +400,83 @@
    "step": "4. Yeniden giriş",
    "expected": "200",
    "actual": "200",
+   "ok": true
+  },
+  {
+   "item": "8 MT-US02-04",
+   "step": "(hazırlık) ogrenci-b kaydı",
+   "expected": "201",
+   "actual": "201",
+   "ok": true
+  },
+  {
+   "item": "8 MT-US02-04",
+   "step": "(hazırlık) ogrenci-b doğrulama",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "item": "8 MT-US02-04",
+   "step": "Ön koşul: web ve mobil oturum açık",
+   "expected": "users/me 200 / 200",
+   "actual": "200 / 200",
+   "ok": true
+  },
+  {
+   "item": "8 MT-US02-04",
+   "step": "1. Askıya al (manage_users.py set-status suspended)",
+   "expected": "çıkış 0",
+   "actual": "çıkış 0: tur1.ogrenci-b@itu.edu.tr | roller: student | durum: suspended | e-posta: doğrulandı",
+   "ok": true
+  },
+  {
+   "item": "8 MT-US02-04",
+   "step": "2. Açık web ve mobil oturumda users/me",
+   "expected": "403 ACCOUNT_SUSPENDED (ikisi de)",
+   "actual": "403 ACCOUNT_SUSPENDED | Hesabınız askıya alındı. / 403 ACCOUNT_SUSPENDED | Hesabınız askıya alındı.",
+   "ok": true
+  },
+  {
+   "item": "8 MT-US02-04",
+   "step": "2. Mobil oturumda refresh",
+   "expected": "403 ACCOUNT_SUSPENDED",
+   "actual": "403 ACCOUNT_SUSPENDED | Hesabınız askıya alındı.",
+   "ok": true
+  },
+  {
+   "item": "8 MT-US02-04",
+   "step": "3. Yeniden giriş",
+   "expected": "403 ACCOUNT_SUSPENDED",
+   "actual": "403 ACCOUNT_SUSPENDED | Hesabınız askıya alındı.",
+   "ok": true
+  },
+  {
+   "item": "8 MT-US02-04",
+   "step": "4. Askıyı kaldır (set-status active)",
+   "expected": "çıkış 0",
+   "actual": "çıkış 0: tur1.ogrenci-b@itu.edu.tr | roller: student | durum: active | e-posta: doğrulandı",
+   "ok": true
+  },
+  {
+   "item": "8 MT-US02-04",
+   "step": "4. Eski oturumlar geri gelmez (users/me, refresh)",
+   "expected": "401 SESSION_EXPIRED (ikisi de)",
+   "actual": "401 SESSION_EXPIRED | Oturumunuz sona erdi. Lütfen yeniden giriş yapın. / 401 SESSION_EXPIRED | Oturumunuz sona erdi. Lütfen yeniden giriş yapın.",
+   "ok": true
+  },
+  {
+   "item": "8 MT-US02-04",
+   "step": "4. Yeni giriş ve users/me",
+   "expected": "200 / 200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "item": "8 MT-US02-04",
+   "step": "(son durum) manage_users.py show",
+   "expected": "durum active, roller student",
+   "actual": "tur1.ogrenci-b@itu.edu.tr | roller: student | durum: active | e-posta: doğrulandı",
    "ok": true
   }
  ]
