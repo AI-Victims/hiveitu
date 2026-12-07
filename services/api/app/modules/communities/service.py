@@ -85,8 +85,11 @@ def _create_for_course(db: Session, *, course_id: int, code: str, name: str) -> 
         return community
     # Aynı anda başka bir istek oluşturdu. REPEATABLE READ'de düz SELECT o satırı görmez
     # (transaction'ın ilk okuması anlık görüntüyü sabitledi); kilitli okuma son hali okur.
+    # FOR SHARE, FOR UPDATE değil: unique'e takılan INSERT var olan satırda paylaşımlı kilit
+    # bırakır (savepoint geri alınsa da). FOR UPDATE onu yükseltmeye çalışır; aynı anda iki
+    # istek bunu yaparsa birbirini bekler ve MySQL birini 1213 Deadlock ile geri alır.
     return db.scalars(
-        select(Community).where(Community.course_id == course_id).with_for_update()
+        select(Community).where(Community.course_id == course_id).with_for_update(read=True)
     ).one()
 
 
