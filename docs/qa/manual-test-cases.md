@@ -1105,8 +1105,19 @@ içermeyen bir uyarı (oturum ve kullanıcı id'siyle) düşer; Tur 1'de isteğe
 
 ### 7.4 Tur 1 için eksikler
 
-- **Süresi dolmuş doğrulama bağlantısı** (MT-US01-04, 2. adım): Bağlantı 24 saat geçerlidir. Hazırlamak için 24 saat
-  beklemek ya da yerel veritabanında `expires_at` değerini geçmişe çekmek gerekir. Hangisinin kullanılacağı `TBD`.
+- **Süresi dolmuş doğrulama bağlantısı** (MT-US01-04, 2. adım): Bağlantı 24 saat geçerlidir. 24 saat beklemek yerine
+  **yerel veritabanında `expires_at` geçmişe çekilir** (karar: M-05, 2026-12-07). Yalnızca yerelde yapılır; prod'da
+  yapılmaz. Kayıttan sonra, bağlantı açılmadan önce:
+
+  ```bash
+  docker compose exec db mysql -uhive -phive hiveitu -e "
+    UPDATE auth_email_verifications v JOIN users u ON u.id = v.user_id
+    SET v.expires_at = UTC_TIMESTAMP() - INTERVAL 1 MINUTE
+    WHERE u.email = '<adres>' AND v.used_at IS NULL;"
+  ```
+
+  Sorgu, o hesabın kullanılmamış bütün bağlantılarını etkiler; konsoldaki **son** bağlantı kullanılır. `expires_at`
+  UTC tutulur, bu yüzden `NOW()` değil `UTC_TIMESTAMP()` kullanılır.
 - **Rol ve askı senaryoları** (MT-US02-01 … MT-US02-04): Admin endpoint'leri gelene kadar ekran üzerinden
   çalıştırılamaz; bu senaryolar Tur 1 dışıdır ve regresyon penceresinde çalıştırılır. #95 merge edilirse MT-US02-04'ün
   API karşılığı Tur 1'de denenebilir: `manage_users.py set-status <email> suspended` → açık oturumla `users/me` 403
