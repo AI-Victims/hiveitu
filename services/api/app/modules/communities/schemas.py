@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 
 from .models import BODY_MAX, TITLE_MAX
 
@@ -28,8 +28,6 @@ class AuthorOut(BaseModel):
 
 
 class AnnouncementCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
     title: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=TITLE_MAX)
     ] = Field(examples=["Ara sınav tarihi"])

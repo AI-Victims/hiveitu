@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.modules.communities.models import Announcement, CommunityModerator
-from app.modules.users.public import Role
+from app.modules.users.public import Role, set_user_roles
 
 API = "/api/v1/communities"
 ANNOUNCEMENT = {"title": "Ara sınav tarihi", "body": "Ara sınav 20 Aralık'ta 10.00'da."}
@@ -83,6 +83,16 @@ def test_assigning_an_unknown_user_or_community_returns_404(as_admin, courses) -
 
 
 @pytest.mark.parametrize("method", ["put", "delete"])
+def test_moderators_of_an_unknown_community_return_404(
+    as_admin, moderator, courses, method: str
+) -> None:
+    response = getattr(as_admin, method)(f"{API}/999999/moderators/{moderator.id}")
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "COMMUNITY_NOT_FOUND"
+
+
+@pytest.mark.parametrize("method", ["put", "delete"])
 def test_only_admins_assign_moderators(
     as_moderator, moderator, as_admin, courses, method: str
 ) -> None:
@@ -94,10 +104,8 @@ def test_only_admins_assign_moderators(
 
 
 def test_losing_the_moderator_role_ends_moderation(
-    as_admin, moderator, make_user, client_for, courses, db
+    as_admin, moderator, client_for, courses, db
 ) -> None:
-    from app.modules.users.public import set_user_roles
-
     community_id = _community_id(as_admin, courses["BLG 101E"])
     _assign(as_admin, community_id, moderator.id)
 
@@ -172,7 +180,6 @@ def test_unassigned_moderator_and_members_cannot_publish(
         {"title": "B" * 201, "body": "Metin"},
         {"title": "Başlık", "body": "M" * 5001},
         {"title": "Başlık"},
-        {"title": "Başlık", "body": "Metin", "pinned": True},
     ],
 )
 def test_invalid_announcement_is_rejected(as_admin, courses, db, body: dict) -> None:
@@ -195,6 +202,17 @@ def test_text_is_stored_without_surrounding_whitespace(as_admin, courses) -> Non
     assert response.status_code == 201
     assert response.json()["title"] == "Ara sınav"
     assert response.json()["body"] == "Salon değişti."
+
+
+def test_unknown_fields_are_ignored(as_admin, courses) -> None:
+    community_id = _community_id(as_admin, courses["BLG 101E"])
+
+    response = as_admin.post(
+        f"{API}/{community_id}/announcements", json={**ANNOUNCEMENT, "pinned": True}
+    )
+
+    assert response.status_code == 201
+    assert "pinned" not in response.json()
 
 
 def test_publishing_in_an_unknown_community_returns_404(as_admin, courses) -> None:
