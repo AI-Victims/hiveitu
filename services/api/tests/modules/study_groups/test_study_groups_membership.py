@@ -1,0 +1,285 @@
+"""T-05.1 (#19): katılma istekleri, davetler, üye listesi ve üye çıkarma (FR-19, FR-20, UC-07).
+
+Özel gruba katılma isteği grup sayfasında sahibine görünür; sahip onaylar ya da reddeder (A2).
+Sahip yalnızca topluluk üyelerini davet eder (E1); davet edilen bekleyen davetlerini görür,
+kabul eder ya da reddeder (A3). Sahip üye çıkarır (A4).
+"""
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+from study_groups_testdata import API, COMMUNITIES_API, create_group, ok
+
+from app.modules.study_groups.models import GroupInvitation, GroupMember, JoinRequest
+
+
+def _count(db: Session, model) -> int:
+    return db.scalar(select(func.count()).select_from(model))
+
+
+def _members(client, group_id: int) -> list[int]:
+    response = client.get(f"{API}/{group_id}/members")
+    assert response.status_code == 200, response.text
+    return [m["user"]["id"] for m in response.json()["items"]]
+
+
+# --- Katılma isteği (FR-19 A2) -------------------------------------------------------------------
+def test_join_request_appears_for_the_owner(as_owner, as_member, member, community_id, db) -> None:
+    group = create_group(as_owner, community_id, visibility="private")
+
+    ok(as_member.post(f"{API}/{group['id']}/join-requests"))
+    ok(as_member.post(f"{API}/{group['id']}/join-requests"))
+
+    response = as_owner.get(f"{API}/{group['id']}/join-requests")
+    assert response.status_code == 200, response.text
+    items = response.json()["items"]
+    assert [r["user"] for r in items] == [{"id": member.id, "full_name": "Mert Üye"}]
+    assert items[0]["created_at"].endswith("Z")
+    assert _count(db, JoinRequest) == 1
+    assert as_member.get(f"{API}/{group['id']}").json()["my_status"] == "requested"
+
+
+def test_public_group_takes_no_join_requests(as_owner, as_member, community_id) -> None:
+    group = create_group(as_owner, community_id)
+
+    response = as_member.post(f"{API}/{group['id']}/join-requests")
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "GROUP_PUBLIC"
+
+
+def test_member_cannot_request_to_join_again(as_owner, community_id) -> None:
+    group = create_group(as_owner, community_id, visibility="private")
+
+    response = as_owner.post(f"{API}/{group['id']}/join-requests")
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "ALREADY_MEMBER"
+
+
+def test_outsider_cannot_request_to_join(as_owner, as_outsider, community_id, db) -> None:
+    group = create_group(as_owner, community_id, visibility="private")
+
+    response = as_outsider.post(f"{API}/{group['id']}/join-requests")
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "COMMUNITY_MEMBERS_ONLY"
+    assert _count(db, JoinRequest) == 0
+
+
+def test_only_the_owner_sees_join_requests(as_owner, as_member, community_id) -> None:
+    group = create_group(as_owner, community_id, visibility="private")
+    ok(as_member.post(f"{API}/{group['id']}/join-requests"))
+
+    response = as_member.get(f"{API}/{group['id']}/join-requests")
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "NOT_GROUP_OWNER"
+
+
+def test_accepting_a_request_adds_the_member(as_owner, as_member, member, owner, community_id, db):
+    group = create_group(as_owner, community_id, visibility="private")
+    ok(as_member.post(f"{API}/{group['id']}/join-requests"))
+
+    ok(as_owner.post(f"{API}/{group['id']}/join-requests/{member.id}/accept"))
+
+    assert _members(as_owner, group["id"]) == [owner.id, member.id]
+    assert _count(db, JoinRequest) == 0
+    assert as_member.get(f"{API}/{group['id']}").json()["my_status"] == "member"
+
+
+def test_rejecting_a_request_does_not_add_the_member(as_owner, as_member, member, community_id, db):
+    group = create_group(as_owner, community_id, visibility="private")
+    ok(as_member.post(f"{API}/{group['id']}/join-requests"))
+
+    ok(as_owner.post(f"{API}/{group['id']}/join-requests/{member.id}/reject"))
+
+    assert _count(db, JoinRequest) == 0
+    assert as_member.get(f"{API}/{group['id']}").json()["my_status"] == "none"
+    ok(as_member.post(f"{API}/{group['id']}/join-requests"))
+
+
+def test_only_the_owner_decides_on_requests(
+    as_owner, as_member, as_classmate, member, community_id
+) -> None:
+    group = create_group(as_owner, community_id, visibility="private")
+    ok(as_member.post(f"{API}/{group['id']}/join-requests"))
+
+    for action in ("accept", "reject"):
+        response = as_classmate.post(f"{API}/{group['id']}/join-requests/{member.id}/{action}")
+        assert response.status_code == 403
+        assert response.json()["error"]["code"] == "NOT_GROUP_OWNER"
+
+
+def test_deciding_on_a_missing_request_is_404(as_owner, member, community_id) -> None:
+    group = create_group(as_owner, community_id, visibility="private")
+
+    for action in ("accept", "reject"):
+        response = as_owner.post(f"{API}/{group['id']}/join-requests/{member.id}/{action}")
+        assert response.status_code == 404
+        assert response.json()["error"]["code"] == "JOIN_REQUEST_NOT_FOUND"
+
+
+def test_request_of_someone_who_left_the_community_cannot_be_accepted(
+    as_owner, as_member, member, community_id, db
+) -> None:
+    group = create_group(as_owner, community_id, visibility="private")
+    ok(as_member.post(f"{API}/{group['id']}/join-requests"))
+    ok(as_member.delete(f"{COMMUNITIES_API}/{community_id}/membership"))
+
+    response = as_owner.post(f"{API}/{group['id']}/join-requests/{member.id}/accept")
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "NOT_COMMUNITY_MEMBER"
+    assert _count(db, GroupMember) == 1
+
+
+# --- Davet (FR-20, UC-07, E1) --------------------------------------------------------------------
+def test_invited_student_sees_the_invitation(as_owner, as_member, owner, member, community_id):
+    group = create_group(as_owner, community_id, visibility="private", name="Final")
+
+    ok(as_owner.post(f"{API}/{group['id']}/invitations", json={"user_id": member.id}))
+    ok(as_owner.post(f"{API}/{group['id']}/invitations", json={"user_id": member.id}))
+
+    response = as_member.get(f"{API}/invitations")
+    assert response.status_code == 200, response.text
+    items = response.json()["items"]
+    assert len(items) == 1
+    assert items[0]["group"]["id"] == group["id"]
+    assert items[0]["group"]["name"] == "Final"
+    assert items[0]["group"]["my_status"] == "invited"
+    assert items[0]["invited_by"] == {"id": owner.id, "full_name": "Ayşe Sahip"}
+    assert items[0]["created_at"].endswith("Z")
+
+
+def test_invitations_list_only_mine(as_owner, as_classmate, member, community_id) -> None:
+    group = create_group(as_owner, community_id)
+    ok(as_owner.post(f"{API}/{group['id']}/invitations", json={"user_id": member.id}))
+
+    assert as_classmate.get(f"{API}/invitations").json()["items"] == []
+
+
+def test_owner_invites_only_community_members(as_owner, outsider, community_id, db) -> None:
+    group = create_group(as_owner, community_id)
+
+    for user_id in (outsider.id, 999_999):
+        response = as_owner.post(f"{API}/{group['id']}/invitations", json={"user_id": user_id})
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "NOT_COMMUNITY_MEMBER"
+    assert _count(db, GroupInvitation) == 0
+
+
+def test_member_cannot_be_invited(as_owner, as_member, member, community_id) -> None:
+    group = create_group(as_owner, community_id)
+    ok(as_member.put(f"{API}/{group['id']}/membership"), 200)
+
+    response = as_owner.post(f"{API}/{group['id']}/invitations", json={"user_id": member.id})
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "ALREADY_MEMBER"
+
+
+def test_only_the_owner_invites(as_owner, as_member, classmate, community_id, db) -> None:
+    group = create_group(as_owner, community_id)
+    ok(as_member.put(f"{API}/{group['id']}/membership"), 200)
+
+    response = as_member.post(f"{API}/{group['id']}/invitations", json={"user_id": classmate.id})
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "NOT_GROUP_OWNER"
+    assert _count(db, GroupInvitation) == 0
+
+
+def test_invitation_needs_a_user(as_owner, community_id) -> None:
+    group = create_group(as_owner, community_id)
+
+    assert as_owner.post(f"{API}/{group['id']}/invitations", json={}).status_code == 422
+
+
+def test_accepting_an_invitation_adds_the_member(
+    as_owner, as_member, owner, member, community_id, db
+) -> None:
+    group = create_group(as_owner, community_id, visibility="private")
+    ok(as_member.post(f"{API}/{group['id']}/join-requests"))
+    ok(as_owner.post(f"{API}/{group['id']}/invitations", json={"user_id": member.id}))
+
+    ok(as_member.post(f"{API}/{group['id']}/invitation/accept"))
+
+    assert _members(as_owner, group["id"]) == [owner.id, member.id]
+    assert _count(db, GroupInvitation) == 0
+    assert _count(db, JoinRequest) == 0
+
+
+def test_declining_an_invitation(as_owner, as_member, member, community_id, db) -> None:
+    group = create_group(as_owner, community_id, visibility="private")
+    ok(as_owner.post(f"{API}/{group['id']}/invitations", json={"user_id": member.id}))
+
+    ok(as_member.post(f"{API}/{group['id']}/invitation/decline"))
+
+    assert _count(db, GroupInvitation) == 0
+    assert as_member.get(f"{API}/{group['id']}").json()["my_status"] == "none"
+
+
+def test_answering_without_an_invitation_is_404(as_owner, as_member, community_id) -> None:
+    group = create_group(as_owner, community_id, visibility="private")
+
+    for action in ("accept", "decline"):
+        response = as_member.post(f"{API}/{group['id']}/invitation/{action}")
+        assert response.status_code == 404
+        assert response.json()["error"]["code"] == "INVITATION_NOT_FOUND"
+
+
+def test_invitation_cannot_be_accepted_after_leaving_the_community(
+    as_owner, as_member, member, community_id, db
+) -> None:
+    group = create_group(as_owner, community_id, visibility="private")
+    ok(as_owner.post(f"{API}/{group['id']}/invitations", json={"user_id": member.id}))
+    ok(as_member.delete(f"{COMMUNITIES_API}/{community_id}/membership"))
+
+    response = as_member.post(f"{API}/{group['id']}/invitation/accept")
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "COMMUNITY_MEMBERS_ONLY"
+    assert _count(db, GroupMember) == 1
+
+
+# --- Üyeler ve üye çıkarma (FR-20, A4) -----------------------------------------------------------
+def test_members_are_listed_for_members_only(as_owner, as_member, owner, community_id) -> None:
+    group = create_group(as_owner, community_id)
+
+    assert _members(as_owner, group["id"]) == [owner.id]
+    response = as_member.get(f"{API}/{group['id']}/members")
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "NOT_GROUP_MEMBER"
+
+
+def test_owner_removes_a_member_who_loses_access(
+    as_owner, as_member, owner, member, community_id
+) -> None:
+    group = create_group(as_owner, community_id)
+    ok(as_member.put(f"{API}/{group['id']}/membership"), 200)
+
+    ok(as_owner.delete(f"{API}/{group['id']}/members/{member.id}"))
+    ok(as_owner.delete(f"{API}/{group['id']}/members/{member.id}"))
+
+    assert _members(as_owner, group["id"]) == [owner.id]
+    assert as_member.get(f"{API}/{group['id']}/messages").status_code == 403
+    assert as_member.get(f"{API}/mine").json()["items"] == []
+
+
+def test_owner_cannot_remove_themselves(as_owner, owner, community_id) -> None:
+    group = create_group(as_owner, community_id)
+
+    response = as_owner.delete(f"{API}/{group['id']}/members/{owner.id}")
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "OWNER_CANNOT_LEAVE"
+
+
+def test_only_the_owner_removes_members(as_owner, as_member, owner, community_id) -> None:
+    group = create_group(as_owner, community_id)
+    ok(as_member.put(f"{API}/{group['id']}/membership"), 200)
+
+    response = as_member.delete(f"{API}/{group['id']}/members/{owner.id}")
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "NOT_GROUP_OWNER"
