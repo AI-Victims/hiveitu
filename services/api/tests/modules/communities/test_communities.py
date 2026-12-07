@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.modules.communities.models import Community, CommunityMember
-from app.modules.users.public import Role
+from app.modules.users.public import Role, set_user_roles
 
 API = "/api/v1/communities"
 
@@ -123,6 +123,35 @@ def test_member_count_counts_every_member(make_user, client_for, courses) -> Non
         c.put(f"{API}/{community['id']}/membership")
 
     assert _community(clients[0], courses["BLG 101E"])["member_count"] == 3
+
+
+def test_leaving_removes_only_the_callers_membership(
+    as_student, student, make_user, client_for, courses, db
+) -> None:
+    community = _community(as_student, courses["BLG 101E"])
+    other = make_user()
+    as_student.put(f"{API}/{community['id']}/membership")
+    client_for(other).put(f"{API}/{community['id']}/membership")
+
+    as_student.delete(f"{API}/{community['id']}/membership")
+
+    members = db.scalars(select(CommunityMember.user_id)).all()
+    assert members == [other.id]
+    assert _community(client_for(other), courses["BLG 101E"])["member_count"] == 1
+
+
+def test_leaving_does_not_need_the_student_role(make_user, client_for, courses, db) -> None:
+    """Öğrenci rolü sonradan alınan kullanıcı topluluktan yine de ayrılabilir."""
+    user = make_user()
+    community = _community(client_for(user), courses["BLG 101E"])
+    client_for(user).put(f"{API}/{community['id']}/membership")
+    set_user_roles(db, user.id, [Role.CLUB_REPRESENTATIVE])
+    db.refresh(user)
+
+    response = client_for(user).delete(f"{API}/{community['id']}/membership")
+
+    assert response.status_code == 204
+    assert _count(db, CommunityMember) == 0
 
 
 def test_joining_an_unknown_community_returns_404(as_student, courses) -> None:
