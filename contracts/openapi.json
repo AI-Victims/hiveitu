@@ -140,6 +140,17 @@
       },
       "HealthResponse": {
         "properties": {
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit"
+          },
           "env": {
             "title": "Env",
             "type": "string"
@@ -157,7 +168,8 @@
         "required": [
           "status",
           "version",
-          "env"
+          "env",
+          "commit"
         ],
         "title": "HealthResponse",
         "type": "object"
