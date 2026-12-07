@@ -57,6 +57,19 @@ class Settings(BaseSettings):
     embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
     chroma_path: str = "./data/chroma"
 
+    # --- Build bilgisi (#88) ---
+    # Çalışan imajın commit SHA'sı; `/api/v1/health` döndürür, `deploy.yml` deploy sonrası bekler.
+    # `GIT_SHA` Docker build argümanından gelir (elle doldurulmaz). Yoksa Railway'in git
+    # değişkeni kullanılır (CLI ile yüklemede boştur). İkisi de yoksa `None`.
+    git_sha: str | None = None
+    railway_git_commit_sha: str | None = None
+
+    @model_validator(mode="after")
+    def _resolve_git_sha(self) -> "Settings":
+        sha = (self.git_sha or "").strip() or (self.railway_git_commit_sha or "").strip()
+        self.git_sha = sha or None
+        return self
+
     @model_validator(mode="after")
     def _guard_prod(self) -> "Settings":
         if self.env != "prod":

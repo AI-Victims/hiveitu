@@ -13,8 +13,13 @@ class HealthResponse(BaseModel):
     status: Literal["ok"]
     version: str
     env: str
+    # Çalışan imajın commit SHA'sı; yerelde ve testte `null` (#88).
+    commit: str | None
 
 
 @router.get("", response_model=HealthResponse)
 def get_health() -> HealthResponse:
-    return HealthResponse(status="ok", version=__version__, env=get_settings().env)
+    settings = get_settings()
+    return HealthResponse(
+        status="ok", version=__version__, env=settings.env, commit=settings.git_sha
+    )
