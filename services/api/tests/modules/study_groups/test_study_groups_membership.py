@@ -6,7 +6,7 @@ kabul eder ya da reddeder (A3). Sahip üye çıkarır (A4).
 """
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import Engine, event, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from study_groups_testdata import API, COMMUNITIES_API, create_group, ok
@@ -152,6 +152,36 @@ def test_invited_student_sees_the_invitation(as_owner, as_member, owner, member,
     assert items[0]["group"]["my_status"] == "invited"
     assert items[0]["invited_by"] == {"id": owner.id, "full_name": "Ayşe Sahip"}
     assert items[0]["created_at"].endswith("Z")
+
+
+def _queries(client, path: str) -> int:
+    """İsteğin veritabanına gönderdiği sorgu sayısı. Önce bir kez ısıtır: oturumun ilk isteği
+    davetlerle ilgisi olmayan bir sorgu daha atabilir."""
+    assert client.get(path).status_code == 200
+    statements: list[str] = []
+
+    def record(conn, cursor, statement, *args) -> None:
+        statements.append(statement)
+
+    event.listen(Engine, "before_cursor_execute", record)
+    try:
+        assert client.get(path).status_code == 200
+    finally:
+        event.remove(Engine, "before_cursor_execute", record)
+    return len(statements)
+
+
+def test_invitations_list_queries_do_not_grow_with_invitations(
+    as_owner, as_member, member, community_id
+) -> None:
+    for name in ("A", "B", "C"):
+        group = create_group(as_owner, community_id, visibility="private", name=name)
+        ok(as_owner.post(f"{API}/{group['id']}/invitations", json={"user_id": member.id}))
+        if name == "A":
+            one = _queries(as_member, f"{API}/invitations")
+
+    assert len(as_member.get(f"{API}/invitations").json()["items"]) == 3
+    assert _queries(as_member, f"{API}/invitations") == one
 
 
 def test_invitations_list_only_mine(as_owner, as_classmate, member, community_id) -> None:
