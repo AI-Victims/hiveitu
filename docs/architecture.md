@@ -160,8 +160,8 @@ flowchart LR
 | [0004](decisions/0004-llm-abstraction-claude-gemini-fallback.md) | LLM katmanı: Claude Haiku 5.5 birincil, Gemini yedek, fake sağlayıcı | Kabul edildi |
 | [0005](decisions/0005-slide-rag-chroma-isolation.md) | Slayt asistanı: ders bazlı Chroma koleksiyonu, yalnızca slayttan yanıt | Kabul edildi |
 | 0006 | Doküman sohbeti kaynağı ve soru önbelleği | Önerildi (PR #54) |
-| 0007 | Kimlik doğrulama ve oturumlar | Önerildi (PR #68) |
-| 0008 | API kuralları: `/api/v1`, hata zarfı, cursor sayfalama | Önerildi (PR #68) |
+| [0007](decisions/0007-authentication-and-sessions.md) | Kimlik doğrulama ve oturumlar | Önerildi; tasarım incelemesi 1'de karara bağlanacak |
+| [0008](decisions/0008-api-conventions.md) | API kuralları: `/api/v1`, hata zarfı, cursor sayfalama | Önerildi; tasarım incelemesi 1'de karara bağlanacak |
 | 0009 | Polling ile canlı güncellemeler, yalnızca uygulama içi bildirimler | Önerildi (PR #70) |
 | 0010 | Konum gizliliği ve check-in | Önerildi (PR #70) |
 | 0011 | Ders verisinin yönetici CSV'siyle yüklenmesi | Önerildi (PR #70) |
