@@ -93,7 +93,7 @@ def index_document(
     if chunks:
         store.upsert(course_id, chunks, embedder.embed([c.text for c in chunks]))
     # Yalnızca daha eski sürümler silinir (`$lt`); yeni sürüm bu çağrıdan etkilenmez.
-    store.delete(course_id, document_id=document_id, keep_version=document_version)
+    store.delete(course_id, document_id=document_id, older_than=document_version)
     return len(chunks)
 
 

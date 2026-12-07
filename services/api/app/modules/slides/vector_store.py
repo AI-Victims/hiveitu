@@ -35,10 +35,10 @@ class VectorStore(Protocol):
         """En benzer `k` parça, benzerliği yüksekten düşüğe."""
         ...
 
-    def delete(self, course_id: int, *, document_id: int, keep_version: int | None = None) -> None:
+    def delete(self, course_id: int, *, document_id: int, older_than: int | None = None) -> None:
         """Dokümanın parçalarını siler.
 
-        `keep_version` verilirse yalnızca ondan eski sürümlerin parçaları silinir; o sürüm ve
+        `older_than` verilirse yalnızca ondan eski sürümlerin parçaları silinir; o sürüm ve
         daha yenileri kalır. Verilmezse tüm sürümler silinir.
         """
         ...
@@ -77,11 +77,11 @@ class InMemoryStore:
         hits.sort(key=lambda h: h.similarity, reverse=True)
         return hits[:k]
 
-    def delete(self, course_id: int, *, document_id: int, keep_version: int | None = None) -> None:
+    def delete(self, course_id: int, *, document_id: int, older_than: int | None = None) -> None:
         items = self._items.get(course_id, {})
         for chunk_id, (chunk, _) in list(items.items()):
             if chunk.metadata["document_id"] == document_id and (
-                keep_version is None or chunk.metadata["document_version"] < keep_version
+                older_than is None or chunk.metadata["document_version"] < older_than
             ):
                 del items[chunk_id]
 
@@ -144,8 +144,8 @@ class ChromaStore:
             for i, text, meta, distance in rows
         ]
 
-    def delete(self, course_id: int, *, document_id: int, keep_version: int | None = None) -> None:
+    def delete(self, course_id: int, *, document_id: int, older_than: int | None = None) -> None:
         where: dict[str, Any] = {"document_id": document_id}
-        if keep_version is not None:
-            where = {"$and": [where, {"document_version": {"$lt": keep_version}}]}
+        if older_than is not None:
+            where = {"$and": [where, {"document_version": {"$lt": older_than}}]}
         self._collection(course_id).delete(where=where)

@@ -59,7 +59,7 @@ def test_in_memory_delete_all_versions_or_keep_one() -> None:
     store = InMemoryStore()
     store.upsert(1, [_chunk(10, 1, 1), _chunk(10, 2, 1), _chunk(20, 1, 1)], [[1.0, 0.0]] * 3)
 
-    store.delete(1, document_id=10, keep_version=2)
+    store.delete(1, document_id=10, older_than=2)
     assert store.query(1, [1.0, 0.0], document_id=10, document_version=1, k=5) == []
     assert len(store.query(1, [1.0, 0.0], document_id=10, document_version=2, k=5)) == 1
 
@@ -68,11 +68,11 @@ def test_in_memory_delete_all_versions_or_keep_one() -> None:
     assert len(store.query(1, [1.0, 0.0], document_id=20, document_version=1, k=5)) == 1
 
 
-def test_in_memory_delete_with_keep_version_removes_only_older_versions() -> None:
+def test_in_memory_delete_with_older_than_removes_only_older_versions() -> None:
     store = InMemoryStore()
     store.upsert(1, [_chunk(10, v, 1) for v in (1, 2, 3)] + [_chunk(20, 1, 1)], [[1.0, 0.0]] * 4)
 
-    store.delete(1, document_id=10, keep_version=2)
+    store.delete(1, document_id=10, older_than=2)
 
     def remaining(document_id: int, version: int) -> int:
         return len(
@@ -191,7 +191,7 @@ def test_chroma_query_filters_and_converts_distance_to_similarity(fake_chromadb)
 def test_chroma_delete_builds_where_filters(fake_chromadb) -> None:
     store = ChromaStore(path="p")
 
-    store.delete(5, document_id=10, keep_version=3)
+    store.delete(5, document_id=10, older_than=3)
     store.delete(5, document_id=10)
 
     calls = fake_chromadb.instances[0].collections["course_5"].calls
