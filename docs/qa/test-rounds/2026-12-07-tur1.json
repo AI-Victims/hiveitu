@@ -1,0 +1,394 @@
+{
+ "round": 1,
+ "date": "2026-12-07",
+ "tester": "M-05",
+ "platform": "API",
+ "environment": "yerel docker compose, ENV=dev",
+ "commit": "main 752243c",
+ "alembic_head": "80a5940289ed",
+ "scenarios_doc": "docs/qa/manual-test-cases.md §7 (PR #60, ddd9547)",
+ "summary": {
+  "checks": 54,
+  "passed": 54
+ },
+ "results": [
+  {
+   "item": "1 MT-US01-02",
+   "step": "Kayıt: ornek@gmail.com",
+   "expected": "422 EMAIL_DOMAIN_NOT_ALLOWED",
+   "actual": "422 EMAIL_DOMAIN_NOT_ALLOWED",
+   "ok": true
+  },
+  {
+   "item": "1 MT-US01-02",
+   "step": "Kayıt: ornek@itu.edu.tr.com",
+   "expected": "422 EMAIL_DOMAIN_NOT_ALLOWED",
+   "actual": "422 EMAIL_DOMAIN_NOT_ALLOWED",
+   "ok": true
+  },
+  {
+   "item": "1 MT-US01-02",
+   "step": "Kayıt: ornek@ITU.EDU.TR.evil.com",
+   "expected": "422 EMAIL_DOMAIN_NOT_ALLOWED",
+   "actual": "422 EMAIL_DOMAIN_NOT_ALLOWED",
+   "ok": true
+  },
+  {
+   "item": "1 MT-US01-02",
+   "step": "Kayıt: ayşe@itu.edu.tr",
+   "expected": "422 EMAIL_INVALID",
+   "actual": "422 EMAIL_INVALID",
+   "ok": true
+  },
+  {
+   "item": "1 MT-US01-02",
+   "step": "Kayıt: ayse+1@itu.edu.tr",
+   "expected": "422 EMAIL_INVALID",
+   "actual": "422 EMAIL_INVALID",
+   "ok": true
+  },
+  {
+   "item": "1 MT-US01-02",
+   "step": "Kayıt: ayse%x@itu.edu.tr",
+   "expected": "422 EMAIL_INVALID",
+   "actual": "422 EMAIL_INVALID",
+   "ok": true
+  },
+  {
+   "item": "1 MT-US01-02",
+   "step": "Kayıt: ayse.yilmaz_1-a@itu.edu.tr",
+   "expected": "201, verification_email_sent: true",
+   "actual": "201, verification_email_sent: true",
+   "ok": true
+  },
+  {
+   "item": "2 MT-US01-01",
+   "step": "Kayıt",
+   "expected": "201, verification_email_sent: true",
+   "actual": "201, sent=True",
+   "ok": true
+  },
+  {
+   "item": "2 MT-US01-01",
+   "step": "Doğrulama",
+   "expected": "200, email_verified: true",
+   "actual": "200, email_verified=True",
+   "ok": true
+  },
+  {
+   "item": "2 MT-US01-01",
+   "step": "Giriş (web)",
+   "expected": "200; session_expires_at ≈ 1 gün",
+   "actual": "200; 1.000 gün",
+   "ok": true
+  },
+  {
+   "item": "2 MT-US01-01",
+   "step": "users/me",
+   "expected": "200, roles: [student], email_verified: true",
+   "actual": "200, roles=['student'], verified=True",
+   "ok": true
+  },
+  {
+   "item": "2 MT-US01-01",
+   "step": "Çıkış",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "item": "2 MT-US01-01",
+   "step": "Çıkıştan sonra aynı access token ile users/me",
+   "expected": "401 SESSION_EXPIRED",
+   "actual": "401 SESSION_EXPIRED | Oturumunuz sona erdi. Lütfen yeniden giriş yapın.",
+   "ok": true
+  },
+  {
+   "item": "2 MT-US01-01",
+   "step": "Çıkıştan sonra refresh (ek)",
+   "expected": "401 SESSION_EXPIRED",
+   "actual": "401 SESSION_EXPIRED | Oturumunuz sona erdi. Lütfen yeniden giriş yapın.",
+   "ok": true
+  },
+  {
+   "item": "2 MT-US01-01",
+   "step": "Giriş (mobile) — NFR-02",
+   "expected": "200; session_expires_at ≈ 30 gün",
+   "actual": "200; 30.000 gün",
+   "ok": true
+  },
+  {
+   "item": "3 MT-US01-05",
+   "step": "Kayıtlı adres + yanlış şifre",
+   "expected": "401 INVALID_CREDENTIALS, ortak mesaj",
+   "actual": "401 INVALID_CREDENTIALS | E-posta adresi veya şifre hatalı.",
+   "ok": true
+  },
+  {
+   "item": "3 MT-US01-05",
+   "step": "Kayıtlı olmayan adres",
+   "expected": "401 INVALID_CREDENTIALS, ortak mesaj",
+   "actual": "401 INVALID_CREDENTIALS | E-posta adresi veya şifre hatalı.",
+   "ok": true
+  },
+  {
+   "item": "3 MT-US01-05",
+   "step": "İki yanıt aynı (adres sızdırılmaz)",
+   "expected": "gövdeler birebir aynı",
+   "actual": "aynı",
+   "ok": true
+  },
+  {
+   "item": "4 MT-US01-03",
+   "step": "1. Doğrulanmış adresle kayıt",
+   "expected": "409 EMAIL_ALREADY_REGISTERED",
+   "actual": "409 EMAIL_ALREADY_REGISTERED | Bu adresle zaten bir hesap var. Giriş yapabilirsiniz.",
+   "ok": true
+  },
+  {
+   "item": "4 MT-US01-03",
+   "step": "2. Doğrulanmamış adresle yeni ad+şifre",
+   "expected": "201, full_name yeni, sent: true",
+   "actual": "201, full_name=Ayşe Yeni, sent=True",
+   "ok": true
+  },
+  {
+   "item": "4 MT-US01-03",
+   "step": "2. Yeni e-posta (hesap 60 sn'den eski)",
+   "expected": "konsola +1 e-posta",
+   "actual": "+1",
+   "ok": true
+  },
+  {
+   "item": "4 MT-US01-03",
+   "step": "2. Eski bağlantı geçersiz",
+   "expected": "400 VERIFICATION_LINK_INVALID",
+   "actual": "400 VERIFICATION_LINK_INVALID | Doğrulama linki geçersiz.",
+   "ok": true
+  },
+  {
+   "item": "4 MT-US01-03",
+   "step": "3. Son bağlantı + eski şifre",
+   "expected": "401 INVALID_CREDENTIALS 'Şifre hatalı.'",
+   "actual": "401 INVALID_CREDENTIALS | Şifre hatalı.",
+   "ok": true
+  },
+  {
+   "item": "4 MT-US01-03",
+   "step": "3. Son bağlantı + yeni şifre",
+   "expected": "200, email_verified: true",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "item": "4 MT-US01-03",
+   "step": "3. Eski şifreyle giriş (ek)",
+   "expected": "401 INVALID_CREDENTIALS",
+   "actual": "401 INVALID_CREDENTIALS | E-posta adresi veya şifre hatalı.",
+   "ok": true
+  },
+  {
+   "item": "4 MT-US01-03",
+   "step": "3. Yeni şifreyle giriş (ek)",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "item": "5 §7.3 ek kontroller",
+   "step": "Doğrulama bağlantısı + yanlış şifre",
+   "expected": "401 INVALID_CREDENTIALS 'Şifre hatalı.'",
+   "actual": "401 INVALID_CREDENTIALS | Şifre hatalı.",
+   "ok": true
+  },
+  {
+   "item": "5 §7.3 ek kontroller",
+   "step": "Geçersiz token",
+   "expected": "400 VERIFICATION_LINK_INVALID",
+   "actual": "400 VERIFICATION_LINK_INVALID | Doğrulama linki geçersiz.",
+   "ok": true
+  },
+  {
+   "item": "5 §7.3 ek kontroller",
+   "step": "Aynı bağlantı süresi içinde ikinci kez",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "item": "5 §7.3 ek kontroller",
+   "step": "(hazırlık) dogrulanmamis kaydı",
+   "expected": "201",
+   "actual": "201",
+   "ok": true
+  },
+  {
+   "item": "5 §7.3 ek kontroller",
+   "step": "resend-verification: kayıtsız",
+   "expected": "202, ortak mesaj",
+   "actual": "202 | Hesap doğrulanmamışsa adresinize yeni bir doğrulama linki gönderildi.",
+   "ok": true
+  },
+  {
+   "item": "5 §7.3 ek kontroller",
+   "step": "resend-verification: doğrulanmış",
+   "expected": "202, ortak mesaj",
+   "actual": "202 | Hesap doğrulanmamışsa adresinize yeni bir doğrulama linki gönderildi.",
+   "ok": true
+  },
+  {
+   "item": "5 §7.3 ek kontroller",
+   "step": "resend-verification: İTÜ dışı",
+   "expected": "202, ortak mesaj",
+   "actual": "202 | Hesap doğrulanmamışsa adresinize yeni bir doğrulama linki gönderildi.",
+   "ok": true
+  },
+  {
+   "item": "5 §7.3 ek kontroller",
+   "step": "resend-verification: doğrulanmamış, 60 sn içinde",
+   "expected": "202, ortak mesaj",
+   "actual": "202 | Hesap doğrulanmamışsa adresinize yeni bir doğrulama linki gönderildi.",
+   "ok": true
+  },
+  {
+   "item": "5 §7.3 ek kontroller",
+   "step": "resend: dört yanıt birebir aynı",
+   "expected": "aynı",
+   "actual": "aynı",
+   "ok": true
+  },
+  {
+   "item": "5 §7.3 ek kontroller",
+   "step": "resend: 60 sn içinde yeni e-posta yok",
+   "expected": "+0 e-posta",
+   "actual": "+0",
+   "ok": true
+  },
+  {
+   "item": "6 Refresh reuse (#79)",
+   "step": "Hazırlık: R1 ile refresh",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "item": "6 Refresh reuse (#79)",
+   "step": "1. R1 30 sn içinde tekrar",
+   "expected": "401 REFRESH_TOKEN_ROTATED",
+   "actual": "401 REFRESH_TOKEN_ROTATED | Oturumunuz az önce yenilendi. Lütfen tekrar deneyin.",
+   "ok": true
+  },
+  {
+   "item": "6 Refresh reuse (#79)",
+   "step": "1. A2 ile users/me (oturum açık)",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "item": "6 Refresh reuse (#79)",
+   "step": "1. R2 ile refresh (oturum açık)",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "item": "6 Refresh reuse (#79)",
+   "step": "2. R1 30 sn'den sonra tekrar",
+   "expected": "401 SESSION_EXPIRED",
+   "actual": "401 SESSION_EXPIRED | Oturumunuz sona erdi. Lütfen yeniden giriş yapın.",
+   "ok": true
+  },
+  {
+   "item": "6 Refresh reuse (#79)",
+   "step": "2. R2 ile refresh (oturum kapandı)",
+   "expected": "401 SESSION_EXPIRED",
+   "actual": "401 SESSION_EXPIRED | Oturumunuz sona erdi. Lütfen yeniden giriş yapın.",
+   "ok": true
+  },
+  {
+   "item": "6 Refresh reuse (#79)",
+   "step": "2. A2 ile users/me (oturum kapandı)",
+   "expected": "401 SESSION_EXPIRED",
+   "actual": "401 SESSION_EXPIRED | Oturumunuz sona erdi. Lütfen yeniden giriş yapın.",
+   "ok": true
+  },
+  {
+   "item": "6 Refresh reuse (#79)",
+   "step": "2. Yeniden giriş",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "item": "6 Refresh reuse (#79)",
+   "step": "2. Uyarı logu (isteğe bağlı), token içermez",
+   "expected": "1 uyarı, token yok",
+   "actual": "1 uyarı, token yok — Refresh token yeniden kullanıldı; oturum kapatıldı (session_id=5, user_id=2).",
+   "ok": true
+  },
+  {
+   "item": "6 Refresh reuse (#79)",
+   "step": "3. Uydurma refresh token",
+   "expected": "401 SESSION_EXPIRED",
+   "actual": "401 SESSION_EXPIRED | Oturumunuz sona erdi. Lütfen yeniden giriş yapın.",
+   "ok": true
+  },
+  {
+   "item": "6 Refresh reuse (#79)",
+   "step": "3. Diğer oturum etkilenmez (1. adımın oturumu)",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "item": "7 MT-US01-04",
+   "step": "1. Doğrulanmamış hesapla giriş",
+   "expected": "403 EMAIL_NOT_VERIFIED, can_resend_verification: true",
+   "actual": "403 EMAIL_NOT_VERIFIED | Giriş yapmadan önce e-posta adresinizi doğrulayın., can_resend=True",
+   "ok": true
+  },
+  {
+   "item": "7 MT-US01-04",
+   "step": "(hazırlık) §7.4 SQL ile bağlantıyı süresi dolmuş yap",
+   "expected": "SQL hatasız",
+   "actual": "hatasız",
+   "ok": true
+  },
+  {
+   "item": "7 MT-US01-04",
+   "step": "2. Süresi dolmuş bağlantı",
+   "expected": "400 VERIFICATION_LINK_EXPIRED, new_link_sent: true",
+   "actual": "400 VERIFICATION_LINK_EXPIRED | Doğrulama linkinin süresi doldu. Yeni bir link e-posta adresinize gönderildi., new_link_sent=True",
+   "ok": true
+  },
+  {
+   "item": "7 MT-US01-04",
+   "step": "2. Kendiliğinden yeni e-posta",
+   "expected": "+1 e-posta",
+   "actual": "+1",
+   "ok": true
+  },
+  {
+   "item": "7 MT-US01-04",
+   "step": "2. Aynı eski bağlantı tekrar",
+   "expected": "400 VERIFICATION_LINK_INVALID, yeni e-posta yok",
+   "actual": "400 VERIFICATION_LINK_INVALID | Doğrulama linki geçersiz., +0 e-posta",
+   "ok": true
+  },
+  {
+   "item": "7 MT-US01-04",
+   "step": "3. Yeni bağlantı + şifre",
+   "expected": "200, email_verified: true",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "item": "7 MT-US01-04",
+   "step": "4. Yeniden giriş",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  }
+ ]
+}
