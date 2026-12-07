@@ -15,6 +15,7 @@ from app.modules.notifications.models import Notification
 from app.modules.notifications.public import (
     NotificationEvent,
     NotificationTarget,
+    clear_target_title,
     notify,
     notify_many,
 )
@@ -308,3 +309,74 @@ def test_commit_error_is_rolled_back_and_not_raised(
 
     assert _count(db) == 0
     assert "RuntimeError" in caplog.text
+
+
+# ---------------------------------------------------------------------------
+# clear_target_title: moderatör içeriği kaldırınca başlık kopyası da gider (FR-42)
+# ---------------------------------------------------------------------------
+def test_clear_target_title_removes_the_copy_for_every_recipient(
+    db: Session, alice: User, bob: User
+) -> None:
+    notify_many(
+        db,
+        user_ids=[alice.id, bob.id],
+        event=NotificationEvent.LISTING_UPDATED,
+        target_type=NotificationTarget.LISTING,
+        target_id=5,
+        target_title="Uygunsuz başlık",
+    )
+    notify(
+        db,
+        user_id=alice.id,
+        event=NotificationEvent.LISTING_UPDATED,
+        target_type=NotificationTarget.LISTING,
+        target_id=6,  # başka ilan: dokunulmaz
+        target_title="Başka ilan",
+    )
+    notify(
+        db,
+        user_id=alice.id,
+        event=NotificationEvent.THREAD_REPLY,
+        target_type=NotificationTarget.THREAD,
+        target_id=5,  # aynı id, başka tür: dokunulmaz
+        target_title="Başlık 5",
+    )
+
+    clear_target_title(db, target_type=NotificationTarget.LISTING, target_id=5)
+    db.commit()  # moderasyon kendi işlemiyle birlikte commit eder
+    db.expire_all()
+
+    titles = {
+        (r.target_type, r.target_id, r.user_id): r.target_title
+        for r in db.scalars(select(Notification))
+    }
+    assert titles == {
+        ("listing", 5, alice.id): None,
+        ("listing", 5, bob.id): None,
+        ("listing", 6, alice.id): "Başka ilan",
+        ("thread", 5, alice.id): "Başlık 5",
+    }
+
+
+def test_clear_target_title_does_not_commit(db: Session, alice: User) -> None:
+    """Kaldırma ile aynı transaction'da kalır: çağıran geri alırsa başlık da geri gelir."""
+    notify(
+        db,
+        user_id=alice.id,
+        event=NotificationEvent.LISTING_CANCELLED,
+        target_type=NotificationTarget.LISTING,
+        target_id=1,
+        target_title="İlan",
+    )
+
+    clear_target_title(db, target_type=NotificationTarget.LISTING, target_id=1)
+    db.rollback()
+    db.expire_all()
+
+    [row] = _rows(db, alice)
+    assert row.target_title == "İlan"
+
+
+def test_clear_target_title_rejects_unknown_target(db: Session) -> None:
+    with pytest.raises(ValueError):
+        clear_target_title(db, target_type="nope", target_id=1)  # type: ignore[arg-type]
