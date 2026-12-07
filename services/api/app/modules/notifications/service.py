@@ -4,8 +4,9 @@ import logging
 from collections.abc import Iterable
 from datetime import UTC, datetime
 
+from sqlalchemy import event as sa_event
 from sqlalchemy import func, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import ORMExecuteState, Session, SessionTransaction
 
 from app.core.errors import NotFoundError
 from app.core.pagination import CursorPage, CursorParams, paginate
@@ -20,6 +21,39 @@ NOTIFICATION_NOT_FOUND = "NOTIFICATION_NOT_FOUND"
 def _now() -> datetime:
     """Naive UTC (MySQL DATETIME). Testler bunu değiştirir."""
     return datetime.now(UTC).replace(tzinfo=None)
+
+
+# ---------------------------------------------------------------------------
+# "Önce commit et" kuralının denetimi (ADR-0009 §2.2)
+# ---------------------------------------------------------------------------
+# `notify` kendi commit'ini yapar; oturumda çağıranın commit edilmemiş işi varsa onu da yarıda
+# commit ederdi. `db.new/dirty/deleted` yalnızca flush edilmemiş ORM değişikliklerini görür.
+# Flush edilmiş iş (ör. `ensure_community_for_course`) ve `db.execute` ile yazılan iş (ör.
+# `clear_target_title`) için oturuma bir işaret konur; en dıştaki transaction commit ya da
+# rollback ile bitince kalkar. Savepoint'in bitmesi işareti kaldırmaz: dıştaki iş durur.
+# Yakalanmayanlar: `db.connection().execute(...)` ve `text()` ile yazılan iş.
+_UNCOMMITTED_WRITES = "notifications.uncommitted_writes"
+
+
+@sa_event.listens_for(Session, "after_flush")
+def _mark_flushed(session: Session, _flush_context: object) -> None:
+    session.info[_UNCOMMITTED_WRITES] = True
+
+
+@sa_event.listens_for(Session, "do_orm_execute")
+def _mark_core_write(state: ORMExecuteState) -> None:
+    if state.is_insert or state.is_update or state.is_delete:
+        state.session.info[_UNCOMMITTED_WRITES] = True
+
+
+@sa_event.listens_for(Session, "after_transaction_end")
+def _clear_on_end(session: Session, transaction: SessionTransaction) -> None:
+    if transaction.parent is None:
+        session.info.pop(_UNCOMMITTED_WRITES, None)
+
+
+def _has_uncommitted_work(db: Session) -> bool:
+    return bool(db.new or db.dirty or db.deleted or db.info.get(_UNCOMMITTED_WRITES))
 
 
 # ---------------------------------------------------------------------------
@@ -38,7 +72,8 @@ def notify(
     """`user_id`'ye bir bildirim yazar (FR-36).
 
     Çağıran **kendi işlemini commit ettikten sonra** çağırır (ADR-0009 §2.2); oturumda commit
-    edilmemiş değişiklik varsa `RuntimeError` (kod hatası). Bu fonksiyon
+    edilmemiş değişiklik varsa (flush edilmiş ya da `db.execute` ile yazılmış iş dahil)
+    `RuntimeError` (kod hatası). Bu fonksiyon
     bildirimi commit eder; veritabanı hatasında geri alır, loglar ve hata **fırlatmaz**:
     bildirim yazılamadı diye asıl işlem başarısız olmamalı. Olayı yapan kişi alıcıysa
     (`actor_id == user_id`) bir şey yazılmaz.
@@ -73,7 +108,7 @@ def notify_many(
     """
     event = NotificationEvent(event)
     target_type = NotificationTarget(target_type)
-    if db.new or db.dirty or db.deleted:
+    if _has_uncommitted_work(db):
         # Kod hatası: aşağıdaki commit çağıranın yarım işini de commit ederdi.
         raise RuntimeError("notify, çağıranın işlemi commit edildikten sonra çağrılmalı.")
     recipients = [uid for uid in dict.fromkeys(user_ids) if uid != actor_id]
@@ -103,6 +138,9 @@ def notify_many(
             db.rollback()
             raise
     except Exception as exc:
+        # Savepoint geri alındı; dıştaki transaction'da çağıranın işi yok (yukarıdaki kontrol).
+        # Açık kalmasın diye o da kapatılır (#105 incelemesi, madde 2).
+        db.rollback()
         # Yalnızca hata türü ve veritabanı hata kodu loglanır: SQLAlchemy hata metni SQL
         # parametrelerini (başlık gibi kullanıcı içeriğini) taşır; kullanıcı girdisi loglanmaz
         # (services/api/AGENTS.md).
@@ -172,7 +210,8 @@ def clear_target_title(db: Session, *, target_type: NotificationTarget, target_i
     """Bir öğeye ait bildirimlerdeki başlık kopyasını siler (FR-42).
 
     Moderatör içeriği kaldırınca çağrılır; kaldırılan başlık bildirim merkezlerinde kalmasın.
-    Yalnızca `flush` yapar: kaldırma ile aynı transaction'da kalır, commit çağıranındır.
+    Commit etmez: UPDATE kaldırma ile aynı transaction'da çalışır, commit çağıranındır. Ardından
+    bildirim üretilecekse önce commit, sonra `notify` (aksi halde `RuntimeError`).
     """
     target_type = NotificationTarget(target_type)
     db.execute(
