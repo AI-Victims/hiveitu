@@ -49,7 +49,7 @@ turlarını ve regresyon penceresini.
 | Mobil UI akışı | Maestro | `apps/mobile/.maestro/` | #37 (Q-02)¹ | Yalnızca Android emülatöründe². iOS akışları M-01'in Mac'inde elle koşulur (Project Plan v1.2 §2 WBS-14.3; §1.2 D-06; ekip kararı 2026-12-05) |
 | AI yanıt kalitesi | Değerlendirme seti + insan rubriği | `docs/evaluations/`, `services/api/tests/evaluation/` | #36 (Q-01) | Hayır; değerlendirme çoğunlukla manuel (Project Plan v1.2 Changelog v1.1, §2 WBS-6.5) |
 | Manuel fonksiyonel / keşif | Test senaryoları | `docs/qa/manual-test-cases.md` | #47 (Q-07), #48 (Q-08) | Hayır |
-| Kullanılabilirlik | 3–5 öğrenciyle oturum | `TBD` (açık soru 1, §15) | #49 (Q-09) | Hayır |
+| Kullanılabilirlik | 3–5 öğrenciyle oturum | `docs/qa/usability-test.md` (katılımcılar P1–P5 olarak anonim; isim, e-posta, ses ve görüntü yok; §15) | #49 (Q-09) | Hayır |
 | Kampüs saha testi | Gerçek cihaz, Ayazağa | `docs/qa/campus-field-test.md` | #38 (Q-03) | Hayır |
 
 ¹ `docs/backlog.json` Maestro'yu Q-02'ye, `apps/mobile/AGENTS.md` Q-03'e bağlıyor. Bu belgede Q-02 varsayıldı.
@@ -368,4 +368,10 @@ Bu nedenle sahip, rolden değil WBS numarasından bulunur.
 
 ## 15. Açık Sorular
 
-1. Kullanılabilirlik testi kayıtları nerede tutulacak? (§3; karar Q-09 #49 sahiplerinin, M-04 ve M-02)
+1. ~~Kullanılabilirlik testi kayıtları nerede tutulacak? (§3; karar Q-09 #49 sahiplerinin, M-04 ve M-02)~~
+   **Karar (M-04, 2026-12-07, [#58 yorumu](https://github.com/AI-Victims/hiveitu/pull/58#issuecomment-7467997662)):**
+   kayıtlar tek dosyada, `docs/qa/usability-test.md` içinde tutulur (#49'un kapsamı). Oturum başına: tarih,
+   kolaylaştırıcı, anonim katılımcı kodu (P1–P5), cihaz/tarayıcı, görev, adım sayısı, süre, sonuç, bulgu ve issue
+   linki. İsim, e-posta, ses ve görüntü repoya girmez; onam formları repo dışında saklanır.
+
+Açık soru yok.
