@@ -11,9 +11,11 @@ Yalnızca `@itu.edu.tr` e-posta adresleriyle kayıt olunabilen; ders talebi ve k
 
 ### 1. Ortamı Çalıştır
 ```bash
-cp .env.example .env
-docker compose up -d              # MySQL 8 + FastAPI (http://localhost:8000/docs)
+cp .env.example .env              # Windows: copy .env.example .env
+docker compose up -d              # MySQL 8.4 + FastAPI (http://localhost:8000/docs)
 ```
+Ayrıntılar ve sorun giderme: [Geliştirme Ortamı (Docker)](#-geliştirme-ortamı-docker).
+
 Backend'i yerelde sanal ortamla çalıştırmak için:
 ```bash
 cd services/api
@@ -34,6 +36,68 @@ python scripts/task.py start <no> --worktree # Paralel ikinci agent için izole 
 ```bash
 python scripts/verify.py
 ```
+
+---
+
+## 🐳 Geliştirme Ortamı (Docker)
+
+Backend ve MySQL tek komutla açılır (WBS-13.1). Gereken: [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows'ta WSL 2 altyapısıyla) ve Git.
+
+### Çalıştır ve doğrula
+```bash
+docker compose up -d --build      # ilk seferde imaj build edilir (birkaç dakika sürebilir)
+docker compose ps                 # db: "Up (healthy)", api: "Up" olmalı
+curl http://localhost:8000/api/v1/health
+# {"status":"ok","version":"0.1.0","env":"dev"}
+```
+Tarayıcıda http://localhost:8000/docs açılmalı (Swagger).
+
+### Ne çalışıyor?
+| Servis | Ne yapar |
+|---|---|
+| `db` | MySQL 8.4, veritabanı `hiveitu` (kullanıcı `hive` / şifre `hive`), `utf8mb4`. Port `3306`. Veri `db_data` volume'unda kalır. |
+| `api` | `services/api/Dockerfile` ile build edilir. `db` sağlıklı olunca önce `alembic upgrade head`, sonra `uvicorn --reload` çalışır. `services/api/app` ve `services/api/alembic` container'a bağlıdır: kod değişince API kendini yeniden yükler. |
+
+- `.env` isteğe bağlıdır. `DATABASE_URL` ve `CHROMA_PATH`'i compose kendisi verir; diğer ayarlar (`JWT_SECRET`, `BREVO_API_KEY` …) `.env`'den okunur.
+- `BREVO_API_KEY` boşsa doğrulama e-postaları gönderilmez, API loguna yazılır: `docker compose logs -f api`.
+- `pyproject.toml`'daki bağımlılıklar değişince imajı yeniden build et: `docker compose up -d --build`.
+- AI özellikleri (`sentence-transformers`, Chroma) varsayılan imajda yoktur. Gerekirse: `docker compose build --build-arg EXTRAS="[ai]" api && docker compose up -d`.
+
+### Durdur
+```bash
+docker compose stop               # container'ları durdurur, veri kalır
+docker compose down               # container'ları siler, veri (db_data) kalır
+docker compose down -v            # DİKKAT: veritabanını da siler
+```
+
+### `verify.py --db` için test veritabanı
+DB testleri adı `_test` ile biten ayrı bir veritabanı ister (CI ile aynı). Bir kez oluştur:
+```bash
+docker compose up -d db
+docker compose exec db mysql -uroot -proot -e "CREATE DATABASE IF NOT EXISTS hiveitu_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; GRANT ALL ON hiveitu_test.* TO 'hive'@'%';"
+```
+Sonra `DATABASE_URL=mysql+pymysql://hive:hive@127.0.0.1:3306/hiveitu_test` ile çalıştır:
+```bash
+# macOS/Linux
+DATABASE_URL=mysql+pymysql://hive:hive@127.0.0.1:3306/hiveitu_test python scripts/verify.py --db
+# Windows (PowerShell)
+$env:DATABASE_URL="mysql+pymysql://hive:hive@127.0.0.1:3306/hiveitu_test"; python scripts/verify.py --db
+```
+
+### Sorun giderme
+| Belirti | Neden / çözüm |
+|---|---|
+| `Bind for 0.0.0.0:3306 failed: port is already allocated` | Bilgisayarda başka bir MySQL çalışıyor. Onu durdur (Windows: `net stop MySQL80` ya da Hizmetler'den; macOS: `brew services stop mysql`) ve tekrar `docker compose up -d`. |
+| Windows'ta Alembic komutlarında `UnicodeDecodeError` | `services/api/alembic.ini` ASCII dışı karakter içeriyordu (#56). `main`'i güncelle; dosyaya Türkçe karakter ekleme. |
+| Windows'ta kod değişince API yeniden yüklenmiyor | Compose `WATCHFILES_FORCE_POLLING=true` ile polling açar. Yine olmuyorsa `docker compose restart api`. |
+| `api` sürekli yeniden başlıyor | `docker compose logs api`: genelde migration hatası ya da `.env`'deki hatalı bir değer. |
+| `Cannot connect to the Docker daemon` | Docker Desktop açık değil; aç ve bekle. |
+
+### Doğrulama durumu (#62)
+| Platform | Durum |
+|---|---|
+| macOS (Apple Silicon, Docker Desktop 28) | ✅ 2026-12-06: `up -d`, `/docs` 200, health, `--reload`, `verify.py --db` |
+| Windows 10 Pro (Docker Desktop) | ✅ 2026-12-06 (Hamza): `up -d --build`, db `healthy`, `/docs` 200, container içinde `alembic upgrade head`, polling ile `--reload` |
 
 ---
 
