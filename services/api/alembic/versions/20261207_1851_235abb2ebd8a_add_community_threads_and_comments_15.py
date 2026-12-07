@@ -86,6 +86,12 @@ def upgrade() -> None:
         ["thread_id", "updated_at", "id"],
         unique=False,
     )
+    op.create_index(
+        op.f("ix_communities_comments_thread_id"),
+        "communities_comments",
+        ["thread_id"],
+        unique=False,
+    )
 
 
 def downgrade() -> None:

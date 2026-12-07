@@ -111,7 +111,12 @@ class ThreadComment(Base):
 
     __tablename__ = "communities_comments"
     # ADR-0009 Consequences: her polling tablosunda `(parent_id, updated_at, id)` index'i.
-    __table_args__ = (Index(None, "thread_id", "updated_at", "id"),)
+    # Son sayfa ve eski sayfalar başlık içinde `id`'ye göre sıralanır: `thread_id` index'ine
+    # InnoDB `id`'yi kendisi ekler, böylece sıralama bellekte yapılmaz.
+    __table_args__ = (
+        Index(None, "thread_id", "updated_at", "id"),
+        Index(None, "thread_id"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     thread_id: Mapped[int] = mapped_column(ForeignKey("communities_threads.id", ondelete="CASCADE"))
