@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from sqlalchemy import exists, func, or_, select, update
+from sqlalchemy import delete, exists, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -10,8 +10,17 @@ from app.core.errors import AppError, ConflictError, NotFoundError
 from app.core.pagination import CursorPage, CursorParams, paginate
 
 from .csv_import import CsvRow, parse_course_csv
-from .models import TERM_CODE_MAX, TERM_NAME_MAX, Course, Section, Term
-from .schemas import CourseDetailOut, CourseImportReport, CourseSummaryOut, SectionOut, TermOut
+from .models import TERM_CODE_MAX, TERM_NAME_MAX, Course, CourseDemand, Section, Term
+from .schemas import (
+    CourseDetailOut,
+    CourseImportReport,
+    CourseSummaryOut,
+    DemandChoiceOut,
+    InstructorPreferenceOut,
+    MyDemandOut,
+    SectionOut,
+    TermOut,
+)
 
 COURSE_LIST_NOT_AVAILABLE = "COURSE_LIST_NOT_AVAILABLE"
 _LIKE_ESCAPE = "!"
@@ -197,12 +206,17 @@ def _like_pattern(text: str) -> str:
     return f"%{escaped}%"
 
 
-def _summary(course: Course) -> CourseSummaryOut:
-    instructors = sorted(
-        {s.instructor for s in course.sections if s.is_active}, key=turkish_sort_key
-    )
+def _active_instructors(course: Course) -> list[str]:
+    return sorted({s.instructor for s in course.sections if s.is_active}, key=turkish_sort_key)
+
+
+def _summary(course: Course, demand_count: int) -> CourseSummaryOut:
     return CourseSummaryOut(
-        id=course.id, code=course.code, name=course.name, instructors=instructors
+        id=course.id,
+        code=course.code,
+        name=course.name,
+        instructors=_active_instructors(course),
+        demand_count=demand_count,
     )
 
 
@@ -224,7 +238,10 @@ def list_courses(
             )
         )
     page = paginate(db, stmt, params, order_by=(Course.code, Course.id), descending=False)
-    return CursorPage(items=[_summary(c) for c in page.items], next_cursor=page.next_cursor)
+    counts = _demand_counts(db, [c.id for c in page.items])
+    return CursorPage(
+        items=[_summary(c, counts.get(c.id, 0)) for c in page.items], next_cursor=page.next_cursor
+    )
 
 
 def _active_course(db: Session, course_id: int) -> Course | None:
@@ -232,10 +249,11 @@ def _active_course(db: Session, course_id: int) -> Course | None:
     return course if course is not None and course.is_active else None
 
 
-def get_course_detail(db: Session, course_id: int) -> CourseDetailOut:
+def get_course_detail(db: Session, course_id: int, user_id: int) -> CourseDetailOut:
     course = _active_course(db, course_id)
     if course is None:
         raise NotFoundError("COURSE_NOT_FOUND", "Ders bulunamadı.")
+    mine = _find_demand(db, user_id, course.id)
     return CourseDetailOut(
         id=course.id,
         code=course.code,
@@ -244,6 +262,9 @@ def get_course_detail(db: Session, course_id: int) -> CourseDetailOut:
         sections=[
             SectionOut(crn=s.crn, instructor=s.instructor) for s in course.sections if s.is_active
         ],
+        demand_count=_demand_counts(db, [course.id]).get(course.id, 0),
+        instructor_preferences=_instructor_preferences(db, course),
+        my_demand=None if mine is None else DemandChoiceOut(**_choice(mine)),
     )
 
 
@@ -259,4 +280,153 @@ def get_course(db: Session, course_id: int) -> CourseRef | None:
         code=course.code,
         name=course.name,
         is_active=course.is_active,
+    )
+
+
+# ---------------------------------------------------------------------------
+# "Almak istiyorum" listesi ve talep sayıları (FR-07, FR-08, UC-03 A1; #91)
+# ---------------------------------------------------------------------------
+def _find_demand(db: Session, user_id: int, course_id: int) -> CourseDemand | None:
+    return db.scalars(
+        select(CourseDemand).where(
+            CourseDemand.user_id == user_id, CourseDemand.course_id == course_id
+        )
+    ).first()
+
+
+def _demand_counts(db: Session, course_ids: list[int]) -> dict[int, int]:
+    """Derslerin talep sayıları tek sorguda (katalog sayfasında N+1 yok)."""
+    if not course_ids:
+        return {}
+    rows = db.execute(
+        select(CourseDemand.course_id, func.count())
+        .where(CourseDemand.course_id.in_(course_ids))
+        .group_by(CourseDemand.course_id)
+    )
+    return {course_id: count for course_id, count in rows}
+
+
+def _instructor_preferences(db: Session, course: Course) -> list[InstructorPreferenceOut]:
+    """Aktif şubelerin eğitmenleri ve tercih sayıları; eğitmen adına göre toplanır."""
+    rows = db.execute(
+        select(Section.instructor, func.count())
+        .join(CourseDemand, CourseDemand.section_id == Section.id)
+        .where(Section.course_id == course.id, Section.is_active.is_(True))
+        .group_by(Section.instructor)
+    )
+    counts = {instructor: count for instructor, count in rows}
+    return [
+        InstructorPreferenceOut(instructor=name, count=counts.get(name, 0))
+        for name in _active_instructors(course)
+    ]
+
+
+def _choice(demand: CourseDemand) -> dict[str, str | None]:
+    section = demand.section
+    return {
+        "crn": section.crn if section else None,
+        "instructor": section.instructor if section else None,
+    }
+
+
+def _my_demand_out(demand: CourseDemand, demand_count: int) -> MyDemandOut:
+    course = demand.course
+    return MyDemandOut(
+        course_id=course.id,
+        code=course.code,
+        name=course.name,
+        is_active=course.is_active,
+        demand_count=demand_count,
+        **_choice(demand),
+    )
+
+
+def _addable_course(db: Session, course_id: int) -> Course:
+    """Listeye eklenebilecek ders: güncel dönemin aktif dersi (FR-07)."""
+    course = _active_course(db, course_id)
+    if course is None or not course.term.is_current:
+        raise NotFoundError("COURSE_NOT_FOUND", "Ders bulunamadı.")
+    return course
+
+
+def _chosen_section(db: Session, course: Course, crn: str | None) -> Section | None:
+    if crn is None:
+        return None
+    section = db.scalars(
+        select(Section).where(
+            Section.course_id == course.id, Section.crn == crn, Section.is_active.is_(True)
+        )
+    ).first()
+    if section is None:
+        raise AppError(
+            "SECTION_INVALID",
+            f"{crn} CRN'li şube bu dersin aktif şubeleri arasında yok.",
+            status_code=422,
+        )
+    return section
+
+
+def set_demand(db: Session, user_id: int, course_id: int, crn: str | None) -> MyDemandOut:
+    """Dersi listeye ekler ya da eğitmen seçimini değiştirir; tekrarında sonuç aynıdır."""
+    course = _addable_course(db, course_id)
+    section = _chosen_section(db, course, crn)
+    section_id = section.id if section else None
+
+    demand = _find_demand(db, user_id, course.id)
+    if demand is None:
+        try:
+            # SAVEPOINT: eşzamanlı ikinci ekleme unique constraint'e takılırsa yalnızca bu
+            # adım geri alınır ve mevcut satır güncellenir.
+            with db.begin_nested():
+                demand = CourseDemand(user_id=user_id, course_id=course.id, section_id=section_id)
+                db.add(demand)
+                db.flush()
+        except IntegrityError:
+            demand = db.scalars(
+                select(CourseDemand).where(
+                    CourseDemand.user_id == user_id, CourseDemand.course_id == course.id
+                )
+            ).one()
+    demand.section_id = section_id
+    db.commit()
+    db.refresh(demand)
+    return _my_demand_out(demand, _demand_counts(db, [course.id]).get(course.id, 0))
+
+
+def remove_demand(db: Session, user_id: int, course_id: int) -> None:
+    """Dersi listeden çıkarır; ders pasif olsa ya da listede olmasa da hata vermez."""
+    db.execute(
+        delete(CourseDemand).where(
+            CourseDemand.user_id == user_id, CourseDemand.course_id == course_id
+        )
+    )
+    db.commit()
+
+
+def list_my_demands(db: Session, user_id: int, params: CursorParams) -> CursorPage[MyDemandOut]:
+    """Güncel dönemdeki listem, ders kodu sırasıyla; pasifleşen dersler `is_active=False`."""
+    term = _current_term(db)
+    stmt = (
+        select(Course)
+        .join(CourseDemand, CourseDemand.course_id == Course.id)
+        .where(CourseDemand.user_id == user_id, Course.term_id == term.id)
+    )
+    page = paginate(db, stmt, params, order_by=(Course.code, Course.id), descending=False)
+    course_ids = [c.id for c in page.items]
+    demands = (
+        {
+            d.course_id: d
+            for d in db.scalars(
+                select(CourseDemand).where(
+                    CourseDemand.user_id == user_id, CourseDemand.course_id.in_(course_ids)
+                )
+            )
+        }
+        if course_ids
+        else {}
+    )
+    counts = _demand_counts(db, course_ids)
+    return CursorPage(
+        items=[_my_demand_out(demands[c.id], counts.get(c.id, 0)) for c in page.items],
+        next_cursor=page.next_cursor,
     )
