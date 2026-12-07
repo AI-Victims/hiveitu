@@ -309,6 +309,7 @@ def test_commit_error_is_rolled_back_and_not_raised(
 
     assert _count(db) == 0
     assert "RuntimeError" in caplog.text
+    assert "hata_kodu=-" in caplog.text  # veritabanı hatası değil: kod yok
 
 
 # ---------------------------------------------------------------------------
@@ -380,3 +381,49 @@ def test_clear_target_title_does_not_commit(db: Session, alice: User) -> None:
 def test_clear_target_title_rejects_unknown_target(db: Session) -> None:
     with pytest.raises(ValueError):
         clear_target_title(db, target_type="nope", target_id=1)  # type: ignore[arg-type]
+
+
+# ---------------------------------------------------------------------------
+# "Önce commit et" kuralı (ADR-0009 §2.2)
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("change", ["new", "dirty", "deleted"])
+def test_notify_refuses_uncommitted_caller_work(
+    db: Session, alice: User, bob: User, change: str
+) -> None:
+    """Commit edilmemiş iş varken `notify` onu kendi commit'iyle yarıda commit etmez."""
+    if change == "new":
+        db.add(User(email="yarim@itu.edu.tr", full_name="Yarım", password_hash="x"))
+    elif change == "dirty":
+        bob.full_name = "Değişti"
+    else:
+        db.delete(bob)
+
+    with pytest.raises(RuntimeError, match="commit"):
+        notify(
+            db,
+            user_id=alice.id,
+            event=NotificationEvent.BADGE_EARNED,
+            target_type=NotificationTarget.BADGE,
+            target_id=1,
+        )
+
+    db.rollback()
+    db.expire_all()
+    assert _count(db) == 0
+    assert db.get(User, bob.id).full_name == "Bora Yapan"  # type: ignore[union-attr]
+
+
+def test_error_log_has_the_mysql_error_code(
+    db: Session, alice: User, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.ERROR, logger="app.modules.notifications")
+
+    notify(
+        db,
+        user_id=alice.id + 10_000,
+        event=NotificationEvent.BADGE_EARNED,
+        target_type=NotificationTarget.BADGE,
+        target_id=1,
+    )
+
+    assert "hata_kodu=1452" in caplog.text  # yabancı anahtar
