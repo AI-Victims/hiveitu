@@ -26,8 +26,9 @@ GitHub main ──merge──▶ CI (ci.yml) ──yeşil──▶ deploy.yml �
 | Railway usage limit ve uyarısı | Yusuf | |
 | Üye davetleri (Cenk, Hamza) | Yusuf | |
 | GitHub secret `RAILWAY_TOKEN` (proje token'ı) | Yusuf | |
+| `WEB_BASE_URL` (geçici API adresi, §4): `deploy.yml`'dan önce | Yusuf | |
 | MySQL, API servisi, volume, değişkenler (§3–§5) | Cenk (davetten sonra) | |
-| GitHub variable'ları (§6) | `TBD` (repo yönetici yetkisi gerekir) | |
+| GitHub variable'ları (§6) | Yusuf (repo yönetici yetkisi gerekir) | |
 | AI sağlayıcı limitleri (§9) | `TBD` (Claude/Gemini bölüşümü açık) | |
 | Web servisi (§3.4) | Ayrı iş, `TBD` | |
 
@@ -78,11 +79,11 @@ Railway → api → **Variables**. Gerçek değerler yalnızca burada durur.
 | Değişken | Değer | Not |
 |---|---|---|
 | `ENV` | `prod` | |
-| `EXTRAS` | `[ai]` | **Build argümanı.** Dockerfile'daki `ARG EXTRAS`'a Railway tarafından verilir (doğrulanacak: ilk build loglarında `pip install ".[ai]"` görünmeli). Boş kalırsa AI özellikleri olmayan hafif imaj çıkar. |
+| `EXTRAS` | `[ai]` | **Build argümanı.** Dockerfile'daki `ARG EXTRAS`'a Railway tarafından verilir (2026-12-06'da doğrulandı: build logunda `pip install ".[ai]"` ve torch `+cpu`, `nvidia-` paketi yok). Boş kalırsa AI özellikleri olmayan hafif imaj çıkar. |
 | `JWT_SECRET` | En az 32 bayt rastgele | `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Daha kısaysa API açılmaz (#67). Değiştirmek herkesin oturumunu düşürür (§10). |
 | `DATABASE_URL` | `mysql+pymysql://${{MySQL.MYSQLUSER}}:${{MySQL.MYSQLPASSWORD}}@${{MySQL.MYSQLHOST}}:${{MySQL.MYSQLPORT}}/${{MySQL.MYSQLDATABASE}}` | Railway referans değişkenleri; servis adı `MySQL` değilse değiştir. Şema `mysql+pymysql://` olmalı (Railway'in hazır `MYSQL_URL`'i `mysql://` ile başlar, doğrudan kullanılamaz). Özel ağ (`*.railway.internal`) kullanılır. |
 | `CORS_ORIGINS` | `["https://<web-adresi>"]` | **`TBD`** (web servisi, §3.4). JSON liste. |
-| `WEB_BASE_URL` | `https://<web-adresi>` | **`TBD`.** #65 merge edilince zorunlu: prod'da https ve yerel olmayan bir adres değilse API açılmaz. Doğrulama e-postasındaki link bu adresi açar. |
+| `WEB_BASE_URL` | **Şimdilik API'nin kendi adresi:** `https://api-production-fbd71ded.up.railway.app`. Web servisi kurulunca `https://<web-adresi>`. | **Zorunlu (#65 `main`'de):** prod'da https ve yerel olmayan bir adres değilse API **ve pre-deploy migration** açılmaz. Eksikse Railway eski sürümü çalıştırmaya devam eder ve health kontrolü yine `ok` döner; hata sessiz kalır (§7). **Geçici değer (M-05 kararı, 2026-12-07):** web servisi henüz yok. Doğrulama e-postasındaki link bu adresi açar; `BREVO_API_KEY` boş olduğu için şimdilik e-posta gönderilmiyor. Web servisi kurulunca gerçek adresle değiştir. |
 | `BREVO_API_KEY` | Brevo anahtarı | Boşsa e-posta gönderilmez. |
 | `EMAIL_FROM` | Doğrulanmış gönderici adresi | `TBD`: Brevo'da gönderici alan adı (ADR-0012 açık soru 8). |
 | `LLM_PRIMARY_PROVIDER` | **Şimdilik `fake`**; limit kararından sonra `anthropic` | AI anahtarları harcama limiti kararına (ekip toplantısı) kadar **boş**, bu yüzden şimdilik `fake`. Karardan sonra `anthropic` yap ve anahtarları gir. `fake` kalırsa prod sahte yanıt verir; #84 gelene kadar uygulama bunu engellemiyor. |
@@ -113,7 +114,7 @@ Repo → Settings → Secrets and variables → Actions.
 
 ## 7. İlk deploy ve her deploy sonrası kontrol
 
-1. §3–§6 tamamlandı mı kontrol et (`ENABLE_RAILWAY_DEPLOY=true` en son).
+1. §3–§6 tamamlandı mı kontrol et: özellikle `WEB_BASE_URL` (§4; yoksa `main`'in deploy'u sessizce başarısız olur) ve en son `ENABLE_RAILWAY_DEPLOY=true`.
 2. **İlk deploy (CLI):** `railway login` → `cd services/api && railway link` (proje `hiveitu`, ortam `production`, servis `api`) → `railway up --service api --ci`. 2026-12-06'daki ilk deploy, `deploy.yml` henüz `main`'de olmadığı için böyle yapıldı (#87).
    Sonraki elle deploy'lar: GitHub → Actions → **Deploy API to Railway → Run workflow** (`main`). `workflow_dispatch` yalnızca `main`'deki workflow ile çalışır.
 3. Workflow'un üç job'u: **API değişti mi?** → **Railway Deploy** (`railway up --ci`, build logları) → **Deploy sonrası kontrol** (`/api/v1/health` 5 dk boyunca yoklanır, `"env":"prod"` beklenir).
