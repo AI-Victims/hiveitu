@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError
@@ -34,6 +35,10 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
     clock = Clock()
     monkeypatch.setattr(service, "_now", lambda: clock.now)
     return clock
+
+
+def _count(db: Session, model) -> int:
+    return db.scalar(select(func.count()).select_from(model))
 
 
 def _community_id(client: TestClient, course_id: int) -> int:
@@ -155,7 +160,7 @@ def test_invalid_thread_is_rejected(as_student, courses, db, clock, body: dict) 
     response = as_student.post(f"{API}/{community_id}/threads", json=body)
 
     assert response.status_code == 422
-    assert db.query(CommunityThread).count() == 0
+    assert _count(db, CommunityThread) == 0
 
 
 # --- Kim görür, kim yazar ----------------------------------------------------------------------
@@ -270,7 +275,7 @@ def test_empty_or_too_long_comment_is_rejected(as_student, courses, db, clock, t
     response = as_student.post(f"{API}/threads/{thread['id']}/comments", json={"body": text})
 
     assert response.status_code == 422
-    assert db.query(ThreadComment).count() == 0
+    assert _count(db, ThreadComment) == 0
 
 
 def test_removed_thread_takes_no_comments(as_student, courses, db, clock) -> None:
@@ -413,7 +418,14 @@ def test_polling_is_limited_per_call(as_student, courses, clock) -> None:
     assert _bodies(rest) == ["Yorum 2"]
 
 
-@pytest.mark.parametrize("since", ["bozuk", "W10", "WyJ4IiwgMV0"])
+@pytest.mark.parametrize(
+    "since",
+    [
+        "bozuk",  # base64/JSON değil
+        "W10",  # base64("[]"): iki değer yok
+        "WyJ4IiwgMV0",  # base64('["x", 1]'): ilk değer tarih değil
+    ],
+)
 def test_invalid_since_is_rejected(as_student, courses, clock, since: str) -> None:
     thread = _thread(as_student, _joined(as_student, courses["BLG 101E"]))
 
@@ -462,6 +474,28 @@ def test_removed_comments_are_not_counted(as_student, courses, db, clock) -> Non
 
     assert as_student.get(f"{API}/threads/{thread['id']}").json()["comment_count"] == 1
     assert db.get(ThreadComment, comments[0]["id"]).updated_at == T0 + timedelta(seconds=5)
+
+
+def test_removed_thread_stays_in_the_list_without_content(as_student, courses, db, clock) -> None:
+    community_id = _joined(as_student, courses["BLG 101E"])
+    thread = _thread(as_student, community_id)
+    remove_thread(db, thread["id"])
+    db.commit()
+
+    items = as_student.get(f"{API}/{community_id}/threads").json()["items"]
+
+    assert [(t["id"], t["title"], t["body"], t["is_removed"]) for t in items] == [
+        (thread["id"], None, None, True)
+    ]
+
+
+def test_comments_of_a_removed_thread_stay_readable(as_student, courses, db, clock) -> None:
+    thread = _thread(as_student, _joined(as_student, courses["BLG 101E"]))
+    _comment(as_student, thread["id"], "Kaldırılmadan önce")
+    remove_thread(db, thread["id"])
+    db.commit()
+
+    assert _bodies(_comments(as_student, thread["id"])) == ["Kaldırılmadan önce"]
 
 
 def test_removing_unknown_content_raises(db: Session) -> None:
