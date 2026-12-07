@@ -1,0 +1,205 @@
+"""T-03.1 (#15): ders topluluğu, katılma ve ayrılma (FR-09)."""
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.modules.communities.models import Community, CommunityMember
+from app.modules.users.public import Role
+
+API = "/api/v1/communities"
+
+
+def _community(client: TestClient, course_id: int) -> dict:
+    response = client.get(f"{API}/courses/{course_id}")
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _count(db: Session, model) -> int:
+    return db.scalar(select(func.count()).select_from(model))
+
+
+# --- Dersin topluluğu ------------------------------------------------------------------------
+def test_each_active_course_has_a_community(as_student, courses, db) -> None:
+    body = _community(as_student, courses["BLG 101E"])
+
+    assert body == {
+        "id": body["id"],
+        "course_id": courses["BLG 101E"],
+        "code": "BLG 101E",
+        "name": "Bilgisayar Mühendisliğine Giriş",
+        "member_count": 0,
+        "is_member": False,
+        "can_moderate": False,
+    }
+    assert _count(db, Community) == 1
+
+
+def test_the_community_is_created_once(as_student, courses, db) -> None:
+    first = _community(as_student, courses["BLG 101E"])
+    second = _community(as_student, courses["BLG 101E"])
+
+    assert first["id"] == second["id"]
+    assert _count(db, Community) == 1
+
+
+def test_community_can_be_read_by_id(as_student, courses) -> None:
+    created = _community(as_student, courses["MAT 103E"])
+
+    response = as_student.get(f"{API}/{created['id']}")
+
+    assert response.status_code == 200
+    assert response.json() == created
+
+
+def test_inactive_or_unknown_course_has_no_community(as_student, courses) -> None:
+    for course_id in (courses["FIZ 101E"], 999_999):
+        response = as_student.get(f"{API}/courses/{course_id}")
+        assert response.status_code == 404
+        assert response.json()["error"]["code"] == "COURSE_NOT_FOUND"
+
+
+def test_existing_community_stays_readable_after_the_course_is_deactivated(
+    as_student, courses, db
+) -> None:
+    from app.modules.courses.models import Course
+
+    created = _community(as_student, courses["BLG 101E"])
+    db.get(Course, courses["BLG 101E"]).is_active = False
+    db.commit()
+
+    assert _community(as_student, courses["BLG 101E"])["id"] == created["id"]
+
+
+def test_unknown_community_returns_404(as_student, courses) -> None:
+    response = as_student.get(f"{API}/999999")
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "COMMUNITY_NOT_FOUND"
+
+
+# --- Katılma ve ayrılma ------------------------------------------------------------------------
+def test_student_joins_and_leaves(as_student, courses, db) -> None:
+    community = _community(as_student, courses["BLG 101E"])
+
+    joined = as_student.put(f"{API}/{community['id']}/membership")
+    assert joined.status_code == 200, joined.text
+    assert joined.json()["is_member"] is True
+    assert joined.json()["member_count"] == 1
+
+    left = as_student.delete(f"{API}/{community['id']}/membership")
+    assert left.status_code == 204
+    after = _community(as_student, courses["BLG 101E"])
+    assert after["is_member"] is False
+    assert after["member_count"] == 0
+    assert _count(db, CommunityMember) == 0
+
+
+def test_joining_twice_keeps_one_membership(as_student, courses, db) -> None:
+    community = _community(as_student, courses["BLG 101E"])
+
+    as_student.put(f"{API}/{community['id']}/membership")
+    again = as_student.put(f"{API}/{community['id']}/membership")
+
+    assert again.status_code == 200
+    assert again.json()["member_count"] == 1
+    assert _count(db, CommunityMember) == 1
+
+
+def test_leaving_without_being_a_member_returns_204(as_student, courses) -> None:
+    community = _community(as_student, courses["BLG 101E"])
+
+    response = as_student.delete(f"{API}/{community['id']}/membership")
+
+    assert response.status_code == 204
+
+
+def test_member_count_counts_every_member(make_user, client_for, courses) -> None:
+    clients = [client_for(make_user()) for _ in range(3)]
+    community = _community(clients[0], courses["BLG 101E"])
+    for c in clients:
+        c.put(f"{API}/{community['id']}/membership")
+
+    assert _community(clients[0], courses["BLG 101E"])["member_count"] == 3
+
+
+def test_joining_an_unknown_community_returns_404(as_student, courses) -> None:
+    for method in ("put", "delete"):
+        response = getattr(as_student, method)(f"{API}/999999/membership")
+        assert response.status_code == 404
+        assert response.json()["error"]["code"] == "COMMUNITY_NOT_FOUND"
+
+
+def test_joining_needs_the_student_role(make_user, client_for, courses) -> None:
+    admin_only = client_for(make_user(Role.ADMIN))
+    community = _community(admin_only, courses["BLG 101E"])
+
+    response = admin_only.put(f"{API}/{community['id']}/membership")
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "FORBIDDEN"
+
+
+# --- Topluluklarım -----------------------------------------------------------------------------
+def test_my_communities_lists_only_joined_ones_by_name(as_student, courses) -> None:
+    blg = _community(as_student, courses["BLG 101E"])
+    mat = _community(as_student, courses["MAT 103E"])
+    as_student.put(f"{API}/{mat['id']}/membership")
+    as_student.put(f"{API}/{blg['id']}/membership")
+
+    response = as_student.get(f"{API}/mine")
+
+    assert response.status_code == 200, response.text
+    names = [c["name"] for c in response.json()["items"]]
+    assert names == ["Bilgisayar Mühendisliğine Giriş", "Matematik I"]
+    assert all(c["is_member"] for c in response.json()["items"])
+    assert response.json()["next_cursor"] is None
+
+
+def test_my_communities_is_paginated(as_student, courses) -> None:
+    for code in ("BLG 101E", "MAT 103E"):
+        community = _community(as_student, courses[code])
+        as_student.put(f"{API}/{community['id']}/membership")
+
+    first = as_student.get(f"{API}/mine", params={"limit": 1}).json()
+    second = as_student.get(
+        f"{API}/mine", params={"limit": 1, "cursor": first["next_cursor"]}
+    ).json()
+
+    assert [c["code"] for c in first["items"] + second["items"]] == ["BLG 101E", "MAT 103E"]
+    assert second["next_cursor"] is None
+
+
+def test_my_communities_is_empty_without_memberships(as_student, courses) -> None:
+    response = as_student.get(f"{API}/mine")
+
+    assert response.status_code == 200
+    assert response.json() == {"items": [], "next_cursor": None}
+
+
+# --- Kimlik ve girdi ---------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("get", f"{API}/courses/1"),
+        ("get", f"{API}/1"),
+        ("get", f"{API}/mine"),
+        ("put", f"{API}/1/membership"),
+        ("delete", f"{API}/1/membership"),
+    ],
+)
+def test_community_endpoints_require_login(client, db, method: str, path: str) -> None:
+    response = getattr(client, method)(path)
+
+    assert response.status_code == 401
+
+
+@pytest.mark.parametrize("path", [f"{API}/abc", f"{API}/courses/abc", f"{API}/abc/membership"])
+def test_non_numeric_ids_are_rejected(as_student, courses, path: str) -> None:
+    method = "put" if path.endswith("membership") else "get"
+
+    response = getattr(as_student, method)(path)
+
+    assert response.status_code == 422
