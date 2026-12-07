@@ -3,8 +3,8 @@
 Zaman damgalarını servis yazar (`service._now`, testler saati değiştirir). Grup bir topluluğa
 bağlıdır (`communities_communities.id`); ders satırı olmayan topluluklar
 (FR-17) da dahil. Davet ve katılma istekleri yalnızca bekleyenler için tutulur: kabul, ret ya
-da onay satırı siler. Grubun başlığı (FR-21) mesajlardan oluşur; `since` polling'i
-`(updated_at, id)` ile çalışır (ADR-0009).
+da onay satırı siler. Sahibin çıkardığı üye ayrıca kaydedilir. Grubun başlığı (FR-21)
+mesajlardan oluşur; `since` polling'i `(updated_at, id)` ile çalışır (ADR-0009).
 """
 
 from datetime import datetime
@@ -86,6 +86,19 @@ class JoinRequest(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
     user: Mapped[User] = relationship(lazy="joined")
+
+
+class GroupRemoval(Base):
+    """Sahibin çıkardığı üye (FR-20, A4): açık gruba kendisi geri katılamaz. Sahip onu yeniden
+    üye yaparsa (davet ya da istek kabulü) satır silinir."""
+
+    __tablename__ = "study_groups_removals"
+    __table_args__ = (UniqueConstraint("group_id", "user_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("study_groups_groups.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    removed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class GroupMessage(Base):

@@ -4,6 +4,7 @@ ve üye çıkarma (FR-20), grubun başlığı ve `since` polling'i (FR-21, ADR-0
 Erişim her istekte sunucuda denetlenir (NFR-01):
 - Grubu görmek, açmak, katılmak ve istek göndermek için topluluk üyeliği gerekir (FR-09).
   Topluluktan ayrılanın grup üyeliği silinmez ama erişimi biter; dönerse geri gelir.
+- Sahibin çıkardığı üye açık gruba kendisi dönemez; yalnızca sahip onu yeniden üye yapar (FR-20).
 - Başlığı (mesajlar) ve üye listesini yalnızca grubun üyeleri görür; açık grupta da (FR-21).
 """
 
@@ -23,7 +24,15 @@ from app.modules.communities.public import (
 )
 from app.modules.users.public import User
 
-from .models import GroupInvitation, GroupMember, GroupMessage, JoinRequest, StudyGroup, Visibility
+from .models import (
+    GroupInvitation,
+    GroupMember,
+    GroupMessage,
+    GroupRemoval,
+    JoinRequest,
+    StudyGroup,
+    Visibility,
+)
 from .schemas import (
     GroupCreate,
     GroupInvitationOut,
@@ -255,22 +264,29 @@ def get_group(db: Session, user: CurrentUser, group_id: int) -> GroupOut:
 # Üyelik (FR-19, FR-20)
 # ---------------------------------------------------------------------------
 def _add_member(db: Session, group_id: int, user_id: int) -> None:
-    """Üye yapar ve bekleyen davetini ve isteğini siler. Zaten üyeyse yalnızca siler."""
+    """Üye yapar; bekleyen davetini, isteğini ve çıkarılma kaydını siler. Zaten üyeyse yalnızca
+    siler."""
     if not _is_group_member(db, group_id, user_id):
         _insert_once(db, GroupMember(group_id=group_id, user_id=user_id, joined_at=_now()))
-    for model in (GroupInvitation, JoinRequest):
+    for model in (GroupInvitation, JoinRequest, GroupRemoval):
         db.execute(delete(model).where(model.group_id == group_id, model.user_id == user_id))
 
 
 def join(db: Session, user: CurrentUser, group_id: int) -> GroupOut:
-    """Açık gruba doğrudan katılır (FR-19 A1). Zaten üyeyse bir şey değişmez."""
+    """Açık gruba doğrudan katılır (FR-19 A1). Zaten üyeyse bir şey değişmez. Sahibin çıkardığı
+    kullanıcı kendisi dönemez (FR-20)."""
     group = _visible_group(db, user, group_id)
-    if group.visibility != Visibility.PRIVATE or _is_group_member(db, group.id, user.id):
-        _add_member(db, group.id, user.id)
-    else:
+    is_member = _is_group_member(db, group.id, user.id)
+    if not is_member and group.visibility == Visibility.PRIVATE:
         raise ForbiddenError(
             "GROUP_PRIVATE", "Özel gruba katılma isteği gönderin ya da davet bekleyin."
         )
+    if not is_member and _ids(db, GroupRemoval, user.id, [group.id]):
+        raise ForbiddenError(
+            "REMOVED_FROM_GROUP",
+            "Gruptan çıkarıldınız; ancak sahibin davetiyle dönebilirsiniz.",
+        )
+    _add_member(db, group.id, user.id)
     db.commit()
     return _out(db, user, group)
 
@@ -410,15 +426,18 @@ def list_members(
 
 
 def remove_member(db: Session, user: CurrentUser, group_id: int, member_id: int) -> None:
-    """Sahip bir üyeyi çıkarır; başlığa erişimi biter (A4). Üye değilse bir şey değişmez."""
+    """Sahip bir üyeyi çıkarır; başlığa erişimi biter ve açık gruba kendisi dönemez (A4, FR-20).
+    Üye değilse bir şey değişmez."""
     group = _owned_group(db, user, group_id)
     if member_id == group.owner_id:
         raise _owner_cannot_leave()
-    db.execute(
+    removed = db.execute(
         delete(GroupMember).where(
             GroupMember.group_id == group.id, GroupMember.user_id == member_id
         )
     )
+    if removed.rowcount:
+        _insert_once(db, GroupRemoval(group_id=group.id, user_id=member_id, removed_at=_now()))
     db.commit()
 
 

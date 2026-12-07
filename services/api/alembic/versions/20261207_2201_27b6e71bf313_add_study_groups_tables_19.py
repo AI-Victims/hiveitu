@@ -71,6 +71,17 @@ def upgrade() -> None:
     sa.UniqueConstraint('group_id', 'user_id', name=op.f('uq_study_groups_members_group_id_user_id'))
     )
     op.create_index(op.f('ix_study_groups_members_user_id'), 'study_groups_members', ['user_id'], unique=False)
+    op.create_table('study_groups_removals',
+    sa.Column('id', sa.Integer(), nullable=False),
+    sa.Column('group_id', sa.Integer(), nullable=False),
+    sa.Column('user_id', sa.Integer(), nullable=False),
+    sa.Column('removed_at', sa.DateTime(timezone=True), nullable=False),
+    sa.ForeignKeyConstraint(['group_id'], ['study_groups_groups.id'], name=op.f('fk_study_groups_removals_group_id_study_groups_groups'), ondelete='CASCADE'),
+    sa.ForeignKeyConstraint(['user_id'], ['users.id'], name=op.f('fk_study_groups_removals_user_id_users'), ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_study_groups_removals')),
+    sa.UniqueConstraint('group_id', 'user_id', name=op.f('uq_study_groups_removals_group_id_user_id'))
+    )
+    op.create_index(op.f('ix_study_groups_removals_user_id'), 'study_groups_removals', ['user_id'], unique=False)
     op.create_table('study_groups_messages',
     sa.Column('id', sa.Integer(), nullable=False),
     sa.Column('group_id', sa.Integer(), nullable=False),
@@ -92,6 +103,7 @@ def upgrade() -> None:
 def downgrade() -> None:
     # Index'ler tabloyla birlikte düşer. MySQL, FK'nin kullandığı index'i tek başına düşürmez.
     op.drop_table('study_groups_messages')
+    op.drop_table('study_groups_removals')
     op.drop_table('study_groups_members')
     op.drop_table('study_groups_join_requests')
     op.drop_table('study_groups_invitations')
