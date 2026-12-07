@@ -42,7 +42,7 @@
 1. **API:** one service built from `services/api/Dockerfile` (`railway.json`), the same image as locally (R-03 mitigation). It listens on Railway's `PORT`.
    *Observed in #43:* the service `api` is an Empty Service that is not connected to the GitHub repository; code is uploaded from `services/api` with the CLI (`railway up`), the first time by hand and afterwards by `deploy.yml` (Section 3.1). Railway sets `PORT=8080`, so the public domain's target port is 8080 (`docs/deploy/railway.md`, PR #87).
 2. **Production image with AI dependencies.** Petitions, the document assistant and moderation need the `ai` extras (ADR-0004, ADR-0005), so the production image is built with `EXTRAS="[ai]"`. How the build argument is passed on Railway: `TBD` (must be checked during #43). Where the embedding model is downloaded (image build or first start): `TBD`.
-   *Observed in #43:* `EXTRAS=[ai]` is set as a service variable on `api`, and Railway passes service variables to the Dockerfile's `ARG`s; the Dockerfile in PR #87 downloads the embedding model at image build. That the build really installed the `ai` extras has not been checked in the build log yet.
+   *Observed in #43:* `EXTRAS=[ai]` is set as a service variable on `api`, and Railway passes service variables to the Dockerfile's `ARG`s; the Dockerfile in PR #87 downloads the embedding model at image build. The build log of 2026-12-06 shows `pip install ".[ai]"` and a `+cpu` torch with no `nvidia-` packages, so the extras are installed (PR #87).
 3. **MySQL:** a Railway MySQL service in the same project. Version: `TBD`; CI and local use 8.4 (ADR-0001: MySQL 8).
    *Observed in #43:* the Railway MySQL service runs 8.4.13 with `utf8mb4` / `utf8mb4_0900_ai_ci`, the same as CI and local (checked 2026-12-06).
 4. **Chroma (RAG data):** a **Railway volume** attached to the API service, mounted at `CHROMA_PATH` (ADR-0005: one collection per course). A volume is attached to one service, so the **API runs as a single instance** (Railway volume limits to be confirmed in #43). Mount path and volume size: `TBD`.
@@ -149,6 +149,6 @@
 6. Railway region, MySQL version, API instance size and volume size; are the database and the Chroma volume backed up?
    *Partly observed in #43:* EU West, MySQL 8.4.13, volume 500 MB, 1 replica (Sections 2.3, 2.4, 2.6). Still open: instance size, backups, and whether the team accepts these values.
 7. How is `EXTRAS="[ai]"` passed to the Railway build, and is the embedding model downloaded at build time? (PR #87 proposes an answer; open until the team accepts it.)
-   *Partly observed in #43:* `EXTRAS=[ai]` is a service variable on `api` (Section 2.2); the build log has not been checked yet.
+   *Observed in #43:* `EXTRAS=[ai]` is a service variable on `api`, and the build log shows the `ai` extras installed and the model downloaded at build time (Section 2.2). Open only until the team accepts this approach.
 8. Is a sender domain verified in Brevo for `EMAIL_FROM`, and what is the daily email limit?
 9. How are periodic jobs run in production, starting with `delete_finished_sessions` (auth session cleanup, #79): a cron job outside the app, a Railway cron job service, or a scheduler inside the API process? A scheduler inside the API relies on the single API instance (Section 2.4).
