@@ -151,3 +151,21 @@ def mark_all_read(db: Session, *, user_id: int) -> None:
         .execution_options(synchronize_session=False)
     )
     db.commit()
+
+
+# ---------------------------------------------------------------------------
+# Moderasyon (public)
+# ---------------------------------------------------------------------------
+def clear_target_title(db: Session, *, target_type: NotificationTarget, target_id: int) -> None:
+    """Bir öğeye ait bildirimlerdeki başlık kopyasını siler (FR-42).
+
+    Moderatör içeriği kaldırınca çağrılır; kaldırılan başlık bildirim merkezlerinde kalmasın.
+    Yalnızca `flush` yapar: kaldırma ile aynı transaction'da kalır, commit çağıranındır.
+    """
+    target_type = NotificationTarget(target_type)
+    db.execute(
+        update(Notification)
+        .where(Notification.target_type == target_type, Notification.target_id == target_id)
+        .values(target_title=None)
+        .execution_options(synchronize_session=False)
+    )

@@ -54,6 +54,9 @@ class Notification(Base):
         Index(None, "user_id", "created_at", "id"),
         # Okunmamış sayısı: 30 sn'de bir sorulur (ADR-0009 §2.3).
         Index(None, "user_id", "read_at"),
+        # Moderasyon: kaldırılan öğenin başlık kopyasını silerken tabloyu taramasın (ve
+        # REPEATABLE READ'de taranan satırları kilitleyip yeni bildirimleri bekletmesin).
+        Index(None, "target_type", "target_id"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

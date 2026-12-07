@@ -10,10 +10,20 @@ Diğer modüller bildirimi YALNIZCA buradan üretir:
            actor_id=user.id, target_title=listing.title)
 
 Her FR-36 olayının tek bir çağrı noktası olmalı ve o modülün testi bunu doğrulamalı.
+
+Moderatör bir içeriği kaldırınca (FR-42) aynı transaction'da `clear_target_title(...)` çağrılır:
+bildirimlerdeki başlık kopyası silinir.
+
 Buradaki imzaları değiştirmek, kullanan modülleri bozar.
 """
 
 from .models import NotificationEvent, NotificationTarget
-from .service import notify, notify_many
+from .service import clear_target_title, notify, notify_many
 
-__all__ = ["NotificationEvent", "NotificationTarget", "notify", "notify_many"]
+__all__ = [
+    "NotificationEvent",
+    "NotificationTarget",
+    "clear_target_title",
+    "notify",
+    "notify_many",
+]

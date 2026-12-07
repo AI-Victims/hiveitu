@@ -63,6 +63,12 @@ def upgrade() -> None:
         ["user_id", "read_at"],
         unique=False,
     )
+    op.create_index(
+        op.f("ix_notifications_notifications_target_type_target_id"),
+        "notifications_notifications",
+        ["target_type", "target_id"],
+        unique=False,
+    )
 
 
 def downgrade() -> None:
