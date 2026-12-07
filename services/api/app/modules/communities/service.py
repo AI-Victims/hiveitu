@@ -14,7 +14,14 @@ from app.modules.auth.public import CurrentUser
 from app.modules.courses.public import get_course
 from app.modules.users.public import Role, get_user
 
-from .models import Announcement, Community, CommunityMember, CommunityModerator
+from .models import (
+    CODE_MAX,
+    NAME_MAX,
+    Announcement,
+    Community,
+    CommunityMember,
+    CommunityModerator,
+)
 from .schemas import AnnouncementCreate, AnnouncementOut, AuthorOut, CommunityOut
 
 COMMUNITY_NOT_FOUND = "COMMUNITY_NOT_FOUND"
@@ -316,8 +323,9 @@ def ensure_community_for_course(
     """Dersin topluluğunu bulur ya da oluşturur ve `member_ids`'i üye yapar (FR-17).
 
     `course_id` verilirse kod ve ad dersten alınır (ders pasif olabilir). Açılmayan bir ders
-    için `course_id` yerine `code` ve `name` verilir; aynı koddaki ders satırsız topluluk
-    yeniden kullanılır. Yalnızca `flush` yapar: commit çağıranın transaction'ındadır.
+    için `course_id` yerine `code` ve `name` verilir (boş ya da uzunsa `ValueError`); aynı
+    koddaki ders satırsız topluluk yeniden kullanılır. Yalnızca `flush` yapar: commit
+    çağıranın transaction'ındadır.
     """
     if course_id is not None:
         community = _community_of_course(db, course_id)
@@ -330,8 +338,11 @@ def ensure_community_for_course(
             )
     else:
         code, name = " ".join((code or "").split()), " ".join((name or "").split())
-        if not code or not name:
-            raise ValueError("course_id ya da boş olmayan code ve name verilmeli.")
+        if not code or not name or len(code) > CODE_MAX or len(name) > NAME_MAX:
+            raise ValueError(
+                f"course_id ya da boş olmayan code (en fazla {CODE_MAX}) ve name "
+                f"(en fazla {NAME_MAX} karakter) verilmeli."
+            )
         community = db.scalars(
             select(Community).where(Community.course_id.is_(None), Community.code == code)
         ).first()

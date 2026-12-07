@@ -134,9 +134,16 @@ def test_ensure_rejects_an_unknown_course(courses, db) -> None:
 
 @pytest.mark.parametrize(
     "kwargs",
-    [{}, {"code": "BLG 499E"}, {"name": "Bitirme Projesi"}, {"code": " ", "name": "Bitirme"}],
+    [
+        {},
+        {"code": "BLG 499E"},
+        {"name": "Bitirme Projesi"},
+        {"code": " ", "name": "Bitirme"},
+        {"code": "B" * 17, "name": "Bitirme Projesi"},
+        {"code": "BLG 499E", "name": "B" * 201},
+    ],
 )
-def test_ensure_needs_a_course_or_a_code_and_name(courses, db, kwargs: dict) -> None:
+def test_ensure_needs_a_course_or_a_valid_code_and_name(courses, db, kwargs: dict) -> None:
     with pytest.raises(ValueError):
         ensure_community_for_course(db, **kwargs)
 
