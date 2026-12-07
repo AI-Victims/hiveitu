@@ -75,8 +75,10 @@ def index_document(
     store: VectorStore | None = None,
     reader_factory: ReaderFactory | None = None,
 ) -> int:
-    """PDF'in bu sürümünü indeksler, ardından dokümanın eski sürümlerinin parçalarını siler.
+    """PDF'in bu sürümünü indeksler, ardından dokümanın daha eski sürümlerinin parçalarını siler.
 
+    Daha yeni sürümlere dokunmaz: geç biten eski bir indeksleme yeni sürümü silmez. Arta kalan
+    eski parçalar sürüm filtresi yüzünden sorgulara girmez, sonraki indekslemede silinir.
     İndekslenen parça sayısını döner (0: PDF'te metin yok, ör. taranmış slayt).
     """
     embedder = embedder or get_embedder()
@@ -90,6 +92,7 @@ def index_document(
     )
     if chunks:
         store.upsert(course_id, chunks, embedder.embed([c.text for c in chunks]))
+    # Yalnızca daha eski sürümler silinir (`$lt`); yeni sürüm bu çağrıdan etkilenmez.
     store.delete(course_id, document_id=document_id, keep_version=document_version)
     return len(chunks)
 

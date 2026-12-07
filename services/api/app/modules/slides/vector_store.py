@@ -36,7 +36,11 @@ class VectorStore(Protocol):
         ...
 
     def delete(self, course_id: int, *, document_id: int, keep_version: int | None = None) -> None:
-        """Dokümanın parçalarını siler; `keep_version` verilirse o sürümünkiler kalır."""
+        """Dokümanın parçalarını siler.
+
+        `keep_version` verilirse yalnızca ondan eski sürümlerin parçaları silinir; o sürüm ve
+        daha yenileri kalır. Verilmezse tüm sürümler silinir.
+        """
         ...
 
 
@@ -77,7 +81,7 @@ class InMemoryStore:
         items = self._items.get(course_id, {})
         for chunk_id, (chunk, _) in list(items.items()):
             if chunk.metadata["document_id"] == document_id and (
-                chunk.metadata["document_version"] != keep_version
+                keep_version is None or chunk.metadata["document_version"] < keep_version
             ):
                 del items[chunk_id]
 
@@ -143,5 +147,5 @@ class ChromaStore:
     def delete(self, course_id: int, *, document_id: int, keep_version: int | None = None) -> None:
         where: dict[str, Any] = {"document_id": document_id}
         if keep_version is not None:
-            where = {"$and": [where, {"document_version": {"$ne": keep_version}}]}
+            where = {"$and": [where, {"document_version": {"$lt": keep_version}}]}
         self._collection(course_id).delete(where=where)
