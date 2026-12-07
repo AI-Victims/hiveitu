@@ -1,22 +1,121 @@
 name: Deploy API to Railway
 
+# main'e merge → CI → (yeşilse) Railway deploy (ADR-0012 §3, #43).
+# - Yalnızca CI'ın main'de başarıyla test ettiği commit deploy edilir (`workflow_run.head_sha`).
+# - Migration'lar Railway'in pre-deploy komutuyla çalışır (`services/api/railway.json`).
+# - Kurulum (Railway, secret'lar, variable'lar): docs/deploy/ (#43).
+#
+# Gerekenler:
+#   secrets.RAILWAY_TOKEN          Railway proje token'ı
+#   vars.ENABLE_RAILWAY_DEPLOY     "true" olunca deploy çalışır
+#   vars.RAILWAY_API_SERVICE       Railway'deki API servisinin adı (varsayılan: api)
+#   vars.RAILWAY_API_URL           API'nin public adresi, sonda `/` yok (deploy sonrası kontrol)
+
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
-    paths:
-      - "services/api/**"
-      - ".github/workflows/deploy.yml"
+  # Elle deploy (ilk kurulum, tekrar deneme). Yalnızca main'den çalıştırılır.
+  workflow_dispatch:
+
+# Deploy'lar üst üste binmesin; sıradaki beklesin, yarıda kesilmesin.
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
+  changes:
+    name: "API değişti mi?"
+    runs-on: ubuntu-latest
+    if: >-
+      vars.ENABLE_RAILWAY_DEPLOY == 'true' && (
+        (github.event_name == 'workflow_run'
+          && github.event.workflow_run.conclusion == 'success'
+          && github.event.workflow_run.event == 'push')
+        || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+      )
+    outputs:
+      sha: ${{ steps.target.outputs.sha }}
+      api: ${{ steps.diff.outputs.api }}
+    steps:
+      - name: Deploy edilecek commit
+        id: target
+        env:
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: echo "sha=${RUN_SHA:-$GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+          fetch-depth: 2
+
+      # `workflow_run` `paths` filtresini desteklemez. main'e yalnızca PR merge'ü geldiği için
+      # commit'in ilk ebeveyniyle karşılaştırmak yeterli. Elle tetiklemede her zaman deploy edilir.
+      - name: services/api değişikliklerini kontrol et
+        id: diff
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "api=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only HEAD^1 HEAD)
+          echo "$changed"
+          if echo "$changed" | grep -qE '^(services/api/|\.github/workflows/deploy\.yml$)'; then
+            echo "api=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "api=false" >> "$GITHUB_OUTPUT"
+            echo "services/api değişmedi; deploy atlandı." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   deploy:
     name: "Railway Deploy (main)"
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
-    if: vars.ENABLE_RAILWAY_DEPLOY == 'true'
     container: ghcr.io/railwayapp/cli:latest
     env:
       RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.changes.outputs.sha }}
+
+      # `--ci`: build loglarını akıtır ve build bitince çıkar; build hatası job'u kırmızı yapar.
+      # (Eskiden `--detach` vardı: hata GitHub'da görünmüyordu.)
       - name: Deploy services/api
         working-directory: services/api
-        run: railway up --service "${{ vars.RAILWAY_API_SERVICE || 'api' }}" --detach
+        run: railway up --service "${{ vars.RAILWAY_API_SERVICE || 'api' }}" --ci
+
+  verify:
+    name: "Deploy sonrası kontrol (/api/v1/health)"
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      # Not: health yanıtındaki `version` sabit olduğu için bu kontrol yeni sürümün yayına
+      # girdiğini kanıtlamaz; servisin ayakta ve `prod` ortamında olduğunu doğrular.
+      # Pre-deploy migration'ı başarısız olursa Railway eski sürümü çalıştırmaya devam eder;
+      # bunu Railway panelinden kontrol edin (docs/deploy/).
+      - name: Health kontrolü
+        env:
+          API_URL: ${{ vars.RAILWAY_API_URL }}
+        run: |
+          if [ -z "$API_URL" ]; then
+            echo "::error::vars.RAILWAY_API_URL tanımlı değil (bkz. docs/deploy/)."
+            exit 1
+          fi
+          for i in $(seq 1 30); do
+            body=$(curl -fsS --max-time 10 "$API_URL/api/v1/health" || true)
+            if echo "$body" | grep -q '"status":"ok"' && echo "$body" | grep -q '"env":"prod"'; then
+              echo "Health: $body"
+              echo "Health: \`$body\`" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Deneme $i/30: henüz hazır değil ($body)"
+            sleep 10
+          done
+          echo "::error::API 5 dakika içinde sağlıklı yanıt vermedi: $API_URL/api/v1/health"
+          exit 1
