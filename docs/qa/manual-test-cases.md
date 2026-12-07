@@ -1030,15 +1030,18 @@
 
 ## 7. Tur 1 — Auth API (#65)
 
-Bu bölüm PR #65'in (`feat/7-auth-api`) `bb46d6c` commit'indeki (2026-12-06) koduyla karşılaştırılarak yazıldı. #65 merge
-edilmeden önce değişirse bu bölüm de güncellenmelidir.
+Bu bölüm `main`'in `752243c` commit'indeki (2026-12-07) koduyla karşılaştırılarak yazıldı: #65 (auth API, 2026-12-06'da
+merge edildi) ve #79 (refresh token yeniden kullanımı, 2026-12-06'da merge edildi) dahil. Auth kodu değişirse bu bölüm de
+güncellenmelidir.
 
 ### 7.1 Ortam ve yöntem
 
 - #65 yalnızca backend'dir; web ve mobil kayıt/giriş ekranları henüz yoktur. Bu yüzden Tur 1 senaryoları **API
   üzerinden** çalıştırılır: Swagger arayüzü (`http://localhost:8000/docs`) veya `curl`.
   Kayıt şablonunda (test stratejisi §9) Platform sütununa `API` yazılır.
-- Ortam: yerel `docker compose up` (Railway henüz hazır değil, test stratejisi §7). E-posta gönderilmez.
+- Ortam: yerel `docker compose up`, güncel `main` ile. API Railway'de canlı (#43), ancak oradaki sürüm `feat/43`'ten
+  deploy edildi ve #65 auth uçlarını içermiyor; Tur 1 güncel `main` ile yerelde yapılır. #87 merge edilip `main`
+  deploy edilince Tur 2 prod'da tekrarlanabilir (test stratejisi §7). Yerelde e-posta gönderilmez.
   Doğrulama e-postası backend konsoluna `--- [dev e-posta] ...` başlığıyla yazılır. E-posta kayıtta girilen adı
   içermez; "Merhaba," ile başlar.
 - E-postadaki bağlantı `WEB_BASE_URL/verify-email?token=<token>` biçimindedir. Bu web sayfası henüz yoktur.
@@ -1056,7 +1059,7 @@ edilmeden önce değişirse bu bölüm de güncellenmelidir.
 | `POST /api/v1/auth/verify-email` | `token`, `password` | 200; `user` (`email_verified: true`) |
 | `POST /api/v1/auth/resend-verification` | `email` | 202; "Hesap doğrulanmamışsa adresinize yeni bir doğrulama linki gönderildi." |
 | `POST /api/v1/auth/login` | `email`, `password`, `client` (`web` veya `mobile`) | 200; `access_token`, `refresh_token`, `expires_in`, `session_expires_at` |
-| `POST /api/v1/auth/refresh` | `refresh_token` | 200; yeni token çifti |
+| `POST /api/v1/auth/refresh` | `refresh_token` | 200; yeni token çifti. Eski refresh token tekrar gelirse 401 (§7.3, "Refresh token yeniden kullanımı") |
 | `POST /api/v1/auth/logout` | — (`Authorization: Bearer <access_token>`) | 204 |
 | `GET /api/v1/users/me` | — (`Authorization: Bearer <access_token>`) | 200; `id`, `email`, `full_name`, `roles`, `email_verified` |
 
@@ -1086,19 +1089,40 @@ Ek olarak Tur 1'de denenebilecek, senaryolarda olmayan kontroller:
   süresi doldu. Yeni bir link isteyin.", `details.new_link_sent: false`. Yerelde e-posta konsola yazıldığı için bu
   durum Tur 1'de oluşturulamaz; #65'in otomatik testlerinde doğrulanır.
 
+**Refresh token yeniden kullanımı (#79, ADR-0007 §5, NFR-02).** Kullanılmış her refresh token hatırlanır. Hazırlık:
+giriş yap (`client: web`) → dönen refresh token'ı **R1** olarak sakla → `POST /auth/refresh` ile R1'i gönder → 200; dönen
+yeni token'ları **R2** ve **A2** (access) olarak sakla.
+
+| Adım | Beklenen yanıt |
+|---|---|
+| 1. R1'i **30 saniye içinde** tekrar gönder | 401 `REFRESH_TOKEN_ROTATED`, "Oturumunuz az önce yenilendi. Lütfen tekrar deneyin." Yeni token verilmez ama oturum açık kalır: R2 ile `refresh` → 200, A2 ile `users/me` → 200. |
+| 2. Yeni bir girişle hazırlığı tekrarla; R1'i **30 saniyeden sonra** tekrar gönder | 401 `SESSION_EXPIRED`, "Oturumunuz sona erdi. Lütfen yeniden giriş yapın." Token çalınmış sayılır ve **oturumun tamamı** kapanır: R2 ile `refresh` ve A2 ile `users/me` da 401 `SESSION_EXPIRED`. Yeniden giriş → 200. |
+| 3. Hiç verilmemiş, uydurma bir refresh token gönder | 401 `SESSION_EXPIRED`. Açık başka oturum varsa etkilenmez (onun token'larıyla istekler 200). |
+
+Notlar: 30 saniye, token'ın **kendi** değiştirildiği andan sayılır. Eşzamanlı iki yenilemede yalnızca biri yeni token
+alır; bunu elle üretmek güvenilir değildir, #79'un otomatik testlerinde doğrulanır. Adım 2'de backend loguna, token
+içermeyen bir uyarı (oturum ve kullanıcı id'siyle) düşer; Tur 1'de isteğe bağlı kontrol.
+
 ### 7.4 Tur 1 için eksikler
 
 - **Süresi dolmuş doğrulama bağlantısı** (MT-US01-04, 2. adım): Bağlantı 24 saat geçerlidir. Hazırlamak için 24 saat
   beklemek ya da yerel veritabanında `expires_at` değerini geçmişe çekmek gerekir. Hangisinin kullanılacağı `TBD`.
-- **Rol ve askı senaryoları** (MT-US02-01 … MT-US02-04): Admin endpoint'leri gelene kadar çalıştırılamaz.
-  Bu senaryolar Tur 1 dışıdır ve regresyon penceresinde çalıştırılır.
-- **Test hesapları** (§2): Moderatör, kulüp temsilcisi ve admin hesapları #81'deki komut satırı aracıyla
-  (`scripts/manage_users.py`) hazırlanacak. #81 bekleniyor; #65 merge edilene kadar `status:blocked`.
+- **Rol ve askı senaryoları** (MT-US02-01 … MT-US02-04): Admin endpoint'leri gelene kadar ekran üzerinden
+  çalıştırılamaz; bu senaryolar Tur 1 dışıdır ve regresyon penceresinde çalıştırılır. #95 merge edilirse MT-US02-04'ün
+  API karşılığı Tur 1'de denenebilir: `manage_users.py set-status <email> suspended` → açık oturumla `users/me` 403
+  `ACCOUNT_SUSPENDED`, giriş 403 `ACCOUNT_SUSPENDED`; `active` → eski oturum 401, yeni giriş 200.
+- **Test hesapları** (§2): Moderatör, kulüp temsilcisi ve admin hesapları #81'in komut satırı aracıyla hazırlanır:
+  `services/api/scripts/manage_users.py` (PR #95, 2026-12-07'de onaylandı, merge bekliyor). Hesap önce normal kayıt ve
+  e-posta doğrulamasıyla açılır; araç hesap açmaz ve şifre almaz. Sonra `services/api` klasöründen:
+  `python scripts/manage_users.py set-roles <email> student community_moderator` (roller verilen kümeyle değişir; `student`
+  da yazılmalı), `set-status <email> active|suspended`, `show <email>`. Ayrıntılar: `docs/qa/test-accounts.md` (#95).
+  #95 merge edilene kadar Tur 1'de yalnızca öğrenci hesapları kullanılır.
 
 ### 7.5 Requirements Specification ile #65 arasındaki farklar (kararlar)
 
-Üç fark için ekip kararı #65'teki yanıtta verildi (2026-12-05). Senaryolar bu kararlara göre yazıldı. Gerekçe ADR-0007'de
-(#68). ADR-0007 henüz merge edilmedi.
+Üç fark için ekip kararı #65'teki yanıtta verildi (2026-12-05). Senaryolar bu kararlara göre yazıldı. Gerekçe ADR-0007'de:
+#68 ile 2026-12-06'da `main`'e merge edildi (`docs/decisions/0007-authentication-and-sessions.md`). Durumu hâlâ
+"Proposed"; WBS-17.4 tasarım incelemesinde gözden geçirilecek.
 
 1. **UC-01 A1 (doğrulanmamış adresle yeniden kayıt): bilinçli sapma.** Spec "bağlantıyı yeniden gönderme seçeneği
    sunulur" diyor. #65'te kayıt 201 döner, mevcut doğrulanmamış hesabın adı ve şifresi yenilenir ve yeni bağlantı
