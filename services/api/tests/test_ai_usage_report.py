@@ -67,3 +67,25 @@ def test_log_appends_entry_and_recomputes_totals(report: ModuleType) -> None:
     assert "**Kayıtlı Oturum / Görev Sayısı:** `2`" in text
     assert "**Genel Toplam Token:** `1,525`" in text
     assert "**Toplam İnsan İnceleme Süresi:** `7` dk" in text
+
+
+def test_summary_adds_pr_less_sessions_to_pr_totals(report: ModuleType) -> None:
+    pr_body = "| Token Kullanımı (toplam) | 1000 |\n| İnsan İnceleme Süresi (dk) | 10 |\n"
+    prs = [{"number": 55, "title": "API temeli", "author": {"login": "dev"}, "body": pr_body}]
+    sessions = [
+        {
+            "date": "2026-12-07",
+            "member": "M-03",
+            "task": "PR incelemesi",
+            "total_tokens": 250,
+            "review_minutes": 3,
+        },
+    ]
+
+    text = report.build_summary(prs, sessions, None)
+
+    assert "| #55 | API temeli |" in text
+    assert "| 2026-12-07 | M-03 | PR incelemesi |" in text
+    assert "**PR:** 1 · 1,000 token · 10 dk" in text
+    assert "**PR'sız kayıt:** 1 · 250 token · 3 dk" in text
+    assert "**Genel Toplam:** 1,250 token · 13 dk" in text

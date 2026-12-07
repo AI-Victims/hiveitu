@@ -4,12 +4,13 @@ Hocanın duyurusundaki kuralları uygular:
 1. `--setup-logs`: `~/.claude/settings.json` içine `"cleanupPeriodDays": 365` ekler (30 günlük silmeyi engeller).
 2. `--check-env PR_BODY` / `--check-file`: CI'da PR açıklamasındaki AI Kullanım Raporunu doğrular.
    - Tahmini (`~50k`) değerleri reddeder; `ccusage` / `tokscale` / `online` kaynaklı tam sayı zorunlu kılar.
-3. `--log-session`: PR açılmayan (rapor, wireframe, araştırma) veya PR'lı oturumları `docs/ai-sessions.json`
-   ve `docs/AI_USAGE_REPORT.md` dosyalarına kaydeder. Böylece `git push softeng main` yapıldığında
-   hocanın izlediği 2. repoda (`SoftwareEng-ai-magdurlari`) da tüm token tablosu güncel kalır.
+3. `log`: YALNIZCA PR'ı olmayan AI kullanımını (rapor, wireframe, araştırma, AI destekli PR incelemesi)
+   `docs/ai-sessions.json` ve `docs/AI_USAGE_REPORT.md` dosyalarına kaydeder. PR'lı işlerin token'ı
+   PR açıklamasındaki tabloda kalır; JSON'a da yazılırsa `--summary` onu iki kez sayar (#76).
 4. `--import-ccusage <dosya.json>`: `npx ccusage@latest session --json` çıktısından YALNIZCA bu projeye
    (`hiveitu` veya `SoftwareEng-ai-magdurlari`) ait oturumları filtreler; diğer projeleri hariç tutar.
-5. `--summary [--repo owner/repo]`: Hem PR'lardan hem `docs/ai-sessions.json` dosyasından şeffaf özet üretir.
+5. `--summary [--repo owner/repo]`: Merge edilmiş PR'ların tablolarını ve `docs/ai-sessions.json`'daki
+   PR'sız kayıtları toplayıp tek özet üretir.
 """
 
 import argparse
@@ -236,29 +237,62 @@ def summary_from_gh(repo: str | None) -> int:
         return 0
 
     prs = json.loads(res.stdout)
-    total_tokens = 0
-    total_minutes = 0
-    print(f"# 📊 GitHub PR AI Kullanım Raporu ({repo or 'varsayılan repo'})\n")
-    print("| PR | Başlık | Geliştirici | AI Aracı | Kaynak | Oran | Token | İnceleme (dk) |")
-    print("|---|---|---|---|---|---|---:|---:|")
+    print(build_summary(prs, _load_sessions(), repo))
+    return 0
+
+
+def build_summary(prs: list[dict[str, Any]], sessions: list[dict[str, Any]], repo: str | None) -> str:
+    """PR tablolarını ve `ai-sessions.json`'daki PR'sız kayıtları tek özette toplar.
+
+    JSON yalnızca PR'ı olmayan AI kullanımını tutar (#76); PR'lı işler PR tablolarından sayılır.
+    """
+    pr_tokens = 0
+    pr_minutes = 0
+    lines = [
+        f"# 📊 GitHub PR AI Kullanım Raporu ({repo or 'varsayılan repo'})",
+        "",
+        "## 1. PR'lar",
+        "",
+        "| PR | Başlık | Geliştirici | AI Aracı | Kaynak | Oran | Token | İnceleme (dk) |",
+        "|---|---|---|---|---|---|---:|---:|",
+    ]
     for pr in prs:
         fields = parse_ai_table(pr.get("body") or "")
         tok = _parse_int(fields.get("Token Kullanımı (toplam)", "0"))
         mins = _parse_int(fields.get("İnsan İnceleme Süresi (dk)", "0"))
-        total_tokens += tok
-        total_minutes += mins
+        pr_tokens += tok
+        pr_minutes += mins
         author = pr.get("author", {}).get("login", "-")
         tool = fields.get("AI Aracı", "-")
         src = fields.get("Ölçüm Kaynağı", "-")
         ratio = fields.get("Hedef AI / İnsan Oranı", "-")
-        print(
+        lines.append(
             f"| #{pr['number']} | {pr['title']} | @{author} | {tool} | {src} | {ratio} | {tok:,} | {mins} |"
         )
-    print(
-        f"\n**Toplam PR:** {len(prs)} · **Toplam Token:** {total_tokens:,} · "
-        f"**Toplam İnsan İnceleme Süresi:** {total_minutes} dk"
-    )
-    return 0
+
+    log_tokens = sum(int(s.get("total_tokens", 0)) for s in sessions)
+    log_minutes = sum(int(s.get("review_minutes", 0)) for s in sessions)
+    lines += [
+        "",
+        "## 2. PR'sız Kullanım (`docs/ai-sessions.json`)",
+        "",
+        "| Tarih | Üye | Görev | AI Aracı | Kaynak | Oran | Token | İnceleme (dk) |",
+        "|---|---|---|---|---|---|---:|---:|",
+    ]
+    for s in sessions:
+        lines.append(
+            f"| {s.get('date', '-')} | {s.get('member', '-')} | {s.get('task', '-')} | "
+            f"{s.get('tool', '-')} | {s.get('source', '-')} | {s.get('ratio', '-')} | "
+            f"{int(s.get('total_tokens', 0)):,} | {int(s.get('review_minutes', 0))} |"
+        )
+
+    lines += [
+        "",
+        f"**PR:** {len(prs)} · {pr_tokens:,} token · {pr_minutes} dk",
+        f"**PR'sız kayıt:** {len(sessions)} · {log_tokens:,} token · {log_minutes} dk",
+        f"**Genel Toplam:** {pr_tokens + log_tokens:,} token · {pr_minutes + log_minutes} dk",
+    ]
+    return "\n".join(lines)
 
 
 def main() -> int:
@@ -271,7 +305,7 @@ def main() -> int:
     parser.add_argument("--import-ccusage", type=Path, help="ccusage JSON çıktısından sadece bu projenin oturumlarını filtrele")
 
     sub = parser.add_subparsers(dest="subcmd")
-    p_log = sub.add_parser("log", help="Yeni bir çalışma oturumunun token verisini docs/AI_USAGE_REPORT.md içine kaydet")
+    p_log = sub.add_parser("log", help="PR'ı olmayan bir AI kullanımını docs/AI_USAGE_REPORT.md içine kaydet")
     p_log.add_argument("--member", required=True, help="Ör. M-02 (@itu-itis22-saglamc22)")
     p_log.add_argument("--task", required=True, help="Ör. #2 veya F-01 veya Wireframe Tasarımı")
     p_log.add_argument("--tool", required=True, help="Ör. Claude Code (AI-01) veya Antigravity (AI-02)")
