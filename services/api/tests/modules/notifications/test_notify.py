@@ -8,7 +8,7 @@ import logging
 
 import pytest
 from notifications_testdata import T0, MakeUser
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.modules.notifications.models import Notification
@@ -457,3 +457,75 @@ def test_deleting_the_recipient_deletes_their_notifications(
 
     assert _count(db) == 1
     assert len(_rows(db, bob)) == 1
+
+
+def _notify_alice(db: Session, alice: User) -> None:
+    notify(
+        db,
+        user_id=alice.id,
+        event=NotificationEvent.BADGE_EARNED,
+        target_type=NotificationTarget.BADGE,
+        target_id=1,
+    )
+
+
+@pytest.mark.parametrize("write", ["flushed", "core_update", "clear_target_title"])
+def test_notify_refuses_flushed_and_core_writes(
+    db: Session, alice: User, bob: User, write: str
+) -> None:
+    """Flush edilmiş ya da `db.execute` ile yazılmış iş de commit edilmemiş sayılır (#105
+    incelemesi, M-05): #17 `ensure_community_for_course`'tan, #34 `clear_target_title`'dan sonra
+    commit etmeden `notify` derse hata alır; iş yarıda commit edilmez."""
+    if write == "flushed":
+        db.add(User(email="yarim@itu.edu.tr", full_name="Yarım", password_hash="x"))
+        db.flush()
+    elif write == "core_update":
+        db.execute(update(User).where(User.id == bob.id).values(full_name="Değişti"))
+    else:
+        clear_target_title(db, target_type=NotificationTarget.LISTING, target_id=1)
+
+    with pytest.raises(RuntimeError, match="commit"):
+        _notify_alice(db, alice)
+
+    db.rollback()
+    db.expire_all()
+    assert _count(db) == 0
+    assert db.scalar(select(func.count()).where(User.email == "yarim@itu.edu.tr")) == 0
+    assert db.get(User, bob.id).full_name == "Bora Yapan"  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize("end", ["commit", "rollback"])
+def test_notify_accepts_writes_after_commit_or_rollback(
+    db: Session, alice: User, bob: User, end: str
+) -> None:
+    db.execute(update(User).where(User.id == bob.id).values(full_name="Değişti"))
+    getattr(db, end)()
+
+    _notify_alice(db, alice)
+
+    assert len(_rows(db, alice)) == 1
+
+
+def test_rolled_back_savepoint_does_not_hide_earlier_writes(
+    db: Session, alice: User, bob: User
+) -> None:
+    """Savepoint'in geri alınması (ör. unique'e takılan ekleme) dıştaki işi geri almaz."""
+    db.execute(update(User).where(User.id == bob.id).values(full_name="Değişti"))
+    with pytest.raises(ZeroDivisionError), db.begin_nested():
+        1 / 0  # noqa: B018
+
+    with pytest.raises(RuntimeError, match="commit"):
+        _notify_alice(db, alice)
+
+
+def test_failed_notify_leaves_no_open_transaction(db: Session, alice: User) -> None:
+    """Ekleme hatasında yalnızca bildirim geri alınır ve oturumda açık transaction kalmaz."""
+    notify(
+        db,
+        user_id=alice.id + 10_000,
+        event=NotificationEvent.BADGE_EARNED,
+        target_type=NotificationTarget.BADGE,
+        target_id=1,
+    )
+
+    assert not db.in_transaction()
