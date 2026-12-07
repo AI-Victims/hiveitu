@@ -18,6 +18,14 @@ def _count(db: Session, model) -> int:
     return db.scalar(select(func.count()).select_from(model))
 
 
+def _without_student_role(client_for, user, db: Session) -> TestClient:
+    """Rolü değiştirip istemciyi sonra kurar: istemci rolleri kurulduğu anda okur."""
+    set_user_roles(db, user.id, [Role.ADMIN])
+    db.commit()
+    db.refresh(user)
+    return client_for(user)
+
+
 # --- Kimliksiz istekler --------------------------------------------------------------------------
 @pytest.mark.parametrize(
     ("method", "path"),
@@ -116,9 +124,8 @@ def test_creating_in_an_unknown_community_is_404(as_owner) -> None:
     assert response.json()["error"]["code"] == "COMMUNITY_NOT_FOUND"
 
 
-def test_creating_needs_the_student_role(as_owner, owner, community_id, db) -> None:
-    set_user_roles(db, owner.id, [Role.ADMIN])
-    response = as_owner.post(
+def test_creating_needs_the_student_role(client_for, owner, community_id, db) -> None:
+    response = _without_student_role(client_for, owner, db).post(
         API, json={"community_id": community_id, "name": "Grup", "visibility": "public"}
     )
 
@@ -253,11 +260,12 @@ def test_outsider_cannot_join(as_owner, as_outsider, community_id) -> None:
     assert response.json()["error"]["code"] == "COMMUNITY_MEMBERS_ONLY"
 
 
-def test_joining_needs_the_student_role(as_owner, as_member, member, community_id, db) -> None:
+def test_joining_needs_the_student_role(as_owner, client_for, member, community_id, db) -> None:
     group = create_group(as_owner, community_id)
-    set_user_roles(db, member.id, [Role.ADMIN])
 
-    assert as_member.put(f"{API}/{group['id']}/membership").status_code == 403
+    client = _without_student_role(client_for, member, db)
+
+    assert client.put(f"{API}/{group['id']}/membership").status_code == 403
 
 
 def test_joining_a_public_group_clears_my_pending_invitation(

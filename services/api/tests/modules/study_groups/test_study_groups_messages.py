@@ -7,9 +7,10 @@ ilerletilir; `next_since` yalnızca `SETTLE_SECONDS`'tan eski mesajları geçer.
 import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from study_groups_testdata import API, create_group, ok
+from study_groups_testdata import API, T0, create_group, ok
 
 from app.core.errors import NotFoundError
+from app.core.pagination import encode_cursor
 from app.modules.study_groups.models import GroupMessage
 from app.modules.study_groups.public import remove_message
 from app.modules.users.public import Role, set_user_roles
@@ -83,10 +84,13 @@ def test_thread_of_an_unknown_group_is_404(as_owner) -> None:
     assert response.json()["error"]["code"] == "STUDY_GROUP_NOT_FOUND"
 
 
-def test_writing_needs_the_student_role(as_member, member, group, db) -> None:
+def test_writing_needs_the_student_role(client_for, member, group, db) -> None:
     set_user_roles(db, member.id, [Role.ADMIN])
+    db.commit()
+    db.refresh(member)
+    client = client_for(member)  # istemci rolleri kurulduğu anda okur
 
-    assert as_member.post(f"{API}/{group['id']}/messages", json={"body": "x"}).status_code == 403
+    assert client.post(f"{API}/{group['id']}/messages", json={"body": "x"}).status_code == 403
 
 
 def test_older_messages_page_with_a_cursor(as_owner, group, clock) -> None:
@@ -146,6 +150,16 @@ def test_removing_an_unknown_message_raises(db) -> None:
 
 def test_invalid_since_is_400(as_owner, group) -> None:
     response = as_owner.get(f"{API}/{group['id']}/messages", params={"since": "bozuk"})
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "INVALID_SINCE"
+
+
+@pytest.mark.parametrize("values", [["2026-12-07", 1], [T0, "1"], [T0, True]])
+def test_since_with_wrong_value_types_is_400(as_owner, group, values) -> None:
+    since = encode_cursor(values)
+
+    response = as_owner.get(f"{API}/{group['id']}/messages", params={"since": since})
 
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "INVALID_SINCE"

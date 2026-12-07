@@ -5,10 +5,13 @@ Sahip yalnızca topluluk üyelerini davet eder (E1); davet edilen bekleyen davet
 kabul eder ya da reddeder (A3). Sahip üye çıkarır (A4).
 """
 
+import pytest
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from study_groups_testdata import API, COMMUNITIES_API, create_group, ok
 
+from app.modules.study_groups import service
 from app.modules.study_groups.models import GroupInvitation, GroupMember, JoinRequest
 
 
@@ -283,3 +286,13 @@ def test_only_the_owner_removes_members(as_owner, as_member, owner, community_id
 
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "NOT_GROUP_OWNER"
+
+
+def test_insert_once_passes_on_errors_other_than_a_duplicate(as_owner, community_id, db) -> None:
+    """Yalnızca "zaten var" (1062) yutulur; olmayan kullanıcıya FK gibi hatalar çağırana gider."""
+    group = create_group(as_owner, community_id, visibility="private")
+
+    with pytest.raises(IntegrityError):
+        service._insert_once(
+            db, JoinRequest(group_id=group["id"], user_id=999_999, created_at=service._now())
+        )
