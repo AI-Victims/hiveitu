@@ -7,7 +7,7 @@ ders satırı yoktur: `course_id` boştur, kod ve ad toplulukta tutulur.
 
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, Index, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -65,10 +65,13 @@ class CommunityModerator(Base):
 
 class Announcement(Base):
     __tablename__ = "communities_announcements"
+    # Liste topluluğa göre süzülür ve (created_at, id) ile sıralanır; InnoDB `id`'yi index'e
+    # kendisi ekler. Bu index community_id FK'sinin index'i olarak da kullanılır.
+    __table_args__ = (Index(None, "community_id", "created_at"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     community_id: Mapped[int] = mapped_column(
-        ForeignKey("communities_communities.id", ondelete="CASCADE"), index=True
+        ForeignKey("communities_communities.id", ondelete="CASCADE")
     )
     author_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     title: Mapped[str] = mapped_column(String(TITLE_MAX))

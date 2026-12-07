@@ -63,9 +63,9 @@ def upgrade() -> None:
         unique=False,
     )
     op.create_index(
-        op.f("ix_communities_announcements_community_id"),
+        op.f("ix_communities_announcements_community_id_created_at"),
         "communities_announcements",
-        ["community_id"],
+        ["community_id", "created_at"],
         unique=False,
     )
     op.create_table(
