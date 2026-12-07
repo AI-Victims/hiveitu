@@ -4,14 +4,29 @@ Topluluk üyesi grup açar, topluluğun gruplarını görür ve açık gruba do�
 Topluluk üyesi olmayan grupları göremez; topluluktan ayrılan, gruplarına erişimi kaybeder.
 """
 
+import threading
+import time
+import uuid
+from datetime import UTC, datetime
+
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import Engine, delete, func, select, text
 from sqlalchemy.orm import Session
 from study_groups_testdata import API, COMMUNITIES_API, create_group, ok
 
+from app.modules.auth.public import CurrentUser
+from app.modules.communities.public import ensure_community_for_course
+from app.modules.study_groups import service
 from app.modules.study_groups.models import GroupMember, StudyGroup
-from app.modules.users.public import Role, set_user_roles
+from app.modules.study_groups.schemas import GroupCreate
+from app.modules.users.public import (
+    Role,
+    User,
+    create_user,
+    mark_email_verified,
+    set_user_roles,
+)
 
 
 def _count(db: Session, model) -> int:
@@ -333,6 +348,94 @@ def test_owner_cannot_leave(as_owner, community_id) -> None:
 
 def test_leaving_an_unknown_group_is_404(as_member) -> None:
     assert as_member.delete(f"{API}/999999/membership").status_code == 404
+
+
+def test_concurrent_joins_on_separate_connections_add_one_member(db_engine: Engine) -> None:
+    """Gerçek MySQL, ayrı bağlantı ve thread'lerle (#101'deki kalıp).
+
+    İlk bağlantı üyeliği ekler, commit etmez. Diğer üçü aynı kullanıcıyla aynı gruba katılır ve
+    unique kilidinde bekler. İlki commit edince üçü de unique'e takılır, eklemeyi atlar ve
+    başarıyla döner: deadlock (`1213`) ya da çift satır yok.
+
+    Test DB'ye gerçekten yazar ve sonunda grubu, topluluğu ve kullanıcıları siler.
+    """
+    waiting = 3
+    tag = uuid.uuid4().hex[:8]
+    with Session(db_engine) as setup:
+        users = []
+        for role in ("sahip", "katilan"):
+            user = create_user(
+                setup, email=f"yaris-{tag}-{role}@itu.edu.tr", full_name=role, password_hash="x"
+            )
+            mark_email_verified(setup, user, at=datetime.now(UTC))
+            users.append(user)
+        setup.flush()
+        owner_id, joiner_id = (u.id for u in users)
+        community = ensure_community_for_course(
+            setup, code=f"YR{tag[:6]}", name="Yarış", member_ids=[owner_id, joiner_id]
+        )
+        setup.commit()
+        community_id = community.id
+        joiner = CurrentUser(
+            id=joiner_id,
+            email=users[1].email,
+            full_name="katilan",
+            roles=frozenset({Role.STUDENT}),
+            session_id=1,
+        )
+        owner_user = CurrentUser(
+            id=owner_id,
+            email=users[0].email,
+            full_name="sahip",
+            roles=frozenset({Role.STUDENT}),
+            session_id=1,
+        )
+
+    outcomes: dict[int, object] = {}
+
+    def in_own_connection(i: int) -> None:
+        with Session(db_engine) as own:
+            try:
+                outcomes[i] = service.join(own, joiner, group_id).my_status
+            except Exception as exc:  # noqa: BLE001 — sonucu karşılaştırmak için saklanır
+                own.rollback()
+                outcomes[i] = exc
+
+    try:
+        with Session(db_engine) as setup:
+            group_id = service.create_group(
+                setup,
+                owner_user,
+                GroupCreate(community_id=community_id, name="Yarış", visibility="public"),
+            ).id
+        with Session(db_engine) as first:
+            service._add_member(first, group_id, joiner_id)  # commit yok: kilit bu bağlantıda
+            threads = [
+                threading.Thread(target=in_own_connection, args=(i,)) for i in range(waiting)
+            ]
+            for thread in threads:
+                thread.start()
+            time.sleep(1.0)  # hepsi ilkinin kilidinde beklesin
+            first.commit()
+        for thread in threads:
+            thread.join(30)
+
+        assert outcomes == dict.fromkeys(range(waiting), "member")
+        with Session(db_engine) as check:
+            count = check.scalar(
+                select(func.count())
+                .select_from(GroupMember)
+                .where(GroupMember.group_id == group_id, GroupMember.user_id == joiner_id)
+            )
+            assert count == 1
+    finally:
+        with Session(db_engine) as cleanup:
+            cleanup.execute(delete(StudyGroup).where(StudyGroup.community_id == community_id))
+            cleanup.execute(
+                text("DELETE FROM communities_communities WHERE id = :id"), {"id": community_id}
+            )
+            cleanup.execute(delete(User).where(User.id.in_([owner_id, joiner_id])))
+            cleanup.commit()
 
 
 # --- Gruplarım ve topluluktan ayrılma (FR-09) ----------------------------------------------------
