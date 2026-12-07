@@ -268,6 +268,21 @@ def test_member_comments_on_a_thread(as_student, student, courses, clock) -> Non
     }
 
 
+def test_last_activity_never_goes_back(as_student, courses, db, clock) -> None:
+    """Daha yeni bir yorumun zamanı, daha eski saatle gelen yorumla ezilmez (iki bağlantılı
+    yarış PR açıklamasında; burada tek UPDATE'in GREATEST davranışı sabitlenir)."""
+    community_id = _joined(as_student, courses["BLG 101E"])
+    thread = _thread(as_student, community_id)
+    db.get(CommunityThread, thread["id"]).last_activity_at = T0 + timedelta(seconds=20)
+    db.commit()
+    clock.at(19)
+
+    _comment(as_student, thread["id"], "Biraz eski saatli yorum")
+
+    db.expire_all()
+    assert db.get(CommunityThread, thread["id"]).last_activity_at == T0 + timedelta(seconds=20)
+
+
 @pytest.mark.parametrize("text", ["", "   \n", "Y" * 5001])
 def test_empty_or_too_long_comment_is_rejected(as_student, courses, db, clock, text: str) -> None:
     thread = _thread(as_student, _joined(as_student, courses["BLG 101E"]))

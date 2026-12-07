@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, func, select, tuple_
+from sqlalchemy import delete, func, select, tuple_, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -441,7 +441,14 @@ def write_comment(
         thread_id=thread.id, author_id=user.id, body=payload.body, created_at=now, updated_at=now
     )
     db.add(comment)
-    thread.last_activity_at = max(thread.last_activity_at, now)
+    # Tek UPDATE: aynı anda gelen iki yorumda karşılaştırma satırın son haliyle yapılır ve
+    # son etkinlik geri gitmez (Python'da max() alıp yazmak, diğerinin değerini ezebilir).
+    db.execute(
+        update(CommunityThread)
+        .where(CommunityThread.id == thread.id)
+        .values(last_activity_at=func.greatest(CommunityThread.last_activity_at, now))
+        .execution_options(synchronize_session=False)
+    )
     db.commit()
     db.refresh(comment)
     return _comment_out(comment)
