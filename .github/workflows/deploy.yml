@@ -3,6 +3,8 @@ name: Deploy API to Railway
 # main'e merge → CI → (yeşilse) Railway deploy (ADR-0012 §3, #43).
 # - Yalnızca CI'ın main'de başarıyla test ettiği commit deploy edilir (`workflow_run.head_sha`).
 # - Migration'lar Railway'in pre-deploy komutuyla çalışır (`services/api/railway.json`).
+# - Deploy edilen SHA, servise `GIT_SHA` olarak yazılır ve imaja gömülür; deploy sonrası kontrol
+#   `/api/v1/health`'te bu SHA'yı görene kadar bekler (#88).
 # - Kurulum (Railway, secret'lar, variable'lar): docs/deploy/ (#43).
 #
 # Gerekenler:
@@ -84,6 +86,13 @@ jobs:
         with:
           ref: ${{ needs.changes.outputs.sha }}
 
+      # Railway servis değişkenlerini Dockerfile'daki ARG'lara verir: `ARG GIT_SHA` imaja gömülür.
+      # `--skip-deploys`: değişkeni yazmak tek başına yeni bir deploy başlatmasın (#88).
+      - name: Deploy edilecek SHA'yı servise yaz (GIT_SHA)
+        env:
+          SHA: ${{ needs.changes.outputs.sha }}
+        run: railway variable set "GIT_SHA=$SHA" --service "${{ vars.RAILWAY_API_SERVICE || 'api' }}" --skip-deploys
+
       # `--ci`: build loglarını akıtır ve build bitince çıkar; build hatası job'u kırmızı yapar.
       # (Eskiden `--detach` vardı: hata GitHub'da görünmüyordu.)
       - name: Deploy services/api
@@ -92,30 +101,33 @@ jobs:
 
   verify:
     name: "Deploy sonrası kontrol (/api/v1/health)"
-    needs: deploy
+    needs: [changes, deploy]
     runs-on: ubuntu-latest
     steps:
-      # Not: health yanıtındaki `version` sabit olduğu için bu kontrol yeni sürümün yayına
-      # girdiğini kanıtlamaz; servisin ayakta ve `prod` ortamında olduğunu doğrular.
-      # Pre-deploy migration'ı başarısız olursa Railway eski sürümü çalıştırmaya devam eder;
-      # bunu Railway panelinden kontrol edin (docs/deploy/).
-      - name: Health kontrolü
+      # Yeni sürüm yayına girdi mi: health'teki `commit` deploy edilen SHA olmalı (#88).
+      # Pre-deploy migration'ı düşerse ya da uygulama açılmazsa Railway eski sürümü çalıştırmaya
+      # devam eder; health yine `ok` döner ama `commit` eski SHA'dır ve bu adım kırmızı olur.
+      - name: Health kontrolü (yeni SHA)
         env:
           API_URL: ${{ vars.RAILWAY_API_URL }}
+          SHA: ${{ needs.changes.outputs.sha }}
         run: |
           if [ -z "$API_URL" ]; then
             echo "::error::vars.RAILWAY_API_URL tanımlı değil (bkz. docs/deploy/)."
             exit 1
           fi
-          for i in $(seq 1 30); do
+          seen=""
+          for i in $(seq 1 60); do
             body=$(curl -fsS --max-time 10 "$API_URL/api/v1/health" || true)
-            if echo "$body" | grep -q '"status":"ok"' && echo "$body" | grep -q '"env":"prod"'; then
+            seen=$(echo "$body" | jq -r '.commit // "null"' 2>/dev/null || echo "?")
+            env=$(echo "$body" | jq -r '.env // ""' 2>/dev/null || echo "")
+            if [ "$seen" = "$SHA" ] && [ "$env" = "prod" ]; then
               echo "Health: $body"
               echo "Health: \`$body\`" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
-            echo "Deneme $i/30: henüz hazır değil ($body)"
+            echo "Deneme $i/60: beklenen $SHA, görülen commit=$seen env=$env"
             sleep 10
           done
-          echo "::error::API 5 dakika içinde sağlıklı yanıt vermedi: $API_URL/api/v1/health"
+          echo "::error::10 dakika içinde yeni sürüm görülmedi. Beklenen $SHA, görülen $seen. Eski sürüm çalışıyor olabilir: Railway → api → Deployments (pre-deploy logu, WEB_BASE_URL; docs/deploy/railway.md §7)."
           exit 1
