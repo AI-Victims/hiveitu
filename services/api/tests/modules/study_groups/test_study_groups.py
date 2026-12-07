@@ -57,6 +57,39 @@ def test_every_endpoint_needs_a_login(client: TestClient, db: Session, method, p
     assert response.json()["error"]["code"] == "UNAUTHORIZED"
 
 
+@pytest.mark.parametrize(
+    ("who", "method", "path", "body"),
+    [
+        ("owner", "post", "", {"name": "Grup", "visibility": "public"}),
+        ("member", "put", "/{group}/membership", None),
+        ("owner", "delete", "/{group}/members/{member}", None),
+        ("member", "post", "/{group}/join-requests", None),
+        ("owner", "post", "/{group}/join-requests/{member}/accept", None),
+        ("owner", "post", "/{group}/join-requests/{member}/reject", None),
+        ("owner", "post", "/{group}/invitations", {"user_id": "member"}),
+        ("member", "post", "/{group}/invitation/accept", None),
+        ("owner", "post", "/{group}/messages", {"body": "Merhaba"}),
+    ],
+)
+def test_every_write_needs_the_student_role(
+    as_owner, as_member, client_for, owner, member, community_id, db, who, method, path, body
+) -> None:
+    """Rol kontrolü servisten önce gelir: kaldırılırsa her uç başka bir yanıt verir."""
+    group = create_group(as_owner, community_id, visibility="private")
+    ok(as_owner.post(f"{API}/{group['id']}/invitations", json={"user_id": member.id}))
+    ok(as_member.post(f"{API}/{group['id']}/join-requests"))
+    if body is not None:
+        body = {"community_id": community_id, **body} if path == "" else body
+        body = {"user_id": member.id} if body.get("user_id") == "member" else body
+    client = _without_student_role(client_for, owner if who == "owner" else member, db)
+
+    url = API + path.format(group=group["id"], member=member.id)
+    response = client.request(method, url, json=body)
+
+    assert response.status_code == 403, response.text
+    assert response.json()["error"]["code"] == "FORBIDDEN"
+
+
 # --- Grup açma (FR-18) ---------------------------------------------------------------------------
 def test_community_member_creates_a_group_and_owns_it(as_owner, owner, community_id) -> None:
     response = as_owner.post(
