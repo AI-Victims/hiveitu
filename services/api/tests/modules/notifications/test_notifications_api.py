@@ -56,7 +56,7 @@ def _first_id(db: Session, user: User) -> int:
         ("post", "/read-all"),
     ],
 )
-def test_requires_login(client: TestClient, method: str, path: str) -> None:
+def test_requires_login(db: Session, client: TestClient, method: str, path: str) -> None:
     response = client.request(method.upper(), f"{API}{path}")
 
     assert response.status_code == 401

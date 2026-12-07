@@ -284,3 +284,27 @@ def test_clock_fixture_is_used(clock: Clock, db: Session, alice: User) -> None:
 
     [row] = _rows(db, alice)
     assert row.created_at == clock.now
+
+
+def test_commit_error_is_rolled_back_and_not_raised(
+    db: Session, alice: User, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Commit anındaki hata (ör. bağlantı koptu) da asıl işlemi bozmaz."""
+    caplog.set_level(logging.ERROR, logger="app.modules.notifications")
+    real_commit = db.commit
+
+    def failing_commit() -> None:
+        raise RuntimeError("bağlantı koptu")
+
+    monkeypatch.setattr(db, "commit", failing_commit)
+    notify(
+        db,
+        user_id=alice.id,
+        event=NotificationEvent.BADGE_EARNED,
+        target_type=NotificationTarget.BADGE,
+        target_id=1,
+    )
+    monkeypatch.setattr(db, "commit", real_commit)
+
+    assert _count(db) == 0
+    assert "RuntimeError" in caplog.text
