@@ -45,7 +45,7 @@
 
 - **Hesapların oluşturulması:** Rol atama ve askıya alma için henüz endpoint veya ekran yoktur (§7.4).
   Moderatör, kulüp temsilcisi ve admin hesapları, var olan bir hesaba rol atayan komut satırı aracıyla hazırlanacak
-  (#81, `scripts/manage_users.py set-roles … / set-status …`). #81 bekleniyor.
+  (#81, `services/api/scripts/manage_users.py set-roles … / set-status …`; #95 ile `main`'de, ayrıntılar §7.4).
 - **Cihazlar ve sorumlular** (test stratejisi §10.2'den; asıl kaynak orasıdır):
 
 | Platform | Ortam | Sorumlu |
@@ -1076,7 +1076,7 @@ güncellenmelidir.
 | MT-US02-01 | Hayır | Moderatör ve admin endpoint'i yok. `require_roles` (403 `FORBIDDEN`) #65'in otomatik testlerinde doğrulanır. |
 | MT-US02-02 | Hayır | Topluluk ve duyuru endpoint'leri yok. |
 | MT-US02-03 | Hayır | Rol atama endpoint'i yok (yalnızca servis fonksiyonu var). |
-| MT-US02-04 | Hayır | Askıya alma endpoint'i yok. #65'teki davranış: giriş → 403 `ACCOUNT_SUSPENDED`, "Hesabınız askıya alındı."; açık oturumlarda sonraki istek de 403 `ACCOUNT_SUSPENDED`. Askı kaldırılınca eski oturumlar geri gelmez, yeniden giriş gerekir. |
+| MT-US02-04 | Evet (API karşılığı) | Askıya alma endpoint'i ve ekranı yok; askı `manage_users.py set-status` ile yapılır (§7.4, #95). Web ve mobil oturum iki ayrı girişle (`client: web` / `mobile`) temsil edilir. 1. adım → `set-status <email> suspended` çıkış 0. 2. adım → iki oturumda `users/me` ve mobil oturumda refresh: 403 `ACCOUNT_SUSPENDED`, "Hesabınız askıya alındı." 3. adım → giriş 403 `ACCOUNT_SUSPENDED`. 4. adım → `set-status <email> active`; eski oturumlar geri gelmez (`users/me` ve refresh 401 `SESSION_EXPIRED`), yeni giriş 200. Ekran adımları (giriş ekranına dönüş) regresyon penceresinde. |
 
 Ek olarak Tur 1'de denenebilecek, senaryolarda olmayan kontroller:
 
@@ -1119,15 +1119,13 @@ içermeyen bir uyarı (oturum ve kullanıcı id'siyle) düşer; Tur 1'de isteğe
   Sorgu, o hesabın kullanılmamış bütün bağlantılarını etkiler; konsoldaki **son** bağlantı kullanılır. `expires_at`
   UTC tutulur, bu yüzden `NOW()` değil `UTC_TIMESTAMP()` kullanılır.
 - **Rol ve askı senaryoları** (MT-US02-01 … MT-US02-04): Admin endpoint'leri gelene kadar ekran üzerinden
-  çalıştırılamaz; bu senaryolar Tur 1 dışıdır ve regresyon penceresinde çalıştırılır. #95 merge edilirse MT-US02-04'ün
-  API karşılığı Tur 1'de denenebilir: `manage_users.py set-status <email> suspended` → açık oturumla `users/me` 403
-  `ACCOUNT_SUSPENDED`, giriş 403 `ACCOUNT_SUSPENDED`; `active` → eski oturum 401, yeni giriş 200.
+  çalıştırılamaz; MT-US02-01 … MT-US02-03 Tur 1 dışıdır ve regresyon penceresinde çalıştırılır. MT-US02-04'ün API
+  karşılığı #95 merge edildikten sonra Tur 1'e eklendi (§7.3; 2026-12-07, `main` `cd5d666`, 11/11 geçti, PR #99).
 - **Test hesapları** (§2): Moderatör, kulüp temsilcisi ve admin hesapları #81'in komut satırı aracıyla hazırlanır:
-  `services/api/scripts/manage_users.py` (PR #95, 2026-12-07'de onaylandı, merge bekliyor). Hesap önce normal kayıt ve
+  `services/api/scripts/manage_users.py` (#95 ile `main`'de). Hesap önce normal kayıt ve
   e-posta doğrulamasıyla açılır; araç hesap açmaz ve şifre almaz. Sonra `services/api` klasöründen:
   `python scripts/manage_users.py set-roles <email> student community_moderator` (roller verilen kümeyle değişir; `student`
   da yazılmalı), `set-status <email> active|suspended`, `show <email>`. Ayrıntılar: `docs/qa/test-accounts.md` (#95).
-  #95 merge edilene kadar Tur 1'de yalnızca öğrenci hesapları kullanılır.
 
 ### 7.5 Requirements Specification ile #65 arasındaki farklar (kararlar)
 
