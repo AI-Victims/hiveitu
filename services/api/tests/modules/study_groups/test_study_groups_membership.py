@@ -288,6 +288,86 @@ def test_only_the_owner_removes_members(as_owner, as_member, owner, community_id
     assert response.json()["error"]["code"] == "NOT_GROUP_OWNER"
 
 
+def _removed(response) -> None:
+    assert response.status_code == 403, response.text
+    assert response.json()["error"]["code"] == "REMOVED_FROM_GROUP"
+
+
+def test_removed_member_cannot_rejoin_a_public_group(
+    as_owner, as_member, owner, member, community_id
+) -> None:
+    """FR-20: çıkarılan üye erişimi kaybeder; açık gruba kendisi geri katılamaz."""
+    group = create_group(as_owner, community_id)
+    other = create_group(as_owner, community_id, name="Başka grup")
+    ok(as_member.put(f"{API}/{group['id']}/membership"), 200)
+    ok(as_owner.delete(f"{API}/{group['id']}/members/{member.id}"))
+
+    _removed(as_member.put(f"{API}/{group['id']}/membership"))
+
+    assert _members(as_owner, group["id"]) == [owner.id]
+    ok(as_member.put(f"{API}/{other['id']}/membership"), 200)
+
+
+def test_removed_member_returns_by_accepting_an_invitation(
+    as_owner, as_member, owner, member, community_id
+) -> None:
+    group = create_group(as_owner, community_id)
+    ok(as_member.put(f"{API}/{group['id']}/membership"), 200)
+    ok(as_owner.delete(f"{API}/{group['id']}/members/{member.id}"))
+    ok(as_owner.post(f"{API}/{group['id']}/invitations", json={"user_id": member.id}))
+
+    ok(as_member.post(f"{API}/{group['id']}/invitation/accept"))
+
+    assert _members(as_owner, group["id"]) == [owner.id, member.id]
+    ok(as_member.delete(f"{API}/{group['id']}/membership"))
+    ok(as_member.put(f"{API}/{group['id']}/membership"), 200)
+
+
+def test_declining_the_invitation_keeps_the_removal(
+    as_owner, as_member, member, community_id
+) -> None:
+    group = create_group(as_owner, community_id)
+    ok(as_member.put(f"{API}/{group['id']}/membership"), 200)
+    ok(as_owner.delete(f"{API}/{group['id']}/members/{member.id}"))
+    ok(as_owner.post(f"{API}/{group['id']}/invitations", json={"user_id": member.id}))
+
+    ok(as_member.post(f"{API}/{group['id']}/invitation/decline"))
+
+    _removed(as_member.put(f"{API}/{group['id']}/membership"))
+
+
+def test_owner_can_accept_a_removed_member_of_a_private_group_again(
+    as_owner, as_member, owner, member, community_id
+) -> None:
+    group = create_group(as_owner, community_id, visibility="private")
+    ok(as_owner.post(f"{API}/{group['id']}/invitations", json={"user_id": member.id}))
+    ok(as_member.post(f"{API}/{group['id']}/invitation/accept"))
+    ok(as_owner.delete(f"{API}/{group['id']}/members/{member.id}"))
+
+    ok(as_member.post(f"{API}/{group['id']}/join-requests"))
+    ok(as_owner.post(f"{API}/{group['id']}/join-requests/{member.id}/accept"))
+
+    assert _members(as_owner, group["id"]) == [owner.id, member.id]
+
+
+def test_removing_a_non_member_does_not_block_them(
+    as_owner, as_member, member, community_id
+) -> None:
+    group = create_group(as_owner, community_id)
+
+    ok(as_owner.delete(f"{API}/{group['id']}/members/{member.id}"))
+
+    ok(as_member.put(f"{API}/{group['id']}/membership"), 200)
+
+
+def test_leaving_does_not_block_rejoining(as_owner, as_member, community_id) -> None:
+    group = create_group(as_owner, community_id)
+    ok(as_member.put(f"{API}/{group['id']}/membership"), 200)
+    ok(as_member.delete(f"{API}/{group['id']}/membership"))
+
+    ok(as_member.put(f"{API}/{group['id']}/membership"), 200)
+
+
 def test_insert_once_passes_on_errors_other_than_a_duplicate(as_owner, community_id, db) -> None:
     """Yalnızca "zaten var" (1062) yutulur; olmayan kullanıcıya FK gibi hatalar çağırana gider."""
     group = create_group(as_owner, community_id, visibility="private")
