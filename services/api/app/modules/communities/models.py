@@ -1,4 +1,4 @@
-"""Topluluk, üyelik, moderatör ve duyuru tabloları (T-03.1, FR-09, FR-10).
+"""Topluluk, üyelik, moderatör, duyuru, başlık ve yorum tabloları (T-03.1, FR-09–FR-12).
 
 Topluluk ders satırına (`courses_courses.id`) bağlıdır; dersler dönem bazlı olduğu için her
 dönemin dersi kendi topluluğunu alır (ADR-0011). Açılmayan bir dersin topluluğunun (FR-17)
@@ -77,5 +77,48 @@ class Announcement(Base):
     title: Mapped[str] = mapped_column(String(TITLE_MAX))
     body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+    author: Mapped[User] = relationship(lazy="joined")
+
+
+class CommunityThread(Base):
+    """Topluluk başlığı (FR-11). Yalnızca üyeler, topluluğun moderatörleri ve adminler görür."""
+
+    __tablename__ = "communities_threads"
+    # Liste topluluğa göre süzülür ve son etkinliğe göre sıralanır (id'yi InnoDB ekler).
+    __table_args__ = (Index(None, "community_id", "last_activity_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    community_id: Mapped[int] = mapped_column(
+        ForeignKey("communities_communities.id", ondelete="CASCADE")
+    )
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    title: Mapped[str] = mapped_column(String(TITLE_MAX))
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    # Başlıkta her değişiklikte (ör. kaldırma) güncellenir (ADR-0009).
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    # Açılış ya da son yorum zamanı: liste bununla sıralanır.
+    last_activity_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    # Moderatör kaldırdıysa dolu (FR-42); içerik yanıtta gizlenir.
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    author: Mapped[User] = relationship(lazy="joined")
+
+
+class ThreadComment(Base):
+    """Başlık yorumu (FR-12). `?since=` polling'i `(updated_at, id)` ile çalışır (ADR-0009)."""
+
+    __tablename__ = "communities_comments"
+    # ADR-0009 Consequences: her polling tablosunda `(parent_id, updated_at, id)` index'i.
+    __table_args__ = (Index(None, "thread_id", "updated_at", "id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    thread_id: Mapped[int] = mapped_column(ForeignKey("communities_threads.id", ondelete="CASCADE"))
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     author: Mapped[User] = relationship(lazy="joined")

@@ -1,6 +1,7 @@
-"""T-03.1 uçları: topluluk ve üyelik (FR-09), moderatör ataması, duyurular (FR-10)."""
+"""T-03.1 uçları: topluluk ve üyelik (FR-09), moderatör ataması, duyurular (FR-10),
+başlıklar (FR-11), yorumlar ve `since` polling'i (FR-12, ADR-0009)."""
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.errors import error_responses
@@ -10,7 +11,16 @@ from app.modules.auth.public import CurrentUser, get_current_user, require_roles
 from app.modules.users.public import Role
 
 from . import service
-from .schemas import AnnouncementCreate, AnnouncementOut, CommunityOut
+from .schemas import (
+    AnnouncementCreate,
+    AnnouncementOut,
+    CommentCreate,
+    CommentOut,
+    CommentPage,
+    CommunityOut,
+    ThreadCreate,
+    ThreadOut,
+)
 
 router = APIRouter(prefix="/communities", tags=["communities"])
 
@@ -32,6 +42,60 @@ def list_my_communities(
 ) -> Page[CommunityOut]:
     page = service.list_my_communities(db, user, params)
     return Page[CommunityOut](items=page.items, next_cursor=page.next_cursor)
+
+
+@router.get(
+    "/threads/{thread_id}",
+    response_model=ThreadOut,
+    responses=error_responses(401, 403, 404, 422),
+    summary="Başlık",
+    description="Yalnızca üyeler, topluluğun moderatörleri ve adminler.",
+)
+def get_thread(
+    thread_id: int, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)
+) -> ThreadOut:
+    return service.get_thread(db, user, thread_id)
+
+
+@router.get(
+    "/threads/{thread_id}/comments",
+    response_model=CommentPage,
+    responses=error_responses(400, 401, 403, 404, 422),
+    summary="Başlığın yorumları ve polling",
+    description=(
+        "`since` olmadan en yeni yorumları (eskiden yeniye) ve `next_since`'i döner; daha eski "
+        "yorumlar `cursor` ile. Başlık açıkken her 5 saniyede bir `since=<next_since>` ile "
+        "çağrılır: o andan sonra eklenen veya değişen (kaldırılan dahil) yorumlar gelir. "
+        "Yeni bir yorum bir sonraki çağrıda tekrar gelebilir; istemci yorumları `id` ile "
+        "günceller (ADR-0009)."
+    ),
+)
+def list_comments(
+    thread_id: int,
+    since: str | None = Query(
+        default=None, description="Önceki yanıttaki `next_since`. `cursor` ile birlikte verilmez."
+    ),
+    params: CursorParams = Depends(),
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> CommentPage:
+    return service.list_comments(db, user, thread_id, params, since)
+
+
+@router.post(
+    "/threads/{thread_id}/comments",
+    response_model=CommentOut,
+    status_code=status.HTTP_201_CREATED,
+    responses=error_responses(401, 403, 404, 409, 422),
+    summary="Yorum yaz",
+)
+def write_comment(
+    thread_id: int,
+    payload: CommentCreate,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> CommentOut:
+    return service.write_comment(db, user, thread_id, payload)
 
 
 @router.get(
@@ -148,3 +212,36 @@ def remove_moderator(
     db: Session = Depends(get_db),
 ) -> None:
     service.remove_moderator(db, community_id, user_id)
+
+
+@router.get(
+    "/{community_id}/threads",
+    response_model=Page[ThreadOut],
+    responses=error_responses(400, 401, 403, 404, 422),
+    summary="Topluluğun başlıkları (son etkinlik üstte)",
+    description="Yalnızca üyeler, topluluğun moderatörleri ve adminler.",
+)
+def list_threads(
+    community_id: int,
+    params: CursorParams = Depends(),
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Page[ThreadOut]:
+    page = service.list_threads(db, user, community_id, params)
+    return Page[ThreadOut](items=page.items, next_cursor=page.next_cursor)
+
+
+@router.post(
+    "/{community_id}/threads",
+    response_model=ThreadOut,
+    status_code=status.HTTP_201_CREATED,
+    responses=error_responses(401, 403, 404, 422),
+    summary="Başlık aç",
+)
+def open_thread(
+    community_id: int,
+    payload: ThreadCreate,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ThreadOut:
+    return service.open_thread(db, user, community_id, payload)

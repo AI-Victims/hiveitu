@@ -5,7 +5,7 @@ satırları geçer; daha yeni satırlar bir sonraki çağrıda tekrar gelir (ist
 `id` ile günceller). Böylece geç commit edilen bir yorum kaçmaz.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -120,6 +120,23 @@ def test_thread_list_is_paginated_and_per_community(as_student, courses, clock) 
 
     assert [t["title"] for t in first["items"] + second["items"]] == ["BLG 2", "BLG 1", "BLG 0"]
     assert second["next_cursor"] is None
+
+
+def test_community_without_threads_returns_an_empty_list(as_student, courses, clock) -> None:
+    community_id = _joined(as_student, courses["BLG 101E"])
+
+    response = as_student.get(f"{API}/{community_id}/threads")
+
+    assert response.json() == {"items": [], "next_cursor": None}
+
+
+def test_clock_is_naive_utc() -> None:
+    now = datetime.now(UTC).replace(tzinfo=None)
+
+    value = service._now()
+
+    assert value.tzinfo is None
+    assert abs(value - now) < timedelta(seconds=5)
 
 
 @pytest.mark.parametrize(

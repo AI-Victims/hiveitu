@@ -43,3 +43,62 @@ class AnnouncementOut(BaseModel):
     body: str
     author: AuthorOut
     created_at: datetime
+
+
+class ThreadCreate(BaseModel):
+    title: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=TITLE_MAX)
+    ] = Field(examples=["Ödev 2 sorusu"])
+    body: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=BODY_MAX)
+    ] = Field(examples=["İkinci soruda n kaç olmalı?"])
+
+
+class ThreadOut(BaseModel):
+    """Başlık (FR-11). Moderatör kaldırdıysa `is_removed` ve `title`/`body` boş (FR-42)."""
+
+    id: int
+    community_id: int
+    title: str | None
+    body: str | None
+    author: AuthorOut
+    created_at: datetime
+    last_activity_at: datetime = Field(description="Açılış ya da son yorum zamanı.")
+    comment_count: int = Field(description="Kaldırılmamış yorum sayısı.")
+    is_removed: bool
+
+
+class CommentCreate(BaseModel):
+    body: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=BODY_MAX)
+    ] = Field(examples=["Bence n = 10."])
+
+
+class CommentOut(BaseModel):
+    """Yorum (FR-12). Kaldırılmışsa `is_removed` ve `body` boş (FR-42)."""
+
+    id: int
+    thread_id: int
+    body: str | None
+    author: AuthorOut
+    created_at: datetime
+    updated_at: datetime
+    is_removed: bool
+
+
+class CommentPage(BaseModel):
+    """Yorum sayfası (ADR-0009 §1).
+
+    - `since` olmadan: en yeni yorumlar (eskiden yeniye), daha eskiler için `next_cursor`.
+    - `cursor` ile: daha eski yorumlar; `next_since` boş.
+    - `since` ile: o andan sonra eklenen veya değişen yorumlar, eskiden yeniye.
+
+    İstemci yorumları `id` ile günceller: yeni ya da değişen bir yorum, bir sonraki çağrıda
+    tekrar gelebilir.
+    """
+
+    items: list[CommentOut]
+    next_cursor: str | None = None
+    next_since: str | None = Field(
+        default=None, description="Bir sonraki polling çağrısında `since` olarak gönderilir."
+    )
