@@ -318,6 +318,12 @@ def test_only_the_owner_removes_members(as_owner, as_member, owner, community_id
     assert response.json()["error"]["code"] == "NOT_GROUP_OWNER"
 
 
+def _my_status(client, group_id: int) -> str:
+    response = client.get(f"{API}/{group_id}")
+    assert response.status_code == 200, response.text
+    return response.json()["my_status"]
+
+
 def _removed(response) -> None:
     assert response.status_code == 403, response.text
     assert response.json()["error"]["code"] == "REMOVED_FROM_GROUP"
@@ -335,6 +341,12 @@ def test_removed_member_cannot_rejoin_a_public_group(
     _removed(as_member.put(f"{API}/{group['id']}/membership"))
 
     assert _members(as_owner, group["id"]) == [owner.id]
+    assert _my_status(as_member, group["id"]) == "removed"
+    listed = as_member.get(API, params={"community_id": community_id}).json()["items"]
+    assert {g["id"]: g["my_status"] for g in listed} == {
+        other["id"]: "none",
+        group["id"]: "removed",
+    }
     ok(as_member.put(f"{API}/{other['id']}/membership"), 200)
 
 
@@ -345,6 +357,7 @@ def test_removed_member_returns_by_accepting_an_invitation(
     ok(as_member.put(f"{API}/{group['id']}/membership"), 200)
     ok(as_owner.delete(f"{API}/{group['id']}/members/{member.id}"))
     ok(as_owner.post(f"{API}/{group['id']}/invitations", json={"user_id": member.id}))
+    assert _my_status(as_member, group["id"]) == "invited"
 
     ok(as_member.post(f"{API}/{group['id']}/invitation/accept"))
 
@@ -375,9 +388,11 @@ def test_owner_can_accept_a_removed_member_of_a_private_group_again(
     ok(as_owner.delete(f"{API}/{group['id']}/members/{member.id}"))
 
     ok(as_member.post(f"{API}/{group['id']}/join-requests"))
+    assert _my_status(as_member, group["id"]) == "requested"
     ok(as_owner.post(f"{API}/{group['id']}/join-requests/{member.id}/accept"))
 
     assert _members(as_owner, group["id"]) == [owner.id, member.id]
+    assert _my_status(as_member, group["id"]) == "member"
 
 
 def test_removing_a_non_member_does_not_block_them(
