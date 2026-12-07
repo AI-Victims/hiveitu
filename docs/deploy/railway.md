@@ -91,6 +91,7 @@ Railway → api → **Variables**. Gerçek değerler yalnızca burada durur.
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Yedek sağlayıcı | ADR-0004. |
 | `EMBEDDING_MODEL` | Ayarlama (imajdaki varsayılan) | Değiştirmek **yeniden build** gerektirir (§8). |
 | `CHROMA_PATH` | Ayarlama (`/data/chroma`) | Volume'un mount path'iyle aynı olmalı. |
+| `GIT_SHA` | **Elle girme** | `deploy.yml` her deploy'dan önce deploy edilen commit'i yazar (`--skip-deploys`); build argümanı olarak imaja gömülür, health `commit` alanında döner (#88, §7). |
 
 `PORT`'u Railway kendisi verir; ayarlama.
 
@@ -117,12 +118,12 @@ Repo → Settings → Secrets and variables → Actions.
 1. §3–§6 tamamlandı mı kontrol et: özellikle `WEB_BASE_URL` (§4; yoksa `main`'in deploy'u sessizce başarısız olur) ve en son `ENABLE_RAILWAY_DEPLOY=true`.
 2. **İlk deploy (CLI):** `railway login` → `cd services/api && railway link` (proje `hiveitu`, ortam `production`, servis `api`) → `railway up --service api --ci`. 2026-12-06'daki ilk deploy, `deploy.yml` henüz `main`'de olmadığı için böyle yapıldı (#87).
    Sonraki elle deploy'lar: GitHub → Actions → **Deploy API to Railway → Run workflow** (`main`). `workflow_dispatch` yalnızca `main`'deki workflow ile çalışır.
-3. Workflow'un üç job'u: **API değişti mi?** → **Railway Deploy** (`railway up --ci`, build logları) → **Deploy sonrası kontrol** (`/api/v1/health` 5 dk boyunca yoklanır, `"env":"prod"` beklenir).
+3. Workflow'un üç job'u: **API değişti mi?** → **Railway Deploy** (önce `GIT_SHA` servis değişkenine deploy edilen commit yazılır, sonra `railway up --ci`, build logları) → **Deploy sonrası kontrol** (`/api/v1/health` 10 dk boyunca yoklanır; `"env":"prod"` ve `commit` = deploy edilen SHA beklenir, #88).
 4. Railway → api → **Deployments:** son deploy `Active` mi, pre-deploy (migration) logu temiz mi?
 5. Volume yazma izni (§3.3), yalnızca ilk deploy'da.
 6. `https://<api>/docs` açılıyor mu?
 
-**Health kontrolünün sınırı:** `/api/v1/health`'teki `version` sabit (`0.1.0`). Kontrol, servisin ayakta ve `prod` olduğunu doğrular, yeni sürümün yayına girdiğini doğrulamaz. Düzeltmesi #88 (health'e commit SHA'sı).
+**Yeni sürüm kontrolü (#88):** `/api/v1/health` çalışan imajın commit SHA'sını `commit` alanında döndürür (`GIT_SHA` build argümanı; verilmezse `null`). Pre-deploy migration'ı düşerse ya da uygulama açılmazsa (ör. `WEB_BASE_URL` eksik) Railway eski sürümle devam eder; health yine `ok` döner ama `commit` eski SHA olduğu için kontrol **kırmızı** olur ve gördüğü SHA'yı yazar. O zaman 4. adıma bak. `GIT_SHA` değişkenini elle değiştirme; `deploy.yml` her deploy'da yazar. CLI ile elle yapılan bir deploy'da (`railway up`) değişken güncellenmezse health eski SHA'yı gösterir: önce `railway variable set GIT_SHA=$(git rev-parse HEAD) --service api --skip-deploys`.
 
 Sonraki merge'lerde deploy otomatik: CI yeşilse ve `services/api/**` ya da `deploy.yml` değiştiyse.
 
