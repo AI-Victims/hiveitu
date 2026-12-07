@@ -78,6 +78,18 @@ def test_new_version_replaces_old_version_chunks(index, ask) -> None:
     assert new.slide_numbers == [2]
 
 
+def test_late_finishing_older_index_keeps_newer_version(index, ask, store) -> None:
+    # v2'nin indekslemesi v3'ünkünden sonra biterse v3'ün parçaları silinmemeli.
+    index(10, 3, "UDP bağlantısız iletişim")
+    index(10, 2, "TCP üç yollu el sıkışması")
+
+    result = ask("UDP bağlantısız mı", 10, 3)
+
+    assert result.slide_numbers == [1]
+    versions = {c.metadata["document_version"] for c, _ in store._items[COURSE].values()}
+    assert 3 in versions
+
+
 def test_retrieve_below_threshold_is_not_covered(index, ask) -> None:
     index(10, 1, "TCP üç yollu el sıkışması")
 

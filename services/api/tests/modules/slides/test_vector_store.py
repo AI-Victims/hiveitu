@@ -68,6 +68,23 @@ def test_in_memory_delete_all_versions_or_keep_one() -> None:
     assert len(store.query(1, [1.0, 0.0], document_id=20, document_version=1, k=5)) == 1
 
 
+def test_in_memory_delete_with_keep_version_removes_only_older_versions() -> None:
+    store = InMemoryStore()
+    store.upsert(1, [_chunk(10, v, 1) for v in (1, 2, 3)] + [_chunk(20, 1, 1)], [[1.0, 0.0]] * 4)
+
+    store.delete(1, document_id=10, keep_version=2)
+
+    def remaining(document_id: int, version: int) -> int:
+        return len(
+            store.query(1, [1.0, 0.0], document_id=document_id, document_version=version, k=5)
+        )
+
+    assert remaining(10, 1) == 0
+    assert remaining(10, 2) == 1
+    assert remaining(10, 3) == 1  # daha yeni sürüm silinmez
+    assert remaining(20, 1) == 1
+
+
 # ---------------------------------------------------------------------------
 # ChromaStore (sahte chromadb)
 # ---------------------------------------------------------------------------
@@ -179,6 +196,6 @@ def test_chroma_delete_builds_where_filters(fake_chromadb) -> None:
 
     calls = fake_chromadb.instances[0].collections["course_5"].calls
     assert calls == [
-        ("delete", {"where": {"$and": [{"document_id": 10}, {"document_version": {"$ne": 3}}]}}),
+        ("delete", {"where": {"$and": [{"document_id": 10}, {"document_version": {"$lt": 3}}]}}),
         ("delete", {"where": {"document_id": 10}}),
     ]
