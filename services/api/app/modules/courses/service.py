@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from sqlalchemy import delete, exists, func, or_, select, update
+from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -372,22 +373,38 @@ def set_demand(db: Session, user_id: int, course_id: int, crn: str | None) -> My
     section = _chosen_section(db, course, crn)
     section_id = section.id if section else None
 
-    demand = _find_demand(db, user_id, course.id)
-    if demand is None:
-        try:
-            # SAVEPOINT: eşzamanlı ikinci ekleme unique constraint'e takılırsa yalnızca bu
-            # adım geri alınır ve mevcut satır güncellenir.
-            with db.begin_nested():
-                demand = CourseDemand(user_id=user_id, course_id=course.id, section_id=section_id)
-                db.add(demand)
-                db.flush()
-        except IntegrityError:
-            demand = db.scalars(
-                select(CourseDemand).where(
-                    CourseDemand.user_id == user_id, CourseDemand.course_id == course.id
-                )
-            ).one()
-    demand.section_id = section_id
+    # Tek atomik ifade: satır yoksa eklenir, varsa (eşzamanlı bir istek eklemiş olsa da) şube
+    # güncellenir. Önceki "ekle → unique hatası → SAVEPOINT geri al → var olanı oku → güncelle"
+    # yolu eşzamanlı isteklerde 500 veriyordu: düz SELECT, REPEATABLE READ anlık görüntüsünde
+    # sonradan commit edilen satırı göremiyordu (`NoResultFound`); kilitli okuma ise unique
+    # hatasının bıraktığı paylaşımlı kilidi yükseltmek zorunda kalıyor ve bekleyen istekler
+    # birbirini kilitliyordu (`1213 Deadlock`; `FOR UPDATE`'te her zaman, `FOR SHARE`'de şube
+    # değişirken). Bkz. #98 incelemesi (M-01), #101 (aynı kilit sorunu).
+    upsert = mysql_insert(CourseDemand).values(
+        user_id=user_id, course_id=course.id, section_id=section_id
+    )
+    unchanged = CourseDemand.section_id.is_not_distinct_from(upsert.inserted.section_id)
+    db.execute(
+        upsert.on_duplicate_key_update(
+            # Sıra önemli: MySQL atamaları soldan sağa yapar; `updated_at` eski şubeyle
+            # karşılaştırılır ve yalnızca şube değişince güncellenir (ORM'deki `onupdate` gibi).
+            [
+                (
+                    "updated_at",
+                    func.if_(unchanged, CourseDemand.updated_at, upsert.inserted.updated_at),
+                ),
+                ("section_id", upsert.inserted.section_id),
+            ]
+        )
+    )
+    # Satırın yazma kilidi upsert'ten beri bu işlemde: kilitli okuma son hâlini görür ve
+    # yükseltme gerekmez. `populate_existing`: oturumda eski bir kopya varsa tazelenir.
+    demand = db.scalars(
+        select(CourseDemand)
+        .where(CourseDemand.user_id == user_id, CourseDemand.course_id == course.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).one()
     db.commit()
     db.refresh(demand)
     return _my_demand_out(demand, _demand_counts(db, [course.id]).get(course.id, 0))
