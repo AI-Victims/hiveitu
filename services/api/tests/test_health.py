@@ -1,10 +1,13 @@
 """`/api/v1/health` testleri (F-07 #43, deploy doğrulaması #88).
 
-`commit`, çalışan imajın commit SHA'sıdır: önce `GIT_SHA` (Docker build argümanı, `deploy.yml`
-verir), yoksa `RAILWAY_GIT_COMMIT_SHA`, ikisi de yoksa `null`.
+`commit`, çalışan imajın commit SHA'sıdır: önce `BUILD_GIT_SHA` (imaja gömülü; Dockerfile
+`GIT_SHA` build argümanından yazar), yoksa `GIT_SHA`, yoksa `RAILWAY_GIT_COMMIT_SHA`, hiçbiri
+yoksa `null`. `GIT_SHA` Railway'de servis değişkeni de olduğu için çalışma anında imajdakini
+ezebilir; bu yüzden gömülü değer ayrı adla tutulur (#100 incelemesi, M-01).
 """
 
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,7 +16,9 @@ from app.core.config import Settings, get_settings
 
 SHA = "0123456789abcdef0123456789abcdef01234567"
 OTHER_SHA = "fedcba9876543210fedcba9876543210fedcba98"
-SHA_VARS = ("GIT_SHA", "RAILWAY_GIT_COMMIT_SHA")
+BUILD_SHA = "00112233445566778899aabbccddeeff00112233"
+SHA_VARS = ("BUILD_GIT_SHA", "GIT_SHA", "RAILWAY_GIT_COMMIT_SHA")
+DOCKERFILE = Path(__file__).resolve().parents[1] / "Dockerfile"
 
 
 @pytest.fixture
@@ -59,6 +64,34 @@ def test_build_sha_wins_over_railway_commit_sha(client: TestClient, sha_env) -> 
     sha_env.setenv("RAILWAY_GIT_COMMIT_SHA", OTHER_SHA)
 
     assert client.get("/api/v1/health").json()["commit"] == SHA
+
+
+def test_image_sha_wins_over_the_runtime_service_variable(client: TestClient, sha_env) -> None:
+    """Railway servis değişkeni `GIT_SHA` başka bir deploy'u gösterse de health imajdakini döner."""
+    sha_env.setenv("BUILD_GIT_SHA", BUILD_SHA)
+    sha_env.setenv("GIT_SHA", SHA)
+    sha_env.setenv("RAILWAY_GIT_COMMIT_SHA", OTHER_SHA)
+
+    assert client.get("/api/v1/health").json()["commit"] == BUILD_SHA
+
+
+def test_empty_image_sha_falls_back_to_git_sha(client: TestClient, sha_env) -> None:
+    sha_env.setenv("BUILD_GIT_SHA", " ")
+    sha_env.setenv("GIT_SHA", SHA)
+
+    assert client.get("/api/v1/health").json()["commit"] == SHA
+
+
+def test_dockerfile_bakes_the_sha_under_a_name_railway_does_not_set() -> None:
+    """İmaja `GIT_SHA` adıyla yazılırsa Railway'in aynı adlı servis değişkeni onu ezer."""
+    env_lines = [
+        line.split()[1].split("=")[0]
+        for line in DOCKERFILE.read_text().splitlines()
+        if line.startswith("ENV ")
+    ]
+
+    assert "BUILD_GIT_SHA" in env_lines
+    assert "GIT_SHA" not in env_lines
 
 
 @pytest.mark.parametrize("value", ["", "   "])
