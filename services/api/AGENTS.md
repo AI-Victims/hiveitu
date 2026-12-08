@@ -36,7 +36,7 @@ Her özellik `app/modules/<modül>/` altındadır. Yeni modül için `app/module
 - Her endpoint `response_model` belirtir. ORM nesnesi doğrudan döndürülmez.
 - Hata formatı (F-03): `{"error": {"code": "...", "message": "...", "details": {...}}}`. `app/core/errors.py` yardımcılarını kullan.
 - Liste endpoint'leri cursor sayfalama kullanır (`?cursor=&limit=`). Polling endpoint'leri sunucunun verdiği `since` token'ını kullanır: yanıt `next_since` döner, istemci bir sonraki çağrıda onu `?since=` olarak gönderir. İstemci saati kullanılmaz (ADR-0009, ilk örnek T-03 yorumları).
-- Polling tablolarında her değişiklikte güncellenen `updated_at` ve `(parent_id, updated_at, id)` index'i olur. `next_since` yalnızca birkaç saniyelik satırları geçer; daha yeniler bir sonraki çağrıda tekrar gelir, istemci kayıtları `id` ile günceller.
+- Polling tablolarında her değişiklikte güncellenen `updated_at` ve `(parent_id, updated_at, id)` index'i olur. `next_since`, yalnızca 2 saniyeden eski satırları kapsayacak şekilde ilerletilir (ADR-0009 §1.5); bu pencereden yeni satırlar bir sonraki çağrıda tekrar gelir, istemci kayıtları `id` ile günceller.
 - **Yetki her endpoint'te zorunlu:** `Depends(get_current_user)` / `Depends(require_roles(...))`. Public endpoint istisnadır ve PR'da gerekçelendirilir.
 
 ## Veritabanı ve Migration
