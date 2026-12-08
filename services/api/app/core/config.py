@@ -59,15 +59,17 @@ class Settings(BaseSettings):
 
     # --- Build bilgisi (#88) ---
     # Çalışan imajın commit SHA'sı; `/api/v1/health` döndürür, `deploy.yml` deploy sonrası bekler.
-    # `GIT_SHA` Docker build argümanından gelir (elle doldurulmaz). Yoksa Railway'in git
-    # değişkeni kullanılır (CLI ile yüklemede boştur). İkisi de yoksa `None`.
+    # Sıra: `BUILD_GIT_SHA` (Dockerfile `GIT_SHA` build argümanından imaja gömer; Railway'de bu
+    # adla değişken yoktur, servis değişkeni ezemez) → `GIT_SHA` → Railway'in git değişkeni (CLI ile
+    # yüklemede boştur). Hiçbiri yoksa `None`. Elle doldurulmaz.
+    build_git_sha: str | None = None
     git_sha: str | None = None
     railway_git_commit_sha: str | None = None
 
     @model_validator(mode="after")
     def _resolve_git_sha(self) -> "Settings":
-        sha = (self.git_sha or "").strip() or (self.railway_git_commit_sha or "").strip()
-        self.git_sha = sha or None
+        candidates = (self.build_git_sha, self.git_sha, self.railway_git_commit_sha)
+        self.git_sha = next((s for s in ((c or "").strip() for c in candidates) if s), None)
         return self
 
     @model_validator(mode="after")
