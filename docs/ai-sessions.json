@@ -13,6 +13,45 @@
       "output_tokens": 3949,
       "total_tokens": 728133,
       "review_minutes": 15
+    },
+    {
+      "date": "2026-12-07",
+      "member": "M-05 (@itu-itis23-halisc23)",
+      "task": "#89/#90 rebase",
+      "tool": "Claude Code (AI-01)",
+      "model": "claude-opus-5-5",
+      "source": "ccusage",
+      "ratio": "50/50",
+      "input_tokens": 1417229,
+      "output_tokens": 4830,
+      "total_tokens": 1422059,
+      "review_minutes": 5
+    },
+    {
+      "date": "2026-12-07",
+      "member": "M-05 (@itu-itis23-halisc23)",
+      "task": "#101 incelemesi (M-01'in PR'ı)",
+      "tool": "Claude Code (AI-01)",
+      "model": "claude-opus-5-5",
+      "source": "ccusage",
+      "ratio": "50/50",
+      "input_tokens": 17393421,
+      "output_tokens": 39509,
+      "total_tokens": 17432930,
+      "review_minutes": 25
+    },
+    {
+      "date": "2026-12-08",
+      "member": "M-05 (@itu-itis23-halisc23)",
+      "task": "#105 incelemesi (M-01'in PR'ı)",
+      "tool": "Claude Code (AI-01)",
+      "model": "claude-opus-5-5",
+      "source": "ccusage",
+      "ratio": "50/50",
+      "input_tokens": 12305013,
+      "output_tokens": 37914,
+      "total_tokens": 12342927,
+      "review_minutes": 20
     }
   ]
 }
