@@ -91,7 +91,7 @@ Railway → api → **Variables**. Gerçek değerler yalnızca burada durur.
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Yedek sağlayıcı | ADR-0004. |
 | `EMBEDDING_MODEL` | Ayarlama (imajdaki varsayılan) | Değiştirmek **yeniden build** gerektirir (§8). |
 | `CHROMA_PATH` | Ayarlama (`/data/chroma`) | Volume'un mount path'iyle aynı olmalı. |
-| `GIT_SHA` | **Elle girme** | `deploy.yml` her deploy'dan önce deploy edilen commit'i yazar (`--skip-deploys`); build argümanı olarak imaja gömülür, health `commit` alanında döner (#88, §7). |
+| `GIT_SHA` | **Elle girme** | `deploy.yml` her deploy'dan önce deploy edilen commit'i yazar (`--skip-deploys`); build argümanı olarak imaja **`BUILD_GIT_SHA`** adıyla gömülür, health `commit` alanında döner (#88, §7). `BUILD_GIT_SHA` adında servis değişkeni **açma**: çalışma anında imajdakini ezer. |
 
 `PORT`'u Railway kendisi verir; ayarlama.
 
@@ -123,7 +123,7 @@ Repo → Settings → Secrets and variables → Actions.
 5. Volume yazma izni (§3.3), yalnızca ilk deploy'da.
 6. `https://<api>/docs` açılıyor mu?
 
-**Yeni sürüm kontrolü (#88):** `/api/v1/health` çalışan imajın commit SHA'sını `commit` alanında döndürür (`GIT_SHA` build argümanı; verilmezse `null`). Pre-deploy migration'ı düşerse ya da uygulama açılmazsa (ör. `WEB_BASE_URL` eksik) Railway eski sürümle devam eder; health yine `ok` döner ama `commit` eski SHA olduğu için kontrol **kırmızı** olur ve gördüğü SHA'yı yazar. O zaman 4. adıma bak. `GIT_SHA` değişkenini elle değiştirme; `deploy.yml` her deploy'da yazar. CLI ile elle yapılan bir deploy'da (`railway up`) değişken güncellenmezse health eski SHA'yı gösterir: önce `railway variable set GIT_SHA=$(git rev-parse HEAD) --service api --skip-deploys`.
+**Yeni sürüm kontrolü (#88):** `/api/v1/health` çalışan imajın commit SHA'sını `commit` alanında döndürür (`GIT_SHA` build argümanı imaja `BUILD_GIT_SHA` olarak gömülür; verilmezse `null`). Ayrı ad kullanılır çünkü Railway servis değişkenlerini çalışma anında da verir: `GIT_SHA` adıyla gömülseydi servisteki değer imajdakini ezerdi. Böylece Rollback ve Redeploy sonrasında da health, o an çalışan imajın SHA'sını gösterir ([Railway: rollback](https://docs.railway.com/guides/roll-back-bad-deploy)). Pre-deploy migration'ı düşerse ya da uygulama açılmazsa (ör. `WEB_BASE_URL` eksik) Railway eski sürümle devam eder; health yine `ok` döner ama `commit` eski SHA olduğu için kontrol **kırmızı** olur ve gördüğü SHA'yı yazar. O zaman 4. adıma bak. `GIT_SHA` değişkenini elle değiştirme; `deploy.yml` her deploy'da yazar. CLI ile elle yapılan bir deploy'da (`railway up`) değişken güncellenmezse health eski SHA'yı gösterir: önce `railway variable set GIT_SHA=$(git rev-parse HEAD) --service api --skip-deploys`.
 
 Sonraki merge'lerde deploy otomatik: CI yeşilse ve prod'da çalışan commit'ten bu yana `services/api/**` ya da `deploy.yml` değiştiyse (`scripts/deploy_changes.py`, #88). Yalnızca son merge'e bakılmaz: art arda merge'lerde bekleyen bir deploy iptal edilse bile aradaki API değişikliği bir sonraki çalışmada deploy edilir.
 - Prod'daki commit okunamazsa (`RAILWAY_API_URL` yok, health'e ulaşılamıyor, `commit` null ya da repoda yok) **deploy edilir** (güvenli varsayılan).
