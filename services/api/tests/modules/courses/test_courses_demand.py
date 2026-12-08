@@ -6,12 +6,17 @@
 - Yazma uçları ve kendi listem `student` rolü ister; diğer roller 403 alır.
 """
 
+import threading
+import time
+import uuid
+
 import pytest
 from courses_testdata import API, CATALOG_ROWS
-from sqlalchemy import func, select
+from sqlalchemy import Engine, delete, func, select
+from sqlalchemy.orm import Session
 
-from app.modules.courses.models import Course, CourseDemand, Term
-from app.modules.users.public import Role
+from app.modules.courses.models import Course, CourseDemand, Section, Term
+from app.modules.users.public import Role, User
 
 COURSES = f"{API}/courses"
 MY_LIST = f"{COURSES}/demands/me"
@@ -452,18 +457,15 @@ def test_demand_endpoints_require_login(client, db, method: str, path: str) -> N
 
 
 # --- Yarış: öğrenci başına ders başına tek kayıt ---------------------------------------------
-def test_concurrent_add_leaves_a_single_row(
-    as_student, student, load_term, db, monkeypatch
+def test_adding_a_course_already_in_the_list_updates_its_single_row(
+    as_student, student, load_term, db
 ) -> None:
-    # İki istek aynı anda "talep yok" görüp ekler: ikincisi unique constraint'e takılır ve
-    # mevcut satırı günceller. İlk isteğin satırı burada doğrudan eklenerek taklit edilir.
-    from app.modules.courses import service
-
+    # Satır zaten varken (ör. başka bir isteğin eklediği) tekrar ekleme yeni satır açmaz;
+    # upsert mevcut satırın şubesini günceller. Eşzamanlı hâli aşağıdaki ayrı bağlantılı testte.
     load_term()
     blg = _ids(as_student)["BLG 101E"]
     db.add(CourseDemand(user_id=student.id, course_id=blg, section_id=None))
     db.commit()
-    monkeypatch.setattr(service, "_find_demand", lambda *args, **kwargs: None)
 
     response = as_student.put(_demand(blg), json={"crn": "21346"})
 
@@ -471,6 +473,125 @@ def test_concurrent_add_leaves_a_single_row(
     assert response.json()["instructor"] == "Mehmet Öztürk"
     assert response.json()["demand_count"] == 1
     assert _rows(db) == 1
+
+
+def test_updated_at_changes_only_when_the_section_changes(
+    as_student, student, load_term, db
+) -> None:
+    """Upsert, ORM'deki `onupdate` gibi davranır: aynı seçimin tekrarı `updated_at`'i
+    değiştirmez, şube değişince günceller (#98 incelemesi; ODKU'da sıralı `IF`)."""
+
+    def updated_at():
+        db.expire_all()
+        return db.scalar(
+            select(CourseDemand.updated_at).where(
+                CourseDemand.user_id == student.id, CourseDemand.course_id == blg
+            )
+        )
+
+    load_term()
+    blg = _ids(as_student)["BLG 101E"]
+    assert as_student.put(_demand(blg), json={}).status_code == 200
+    first = updated_at()
+    time.sleep(1.1)  # DATETIME saniye hassasiyetinde
+
+    assert as_student.put(_demand(blg), json={}).status_code == 200
+    assert updated_at() == first
+
+    time.sleep(1.1)
+    assert as_student.put(_demand(blg), json={"crn": "21346"}).status_code == 200
+    assert updated_at() > first
+
+
+@pytest.mark.parametrize("first_choice", ["same_section", "no_section"])
+def test_many_concurrent_adds_on_separate_connections_leave_one_row(
+    db_engine: Engine, first_choice: str
+) -> None:
+    """Gerçek MySQL, ayrı bağlantı ve thread'lerle: aynı öğrenci aynı dersi 5 kez ekler (#98
+    incelemesi, M-01; kalıp #101'deki topluluk testinden).
+
+    İlk bağlantı talebi ekler, commit etmez. Diğer dördü aynı dersi 99001 CRN'li şubeyle ekler
+    ve onun kilidinde bekler. İlki commit edince dördünün de sonucu 200 ve tek satır olmalı.
+    - `same_section`: ilki de aynı şubeyi seçmiş (çift tıklama): bekleyenler satırı değiştirmez.
+    - `no_section`: ilki şube seçmemiş (ör. başka cihaz): bekleyenler satırı günceller.
+
+    Unique hatasından sonra var olanı okumak iki yerde düşüyordu: düz `SELECT` (REPEATABLE READ
+    anlık görüntüsü) satırı göremez (`NoResultFound`); kilitli okuma ise unique hatasının
+    bıraktığı paylaşımlı kilidi yükseltmek zorunda kalır (`FOR UPDATE`'te her zaman,
+    `FOR SHARE`'de satır güncellenirken) ve bekleyenler birbirini kilitler (`1213 Deadlock`).
+
+    Test DB'ye gerçekten yazar ve sonunda dönemi (dersler, şubeler, talepler CASCADE) ve
+    kullanıcıyı siler.
+    """
+    from app.modules.courses import service
+
+    waiting = 4
+    tag = uuid.uuid4().hex[:8]
+    with Session(db_engine) as setup:
+        term = Term(code=f"eszamanli-{tag}", name="Eşzamanlılık testi", is_current=True)
+        setup.add(term)
+        setup.flush()
+        course = Course(term_id=term.id, code="YRS 101E", name="Yarış Dersi")
+        setup.add(course)
+        setup.flush()
+        setup.add(
+            Section(term_id=term.id, course_id=course.id, crn="99001", instructor="Ayşe Hoca")
+        )
+        user = User(email=f"yaris-{tag}@itu.edu.tr", full_name="Yarış Öğrenci", password_hash="x")
+        setup.add(user)
+        setup.commit()
+        course_id, term_id, user_id = course.id, term.id, user.id
+
+    def add(db: Session) -> int:
+        return service.set_demand(db, user_id, course_id, "99001").course_id
+
+    outcomes: dict[int, object] = {}
+
+    def in_own_connection(i: int) -> None:
+        with Session(db_engine) as own:
+            try:
+                outcomes[i] = add(own)
+            except Exception as exc:  # noqa: BLE001 — sonucu karşılaştırmak için saklanır
+                own.rollback()
+                outcomes[i] = exc
+
+    try:
+        with Session(db_engine) as first:
+            section_id = first.scalar(select(Section.id).where(Section.course_id == course_id))
+            first_section = section_id if first_choice == "same_section" else None
+            first.add(CourseDemand(user_id=user_id, course_id=course_id, section_id=first_section))
+            first.flush()  # commit yok: unique anahtarın kilidi bu bağlantıda
+            threads = [
+                threading.Thread(target=in_own_connection, args=(i,)) for i in range(waiting)
+            ]
+            for thread in threads:
+                thread.start()
+            time.sleep(1.0)  # hepsi ilkinin kilidinde beklesin (kilit tablosunu okuma yetkisi yok)
+            first.commit()
+        for thread in threads:
+            thread.join(30)
+
+        assert outcomes == dict.fromkeys(range(waiting), course_id)
+        with Session(db_engine) as check:
+            count = check.scalar(
+                select(func.count())
+                .select_from(CourseDemand)
+                .where(CourseDemand.user_id == user_id, CourseDemand.course_id == course_id)
+            )
+            assert count == 1
+            assert (
+                check.scalar(
+                    select(CourseDemand.section_id).where(
+                        CourseDemand.user_id == user_id, CourseDemand.course_id == course_id
+                    )
+                )
+                == section_id
+            )
+    finally:
+        with Session(db_engine) as cleanup:
+            cleanup.execute(delete(Term).where(Term.id == term_id))
+            cleanup.execute(delete(User).where(User.id == user_id))
+            cleanup.commit()
 
 
 # --- Sözleşme: eğitmen tercihi yalnızca sayaç ----------------------------------------------
