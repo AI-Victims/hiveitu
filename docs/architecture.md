@@ -2,42 +2,71 @@
 
 HiveITU; İTÜ öğrencilerinin (`@itu.edu.tr`) ders talebi/kontenjan takibini, toplu dilekçeleri, ders topluluklarını, çalışma gruplarını, AI slayt asistanını, sosyal ilanları, kampüs etkinlik haritasını ve rozet oyununu tek bir platformda birleştirir.
 
+Bu doküman mimarinin özetidir; kararların gerekçeleri ve değerlendirilen seçenekler `docs/decisions/` altındaki ADR'lerdedir (bkz. §9). Diyagram etiketleri, Software Design raporunda (WBS-15.4) doğrudan kullanılabilmeleri için İngilizcedir.
+
+## 0. Bileşen Diyagramı
+
 ```mermaid
 flowchart LR
-    subgraph Clients["İstemciler"]
-        Mobile["📱 Expo Mobil\n(Native: Auth, Harita/Etkinlik,\nRozet, İlan, Bildirim, Profil)"]
-        WebView["🌐 Gömülü WebView\n(/embed/* Ders Özellikleri)"]
-        Web["💻 React + Vite + MUI Web\n(12 Modülün Tamamı + Admin)"]
+    subgraph Clients["Clients"]
+        Web["Web app<br/>React + Vite + MUI<br/>all features + admin (web only)"]
+        Mobile["Mobile app (Expo)<br/>native: auth, map & events, badges,<br/>listings, notifications, profile"]
+        WebView["Embedded web view<br/>/embed/* course features"]
     end
 
-    subgraph Shared["Paylaşılan Katman"]
-        Tokens["@hiveitu/tokens"]
-        SDK["@hiveitu/shared\n(OpenAPI TS Tipleri + İstemci)"]
+    subgraph Shared["Shared packages"]
+        Tokens["@hiveitu/tokens<br/>design tokens"]
+        SDK["@hiveitu/shared<br/>generated TS types + client<br/>(ADR-0002)"]
     end
 
-    subgraph Backend["services/api (FastAPI Modüler Monolit)"]
-        Router["Otomatik Keşfedilen Modüller\n/api/v1/*"]
-        LLM["app.core.llm\n(Claude Haiku 5.5 → Gemini Fallback)"]
-        RAG["slides RAG\n(pypdf + sentence-transformers)"]
+    subgraph API["services/api — FastAPI modular monolith (ADR-0001)"]
+        Core["app.core<br/>module discovery · error envelope ·<br/>cursor pagination (ADR-0008)"]
+        Auth["auth + users<br/>JWT + server sessions, roles<br/>(ADR-0007)"]
+        Course["courses · communities · petitions ·<br/>study groups<br/>(CSV import ADR-0011, polling ADR-0009)"]
+        Docs["documents / assistant<br/>RAG + question cache<br/>(ADR-0005, ADR-0006)"]
+        Campus["listings · events & locations ·<br/>badges & check-in (ADR-0010)"]
+        Notif["notifications · profiles<br/>(ADR-0009)"]
+        Mod["moderation & admin<br/>(ADR-0013, planned)"]
+        LLM["app.core.llm<br/>Claude Haiku 5.5 → Gemini fallback<br/>(ADR-0004)"]
     end
 
-    DB[("MySQL 8\n(Alembic Reversible)")]
-    Chroma[("Chroma\n(Ders Bazlı Vektör DB)")]
-    Brevo["Brevo\n(@itu.edu.tr E-posta)"]
+    MySQL[("MySQL 8.4<br/>reversible Alembic migrations")]
+    Chroma[("Chroma<br/>per-course chunk and<br/>question-cache collections")]
+    Brevo["Brevo<br/>verification email"]
+    Claude["Claude API"]
+    Gemini["Gemini API"]
+    GPS["Device location<br/>(read once at check-in)"]
 
-    Mobile -->|Auth Handoff Code| WebView
-    Mobile --> SDK
-    WebView --> SDK
-    Web --> SDK
-    Tokens --> Mobile
     Tokens --> Web
-    SDK -->|REST JSON| Router
-    Router --> DB
-    Router --> LLM
-    Router --> RAG
-    Router --> Brevo
-    RAG --> Chroma
+    Tokens --> Mobile
+    Web --> SDK
+    WebView --> SDK
+    Mobile --> SDK
+    Mobile -- "one-time handoff code<br/>(ADR-0003)" --> WebView
+    GPS --> Mobile
+    SDK -- "REST JSON /api/v1<br/>Bearer access token" --> Core
+    Core --> Auth
+    Core --> Course
+    Core --> Docs
+    Core --> Campus
+    Core --> Notif
+    Core --> Mod
+    Auth --> Brevo
+    Docs --> LLM
+    Course --> LLM
+    Mod --> LLM
+    LLM --> Claude
+    LLM -.fallback.-> Gemini
+    Auth --> MySQL
+    Course --> MySQL
+    Docs --> MySQL
+    Campus --> MySQL
+    Notif --> MySQL
+    Mod --> MySQL
+    Docs --> Chroma
 ```
+
+Modüller birbirini yalnızca `app.modules.<modül>.public` üzerinden çağırır (ADR-0001). Örneğin bildirim üretmek için `notifications.public.notify()`, kimlik için `auth.public.get_current_user` kullanılır. Diyagramdaki modül kutuları bu kuralla gruplanmış iş alanlarıdır.
 
 ## 1. İstemci Mimarisi: Hibrit Native + Gömülü WebView (ADR-0003)
 
@@ -55,9 +84,88 @@ Beş kişinin aynı anda farklı modüllerde merge conflict yaşamadan çalışa
 - **Modüller arası iletişim:** Bir backend modülü başka bir modülün iç dosyalarını (`models.py`, `service.py`) doğrudan import edemez; yalnızca `app.modules.<hedef>.public` dosyasını import edebilir (`tests/test_architecture.py` her PR'da AST analiziyle bunu denetler).
 - **Web (`apps/web/src/features/<feature>/`):** Her feature kendi `routes.tsx` dosyasını dışa aktarır; merkezi router `import.meta.glob` ile otomatik toplar.
 
-## 3. Kullanıcı Rolleri (RBAC — `T-01`)
+## 3. Kullanıcı Rolleri (RBAC — `T-01`, ADR-0007)
 
 1. `student`: `@itu.edu.tr` doğrulaması tamamlamış standart öğrenci.
 2. `community_moderator`: Atandığı ders topluluğunda duyuru sabitleme ve içerik moderasyonu yetkisi.
 3. `club_representative`: Önceden tanımlı kampüs lokasyonlarında kulüp etkinliği oluşturma/güncelleme yetkisi (`T-08`).
 4. `admin`: Kullanıcı/rol yönetimi, dönemlik ders CSV yükleme, kampüs lokasyon yönetimi ve moderasyon kuyruğu (`T-12`).
+
+Bir kullanıcının birden fazla rolü olabilir. Roller her istekte veritabanından okunur, bu yüzden rol değişikliği bir sonraki istekte geçerli olur. Endpoint'ler `require_roles(...)` ile korunur ve listedeki rollerden biri yeterlidir.
+
+## 4. Bir İsteğin Yolu (ADR-0007, ADR-0008)
+
+```mermaid
+sequenceDiagram
+    participant C as Client (web / mobile / web view)
+    participant A as FastAPI /api/v1
+    participant S as auth.get_current_user
+    participant DB as MySQL
+    participant M as Feature module
+
+    C->>A: request with Bearer access JWT (30 min)
+    A->>S: dependency
+    S->>S: verify HS256 signature and expiry
+    S->>DB: load session (sid) and user with roles
+    S-->>A: 401 if session revoked/expired, 403 if suspended
+    A->>M: CurrentUser (id, roles, session_id)
+    M->>DB: read / write
+    M-->>C: 200 JSON, or error envelope (code, message, details)
+    Note over C,A: Access token expired → POST /auth/refresh with the rotating refresh token.<br/>Session ends 1 day (web) / 30 days (mobile) after login, refresh does not extend it.
+```
+
+## 5. Canlı Güncellemeler ve Bildirimler (ADR-0009)
+
+- Açık bir tartışmadaki yeni yorumlar, sayfa görünür olduğu sürece 5 sn'de bir `?since=` ile çekilir. `since` değerini sunucu verir. WebSocket, SSE veya push yoktur.
+- Bildirimler yalnızca uygulama içidir. Modüller `notify()`'ı kendi işlemleri commit edildikten sonra çağırır; bildirim hatası asıl işlemi bozmaz. Okunmamış sayısı 30 sn'de bir çekilir. Mobilde bunu native kabuk yapar.
+
+## 6. Konum ve Check-in (ADR-0010)
+
+- Konum yalnızca öğrenci "Check in"e bastığında bir kez okunur ve API'ye gönderilir.
+- Sunucu, önceden tanımlı lokasyonun noktasına olan mesafeyi Haversine ile hesaplar ve yarıçapla karşılaştırır. Konum **veritabanına ve loglara yazılmaz**. Check-in kaydında yalnızca kullanıcı, lokasyon, zaman ve `is_demo` bulunur.
+
+## 7. Ders Verisi (ADR-0011)
+
+- Dönemin ders listesi, yöneticinin web panelinden yüklediği bir CSV dosyasıdır; öğrenci bilgi sistemi bağlantısı yoktur.
+- Sütunlar yanlışsa dosyanın tamamı reddedilir. Hatalı satırlar ise gerekçesiyle raporlanır, geçerli satırlar yüklenir.
+- Yeni yüklemede bulunmayan dersler silinmez, pasifleştirilir; talepler ve topluluklar korunur.
+
+## 8. Dağıtım (ADR-0012, planlanan)
+
+```mermaid
+flowchart LR
+    Dev["Developer PR"] --> CI["GitHub Actions CI<br/>backend: ruff, pytest ≥70%, OpenAPI drift,<br/>Alembic up/down/up on MySQL 8.4<br/>frontend: lint, typecheck, test"]
+    CI -->|"merge to main"| Deploy["deploy.yml<br/>railway up (services/api)"]
+    subgraph Railway["Railway"]
+        APIC["API container (Dockerfile)<br/>pre-deploy: alembic upgrade head<br/>health: /api/v1/health"]
+        DBR[("MySQL")]
+        Vol[("Volume: Chroma data")]
+    end
+    Deploy --> APIC
+    APIC --> DBR
+    APIC --> Vol
+    APIC --> Ext["Brevo · Claude · Gemini<br/>(secrets in Railway)"]
+```
+
+- Yerelde `docker compose up -d` MySQL'i ve API'yi başlatır.
+- Web uygulamasının nerede barındırılacağı, ortamlar ve AI harcama limiti ADR-0012'de (Cenk) karara bağlanacak.
+
+## 9. Mimari Karar Kayıtları (ADR) Dizini
+
+| ADR | Konu | Durum |
+|---|---|---|
+| [0001](decisions/0001-modular-monolith-and-db.md) | Otomatik keşifli modüler monolit, geri alınabilir MySQL migration'ları | Kabul edildi |
+| [0002](decisions/0002-openapi-first-shared-client.md) | OpenAPI'den üretilen paylaşılan TypeScript istemcisi | Kabul edildi |
+| [0003](decisions/0003-hybrid-mobile-webview-auth-handoff.md) | Hibrit mobil, gömülü WebView ve tek kullanımlık auth handoff | Kabul edildi |
+| [0004](decisions/0004-llm-abstraction-claude-gemini-fallback.md) | LLM katmanı: Claude Haiku 5.5 birincil, Gemini yedek, fake sağlayıcı | Kabul edildi |
+| [0005](decisions/0005-slide-rag-chroma-isolation.md) | Slayt asistanı: ders bazlı Chroma koleksiyonu, yalnızca slayttan yanıt | Kabul edildi |
+| 0006 | Doküman sohbeti kaynağı ve soru önbelleği | Önerildi (PR #54) |
+| [0007](decisions/0007-authentication-and-sessions.md) | Kimlik doğrulama ve oturumlar | Önerildi; tasarım incelemesi 1'de karara bağlanacak |
+| [0008](decisions/0008-api-conventions.md) | API kuralları: `/api/v1`, hata zarfı, cursor sayfalama | Önerildi; tasarım incelemesi 1'de karara bağlanacak |
+| 0009 | Polling ile canlı güncellemeler, yalnızca uygulama içi bildirimler | Önerildi (PR #70) |
+| 0010 | Konum gizliliği ve check-in | Önerildi (PR #70) |
+| 0011 | Ders verisinin yönetici CSV'siyle yüklenmesi | Önerildi (PR #70) |
+| 0012 | Dağıtım ve ortamlar | Ayrıldı (Cenk) |
+| 0013 | AI moderasyon ve içerik bildirme | Ayrıldı (Hamza) |
+
+Önerilen ADR'ler tasarım inceleme oturumlarında (WBS-17.4) kabul edilince bu tablo ve dosyalara bağlantılar güncellenir.
