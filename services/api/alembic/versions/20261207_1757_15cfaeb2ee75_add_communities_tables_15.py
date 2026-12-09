@@ -1,7 +1,7 @@
 """add communities tables (#15)
 
 Revision ID: 15cfaeb2ee75
-Revises: 80a5940289ed
+Revises: 86f247ebb738
 Create Date: 2026-12-07 17:57:49.684830
 
 Kural: Her migration geri alınabilir olmalı (downgrade dolu). CI upgrade → downgrade → upgrade çalıştırır.
@@ -15,7 +15,7 @@ from alembic import op
 
 
 revision: str = "15cfaeb2ee75"
-down_revision: str | None = "80a5940289ed"
+down_revision: str | None = "86f247ebb738"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
