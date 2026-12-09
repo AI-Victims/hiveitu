@@ -18,8 +18,9 @@
 
 1. While a thread is **visible**, the client calls `GET /api/v1/.../threads/{id}/comments?since=<token>` **every 5 seconds**. It stops when the browser tab is hidden or the app is in the background. When the view becomes visible again, it fetches once immediately and then resumes.
 2. The response returns the comments of that thread **created or changed after `since`**, oldest first. This includes edits and "removed by a moderator" placeholders (FR-42). It also returns **`next_since`**, which the client sends on the next call.
-3. `since` comes from the **server**, not from the client's clock. It is the `updated_at` and `id` of the last returned row, encoded like the ADR-0008 cursor. Device clock errors therefore cannot lose or repeat comments. The first call (without `since`) returns the latest page and its `next_since`.
+3. `since` comes from the **server**, not from the client's clock. It is the `updated_at` and `id` of the last returned row that is older than the settle window (item 5), or the previous `since` if no returned row is that old, encoded like the ADR-0008 cursor. Device clock errors therefore cannot lose comments. The first call (without `since`) returns the latest page and its `next_since`.
 4. Every row that can be polled has an indexed `updated_at` (with `id`) that changes on every edit or removal. The same pattern is used for study group threads (FR-21), **also every 5 seconds**, and for any later "live" list. Older comments use the normal cursor pagination of ADR-0008.
+5. **Settle window (2 seconds).** `next_since` is moved forward only over rows whose `updated_at` is at least 2 seconds old. A row's `updated_at` and `id` are set when it is written, but it becomes visible only when its transaction commits, so a row written earlier can appear after a row written later. Without the window, `next_since` could pass the earlier row before it is visible and that comment would never be sent. Rows newer than the window are still returned, and they are returned again on the next call. Clients therefore update comments by `id`, and a comment can arrive twice. 2 seconds is enough because creating a comment is a single-insert transaction. The same window applies to every list that uses this pattern.
 
 ### 2. Notifications: in-app only, created through the notifications module
 
@@ -59,7 +60,7 @@
 
 - **Load estimate:** 50 users each with an open thread give at most 10 comment polls per second, plus at most about 2 unread-count calls per second. Each is a single indexed query that mostly returns nothing, which is well within NFR-03 on one instance. The load test of WBS-14.4 checks this.
 - **Indexes:** every pollable table needs an `(parent_id, updated_at, id)` index. Edits and removals must update `updated_at`.
-- **Clients** must stop polling in hidden tabs or in the background (battery, data, server load). They keep `next_since` per thread. On web this rule is implemented in the thread screens of #16 (course community) and #20 (study groups).
+- **Clients** must stop polling in hidden tabs or in the background (battery, data, server load). They keep `next_since` per thread and update comments by `id`, because a comment newer than the settle window (§1.5) is returned again on the next call. On web this rule is implemented in the thread screens of #16 (course community) and #20 (study groups).
 - **Notifications:** a lost notification is possible but rare and harmless by design. Each event type a–g has exactly one `notify()` call site, which the module tests check (FR-36 acceptance).
 - **If the 10 s requirement ever tightens**, SSE can be added for comments only, without changing the REST endpoints.
 
