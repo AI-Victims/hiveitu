@@ -1,0 +1,402 @@
+"""Ders dokümanı iş mantığı: listeleme, ekleme, değiştirme, kaldırma, soru (#21, FR-22–FR-27).
+
+Yetki: dokümanları görme ve soru sorma dersin topluluğunun üyelerine ve moderasyon
+yetkisi olanlara (atanmış moderatör, admin) açıktır; ekleme, değiştirme ve kaldırma yalnızca
+moderasyon yetkisi olanlara. Kontrol sırası: 404 (ders/doküman) → 403 → dosya.
+
+İndeksleme senkrondur. MySQL ile Chroma arasında transaction yoktur (ADR-0006 §5):
+- Ekleme/değiştirme: yeni sürüm vektörleri yazılır → MySQL commit → eski sürümler silinir.
+  İndeksleme çökerse rollback yapılır (ekleme: satır yok; değiştirme: eski sürüm güncel kalır)
+  ve yeni sürümün yarım vektörleri en iyi çabayla silinir.
+- Kaldırma: MySQL commit → vektörler silinir. Silinemeyen vektör sürüm/doküman filtresi
+  yüzünden sorgulara girmez; hata loglanır.
+"""
+
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.errors import AppError, ForbiddenError, NotFoundError
+from app.core.pagination import CursorPage, CursorParams, paginate
+from app.modules.communities.public import can_moderate, is_member
+from app.modules.courses.public import get_course
+
+from .chunking import Chunk, chunk_pages
+from .embedding import Embedder
+from .models import FILENAME_MAX, CourseDocument
+from .pdf import PdfUnreadableError, ReaderFactory, pages
+from .service import LLM, AnswerResult, answer, index_chunks, retrieve
+from .vector_store import VectorStore
+
+logger = logging.getLogger(__name__)
+
+MAX_DOCUMENT_BYTES = 20 * 1024 * 1024  # FR-22
+PDF_SIGNATURE = b"%PDF-"
+# PDF imzası dosyanın ilk 1024 baytında herhangi bir yerde olabilir (ISO 32000-1 notu).
+PDF_SIGNATURE_WINDOW = 1024
+
+
+# ---------------------------------------------------------------------------
+# Hatalar (F-02 zarfı; kodlar istemci sözleşmesidir)
+# ---------------------------------------------------------------------------
+class DocumentTooLargeError(AppError):
+    status_code = 413
+    default_code = "DOCUMENT_TOO_LARGE"
+    default_message = "Doküman en fazla 20 MB olabilir."
+
+
+class DocumentFileError(AppError):
+    status_code = 422
+
+
+class SlidesIndexUnavailableError(AppError):
+    status_code = 503
+    default_code = "SLIDES_INDEX_UNAVAILABLE"
+    default_message = "Slayt asistanı şu anda kullanılamıyor. Lütfen daha sonra tekrar deneyin."
+
+
+def _course_not_found() -> NotFoundError:
+    return NotFoundError("COURSE_NOT_FOUND", "Ders bulunamadı.")
+
+
+def _document_not_found() -> NotFoundError:
+    return NotFoundError("DOCUMENT_NOT_FOUND", "Doküman bulunamadı.")
+
+
+def _not_member() -> ForbiddenError:
+    return ForbiddenError(
+        "NOT_COMMUNITY_MEMBER", "Bu dersin dokümanları yalnızca topluluk üyelerine açıktır."
+    )
+
+
+def _not_moderator() -> ForbiddenError:
+    return ForbiddenError(
+        "NOT_COMMUNITY_MODERATOR",
+        "Doküman eklemek, değiştirmek ve kaldırmak için topluluk moderatörü ya da yönetici "
+        "olmalısınız.",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Yardımcılar
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Index:
+    """İndeksleme bağımlılıkları (router'da enjekte edilir, testlerde sahtedir)."""
+
+    embedder: Embedder
+    store: VectorStore
+    reader_factory: ReaderFactory | None = None
+
+
+@dataclass(frozen=True)
+class UploadedPdf:
+    filename: str
+    data: bytes
+
+
+@dataclass(frozen=True)
+class _ParsedPdf:
+    filename: str
+    size_bytes: int
+    pages: list[tuple[int, str]]
+
+
+def _utcnow() -> datetime:
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
+def _can_read(db: Session, user_id: int, course_id: int) -> bool:
+    return is_member(db, user_id, course_id) or can_moderate(db, user_id, course_id)
+
+
+def _active_document(db: Session, document_id: int, *, lock: bool = False) -> CourseDocument:
+    stmt = select(CourseDocument).where(
+        CourseDocument.id == document_id, CourseDocument.removed_at.is_(None)
+    )
+    if lock:
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
+    document = db.scalars(stmt).first()
+    if document is None:
+        raise _document_not_found()
+    return document
+
+
+def _parse(upload: UploadedPdf, *, share_consent: bool, index: Index) -> _ParsedPdf:
+    """Onay, boyut, tür ve okunabilirlik (FR-22). DB'ye yazmadan önce çalışır."""
+    if not share_consent:
+        raise DocumentFileError(
+            "SHARE_CONSENT_REQUIRED", "Dokümanı paylaşmak için paylaşım onayı vermelisiniz."
+        )
+    if len(upload.data) > MAX_DOCUMENT_BYTES:
+        raise DocumentTooLargeError()
+    if not upload.filename.lower().endswith(".pdf") or (
+        PDF_SIGNATURE not in upload.data[:PDF_SIGNATURE_WINDOW]
+    ):
+        raise DocumentFileError("DOCUMENT_NOT_PDF", "Yalnızca PDF dosyası yüklenebilir.")
+    try:
+        page_texts = pages(upload.data, reader_factory=index.reader_factory)
+    except PdfUnreadableError:
+        raise DocumentFileError(
+            "DOCUMENT_UNREADABLE",
+            "PDF açılamadı. Dosya bozuk ya da parolayla korunuyor olabilir.",
+        ) from None
+    if not any(text for _, text in page_texts):
+        raise DocumentFileError(
+            "DOCUMENT_NO_TEXT",
+            "PDF'te okunabilir metin bulunamadı. Taranmış slaytlar desteklenmiyor.",
+        )
+    return _ParsedPdf(
+        filename=upload.filename[:FILENAME_MAX], size_bytes=len(upload.data), pages=page_texts
+    )
+
+
+def _index_or_rollback(
+    db: Session,
+    chunks: list[Chunk],
+    *,
+    course_id: int,
+    document_id: int,
+    document_version: int,
+    index: Index,
+    cleanup: Callable[[], None],
+) -> None:
+    """Yeni sürümü eski sürümlere dokunmadan indeksler; çökerse rollback + temizlik + 503."""
+    try:
+        index_chunks(
+            chunks,
+            course_id=course_id,
+            document_id=document_id,
+            document_version=document_version,
+            embedder=index.embedder,
+            store=index.store,
+            prune_older=False,
+        )
+    except Exception as exc:
+        db.rollback()
+        logger.error(
+            "Doküman indekslenemedi: document_id=%s document_version=%s",
+            document_id,
+            document_version,
+            exc_info=exc,
+        )
+        try:
+            cleanup()
+        except Exception as cleanup_exc:
+            logger.warning(
+                "Yarım indeksleme temizlenemedi: document_id=%s document_version=%s",
+                document_id,
+                document_version,
+                exc_info=cleanup_exc,
+            )
+        raise SlidesIndexUnavailableError() from None
+
+
+# ---------------------------------------------------------------------------
+# İşlemler
+# ---------------------------------------------------------------------------
+def list_documents(
+    db: Session, user_id: int, course_id: int, params: CursorParams
+) -> CursorPage[CourseDocument]:
+    if get_course(db, course_id) is None:
+        raise _course_not_found()
+    if not _can_read(db, user_id, course_id):
+        raise _not_member()
+    stmt = select(CourseDocument).where(
+        CourseDocument.course_id == course_id, CourseDocument.removed_at.is_(None)
+    )
+    return paginate(db, stmt, params, order_by=(CourseDocument.created_at, CourseDocument.id))
+
+
+def add_document(
+    db: Session,
+    user_id: int,
+    course_id: int,
+    *,
+    title: str,
+    upload: UploadedPdf,
+    share_consent: bool,
+    index: Index,
+) -> CourseDocument:
+    if get_course(db, course_id) is None:
+        raise _course_not_found()
+    if not can_moderate(db, user_id, course_id):
+        raise _not_moderator()
+    parsed = _parse(upload, share_consent=share_consent, index=index)
+
+    now = _utcnow()
+    document = CourseDocument(
+        course_id=course_id,
+        title=title,
+        original_filename=parsed.filename,
+        size_bytes=parsed.size_bytes,
+        page_count=len(parsed.pages),
+        chunk_count=0,
+        document_version=1,
+        share_consent_at=now,
+        uploaded_by=user_id,
+        updated_by=user_id,
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(document)
+    db.flush()
+    document_id = document.id
+    chunks = chunk_pages(
+        parsed.pages,
+        course_id=course_id,
+        deck_id=document_id,  # bir PDF bir deste
+        document_id=document_id,
+        document_version=1,
+    )
+    document.chunk_count = len(chunks)
+    _index_or_rollback(
+        db,
+        chunks,
+        course_id=course_id,
+        document_id=document_id,
+        document_version=1,
+        index=index,
+        cleanup=lambda: index.store.delete(course_id, document_id=document_id),
+    )
+    db.commit()
+    return document
+
+
+def replace_document(
+    db: Session,
+    user_id: int,
+    document_id: int,
+    *,
+    upload: UploadedPdf,
+    share_consent: bool,
+    title: str | None,
+    index: Index,
+) -> CourseDocument:
+    """Yeni sürüm: `document_version + 1` (FR-22); sorular yeni sürümden cevaplanır (FR-26)."""
+    course_id = _active_document(db, document_id).course_id
+    if not can_moderate(db, user_id, course_id):
+        raise _not_moderator()
+    parsed = _parse(upload, share_consent=share_consent, index=index)
+
+    # Eşzamanlı iki değiştirme sırayla sürüm alır; okumalar (soru, liste) kilitlenmez.
+    document = _active_document(db, document_id, lock=True)
+    version = document.document_version + 1
+    chunks = chunk_pages(
+        parsed.pages,
+        course_id=course_id,
+        deck_id=document_id,
+        document_id=document_id,
+        document_version=version,
+    )
+
+    def drop_new_version() -> None:
+        index.store.delete(course_id, document_id=document_id, version=version)
+
+    try:
+        # Çöken bir önceki denemeden kalmış aynı numaralı sürüm parçaları yenisine karışmasın.
+        drop_new_version()
+    except Exception as exc:
+        db.rollback()
+        logger.error("Vektör deposuna erişilemedi: document_id=%s", document_id, exc_info=exc)
+        raise SlidesIndexUnavailableError() from None
+    _index_or_rollback(
+        db,
+        chunks,
+        course_id=course_id,
+        document_id=document_id,
+        document_version=version,
+        index=index,
+        cleanup=drop_new_version,
+    )
+
+    now = _utcnow()
+    document.document_version = version
+    document.original_filename = parsed.filename
+    document.size_bytes = parsed.size_bytes
+    document.page_count = len(parsed.pages)
+    document.chunk_count = len(chunks)
+    document.share_consent_at = now
+    document.updated_by = user_id
+    document.updated_at = now
+    if title is not None:
+        document.title = title
+    db.commit()
+
+    try:
+        index.store.delete(course_id, document_id=document_id, older_than=version)
+    except Exception as exc:
+        # Kalan eski sürüm parçaları sürüm filtresi yüzünden sorgulara girmez.
+        logger.warning(
+            "Dokümanın eski sürüm parçaları silinemedi: document_id=%s document_version=%s",
+            document_id,
+            version,
+            exc_info=exc,
+        )
+    return document
+
+
+def remove_document(db: Session, user_id: int, document_id: int, *, store: VectorStore) -> None:
+    """Kaldırılan doküman listelenmez ve parçaları silinir (FR-22, ADR-0006 §5)."""
+    document = _active_document(db, document_id)
+    if not can_moderate(db, user_id, document.course_id):
+        raise _not_moderator()
+    course_id = document.course_id
+    document.removed_at = _utcnow()
+    document.removed_by = user_id
+    db.commit()
+    try:
+        store.delete(course_id, document_id=document_id)
+    except Exception as exc:
+        logger.error(
+            "Kaldırılan dokümanın vektörleri silinemedi: document_id=%s",
+            document_id,
+            exc_info=exc,
+        )
+
+
+def ask(
+    db: Session,
+    user_id: int,
+    document_id: int,
+    question: str,
+    *,
+    embedder: Embedder,
+    store: VectorStore,
+    llm: LLM,
+) -> AnswerResult:
+    """Açılan dokümanın güncel sürümünden cevap (FR-23). Soru ve cevap saklanmaz (#41)."""
+    document = _active_document(db, document_id)
+    if not _can_read(db, user_id, document.course_id):
+        raise _not_member()
+    try:
+        retrieval = retrieve(
+            question,
+            course_id=document.course_id,
+            document_id=document.id,
+            document_version=document.document_version,
+            embedder=embedder,
+            store=store,
+        )
+    except Exception as exc:
+        logger.error("Slayt araması yapılamadı: document_id=%s", document_id, exc_info=exc)
+        raise SlidesIndexUnavailableError() from None
+
+    result = answer(question, retrieval, llm=llm)  # LLMUnavailableError → 503 (NFR-09)
+    if result.provider is not None:
+        # NFR-12: her AI isteğinin kullanımı. Soru ve cevap metni loglanmaz.
+        logger.info(
+            "AI kullanımı: module=slides operation=answer document_id=%s document_version=%s "
+            "provider=%s model=%s input_tokens=%d output_tokens=%d",
+            result.document_id,
+            result.document_version,
+            result.provider,
+            result.model,
+            result.input_tokens,
+            result.output_tokens,
+        )
+    return result
