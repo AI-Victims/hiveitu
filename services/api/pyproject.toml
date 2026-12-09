@@ -14,6 +14,9 @@ dependencies = [
   "cryptography>=42",
   "pyjwt>=2.8",
   "httpx>=0.27",
+  # Form ve dosya yükleme (UploadFile/Form) için FastAPI'nin istediği paket (#21, #34).
+  # 0.0.18: CVE-2024-53981 (form ayrıştırmada DoS) düzeltmesi.
+  "python-multipart>=0.0.18",
   # opentelemetry-api 1.46 made get_logger() keyword-only after `name`, but
   # FastAPI's built-in telemetry still passes version/logger_provider
   # positionally (TypeError on every request). Remove this bound once a
@@ -34,7 +37,8 @@ ai = [
   "google-genai>=1.0",
   "pypdf>=4",
   "sentence-transformers>=3",
-  "chromadb>=0.5",
+  # ChromaStore filtreleri ($and, $lt, eşitlik) 1.5.9 ile denendi (#92).
+  "chromadb>=1.5",
 ]
 
 [build-system]
