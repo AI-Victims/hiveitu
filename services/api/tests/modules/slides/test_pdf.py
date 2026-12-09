@@ -111,3 +111,12 @@ def test_encrypted_pdf_with_real_password_is_unreadable(monkeypatch) -> None:
 
     with pytest.raises(PdfUnreadableError):
         pages(b"%PDF-x")
+
+
+def test_missing_pdf_library_is_not_reported_as_unreadable_pdf() -> None:
+    # `pypdf` kurulu değilse sorun dosyada değil sunucuda: ImportError olduğu gibi yükselir.
+    def no_pypdf(_stream):
+        raise ImportError("No module named 'pypdf'")
+
+    with pytest.raises(ImportError):
+        pages(b"%PDF-1.7\nTCP", reader_factory=no_pypdf)

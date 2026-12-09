@@ -175,6 +175,24 @@ def test_add_rejects_corrupt_pdf(as_moderator, course_id, upload, db) -> None:
     assert db.scalars(select(CourseDocument)).all() == []
 
 
+def test_missing_pdf_library_is_503_not_422(
+    as_moderator, course_id, upload, make_pdf, db, caplog
+) -> None:
+    from app.modules.slides import router as slides_router
+
+    def no_pypdf(_stream):
+        raise ImportError("No module named 'pypdf'")
+
+    as_moderator.app.dependency_overrides[slides_router.get_reader_factory] = lambda: no_pypdf
+
+    response = upload(as_moderator, course_id, make_pdf("TCP"))
+
+    assert response.status_code == 503
+    assert _code(response) == "SLIDES_INDEX_UNAVAILABLE"
+    assert db.scalars(select(CourseDocument)).all() == []
+    assert "PDF okuyucu yüklenemedi" in caplog.text
+
+
 def test_add_rejects_pdf_without_text(as_moderator, course_id, upload, make_pdf) -> None:
     response = upload(as_moderator, course_id, make_pdf("", "  "))
 
