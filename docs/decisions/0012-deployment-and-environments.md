@@ -130,6 +130,7 @@
 - **Single API instance:** NFR-03 (50 concurrent users) and the 5–10 s comment polling must be met by one instance. The WBS-14.4 load test checks this on Railway; the instance size is `TBD`.
 - **Image size:** the `ai` extras include sentence-transformers and its dependencies, which make the image large. Build time and memory against the Hobby plan's limits: `TBD`.
 - **Chroma and uploaded documents:** Chroma data is on the volume. Whether the original PDFs are stored (so that the index can be rebuilt), and whether the volume or the database is backed up: `TBD`.
+- **Question cache on the same volume (ADR-0006, PR #54):** the per-course question-cache collections (`qcache_course_<course_id>`) are stored on the same 500 MB Chroma volume as the chunk collections and grow with every distinct question asked. Their vectors are deleted with removed answers and removed documents (ADR-0006 §5). The volume size (`TBD`) must account for both.
 - **Deploys are gated on CI** (Section 3.1). Branch protection cannot be enabled (free organization), so a red backend job can still be merged, but it is not deployed. A merge that changes only files outside `services/api/**` does not redeploy the API.
 - **Production test data:** manual tests and the field test write to the production database and spend real AI budget (NFR-12). The reset before the release is part of WBS-13.4 (#39).
 
