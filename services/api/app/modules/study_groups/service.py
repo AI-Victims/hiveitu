@@ -528,9 +528,9 @@ def transfer_ownership(
     """Sahipliği grubun bir üyesine devreder (#108). Eski sahip üye olarak kalır ve artık gruptan
     ayrılabilir. Kendine devir bir şey değiştirmez.
 
-    Yeni sahip hem topluluğun (`422 NOT_COMMUNITY_MEMBER`) hem grubun (`422 NOT_GROUP_MEMBER`)
-    üyesi olmalı. Bilinen kısıt: sahip devretmeden topluluktan ayrılırsa grubu yönetemez
-    (`403 COMMUNITY_MEMBERS_ONLY`); topluluğa dönünce devredebilir."""
+    Yeni sahip hem topluluğun (`422 NOT_COMMUNITY_MEMBER`) hem grubun
+    (`422 TARGET_NOT_GROUP_MEMBER`) üyesi olmalı. Bilinen kısıt: sahip devretmeden topluluktan
+    ayrılırsa grubu yönetemez (`403 COMMUNITY_MEMBERS_ONLY`); topluluğa dönünce devredebilir."""
     group = _locked_group(db, _owned_group(db, user, group_id).id, write=True)
     if group.owner_id != user.id:
         raise _not_owner()
@@ -539,7 +539,7 @@ def transfer_ownership(
             raise _not_community_member()
         if not _is_group_member(db, group.id, new_owner_id, lock=True):
             raise AppError(
-                "NOT_GROUP_MEMBER",
+                "TARGET_NOT_GROUP_MEMBER",
                 "Sahiplik yalnızca grubun bir üyesine devredilebilir.",
                 status_code=422,
             )

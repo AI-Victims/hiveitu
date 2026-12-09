@@ -178,9 +178,9 @@ def remove_member(
     summary="Sahipliği devret (sahip)",
     description=(
         "Sahiplik grubun bir üyesine geçer; eski sahip üye olarak kalır ve gruptan ayrılabilir. "
-        "Yeni sahip topluluğun (`422 NOT_COMMUNITY_MEMBER`) ve grubun (`422 NOT_GROUP_MEMBER`) "
-        "üyesi olmalı. Kendine devir bir şey değiştirmez. Topluluktan ayrılan sahip önce "
-        "topluluğa geri katılır (#108)."
+        "Yeni sahip topluluğun (`422 NOT_COMMUNITY_MEMBER`) ve grubun "
+        "(`422 TARGET_NOT_GROUP_MEMBER`) üyesi olmalı. Kendine devir bir şey değiştirmez. "
+        "Topluluktan ayrılan sahip önce topluluğa geri katılır (#108)."
     ),
 )
 def transfer_ownership(
