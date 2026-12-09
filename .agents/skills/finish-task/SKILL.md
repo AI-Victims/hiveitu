@@ -40,9 +40,10 @@ git commit -m "feat(<modül>): <ne yapıldı> (#<no>)"
 git push --force-with-lease      # rebase sonrası gerekli; ASLA main'e değil
 ```
 
-## 5. AI Token Ölçümü, Kalıcı Kayıt (`docs/AI_USAGE_REPORT.md`) ve PR Açıklaması
+## 5. AI Token Ölçümü ve PR Açıklaması (PR'sız kullanım: `log`)
 1. Kullanıcıdan `npx ccusage@latest` veya `npx tokscale@latest` (ya da online usage sayfası) üzerinden **yalnızca bu projeye (`hiveitu` / `SoftwareEng-ai-magdurlari`) ait oturumun tam token sayılarını** (`Input+Cache`, `Output`, `Toplam`) ve **İnsan İnceleme Süresini (dk)** iste. **Asla `~50k` gibi tahmini sayı yazma.**
-2. Hem `hiveitu` hem de hocanın izlediği 2. repo (`SoftwareEng-ai-magdurlari`) üzerinde kalıcı kayıt oluşması için oturumu `docs/AI_USAGE_REPORT.md` dosyasına işle ve commit'e dahil et:
+2. **Feature PR'ında `log` çalıştırma.** PR'lı işin tek kaydı, 3. adımda doldurulan PR tablosudur; `--summary` PR tablolarını ve `docs/ai-sessions.json`'u topladığı için aynı işi JSON'a da yazmak onu iki kez saydırır. Ayrıca log dosyalarını değiştirmek feature PR'ını Kapsam dışına taşır ve diğer PR'larla conflict çıkarır (bkz. `docs/ai-policy.md` §3).
+   `log` **yalnızca PR'ı olmayan kullanım** için (AI destekli PR incelemesi, doğrulama oturumu, PR'a bağlı olmayan sohbet) ve **kendi küçük PR'ında** kullanılır:
    ```bash
    python scripts/ai_usage_report.py log \
      --member "M-0X (@itu-itis...)" \
