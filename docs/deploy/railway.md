@@ -58,7 +58,7 @@ GitHub main ──merge──▶ CI (ci.yml) ──yeşil──▶ deploy.yml �
    grep Uid /proc/1/status && ls -ld /data/chroma
    python -c "import os;os.setgid(10001);os.setuid(10001);p='/data/chroma/.yazma-testi';open(p,'w').close();os.remove(p);print('OK')"
    ```
-   **2026-12-06 sonucu:** Railway volume'u `root:root 755` olarak mount ediyor; ilk deploy'da `app` yazamadı (`Permission denied`). Düzeltme (`8eba482`): imajın entrypoint'i (`/usr/local/bin/hiveitu-entrypoint`) root olarak başlar, `/data/chroma`'da `app`'e ait olmayanları `app`'e verir ve komutu `setpriv` ile `app` kullanıcısına geçerek çalıştırır. `alembic` gibi komutlar da bu yoldan `app` olarak çalışır (yerelde doğrulandı; Railway'in pre-deploy komutunun entrypoint'ten geçtiği doğrulanmadı). Yeniden deploy sonrası: süreç uid 10001, `/data/chroma` `app:app`, uid 10001 ile yazma ✅.
+   **2026-12-06 sonucu:** Railway volume'u `root:root 755` olarak mount ediyor; ilk deploy'da `app` yazamadı (`Permission denied`). Düzeltme (`eb68f63`): imajın entrypoint'i (`/usr/local/bin/hiveitu-entrypoint`) root olarak başlar, `/data/chroma`'da `app`'e ait olmayanları `app`'e verir ve komutu `setpriv` ile `app` kullanıcısına geçerek çalıştırır. `alembic` gibi komutlar da bu yoldan `app` olarak çalışır (yerelde doğrulandı; Railway'in pre-deploy komutunun entrypoint'ten geçtiği doğrulanmadı). Yeniden deploy sonrası: süreç uid 10001, `/data/chroma` `app:app`, uid 10001 ile yazma ✅.
    Yine `Permission denied` alınırsa entrypoint atlanmış olabilir (ör. Railway'de özel bir start komutu ya da `RAILWAY_RUN_UID`): Dockerfile'daki `ENTRYPOINT`'e ve servis ayarlarına bak. Volume'u root ile çalıştırarak (`RAILWAY_RUN_UID=0`) geçiştirme.
 
 ### 3.4 Web servisi (`TBD`)
@@ -91,6 +91,7 @@ Railway → api → **Variables**. Gerçek değerler yalnızca burada durur.
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Yedek sağlayıcı | ADR-0004. |
 | `EMBEDDING_MODEL` | Ayarlama (imajdaki varsayılan) | Değiştirmek **yeniden build** gerektirir (§8). |
 | `CHROMA_PATH` | Ayarlama (`/data/chroma`) | Volume'un mount path'iyle aynı olmalı. |
+| `GIT_SHA` | **Elle girme** | `deploy.yml` her deploy'dan önce deploy edilen commit'i yazar (`--skip-deploys`); build argümanı olarak imaja **`BUILD_GIT_SHA`** adıyla gömülür, health `commit` alanında döner (#88, §7). `BUILD_GIT_SHA` adında servis değişkeni **açma**: çalışma anında imajdakini ezer. |
 
 `PORT`'u Railway kendisi verir; ayarlama.
 
@@ -115,16 +116,20 @@ Repo → Settings → Secrets and variables → Actions.
 ## 7. İlk deploy ve her deploy sonrası kontrol
 
 1. §3–§6 tamamlandı mı kontrol et: özellikle `WEB_BASE_URL` (§4; yoksa `main`'in deploy'u sessizce başarısız olur) ve en son `ENABLE_RAILWAY_DEPLOY=true`.
-2. **İlk deploy (CLI):** `railway login` → `cd services/api && railway link` (proje `hiveitu`, ortam `production`, servis `api`) → `railway up --service api --ci`. 2026-12-06'daki ilk deploy, `deploy.yml` henüz `main`'de olmadığı için böyle yapıldı (#87).
+2. **İlk deploy (CLI):** `railway login` → `cd services/api && railway link` (proje `hiveitu`, ortam `production`, servis `api`) → `railway up . --path-as-root --service api --ci`. `railway link`'i `services/api` içinde yap: repo kökünde bağlanırsa kök yüklenir ve Railpack onu Node projesi sanıp build'i düşürür (2026-12-07). 2026-12-06'daki ilk deploy, `deploy.yml` henüz `main`'de olmadığı için böyle yapıldı (#87).
    Sonraki elle deploy'lar: GitHub → Actions → **Deploy API to Railway → Run workflow** (`main`). `workflow_dispatch` yalnızca `main`'deki workflow ile çalışır.
-3. Workflow'un üç job'u: **API değişti mi?** → **Railway Deploy** (`railway up --ci`, build logları) → **Deploy sonrası kontrol** (`/api/v1/health` 5 dk boyunca yoklanır, `"env":"prod"` beklenir).
+3. Workflow'un üç job'u: **API değişti mi?** (prod'daki commit health'ten okunur, `<prod>..<hedef>` aralığına bakılır; aşağıya bak) → **Railway Deploy** (önce `GIT_SHA` servis değişkenine deploy edilen commit yazılır, sonra `railway up . --path-as-root --ci`, build logları) → **Deploy sonrası kontrol** (`/api/v1/health` 10 dk boyunca yoklanır; `"env":"prod"` ve `commit` = deploy edilen SHA beklenir, #88).
 4. Railway → api → **Deployments:** son deploy `Active` mi, pre-deploy (migration) logu temiz mi?
 5. Volume yazma izni (§3.3), yalnızca ilk deploy'da.
 6. `https://<api>/docs` açılıyor mu?
 
-**Health kontrolünün sınırı:** `/api/v1/health`'teki `version` sabit (`0.1.0`). Kontrol, servisin ayakta ve `prod` olduğunu doğrular, yeni sürümün yayına girdiğini doğrulamaz. Düzeltmesi #88 (health'e commit SHA'sı).
+**Yeni sürüm kontrolü (#88):** `/api/v1/health` çalışan imajın commit SHA'sını `commit` alanında döndürür (`GIT_SHA` build argümanı imaja `BUILD_GIT_SHA` olarak gömülür; verilmezse `null`). Ayrı ad kullanılır çünkü Railway servis değişkenlerini çalışma anında da verir: `GIT_SHA` adıyla gömülseydi servisteki değer imajdakini ezerdi. Böylece Rollback ve Redeploy sonrasında da health, o an çalışan imajın SHA'sını gösterir ([Railway: rollback](https://docs.railway.com/guides/roll-back-bad-deploy)). Pre-deploy migration'ı düşerse ya da uygulama açılmazsa (ör. `WEB_BASE_URL` eksik) Railway eski sürümle devam eder; health yine `ok` döner ama `commit` eski SHA olduğu için kontrol **kırmızı** olur ve gördüğü SHA'yı yazar. O zaman 4. adıma bak. `GIT_SHA` değişkenini elle değiştirme; `deploy.yml` her deploy'da yazar. CLI ile elle yapılan bir deploy'da (`railway up`) değişken güncellenmezse health eski SHA'yı gösterir: önce `railway variable set GIT_SHA=$(git rev-parse HEAD) --service api --skip-deploys`.
 
-Sonraki merge'lerde deploy otomatik: CI yeşilse ve `services/api/**` ya da `deploy.yml` değiştiyse.
+Sonraki merge'lerde deploy otomatik: CI yeşilse ve prod'da çalışan commit'ten bu yana `services/api/**` ya da `deploy.yml` değiştiyse (`scripts/deploy_changes.py`, #88). Yalnızca son merge'e bakılmaz: art arda merge'lerde bekleyen bir deploy iptal edilse bile aradaki API değişikliği bir sonraki çalışmada deploy edilir.
+- Prod'daki commit okunamazsa (`RAILWAY_API_URL` yok, health'e ulaşılamıyor, `commit` null ya da repoda yok) **deploy edilir** (güvenli varsayılan).
+- Prod zaten hedefteyse ya da hedeften **daha yeniyse atlanır** (geri dönüş olmasın).
+- Elle tetikleme (**Run workflow**) her zaman deploy eder.
+- Kararın gerekçesi job'un Step Summary'sinde yazar.
 
 ## 8. Embedding modelini değiştirmek
 

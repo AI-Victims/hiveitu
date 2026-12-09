@@ -5,6 +5,10 @@
 #
 # Railway'de `EXTRAS=[ai]` servis değişkeni olarak girilir; Railway servis değişkenlerini
 # Dockerfile'daki ARG'lara build argümanı olarak verir (#43, docs/deploy/).
+# `GIT_SHA`: deploy edilen commit; `deploy.yml` her deploy'dan önce servis değişkeni olarak yazar,
+# imaja `BUILD_GIT_SHA` adıyla gömülür ve `/api/v1/health` `commit` alanında döner (#88).
+# Ayrı ad: Railway servis değişkenlerini çalışma anında da verir; `GIT_SHA` adıyla gömülseydi
+# servisteki (başka bir deploy'a ait olabilecek) değer imajdakini ezerdi. Yerelde verilmezse `null`.
 
 # ---------- 1. aşama: bağımlılıklar ve embedding modeli ----------
 FROM python:3.12-slim AS builder
@@ -94,6 +98,10 @@ COPY alembic ./alembic
 COPY scripts ./scripts
 
 EXPOSE 8000
+# Build bilgisi en sonda: SHA her commit'te değiştiği için önceki katmanların önbelleğini bozmaz.
+ARG GIT_SHA=""
+ENV BUILD_GIT_SHA=$GIT_SHA
+
 ENTRYPOINT ["/usr/local/bin/hiveitu-entrypoint"]
 # Railway `PORT`'u kendisi verir (8080); yerelde 8000.
 CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
