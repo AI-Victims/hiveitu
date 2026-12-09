@@ -36,4 +36,4 @@ Tüm `4xx`/`5xx` yanıtları aynı JSON yapısını döner (F-02 ile `services/a
 - `paginate(..., order_by=(...))` kuralları (ADR-0008):
   - **Son sütun benzersiz olmalı** (genelde `id`), örneğin `(Item.created_at, Item.id)`. `paginate` bunu kontrol edemez, çağıran sağlar. Aksi halde eşit değerli öğeler sayfa sınırında kaybolur veya tekrarlanır.
   - **Tüm sıralama sütunları `NOT NULL` olmalı.** Nullable sütun verilirse `paginate` `ValueError` fırlatır.
-- Ders topluluğu tartışma yorumları (`T-03`): Sayfa açıkken 5–10 saniyede bir `?since=<iso8601_utc>` parametresiyle yalnızca yeni/güncellenen kayıtlar çekilir; arka planda sekme gizliyken polling durdurulur.
+- Ders topluluğu tartışma yorumları (`T-03`): Sayfa açıkken 5 saniyede bir, önceki yanıttaki `next_since` değeri `?since=` olarak gönderilir ve yalnızca yeni/güncellenen yorumlar gelir (ADR-0009). Son 2 saniyede yazılan veya değişen bir yorum bir sonraki çağrıda tekrar gelir (ADR-0009 §1.5); istemci yorumları `id` ile günceller. Sekme gizliyken veya uygulama arka plandayken polling durdurulur.
