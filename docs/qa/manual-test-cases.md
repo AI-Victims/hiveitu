@@ -1,10 +1,11 @@
 # HiveITU Manuel Test Senaryoları
 
 > **Issue:** #47 (Q-07) · **WBS:** WBS-14.5 · **Sahip:** M-05, M-02 · **Durum:** Taslak
-> **Son güncelleme:** 2026-12-05
+> **Son güncelleme:** 2026-12-09
 >
 > **Kaynaklar:** Requirements Specification v1.1 (§2.1 FR doğrulama koşulları, §2.2 NFR'ler, §3.4 use case'ler);
-> test stratejisi `docs/qa/test-strategy.md` (#45, PR #58); auth API (#7, PR #65).
+> test stratejisi `docs/qa/test-strategy.md` (#45, PR #58); auth API (#7, PR #65); ders talebi (#91, PR #98);
+> rol ve askı CLI'ı (#81, PR #95); topluluklar (#15, PR #101 ⏳); bildirimler (#31, PR #105 ⏳).
 >
 > `TBD` ile işaretli alanlar ekip kararı bekler. `TODO` ile işaretli alanlar yalnızca eksik bilgidir.
 
@@ -28,6 +29,12 @@
     #65 merge edilmezse Tur 1, #65 merge edilene kadar kaydırılır.
   - **Regresyon penceresi (14–18 Aralık):** Tur 2'nin yerine geçer. Tüm P1 ve P2 senaryoları Railway ortamında
     çalıştırılır. Çıkış kriteri: tüm P1 ve P2 senaryoları geçmiş, açık Kritik veya Yüksek hata yok.
+  - **Ekran yoksa API düzeyinde:** Regresyon penceresinde bir özelliğin web veya mobil ekranı yoksa senaryo, Tur 1'deki
+    gibi API üzerinden (Swagger veya `curl`) çalıştırılır (§7.1). Platform sütunları o zaman uygulanmaz; kayıt şablonunda
+    Platform sütununa `API` yazılır. Ekrana ait beklenen sonuçlar (görünüm, yönlendirme) "ekran yok" notuyla kaydedilir.
+  - **⏳ işareti:** Senaryo, henüz `main`'e merge edilmemiş bir PR'ın özelliğine bağlıdır (PR numarası başlıkta).
+    PR regresyondan önce merge edilmezse senaryo kayıtta "çalıştırılamaz (merge edilmedi)" olarak işaretlenir ve
+    çıkış kriterine sayılmaz.
   - **Code freeze (25 Aralık) sonrası:** Her Kritik hata düzeltmesinden sonra tüm P1 senaryoları yeniden çalıştırılır.
 
 ## 2. Test Hesapları ve Ortam
@@ -61,6 +68,11 @@
 - **Ortam:** Test stratejisinin §7 bölümüne göre.
   - Railway hazır olana kadar yerel `docker compose up` kullanılır. Doğrulama bağlantısı, e-posta yerine backend konsolunda görünür.
   - Railway hazır olduktan sonra bağlantı gerçek `@itu.edu.tr` posta kutusuna gelir.
+- **Regresyon öncesi ortam kontrolü** (her test gününün başında, Railway'de):
+  1. `GET /api/v1/health` → `status: ok`, `env: prod`, `commit` test edilen `main` commit'iyle aynı (#88, PR #100).
+  2. `railway ssh --service api -- alembic current` → repodaki head (`alembic heads`). Health kontrolü veritabanına
+     dokunmadığı için eksik migration'ı göstermez (#103).
+  3. İkisinden biri tutmazsa senaryolara başlanmaz; durum M-01 ve M-05'e bildirilir.
 
 ## 3. Hikâye → Senaryo İzlenebilirliği
 
@@ -68,8 +80,8 @@
 |---|---|---|
 | US-01 | Must · P1 | MT-US01-01 … MT-US01-06 |
 | US-02 | Must · P1 | MT-US02-01 … MT-US02-04 |
-| US-03 | Must · P1 | MT-US03-01 … MT-US03-04 |
-| US-04 | Must · P1 | MT-US04-01 … MT-US04-06 |
+| US-03 | Must · P1 | MT-US03-01 … MT-US03-06 (P1), MT-US03-07, MT-US03-08 (P2) |
+| US-04 | Must · P1 | MT-US04-01 … MT-US04-07 (P1), MT-US04-08 (P2) |
 | US-05 | Must · P1 | MT-US05-01 … MT-US05-05 |
 | US-06 | Should · P2 | MT-US06-01 |
 | US-07 | Must · P1 | MT-US07-01 … MT-US07-05 |
@@ -79,10 +91,10 @@
 | US-11 | Should · P2 (kapasite: P1) | MT-US11-01 (P1), MT-US11-02 … MT-US11-04 |
 | US-12 | Should · P2 | MT-US12-01 … MT-US12-08 |
 | US-13 | Should · P2 (check-in ve konum gizliliği: P1) | MT-US13-01 … MT-US13-03 (P1), MT-US13-04, MT-US13-05 |
-| US-14 | Should · P2 | MT-US14-01 … MT-US14-05 |
+| US-14 | Should · P2 (bildirim yetkisi: P1) | MT-US14-01 … MT-US14-05, MT-US14-06 (P1) |
 | US-15 | Must · P1 | MT-US15-01, MT-US15-02 (ayrıca MT-US01-06) |
 | US-16 | Must · P1 | MT-US16-01 … MT-US16-04 (ayrıca MT-US10-02) |
-| US-17 | Must · P1 (kulüp ve lokasyon: P2) | MT-US17-01, MT-US17-02 (ayrıca MT-US02-03, MT-US02-04, MT-US05-04; P2: MT-US12-07, MT-US12-08) |
+| US-17 | Must · P1 (kulüp ve lokasyon: P2) | MT-US17-01, MT-US17-02 (ayrıca MT-US02-03, MT-US02-04, MT-US04-07, MT-US05-04; P2: MT-US12-07, MT-US12-08) |
 
 ## 4. Senaryo Özeti
 
@@ -95,29 +107,32 @@
 | MT-US01-05 | Yanlış şifreyle giriş hata verir | — | FR-03; UC-02 E1 | P1 | ✓ | ✓ | ✓ |
 | MT-US01-06 | Mobilde oturum, uygulama yeniden açılınca sürer | US-15 | FR-05; UC-02 A1 | P1 | — | ✓ | ✓ |
 | MT-US02-01 | Öğrenci moderatör ve admin işlemlerini göremez ve açamaz | — | FR-04; NFR-01 | P1 | ✓ | ✓ | ✓ |
-| MT-US02-02 | Moderatör yalnızca kendi topluluğunda duyuru yayımlar | US-04 | FR-04, FR-10 | P1 | ✓ | — | — |
-| MT-US02-03 | Admin'in yaptığı rol değişikliği kullanıcının sonraki isteğinde geçerli olur | US-17 | FR-43; UC-16 A3 | P1 | ✓ | — | — |
+| MT-US02-02 ⏳ | Moderatör yalnızca kendi topluluğunda duyuru yayımlar | US-04 | FR-04, FR-10 | P1 | ✓ | — | — |
+| MT-US02-03 ⏳ | Admin'in yaptığı rol değişikliği kullanıcının sonraki isteğinde geçerli olur | US-17 | FR-43; UC-16 A3 | P1 | ✓ | — | — |
 | MT-US02-04 | Askıya alınan kullanıcının girişi ve açık oturumları reddedilir | US-17 | FR-43; UC-02 E2, UC-16 A3 | P1 | ✓ | ✓ | ✓ |
 | MT-US03-01 | Katalogda kod ve adla arama, ders ayrıntısı | — | FR-06; UC-03 | P1 | ✓ | ✓ | ✓ |
 | MT-US03-02 | Dersi "almak istiyorum" listesine eklemek talep ve eğitmen sayaçlarını artırır | — | FR-07, FR-08; UC-03 | P1 | ✓ | ✓ | ✓ |
 | MT-US03-03 | Eğitmen tercihini değiştirmek ve dersi listeden çıkarmak sayaçları günceller | — | FR-07, FR-08; UC-03 A1 | P1 | ✓ | ✓ | ✓ |
 | MT-US03-04 | Dönemin ders listesi yokken katalog açılır | — | FR-06; UC-03 E1 | P1 | ✓ | — | — |
-| MT-US04-01 | Topluluğa katılmak üyelere özel içeriği açar | — | FR-09; UC-04 | P1 | ✓ | ✓ | ✓ |
-| MT-US04-02 | Üye başlık açar ve yorum yazar; diğer üye görür | — | FR-11; UC-04 | P1 | ✓ | ✓ | ✓ |
-| MT-US04-03 | Açık başlıktaki yeni yorum 10 saniye içinde, sayfa yenilenmeden görünür | — | FR-12; UC-04 | P1 | ✓ | ✓ | ✓ |
-| MT-US04-04 | Boş başlık ve yorum gönderilemez | — | FR-11; UC-04 E1 | P1 | ✓ | ✓ | ✓ |
-| MT-US04-05 | Topluluktan ayrılınca üyelere özel içerik gizlenir | — | FR-09; UC-04 A2 | P1 | ✓ | ✓ | ✓ |
-| MT-US04-06 | Admin, moderatörü olmadığı bir toplulukta duyuru yayımlar | US-02 | FR-10; UC-04 A1 | P1 | ✓ | — | — |
+| MT-US03-05 | Listedeki dersi tekrar eklemek ikinci kayıt oluşturmaz | — | FR-07, FR-08; UC-03 | P1 | ✓ | ✓ | ✓ |
+| MT-US03-06 | Derse ait olmayan şube seçilemez; sayılar değişmez | — | FR-07; UC-03 | P1 | ✓ | ✓ | ✓ |
+| MT-US04-01 ⏳ | Topluluğa katılmak üyelere özel içeriği açar | — | FR-09; UC-04 | P1 | ✓ | ✓ | ✓ |
+| MT-US04-02 ⏳ | Üye başlık açar ve yorum yazar; diğer üye görür | — | FR-11; UC-04 | P1 | ✓ | ✓ | ✓ |
+| MT-US04-03 ⏳ | Açık başlıktaki yeni yorum 10 saniye içinde, sayfa yenilenmeden görünür | — | FR-12; UC-04 | P1 | ✓ | ✓ | ✓ |
+| MT-US04-04 ⏳ | Boş başlık ve yorum gönderilemez | — | FR-11; UC-04 E1 | P1 | ✓ | ✓ | ✓ |
+| MT-US04-05 ⏳ | Topluluktan ayrılınca üyelere özel içerik gizlenir | — | FR-09; UC-04 A2 | P1 | ✓ | ✓ | ✓ |
+| MT-US04-06 ⏳ | Admin, moderatörü olmadığı bir toplulukta duyuru yayımlar | US-02 | FR-10; UC-04 A1 | P1 | ✓ | — | — |
+| MT-US04-07 ⏳ | Admin moderatör atar ve kaldırır; kaldırılan moderatör duyuru yayımlayamaz | US-02, US-17 | FR-04, FR-10, FR-43; UC-16 A3 | P1 | ✓ | — | — |
 | MT-US05-01 | Kontenjan artışı ve yeni şube dilekçesi oluşturulur ve yayımlanır | — | FR-13; UC-05 | P1 | ✓ | ✓ | ✓ |
 | MT-US05-02 | AI taslağı düzenlenerek yayımlanır | — | FR-15; UC-05 A1 | P1 | ✓ | ✓ | ✓ |
 | MT-US05-03 | Dilekçe bir kez imzalanır; imza geri çekilebilir | — | FR-14; UC-05 E2, A2 | P1 | ✓ | ✓ | ✓ |
 | MT-US05-04 | Açılmayan ders dilekçesi eşiğe ulaşınca topluluk açılır | US-17 | FR-13, FR-14, FR-17, FR-46; UC-06 | P1 | ✓ | ✓ | ✓ |
 | MT-US05-05 | Eşiğe ulaşmayan dilekçe açık kalır; geri çekilen imza sayılmaz | — | FR-14, FR-17; UC-06 A1, A2 | P1 | ✓ | ✓ | ✓ |
-| MT-US07-01 | Özel grup kurulur; davet kabul edilir ya da reddedilir; grup başlığına yazılır | — | FR-18, FR-20, FR-21; UC-07, UC-07 A3 | P1 | ✓ | ✓ | ✓ |
-| MT-US07-02 | Açık gruba doğrudan katılınır | — | FR-19; UC-07 A1 | P1 | ✓ | ✓ | ✓ |
-| MT-US07-03 | Özel gruba katılma isteği kabul ve reddedilir | — | FR-19; UC-07 A2 | P1 | ✓ | ✓ | ✓ |
-| MT-US07-04 | Gruptan çıkarılan üye grup başlığına erişemez | — | FR-20, FR-21; UC-07 A4 | P1 | ✓ | ✓ | ✓ |
-| MT-US07-05 | Grup üyesi olmayan başlığı göremez; topluluk dışından kişi davet edilemez | — | FR-20, FR-21; UC-07 E1 | P1 | ✓ | ✓ | ✓ |
+| MT-US07-01 ⏳ | Özel grup kurulur; davet kabul edilir ya da reddedilir; grup başlığına yazılır | — | FR-18, FR-20, FR-21; UC-07, UC-07 A3 | P1 | ✓ | ✓ | ✓ |
+| MT-US07-02 ⏳ | Açık gruba doğrudan katılınır | — | FR-19; UC-07 A1 | P1 | ✓ | ✓ | ✓ |
+| MT-US07-03 ⏳ | Özel gruba katılma isteği kabul ve reddedilir | — | FR-19; UC-07 A2 | P1 | ✓ | ✓ | ✓ |
+| MT-US07-04 ⏳ | Gruptan çıkarılan üye grup başlığına erişemez | — | FR-20, FR-21; UC-07 A4 | P1 | ✓ | ✓ | ✓ |
+| MT-US07-05 ⏳ | Grup üyesi olmayan başlığı göremez; topluluk dışından kişi davet edilemez | — | FR-20, FR-21; UC-07 E1 | P1 | ✓ | ✓ | ✓ |
 | MT-US08-01 | Moderatör paylaşım onayıyla PDF doküman ekler | — | FR-22; UC-09 | P1 | ✓ | — | — |
 | MT-US08-02 | Onaysız, PDF olmayan ve 20 MB'tan büyük dosya eklenemez | — | FR-22; UC-09 E1 | P1 | ✓ | — | — |
 | MT-US08-03 | Doküman değiştirilince eski cevaplar kullanılmaz ve işaretlenir | US-09, US-10 | FR-26; UC-09 A1 | P1 | ✓ | — | — |
@@ -132,6 +147,7 @@
 | MT-US13-01 | Yarıçap içinde check-in yapılır | — | FR-33; NFR-07; UC-13 | P1 | — | ✓ | ✓ |
 | MT-US13-02 | Yarıçap dışında check-in reddedilir ve mesafe gösterilir | — | FR-33; UC-13 E1 | P1 | — | ✓ | ✓ |
 | MT-US13-03 | Konum izni yokken izin istenir; konum yalnızca check-in anında okunur | — | FR-33; NFR-10; UC-13 E2 | P1 | — | ✓ | ✓ |
+| MT-US14-06 ⏳ | Kullanıcı başkasının bildirimini okundu yapamaz | US-02 | FR-37; NFR-01 | P1 | ✓ | ✓ | ✓ |
 | MT-US15-01 | Ders özellikleri uygulamada aynı hesap ve verilerle açılır | US-03, US-04, US-05, US-07, US-09 | FR-39; UC-17 | P1 | — | ✓ | ✓ |
 | MT-US15-02 | Bağlantı yokken ders özelliği yeniden denemeyi önerir | — | FR-39; UC-17 E1 | P1 | — | ✓ | ✓ |
 | MT-US16-01 | Bildirilen başlık ve yorum moderatörün kuyruğuna düşer ve kaldırılır | US-04 | FR-40, FR-42; UC-15 | P1 | ✓ | ✓ | ✓ |
@@ -140,6 +156,9 @@
 | MT-US16-04 | Otomatik kontrol uygunsuz yorumu işaretler; yorum görünür kalır | — | FR-41; UC-15 A1 | P1 | ✓ | ✓ | ✓ |
 | MT-US17-01 | Ders listesi CSV'si yüklenir; hatalı satırlar nedenleriyle listelenir | US-03 | FR-44; UC-16 | P1 | ✓ | — | — |
 | MT-US17-02 | Sütunları yanlış CSV tamamen reddedilir | — | FR-44; UC-16 E1 | P1 | ✓ | — | — |
+| MT-US03-07 | Şube seçmeden eklemek yalnızca talep sayısını artırır | — | FR-07, FR-08; UC-03 | P2 | ✓ | ✓ | ✓ |
+| MT-US03-08 | Aynı dersi aynı anda iki kez eklemek tek kayıt bırakır | — | FR-07, FR-08; UC-03 | P2 | ✓ | ✓ | ✓ |
+| MT-US04-08 ⏳ | Topluluğa iki kez katılmak tek üyelik bırakır | — | FR-09; UC-04 | P2 | ✓ | ✓ | ✓ |
 | MT-US06-01 | Dilekçe sahibi metni ve güncel imza sayısını içeren PDF'i indirir | — | FR-16; UC-05 A3 | P2 | ✓ | ✓ | ✓ |
 | MT-US11-02 | İlan oluşturulur ve kategoriye göre filtrelenir | — | FR-28; UC-10 | P2 | ✓ | ✓ | ✓ |
 | MT-US11-03 | Geçmiş saatli ilan yayımlanmaz | — | FR-28; UC-10 E2 | P2 | ✓ | ✓ | ✓ |
@@ -154,11 +173,11 @@
 | MT-US12-08 | Admin lokasyon ekler, düzenler, kaldırır; yaklaşan etkinliği olan lokasyon kaldırılamaz | US-13, US-17 | FR-45; UC-16 A1 | P2 | ✓ | — | — |
 | MT-US13-04 | İlk check-in lokasyon rozeti verir; tekrarlanan check-in yalnızca aktivite rozetine sayılır | — | FR-34; UC-13, UC-13 A1 | P2 | — | ✓ | ✓ |
 | MT-US13-05 | Demo modu yalnızca demo hesabında açılır ve seçilen lokasyonla check-in yapar | — | FR-35; UC-13 A2 | P2 | — | ✓ | ✓ |
-| MT-US14-01 | Yanıt bildirimi gelir; okununca okunmamış sayısı azalır; tümü okundu işaretlenir | US-04 | FR-36 a, FR-37; UC-14, UC-14 A1 | P2 | ✓ | ✓ | ✓ |
-| MT-US14-02 | FR-36'daki her olay doğru kişiye tek bildirim oluşturur | US-07, US-05, US-16, US-11, US-13 | FR-36 b–g | P2 | ✓ | ✓ | ✓ |
+| MT-US14-01 ⏳ | Yanıt bildirimi gelir; okununca okunmamış sayısı azalır; tümü okundu işaretlenir | US-04 | FR-36 a, FR-37; UC-14, UC-14 A1 | P2 | ✓ | ✓ | ✓ |
+| MT-US14-02 ⏳ | FR-36'daki her olay doğru kişiye tek bildirim oluşturur | US-07, US-05, US-16, US-11, US-13 | FR-36 b–g | P2 | ✓ | ✓ | ✓ |
 | MT-US14-03 | Profil rozetleri, toplulukları ve aktif ilanları gösterir | — | FR-38; UC-14 A2 | P2 | ✓ | ✓ | ✓ |
 | MT-US14-04 | Gizlenen lokasyon rozetleri başkalarına görünmez | US-13 | FR-48; UC-14 A3 | P2 | ✓ | ✓ | ✓ |
-| MT-US14-05 | Artık olmayan bir öğenin bildirimi açılınca mesaj görünür | — | FR-37; UC-14 E1 | P2 | ✓ | ✓ | ✓ |
+| MT-US14-05 ⏳ | Artık olmayan bir öğenin bildirimi açılınca mesaj görünür | — | FR-37; UC-14 E1 | P2 | ✓ | ✓ | ✓ |
 
 ## 5. Senaryolar
 
@@ -254,7 +273,7 @@
   - 3. adımda sayfa açılmaz; yetki hatası görünür ya da ana sayfaya yönlendirilir.
   - Sunucu tarafındaki erişim kontrolü (NFR-01), #46'daki otomatik testlerle doğrulanır.
 
-#### MT-US02-02 — Moderatör yalnızca kendi topluluğunda duyuru yayımlar
+#### MT-US02-02 ⏳ — Moderatör yalnızca kendi topluluğunda duyuru yayımlar (#101)
 
 - **Ön koşul:** `moderator-x` web'de giriş yapmış. Y dersinin topluluğunda moderatör değil ama üye.
 - **Adımlar:**
@@ -266,9 +285,12 @@
   - 2. adımda Y topluluğunda duyuru yayımlama seçeneği yoktur.
   - 3. adımda `ogrenci-b` duyuruyu en üstte görür.
 
-#### MT-US02-03 — Admin'in yaptığı rol değişikliği kullanıcının sonraki isteğinde geçerli olur
+#### MT-US02-03 ⏳ — Admin'in yaptığı rol değişikliği kullanıcının sonraki isteğinde geçerli olur (#101)
 
 - **Ön koşul:** `admin` ve `ogrenci-b` web'de, iki ayrı tarayıcıda giriş yapmış.
+- **Admin ekranı yoksa:** `ogrenci-b`'ye önce `manage_users.py set-roles <email> student community_moderator` ile rol
+  verilir (§7.4, #95). X topluluğunun moderatörlüğü 1. ve 3. adımlarda `PUT` / `DELETE
+  /api/v1/communities/{id}/moderators/{user_id}` ile verilip alınır (#101 ⏳).
 - **Adımlar:**
   1. `admin` ile `ogrenci-b`'ye X topluluğunun moderatör rolünü ver.
   2. `ogrenci-b`'nin tarayıcısında, çıkış yapmadan X topluluğunu yeniden yükle.
@@ -280,6 +302,8 @@
 #### MT-US02-04 — Askıya alınan kullanıcının girişi ve açık oturumları reddedilir
 
 - **Ön koşul:** `ogrenci-b` web'de ve mobil uygulamada giriş yapmış. `admin` web'de giriş yapmış.
+- **Admin ekranı yoksa:** Askıya alma ve askıyı kaldırma `manage_users.py set-status <email> suspended|active` ile yapılır
+  (§7.4, #95). API düzeyinde karşılığı §7.3'tedir.
 - **Adımlar:**
   1. `admin` ile `ogrenci-b`'nin hesabını askıya al.
   2. `ogrenci-b`'nin açık web oturumunda ve mobil uygulamada herhangi bir sayfayı yenile.
@@ -337,9 +361,62 @@
   - Listenin henüz hazır olmadığını söyleyen bir mesaj görünür.
   - Hata sayfası ya da boş, açıklamasız bir ekran görünmez.
 
+#### MT-US03-05 — Listedeki dersi tekrar eklemek ikinci kayıt oluşturmaz
+
+- **Ön koşul:** Z dersi `ogrenci-a`'nın listesinde, bir eğitmen seçili. Z dersinin talep ve eğitmen sayıları not edildi.
+- **Adımlar:**
+  1. `ogrenci-a` ile Z dersini aynı eğitmenle yeniden "almak istiyorum" listesine ekle
+     (API: aynı `crn` ile `PUT /api/v1/courses/{id}/demand`).
+  2. `ogrenci-a`'nın listesini aç (`GET /api/v1/courses/demands/me`).
+  3. `ogrenci-b` ile Z dersini aç.
+- **Beklenen sonuç:**
+  - 1. adımda hata yoktur.
+  - 2. adımda Z dersi listede **bir kez** görünür.
+  - 3. adımda talep ve eğitmen sayıları değişmemiştir.
+
+#### MT-US03-06 — Derse ait olmayan şube seçilemez; sayılar değişmez
+
+- **Ön koşul:** `ogrenci-a` giriş yapmış. Z dersinin talep ve eğitmen sayıları not edildi. Başka bir Y dersinin bir CRN'i not edildi.
+- **Adımlar:**
+  1. `ogrenci-a` ile Z dersini Y dersinin CRN'iyle eklemeyi dene.
+  2. Var olmayan bir CRN'le (ör. `99999`) eklemeyi dene.
+  3. `ogrenci-b` ile Z dersini aç.
+- **Beklenen sonuç:**
+  - 1. ve 2. adımlarda istek reddedilir: "<CRN> CRN'li şube bu dersin aktif şubeleri arasında yok."
+    (API: 422 `SECTION_INVALID`).
+  - Z dersi `ogrenci-a`'nın listesine eklenmemiştir (önceden listedeyse seçili eğitmeni değişmemiştir).
+  - 3. adımda sayılar değişmemiştir.
+
+#### MT-US03-07 — Şube seçmeden eklemek yalnızca talep sayısını artırır (P2)
+
+- **Ön koşul:** Z dersi `ogrenci-a`'nın listesinde değil. Z dersinin talep ve eğitmen sayıları not edildi.
+- **Adımlar:**
+  1. `ogrenci-a` ile Z dersini eğitmen seçmeden ekle (API: `crn` gönderilmez ya da `null`; boş metin `""` 422 döner).
+  2. `ogrenci-a`'nın listesini aç.
+  3. `ogrenci-b` ile Z dersini aç.
+- **Beklenen sonuç:**
+  - 2. adımda Z dersi listededir; eğitmen seçilmemiş görünür.
+  - 3. adımda talep sayısı 1 artmıştır; hiçbir eğitmenin sayısı değişmemiştir.
+
+#### MT-US03-08 — Aynı dersi aynı anda iki kez eklemek tek kayıt bırakır (P2)
+
+- **Ön koşul:** Z dersi `ogrenci-a`'nın listesinde değil. `ogrenci-a` iki sekmede (ya da web ve mobilde) giriş yapmış.
+  Z dersinin talep sayısı not edildi.
+- **Adımlar:**
+  1. İki sekmede Z dersini olabildiğince aynı anda ekle; ya da tek sekmede ekleme düğmesine hızlıca iki kez bas.
+     (API: aynı `PUT` isteğini iki terminalden aynı anda gönder.)
+  2. `ogrenci-a`'nın listesini aç.
+  3. `ogrenci-b` ile Z dersini aç.
+- **Beklenen sonuç:**
+  - 1. adımda iki istek de başarılı döner; hata mesajı ya da sunucu hatası (500) görünmez.
+  - 2. adımda Z dersi bir kez listededir.
+  - 3. adımda talep sayısı yalnızca 1 artmıştır.
+- **Not:** Eşzamanlılık otomatik testle de doğrulanır (#98, `test_many_concurrent_adds_on_separate_connections_leave_one_row`).
+  Bu senaryo gerçek ağ ve Railway veritabanı üzerinde kullanıcı tarafını kontrol eder.
+
 ### US-04 — Ders toplulukları
 
-#### MT-US04-01 — Topluluğa katılmak üyelere özel içeriği açar
+#### MT-US04-01 ⏳ — Topluluğa katılmak üyelere özel içeriği açar (#101, #102)
 
 - **Ön koşul:** `ogrenci-a` giriş yapmış ve X topluluğuna üye değil. X'te en az bir duyuru, başlık, doküman ve çalışma grubu var.
 - **Adımlar:**
@@ -350,7 +427,7 @@
   - 1. adımda başlıklar, dokümanlar ve çalışma grupları görünmez.
   - 2. adımdan sonra başlıklar, dokümanlar ve çalışma grupları görünür.
 
-#### MT-US04-02 — Üye başlık açar ve yorum yazar; diğer üye görür
+#### MT-US04-02 ⏳ — Üye başlık açar ve yorum yazar; diğer üye görür (#102)
 
 - **Ön koşul:** `ogrenci-a` ve `ogrenci-b` X topluluğuna üye.
 - **Adımlar:**
@@ -361,7 +438,7 @@
   - 2. adımda `ogrenci-b` başlığı görür ve yorumu gönderilir.
   - 3. adımda `ogrenci-a` yorumu görür.
 
-#### MT-US04-03 — Açık başlıktaki yeni yorum 10 saniye içinde, sayfa yenilenmeden görünür
+#### MT-US04-03 ⏳ — Açık başlıktaki yeni yorum 10 saniye içinde, sayfa yenilenmeden görünür (#102)
 
 - **Ön koşul:** `ogrenci-a` ve `ogrenci-b` X topluluğuna üye. Bir başlık var. İkisi farklı cihazlarda (ör. web ve mobil) aynı başlığı açmış.
 - **Adımlar:**
@@ -370,7 +447,7 @@
 - **Beklenen sonuç:**
   - Yorum `ogrenci-a`'nın ekranında en geç 10 saniye içinde, sayfa yenilenmeden görünür.
 
-#### MT-US04-04 — Boş başlık ve yorum gönderilemez
+#### MT-US04-04 ⏳ — Boş başlık ve yorum gönderilemez (#102)
 
 - **Ön koşul:** `ogrenci-a` X topluluğuna üye.
 - **Adımlar:**
@@ -380,7 +457,7 @@
   - İki denemede de içerik gönderilmez ve metin girilmesi istenir.
   - Başlık listesinde ve başlıkta boş bir kayıt oluşmaz.
 
-#### MT-US04-05 — Topluluktan ayrılınca üyelere özel içerik gizlenir
+#### MT-US04-05 ⏳ — Topluluktan ayrılınca üyelere özel içerik gizlenir (#101, #102)
 
 - **Ön koşul:** `ogrenci-a` X topluluğuna üye.
 - **Adımlar:**
@@ -391,7 +468,7 @@
   - 2. adımda yalnızca topluluğun adı ve duyuruları görünür.
   - 3. adımda başlık açılmaz.
 
-#### MT-US04-06 — Admin, moderatörü olmadığı bir toplulukta duyuru yayımlar
+#### MT-US04-06 ⏳ — Admin, moderatörü olmadığı bir toplulukta duyuru yayımlar (#101)
 
 - **Ön koşul:** `admin` web'de giriş yapmış. X topluluğunda moderatör rolü yok.
 - **Adımlar:**
@@ -400,6 +477,34 @@
 - **Beklenen sonuç:**
   - 1. adımda duyuru yayımlanır.
   - 2. adımda duyuru en üstte görünür.
+
+#### MT-US04-07 ⏳ — Admin moderatör atar ve kaldırır; kaldırılan moderatör duyuru yayımlayamaz (#101)
+
+- **Ön koşul:** `admin` web'de giriş yapmış. `ogrenci-b`'nin topluluk moderatörü rolü var
+  (`manage_users.py set-roles <email> student community_moderator`), ama X topluluğunda moderatör değil.
+  `ogrenci-a` X topluluğuna üye.
+- **Adımlar:**
+  1. `admin` ile `ogrenci-b`'yi X topluluğunun moderatörü yap (API: `PUT /api/v1/communities/{id}/moderators/{user_id}`).
+  2. `ogrenci-b` ile X topluluğunda bir duyuru yayımla.
+  3. `admin` ile `ogrenci-b`'nin X moderatörlüğünü kaldır (API: `DELETE …/moderators/{user_id}`).
+  4. `ogrenci-b` ile X topluluğunda yeniden duyuru yayımlamayı dene.
+  5. `admin` ile topluluk moderatörü rolü olmayan `ogrenci-c`'yi X'in moderatörü yapmayı dene.
+- **Beklenen sonuç:**
+  - 2. adımda duyuru yayımlanır; `ogrenci-a` duyuruyu görür.
+  - 4. adımda istek reddedilir (API: 403). 2. adımdaki duyuru yerinde kalır.
+  - 5. adımda istek reddedilir: "Yalnızca topluluk moderatörü rolü olan kullanıcılar atanabilir."
+    (API: 422 `USER_NOT_MODERATOR`).
+
+#### MT-US04-08 ⏳ — Topluluğa iki kez katılmak tek üyelik bırakır (P2, #101)
+
+- **Ön koşul:** `ogrenci-a` X topluluğuna üye değil. X'in üye sayısı not edildi.
+- **Adımlar:**
+  1. `ogrenci-a` ile X topluluğuna katıl düğmesine hızlıca iki kez bas; ya da iki sekmeden aynı anda katıl
+     (API: `PUT /api/v1/communities/{id}/membership` iki kez).
+  2. `ogrenci-a` ile topluluklarım listesini aç (`GET /api/v1/communities/mine`).
+- **Beklenen sonuç:**
+  - 1. adımda iki istek de başarılı döner; hata görünmez.
+  - 2. adımda X bir kez listededir; X'in üye sayısı yalnızca 1 artmıştır.
 
 ### US-05 — Dilekçeler
 
@@ -468,7 +573,7 @@
 
 ### US-07 — Çalışma grupları
 
-#### MT-US07-01 — Özel grup kurulur; davet kabul edilir ya da reddedilir; grup başlığına yazılır
+#### MT-US07-01 ⏳ — Özel grup kurulur; davet kabul edilir ya da reddedilir; grup başlığına yazılır (#107)
 
 - **Ön koşul:** `ogrenci-a`, `ogrenci-b` ve `moderator-x` X topluluğuna üye.
 - **Adımlar:**
@@ -485,7 +590,7 @@
   - 4. adımdan sonra `moderator-x` gruba eklenmez.
   - 6. adımda `ogrenci-a`, `ogrenci-b`'nin mesajını görür.
 
-#### MT-US07-02 — Açık gruba doğrudan katılınır
+#### MT-US07-02 ⏳ — Açık gruba doğrudan katılınır (#107)
 
 - **Ön koşul:** X'te `ogrenci-a`'nın kurduğu açık bir grup var. `ogrenci-b` X topluluğuna üye, gruba değil.
 - **Adımlar:**
@@ -495,7 +600,7 @@
   - 1. adımda katılım hemen gerçekleşir; onay beklenmez.
   - 2. adımda başlık okunabilir ve yazılabilir.
 
-#### MT-US07-03 — Özel gruba katılma isteği kabul ve reddedilir
+#### MT-US07-03 ⏳ — Özel gruba katılma isteği kabul ve reddedilir (#107)
 
 - **Ön koşul:** `ogrenci-a`'nın X'te özel bir grubu var. `ogrenci-b` ve `moderator-x` X'e üye ama gruba değil.
 - **Adımlar:**
@@ -507,7 +612,7 @@
   - 2. adımda iki istek de grup sayfasında görünür.
   - 3. adımda `ogrenci-b` başlığı açar, `moderator-x` açamaz.
 
-#### MT-US07-04 — Gruptan çıkarılan üye grup başlığına erişemez
+#### MT-US07-04 ⏳ — Gruptan çıkarılan üye grup başlığına erişemez (#107)
 
 - **Ön koşul:** `ogrenci-b`, `ogrenci-a`'nın grubunun üyesi ve grup başlığını açmış.
 - **Adımlar:**
@@ -516,7 +621,7 @@
 - **Beklenen sonuç:**
   - 2. adımda başlık açılmaz ve mesaj gönderilemez.
 
-#### MT-US07-05 — Grup üyesi olmayan başlığı göremez; topluluk dışından kişi davet edilemez
+#### MT-US07-05 ⏳ — Grup üyesi olmayan başlığı göremez; topluluk dışından kişi davet edilemez (#107)
 
 - **Ön koşul:** X'te `ogrenci-a`'nın bir açık ve bir özel grubu var. `ogrenci-b` X'e üye ama gruplara değil. `ogrenci-c` X'e üye değil.
 - **Adımlar:**
@@ -937,7 +1042,7 @@
 
 ### US-14 — Bildirimler ve profil (P2)
 
-#### MT-US14-01 — Yanıt bildirimi gelir; okununca okunmamış sayısı azalır; tümü okundu işaretlenir
+#### MT-US14-01 ⏳ — Yanıt bildirimi gelir; okununca okunmamış sayısı azalır; tümü okundu işaretlenir (#105)
 
 - **Ön koşul:** X'te `ogrenci-a`'nın bir başlığı var. Bildirim merkezinde okunmamış bildirim yok.
 - **Adımlar:**
@@ -950,7 +1055,7 @@
   - 3. adımda ilgili başlık açılır ve okunmamış sayısı 1'e düşer.
   - 4. adımda okunmamış sayısı 0 olur.
 
-#### MT-US14-02 — FR-36'daki her olay doğru kişiye tek bildirim oluşturur
+#### MT-US14-02 ⏳ — FR-36'daki her olay doğru kişiye tek bildirim oluşturur (#105)
 
 - **Ön koşul:** Aşağıdaki senaryolar sırasında, olayın tetiklediği kişinin bildirim merkezi açık tutulur.
 - **Adımlar ve beklenen sonuç:** Her olay için, tabloda adı geçen kişiye **tam bir** bildirim gelir; başka kimseye gelmez.
@@ -966,6 +1071,10 @@
 | f | İlana katılma ve ayrılma | MT-US11-01 | İlan sahibi (`ogrenci-a`) |
 | f | Katılınan ilan düzenlendi ya da iptal edildi | MT-US11-04 | Katılımcı (`ogrenci-b`) |
 | g | Rozet kazanıldı | MT-US13-04 | Rozeti kazanan (`ogrenci-a`) |
+
+- **Regresyonda çalıştırılabilen olaylar:** Bildirim merkezi #105 ⏳ ile gelir. Bir olayın satırı ancak hem #105 hem de
+  olayı üreten özellik `main`'deyse çalıştırılır; değilse kayıtta "çalıştırılamaz (merge edilmedi)" yazılır.
+  2026-12-09 itibarıyla: b ve c → çalışma grupları (#107 ⏳); d (dilekçe), e (moderasyon), f (ilan), g (rozet) → henüz PR yok.
 
 #### MT-US14-03 — Profil rozetleri, toplulukları ve aktif ilanları gösterir
 
@@ -988,7 +1097,7 @@
   - 2. adımda lokasyon rozetleri görünmez; aktivite rozetleri görünür.
   - 3. adımda `ogrenci-a` kendi rozetlerini görmeye devam eder.
 
-#### MT-US14-05 — Artık olmayan bir öğenin bildirimi açılınca mesaj görünür
+#### MT-US14-05 ⏳ — Artık olmayan bir öğenin bildirimi açılınca mesaj görünür (#105)
 
 - **Ön koşul:** `ogrenci-a`'nın, sonradan moderatörce kaldırılan bir yoruma ait okunmamış bir yanıt bildirimi var.
 - **Adımlar:**
@@ -997,8 +1106,23 @@
   - Öğenin artık mevcut olmadığını söyleyen bir mesaj görünür; hata sayfası görünmez.
   - Bildirim okundu olarak işaretlenir.
 
+#### MT-US14-06 ⏳ — Kullanıcı başkasının bildirimini okundu yapamaz (P1, #105)
+
+- **Ön koşul:** `ogrenci-a`'nın okunmamış bir bildirimi var; bildirimin kimliği (`id`) not edildi. `ogrenci-b` giriş yapmış.
+- **Adımlar:**
+  1. `ogrenci-b` ile bu bildirimi okundu işaretlemeyi dene (API: `POST /api/v1/notifications/{id}/read`).
+  2. `ogrenci-b`'nin bildirim listesini aç.
+  3. `ogrenci-a` ile okunmamış sayısına bak (`GET /api/v1/notifications/unread-count`).
+- **Beklenen sonuç:**
+  - 1. adımda istek reddedilir: "Bildirim bulunamadı." (API: 404; bildirimin varlığı belli edilmez).
+  - 2. adımda `ogrenci-a`'nın bildirimi görünmez.
+  - 3. adımda `ogrenci-a`'nın okunmamış sayısı değişmemiştir.
+
 ## 6. Notlar
 
+- **Doküman ve asistan senaryoları (MT-US08-*, MT-US09-*, MT-US10-*):** `main`'de yalnızca slayt RAG çekirdeği var
+  (#21, PR #92: parçalama, Chroma, cevap); doküman yükleme ve soru sorma endpoint'leri ve ekranları yok. Bunlar
+  regresyondan önce gelmezse bu senaryolar kayıtta "çalıştırılamaz (endpoint yok)" olarak işaretlenir.
 - **Otomatik teste bırakılanlar:** Oturum süresinin dolması (NFR-02: web'de 1 gün, mobilde 30 gün) ve e-posta
   servisinin çalışmadığı durum (UC-01 E2, NFR-09) manuel turlarda pratik olarak denenemez. Bunlar #46'daki otomatik
   testlerde doğrulanmalıdır. Tur 1'de yalnızca giriş yanıtındaki oturum bitiş zamanı kontrol edilir (§7.3).
