@@ -2,7 +2,9 @@
 
 import io
 
-from app.modules.slides.pdf import pages
+import pytest
+
+from app.modules.slides.pdf import PdfUnreadableError, pages
 
 
 class _FakePage:
@@ -46,3 +48,66 @@ def test_pages_uses_pypdf_by_default(monkeypatch) -> None:
     monkeypatch.setitem(sys.modules, "pypdf", fake_pypdf)
 
     assert pages(b"x") == [(1, "pypdf sayfası")]
+
+
+# --- Okunamayan PDF (Yusuf'un #92 notu 2) ------------------------------------------------------
+def _fake_pypdf(monkeypatch, reader_cls) -> None:
+    import sys
+    import types
+
+    fake_pypdf = types.ModuleType("pypdf")
+    fake_pypdf.PdfReader = reader_cls
+    monkeypatch.setitem(sys.modules, "pypdf", fake_pypdf)
+
+
+def test_reader_error_becomes_pdf_unreadable_error() -> None:
+    def broken(_stream):
+        raise ValueError("EOF marker not found")
+
+    with pytest.raises(PdfUnreadableError):
+        pages(b"%PDF-bozuk", reader_factory=broken)
+
+
+def test_text_extraction_error_becomes_pdf_unreadable_error() -> None:
+    class _BrokenPage:
+        def extract_text(self):
+            raise KeyError("/Contents")
+
+    class _Reader:
+        pages = [_BrokenPage()]
+
+    with pytest.raises(PdfUnreadableError):
+        pages(b"%PDF-x", reader_factory=lambda _: _Reader())
+
+
+def test_encrypted_pdf_with_empty_password_is_decrypted(monkeypatch) -> None:
+    class _Encrypted(_FakeReader):
+        is_encrypted = True
+
+        def __init__(self, _stream) -> None:
+            super().__init__(["kısıtlı ama okunur"])
+            self.passwords: list[str] = []
+
+        def decrypt(self, password: str) -> int:
+            self.passwords.append(password)
+            return 1  # PasswordType.USER_PASSWORD
+
+    _fake_pypdf(monkeypatch, _Encrypted)
+
+    assert pages(b"%PDF-x") == [(1, "kısıtlı ama okunur")]
+
+
+def test_encrypted_pdf_with_real_password_is_unreadable(monkeypatch) -> None:
+    class _Locked(_FakeReader):
+        is_encrypted = True
+
+        def __init__(self, _stream) -> None:
+            super().__init__(["gizli"])
+
+        def decrypt(self, _password: str) -> int:
+            return 0  # PasswordType.NOT_DECRYPTED
+
+    _fake_pypdf(monkeypatch, _Locked)
+
+    with pytest.raises(PdfUnreadableError):
+        pages(b"%PDF-x")
