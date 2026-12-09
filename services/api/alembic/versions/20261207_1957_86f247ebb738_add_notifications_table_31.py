@@ -1,7 +1,7 @@
 """add notifications table (#31)
 
 Revision ID: 86f247ebb738
-Revises: 80a5940289ed
+Revises: 1001d845885f
 Create Date: 2026-12-07 19:57:47.107072
 
 Kural: Her migration geri alınabilir olmalı (downgrade dolu). CI upgrade → downgrade → upgrade çalıştırır.
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "86f247ebb738"
-down_revision: str | None = "80a5940289ed"
+down_revision: str | None = "1001d845885f"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
