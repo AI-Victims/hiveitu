@@ -20,7 +20,6 @@
 /.github/                               @itu-itis23-bastugy22 @itu-itis23-halisc23
 /docker-compose.yml                     @itu-itis23-bastugy22 @itu-itis23-halisc23
 /services/api/Dockerfile                @itu-itis23-bastugy22 @itu-itis23-halisc23
-/services/api/railway.json              @itu-itis23-bastugy22 @itu-itis23-halisc23
 /scripts/                               @itu-itis23-bastugy22 @itu-itis23-halisc23 @itu-itis23-canha22
 
 # Sözleşme ve paylaşılan katman (Backend + Frontend/Mobile ortak)
