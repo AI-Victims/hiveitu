@@ -151,9 +151,16 @@ def test_add_accepts_file_of_exactly_20_mb(as_moderator, course_id, upload, make
 
 
 def test_body_far_over_limit_is_rejected_from_content_length(
-    as_moderator, course_id, upload, make_pdf
+    as_moderator, course_id, upload, make_pdf, monkeypatch
 ) -> None:
-    # Gövde okunmadan, Content-Length'ten reddedilir.
+    # Gövde okunmadan, Content-Length'ten reddedilir: uç fonksiyonu hiç çalışmaz.
+    from app.modules.slides import router as slides_router
+
+    def must_not_run(_file):
+        raise AssertionError("dosya okunmamalıydı")
+
+    monkeypatch.setattr(slides_router, "_read", must_not_run)
+
     response = upload(as_moderator, course_id, make_pdf("TCP") + b" " * (22 * MB))
 
     assert response.status_code == 413
