@@ -120,7 +120,9 @@ jobs:
           fi
           # Son süre deneme sayısıyla değil saatle: health'e ulaşılamazsa her deneme curl'ün
           # 10 sn'si + 10 sn bekleme sürer ve 60 deneme 20 dk'ya çıkardı (#100 incelemesi, M-01).
-          deadline=$((SECONDS + 600))
+          # Sayaç beklemenin başından: `SECONDS` kabuğun başından sayar (#112).
+          start=$SECONDS
+          deadline=$((start + 600))
           seen=""
           i=0
           while [ "$SECONDS" -lt "$deadline" ]; do
@@ -133,7 +135,7 @@ jobs:
               echo "Health: \`$body\`" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
-            echo "Deneme $i ($((SECONDS))/600 sn): beklenen $SHA, görülen commit=$seen env=$env"
+            echo "Deneme $i ($((SECONDS - start))/600 sn): beklenen $SHA, görülen commit=$seen env=$env"
             sleep 10
           done
           echo "::error::10 dakika içinde yeni sürüm görülmedi. Beklenen $SHA, görülen $seen. Eski sürüm çalışıyor olabilir: Railway → api → Deployments (pre-deploy logu, WEB_BASE_URL; docs/deploy/railway.md §7)."
