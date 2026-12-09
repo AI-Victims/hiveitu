@@ -52,6 +52,45 @@
       "output_tokens": 37914,
       "total_tokens": 12342927,
       "review_minutes": 20
+    },
+    {
+      "date": "2026-12-08",
+      "member": "M-05 (@itu-itis23-halisc23)",
+      "task": "PR'sız iş: #110 ready/merge kontrolü, #98 ölçüm sonu, #100 durumu, shell kuralları",
+      "tool": "Claude Code (AI-01)",
+      "model": "claude-opus-5-5",
+      "source": "ccusage",
+      "ratio": "50/50",
+      "input_tokens": 3564779,
+      "output_tokens": 13442,
+      "total_tokens": 3578221,
+      "review_minutes": 5
+    },
+    {
+      "date": "2026-12-09",
+      "member": "M-05 (@itu-itis23-halisc23)",
+      "task": "Durum kontrolleri ve merge yardımı (#98/#100/#105/#101, #1/#4/#44, #99/#60, #113 notu)",
+      "tool": "Claude Code (AI-01)",
+      "model": "claude-opus-5-5",
+      "source": "ccusage",
+      "ratio": "50/50",
+      "input_tokens": 7510886,
+      "output_tokens": 27450,
+      "total_tokens": 7538336,
+      "review_minutes": 10
+    },
+    {
+      "date": "2026-12-09",
+      "member": "M-05 (@itu-itis23-halisc23)",
+      "task": "#54 incelemesi (M-03'ün PR'ı)",
+      "tool": "Claude Code (AI-01)",
+      "model": "claude-opus-5-5",
+      "source": "ccusage",
+      "ratio": "50/50",
+      "input_tokens": 5212713,
+      "output_tokens": 15498,
+      "total_tokens": 5228211,
+      "review_minutes": 10
     }
   ]
 }
