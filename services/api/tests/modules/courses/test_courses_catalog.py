@@ -200,6 +200,13 @@ def test_course_detail_shows_sections_and_term(api, load_term) -> None:
             {"crn": "21345", "instructor": "Ayşe Yılmaz"},
             {"crn": "21346", "instructor": "Mehmet Öztürk"},
         ],
+        # Talep alanları (#91); ayrıntılı testler test_courses_demand.py'de.
+        "demand_count": 0,
+        "instructor_preferences": [
+            {"instructor": "Ayşe Yılmaz", "count": 0},
+            {"instructor": "Mehmet Öztürk", "count": 0},
+        ],
+        "my_demand": None,
     }
 
 

@@ -66,3 +66,32 @@ class Section(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
 
     course: Mapped[Course] = relationship(back_populates="sections")
+
+
+class CourseDemand(Base):
+    """Öğrencinin "almak istiyorum" listesindeki ders (FR-07, #91).
+
+    Öğrenci başına ders başına tek satır (unique): eşzamanlı eklemeler de tek satır bırakır.
+    `section_id` isteğe bağlı eğitmen tercihidir; sayım eğitmen adına göre yapılır (FR-08).
+    Sayaç sütunu yoktur, sayılar `COUNT` ile hesaplanır. Ders veya şube pasifleşince talep
+    silinmez (ADR-0011 §3.2); şube satırı silinirse yalnızca tercih boşalır.
+    """
+
+    __tablename__ = "courses_demands"
+    __table_args__ = (UniqueConstraint("user_id", "course_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    course_id: Mapped[int] = mapped_column(
+        ForeignKey("courses_courses.id", ondelete="CASCADE"), index=True
+    )
+    section_id: Mapped[int | None] = mapped_column(
+        ForeignKey("courses_sections.id", ondelete="SET NULL"), index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
+    )
+
+    course: Mapped[Course] = relationship(lazy="joined")
+    section: Mapped[Section | None] = relationship(lazy="joined")
