@@ -76,13 +76,21 @@ RUN groupadd --system --gid 10001 app \
 # kullanıcısına geçerek çalıştırır. Railway volume'u `root:root 755` olarak bağlıyor; imajdaki
 # `chown` volume'un altında kalır ve `app` yazamaz (#43). `setpriv` util-linux'tan, imajda var.
 # Komut zaten root olmayan bir kullanıcıyla başlatılırsa (`docker run --user`) dokunmadan çalıştırır.
+# Root'tan `app`'e geçerken betik kendini yeniden çalıştırır ("$0"), böylece migration da `app` olur.
+# `MIGRATE_ON_START=true` ise komuttan önce `alembic upgrade head` çalışır; hata verirse container
+# açılmaz (#114). Railway'de pre-deploy ayarı yalnızca panelde durduğu için yedektir (#103).
+# Tek API instance'ı olduğu için eşzamanlı migration yok (ADR-0012 §2.4). Yerelde ve CI'da kapalı.
+# Testi: tests/test_entrypoint.py (bu satırları okur; içlerinde tek tırnak kullanma).
 RUN printf '%s\n' \
       '#!/bin/sh' \
       'set -e' \
       'if [ "$(id -u)" = "0" ]; then' \
       '  mkdir -p "$CHROMA_PATH"' \
       '  find "$CHROMA_PATH" ! -user app -exec chown app:app {} +' \
-      '  exec setpriv --reuid=app --regid=app --init-groups "$@"' \
+      '  exec setpriv --reuid=app --regid=app --init-groups "$0" "$@"' \
+      'fi' \
+      'if [ "${MIGRATE_ON_START:-false}" = "true" ]; then' \
+      '  alembic upgrade head' \
       'fi' \
       'exec "$@"' \
       > /usr/local/bin/hiveitu-entrypoint \
