@@ -35,6 +35,7 @@ def pages(
 
     Metni olmayan sayfa (ör. taranmış görsel) boş metinle döner; atlama kararı parçalamanındır.
     Okuyucunun her hatası (bozuk yapı, şifre, sayfa içeriği) `PdfUnreadableError` olur.
+    `ImportError` (`pypdf` kurulu değil) dosyanın değil sunucunun sorunudur; olduğu gibi yükselir.
     """
     try:
         reader = (reader_factory or _pypdf_reader)(io.BytesIO(pdf_bytes))
@@ -42,7 +43,7 @@ def pages(
             (number, (page.extract_text() or "").strip())
             for number, page in enumerate(reader.pages, start=1)
         ]
-    except PdfUnreadableError:
+    except (PdfUnreadableError, ImportError):
         raise
     except Exception as exc:  # pypdf'in hata türleri çok çeşitli (PdfReadError, KeyError...)
         raise PdfUnreadableError(type(exc).__name__) from exc

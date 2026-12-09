@@ -145,6 +145,10 @@ def _parse(upload: UploadedPdf, *, share_consent: bool, index: Index) -> _Parsed
             "DOCUMENT_UNREADABLE",
             "PDF açılamadı. Dosya bozuk ya da parolayla korunuyor olabilir.",
         ) from None
+    except ImportError as exc:
+        # `pypdf` (`ai` extra'sı) kurulu değil: dosya geçerli olabilir, sorun sunucuda.
+        logger.error("PDF okuyucu yüklenemedi (pypdf kurulu mu?)", exc_info=exc)
+        raise SlidesIndexUnavailableError() from None
     if not any(text for _, text in page_texts):
         raise DocumentFileError(
             "DOCUMENT_NO_TEXT",
