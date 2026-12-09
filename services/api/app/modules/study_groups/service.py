@@ -90,10 +90,10 @@ def _insert_once(db: Session, row: object) -> bool:
 
 
 def _notify(
-    db: Session, event: NotificationEvent, group: tuple[int, str], *, to: int, by: int
+    db: Session, event: NotificationEvent, *, group_id: int, group_name: str, to: int, by: int
 ) -> None:
-    """Commit'ten sonra çağrılır; `group` commit'ten önce okunan (id, ad)."""
-    group_id, name = group
+    """Grup olayının bildirimi; işlem commit edildikten sonra çağrılır (ADR-0009). Grubun adı
+    commit'ten önce okunur."""
     notify(
         db,
         user_id=to,
@@ -101,7 +101,7 @@ def _notify(
         target_type=NotificationTarget.STUDY_GROUP,
         target_id=group_id,
         actor_id=by,
-        target_title=name,
+        target_title=group_name,
     )
 
 
@@ -337,10 +337,17 @@ def request_to_join(db: Session, user: CurrentUser, group_id: int) -> None:
     if _is_group_member(db, group.id, user.id):
         raise _already_member()
     created = _insert_once(db, JoinRequest(group_id=group.id, user_id=user.id, created_at=_now()))
-    ref, owner_id = (group.id, group.name), group.owner_id
+    group_id, group_name, owner_id = group.id, group.name, group.owner_id
     db.commit()
     if created:
-        _notify(db, NotificationEvent.GROUP_JOIN_REQUEST, ref, to=owner_id, by=user.id)
+        _notify(
+            db,
+            NotificationEvent.GROUP_JOIN_REQUEST,
+            group_id=group_id,
+            group_name=group_name,
+            to=owner_id,
+            by=user.id,
+        )
 
 
 def list_join_requests(
@@ -374,9 +381,16 @@ def decide_join_request(
         raise not_found
     if accept:
         _add_member(db, group.id, requester_id)
-    ref = (group.id, group.name)
+    group_id, group_name = group.id, group.name
     db.commit()
-    _notify(db, NotificationEvent.GROUP_REQUEST_DECISION, ref, to=requester_id, by=user.id)
+    _notify(
+        db,
+        NotificationEvent.GROUP_REQUEST_DECISION,
+        group_id=group_id,
+        group_name=group_name,
+        to=requester_id,
+        by=user.id,
+    )
 
 
 def invite(db: Session, user: CurrentUser, group_id: int, invitee_id: int) -> None:
@@ -393,10 +407,17 @@ def invite(db: Session, user: CurrentUser, group_id: int, invitee_id: int) -> No
             group_id=group.id, user_id=invitee_id, invited_by_id=user.id, created_at=_now()
         ),
     )
-    ref = (group.id, group.name)
+    group_id, group_name = group.id, group.name
     db.commit()
     if created:
-        _notify(db, NotificationEvent.GROUP_INVITATION, ref, to=invitee_id, by=user.id)
+        _notify(
+            db,
+            NotificationEvent.GROUP_INVITATION,
+            group_id=group_id,
+            group_name=group_name,
+            to=invitee_id,
+            by=user.id,
+        )
 
 
 def list_my_invitations(
@@ -469,10 +490,17 @@ def remove_member(db: Session, user: CurrentUser, group_id: int, member_id: int)
     )
     if removed.rowcount:
         _insert_once(db, GroupRemoval(group_id=group.id, user_id=member_id, removed_at=_now()))
-    ref = (group.id, group.name)
+    group_id, group_name = group.id, group.name
     db.commit()
     if removed.rowcount:
-        _notify(db, NotificationEvent.GROUP_REMOVED, ref, to=member_id, by=user.id)
+        _notify(
+            db,
+            NotificationEvent.GROUP_REMOVED,
+            group_id=group_id,
+            group_name=group_name,
+            to=member_id,
+            by=user.id,
+        )
 
 
 # ---------------------------------------------------------------------------
