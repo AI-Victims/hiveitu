@@ -15,7 +15,7 @@ GitHub main ──merge──▶ CI (ci.yml) ──yeşil──▶ deploy.yml �
 
 - Tek Railway projesi, tek `production` ortamı. Staging yok (ADR-0012 §1).
 - Deploy'u GitHub Actions yapar (`.github/workflows/deploy.yml`). Yalnızca CI'ın `main`'de yeşil bulduğu commit deploy edilir.
-- Migration'lar Railway'in pre-deploy komutuyla, yeni sürüm başlamadan önce çalışır (`services/api/railway.json`: `alembic upgrade head`).
+- Migration'lar Railway'in pre-deploy komutuyla, yeni sürüm başlamadan önce çalışır (`alembic upgrade head`; ayar panelde, §3.6).
 - Secret'lar yalnızca Railway servis değişkenlerinde ve GitHub secret'larında durur, **asla repoda değil** (AGENTS.md altın kural 6).
 
 ## 2. Kim ne yapar
@@ -29,6 +29,7 @@ GitHub main ──merge──▶ CI (ci.yml) ──yeşil──▶ deploy.yml �
 | `WEB_BASE_URL` (geçici API adresi, §4): `deploy.yml`'dan önce | Yusuf | |
 | MySQL, API servisi, volume, değişkenler (§3–§5) | Cenk (davetten sonra) | |
 | GitHub variable'ları (§6) | Yusuf (repo yönetici yetkisi gerekir) | |
+| Deploy ayarları: pre-deploy, health check, restart (§3.6) | Yusuf | 2026-12-07 girildi |
 | AI sağlayıcı limitleri (§9) | `TBD` (Claude/Gemini bölüşümü açık) | |
 | Web servisi (§3.4) | Ayrı iş, `TBD` | |
 
@@ -42,7 +43,7 @@ GitHub main ──merge──▶ CI (ci.yml) ──yeşil──▶ deploy.yml �
    2026-12-06: sunucu ve `railway` veritabanı `utf8mb4` / `utf8mb4_0900_ai_ci` ✅.
 
 ### 3.2 API servisi
-1. **New → Empty Service**, adı **`api`**. GitHub repo'ya **bağlanmaz**: kod her zaman CLI ile `services/api` klasöründen yüklenir (`railway up`; ilk deploy elle, sonrakiler `deploy.yml` ile). Bu yüzden Railway'de Root Directory ve auto-deploy ayarı yoktur; her merge'de çift deploy riski de yoktur. `railway.json` yüklenen klasörün kökünde olduğu için bulunur (Dockerfile ile build, pre-deploy migration, health check `/api/v1/health`).
+1. **New → Empty Service**, adı **`api`**. GitHub repo'ya **bağlanmaz**: kod her zaman CLI ile `services/api` klasöründen yüklenir (`railway up`; ilk deploy elle, sonrakiler `deploy.yml` ile). Bu yüzden Railway'de Root Directory ve auto-deploy ayarı yoktur; her merge'de çift deploy riski de yoktur. Pre-deploy migration, health check ve restart ayarları panelde girilir (§3.6). Railway bu serviste `railway.json`'ı uygulamadığı için dosya kaldırıldı (#103).
 2. **Region:** **EU West** (`europe-west4`, Hollanda). İstanbul'a en yakın seçenek (NFR-03 gecikmesi).
 3. **Replicas: 1.** Volume tek servise bağlanır; API tek instance çalışır (ADR-0012 §2.4).
 4. **Networking → Generate Domain**, **hedef port `8080`**. Railway servise `PORT=8080` verir ve imaj bu portu dinler (`${PORT:-8000}`). Hedef port başka olursa deploy `Active` görünür ama domain `502 Application failed to respond` döner. `PORT` değişkenini elle ayarlama.
@@ -72,6 +73,24 @@ Ekip kararı: web uygulaması da Railway'de **ayrı bir servis** olacak. Bu, #43
 - İlk bağlantıda `Host key verification failed` alınırsa `ssh.railway.com`'un host anahtarı henüz `known_hosts`'ta yoktur. Bir kez etkileşimli `railway ssh --service api` ile bağlanıp anahtarı onayla.
 - Oturum container'da **root** olarak açılır (uygulama süreci ise `app`).
 
+### 3.6 Deploy ayarları: panel tek kaynak (#103)
+API servisinin deploy ayarları **yalnızca Railway panelinde** durur; repoda bunlara karşılık gelen bir dosya yok. Railway → api → **Settings**:
+
+| Ayar | Değer | Neden |
+|---|---|---|
+| Deploy → **Pre-deploy Command** | `alembic upgrade head` | Migration yeni sürüm başlamadan önce, ayrı bir container'da çalışır (§5). |
+| Deploy → **Healthcheck Path** | `/api/v1/health` | Railway, yeni sürüm bu adreste 2xx dönene kadar trafiği eski sürümde tutar (varsayılan zaman aşımı 300 sn). |
+| Deploy → **Restart Policy** | `On Failure`, en çok 10 deneme | Çöken süreç yeniden başlatılır. |
+
+Builder ayrıca girilmez: Railway `services/api/Dockerfile`'ı kendisi algılar ("Automatically Detected"). Değişiklikten sonra proje sayfasında **Apply changes** (§3.2).
+
+**Neden dosya değil:** Railway'in Config as Code'u (`railway.json` / `railway.toml`) kullanımdan kalkıyor: *"Config as Code is deprecated"*, onu zaten kullanan servislerde 2027-01-01'e kadar çalışıyor ve *"New services cannot opt into Config as Code"* ([Railway: Config as Code](https://docs.railway.com/guides/config-as-code)). `api` servisi 2026-12-06'da kuruldu; Railway `services/api/railway.json`'ı okudu ama uygulamadı (deployment `1f88f4b4`: `preDeployCommand` ve `healthcheckPath` `null`). Bu yüzden ilk deploy'larda migration hiç çalışmadı (§5). Dosya #103'te kaldırıldı. Yerine geçen Infrastructure as Code (`.railway/railway.ts`) #115'te değerlendirilir; panel ayarı unutulursa diye container açılırken migration #114'te.
+
+**Kontrol** (bir ayar değiştiğinde ya da servis yeniden kurulduğunda):
+1. `railway deployment list --service api --json` → ilk kaydın `meta.serviceManifest.deploy` alanında `preDeployCommand` = `["alembic upgrade head"]` ve `healthcheckPath` = `/api/v1/health` olmalı (`null` değil).
+2. Son deploy'un logunda pre-deploy adımı görünmeli (alembic başlıyor). Adım hiç yoksa ayar uygulanmamıştır.
+3. Migration içeren bir deploy'dan sonra: `railway ssh --service api -- alembic current` repodaki head'i göstermeli (`alembic heads`). Health kontrolü DB'ye dokunmadığı için bunu yakalamaz (§7).
+
 ## 4. API servisinin değişkenleri
 
 Railway → api → **Variables**. Gerçek değerler yalnızca burada durur.
@@ -97,8 +116,8 @@ Railway → api → **Variables**. Gerçek değerler yalnızca burada durur.
 
 ## 5. Migration
 
-- Her deploy'da yeni sürüm başlamadan önce `alembic upgrade head` çalışır (`railway.json` → `preDeployCommand`).
-- 2026-12-06 ilk deploy: pre-deploy adımı hatasız geçti, ama repo'da henüz migration dosyası olmadığı için `alembic current` boş ve veritabanında tablo yok (beklenen durum).
+- Her deploy'da yeni sürüm başlamadan önce `alembic upgrade head` çalışır (paneldeki **Pre-deploy Command**, §3.6).
+- **Düzeltme (#103):** 2026-12-06 ve 2026-12-07'deki ilk deploy'larda pre-deploy adımı **hiç çalışmadı**; Railway `railway.json`'ı uygulamadı (§3.6). Daha önce burada yazan "pre-deploy adımı hatasız geçti" notu yanlıştı. Prod veritabanı boş kaldı ve 2026-12-07'de `alembic upgrade head` elle çalıştırıldı (#43). Ayar panele girildikten sonraki ilk deploy'da (`e5ab2828`) pre-deploy ayrı bir container'da çalıştı; veritabanı zaten head'de olduğu için migration uygulanmadı.
 - **Migration başarısız olursa** yeni sürüm başlamaz, eski sürüm çalışmaya devam eder (Railway davranışı; prod'da bilinçli olarak denenmedi). `deploy.yml`'ın health kontrolü bunu **yakalamaz** (§7). Railway → api → Deployments'ta son deploy'un durumuna bak.
 - Eski sürüm migration sırasında hâlâ çalışır. Eski kodun kullandığı bir kolonu silen ya da yeniden adlandıran migration iki sürüme bölünür (ADR-0012 Consequences).
 
@@ -119,7 +138,7 @@ Repo → Settings → Secrets and variables → Actions.
 2. **İlk deploy (CLI):** `railway login` → `cd services/api && railway link` (proje `hiveitu`, ortam `production`, servis `api`) → `railway up . --path-as-root --service api --ci`. `railway link`'i `services/api` içinde yap: repo kökünde bağlanırsa kök yüklenir ve Railpack onu Node projesi sanıp build'i düşürür (2026-12-07). 2026-12-06'daki ilk deploy, `deploy.yml` henüz `main`'de olmadığı için böyle yapıldı (#87).
    Sonraki elle deploy'lar: GitHub → Actions → **Deploy API to Railway → Run workflow** (`main`). `workflow_dispatch` yalnızca `main`'deki workflow ile çalışır.
 3. Workflow'un üç job'u: **API değişti mi?** (prod'daki commit health'ten okunur, `<prod>..<hedef>` aralığına bakılır; aşağıya bak) → **Railway Deploy** (önce `GIT_SHA` servis değişkenine deploy edilen commit yazılır, sonra `railway up . --path-as-root --ci`, build logları) → **Deploy sonrası kontrol** (`/api/v1/health` 10 dk boyunca yoklanır; `"env":"prod"` ve `commit` = deploy edilen SHA beklenir, #88).
-4. Railway → api → **Deployments:** son deploy `Active` mi, pre-deploy (migration) logu temiz mi?
+4. Railway → api → **Deployments:** son deploy `Active` mi, pre-deploy (migration) logu temiz mi? Logda pre-deploy adımı hiç yoksa panel ayarı eksiktir (§3.6).
 5. Volume yazma izni (§3.3), yalnızca ilk deploy'da.
 6. `https://<api>/docs` açılıyor mu?
 
