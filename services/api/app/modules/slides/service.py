@@ -14,7 +14,7 @@ from typing import Protocol
 
 from app.core.llm import LLMResult, get_llm_service
 
-from .chunking import chunk_pages
+from .chunking import Chunk, chunk_pages
 from .embedding import Embedder, SentenceTransformerEmbedder
 from .pdf import ReaderFactory, pages
 from .vector_store import ChromaStore, ScoredChunk, VectorStore
@@ -74,15 +74,16 @@ def index_document(
     embedder: Embedder | None = None,
     store: VectorStore | None = None,
     reader_factory: ReaderFactory | None = None,
+    prune_older: bool = True,
 ) -> int:
     """PDF'in bu sürümünü indeksler, ardından dokümanın daha eski sürümlerinin parçalarını siler.
 
     Daha yeni sürümlere dokunmaz: geç biten eski bir indeksleme yeni sürümü silmez. Arta kalan
     eski parçalar sürüm filtresi yüzünden sorgulara girmez, sonraki indekslemede silinir.
+    `prune_older=False` eski sürümleri bırakır; çağıran onları DB commit'inden sonra siler.
     İndekslenen parça sayısını döner (0: PDF'te metin yok, ör. taranmış slayt).
+    `PdfUnreadableError` (bozuk/şifreli PDF) çağırana yükselir.
     """
-    embedder = embedder or get_embedder()
-    store = store or get_vector_store()
     chunks = chunk_pages(
         pages(pdf_bytes, reader_factory=reader_factory),
         course_id=course_id,
@@ -90,10 +91,35 @@ def index_document(
         document_id=document_id,
         document_version=document_version,
     )
+    return index_chunks(
+        chunks,
+        course_id=course_id,
+        document_id=document_id,
+        document_version=document_version,
+        embedder=embedder,
+        store=store,
+        prune_older=prune_older,
+    )
+
+
+def index_chunks(
+    chunks: list[Chunk],
+    *,
+    course_id: int,
+    document_id: int,
+    document_version: int,
+    embedder: Embedder | None = None,
+    store: VectorStore | None = None,
+    prune_older: bool = True,
+) -> int:
+    """Önceden parçalanmış bir sürümü indeksler (PDF'i bir kez okuyan upload ucu için)."""
+    embedder = embedder or get_embedder()
+    store = store or get_vector_store()
     if chunks:
         store.upsert(course_id, chunks, embedder.embed([c.text for c in chunks]))
-    # Yalnızca daha eski sürümler silinir (`$lt`); yeni sürüm bu çağrıdan etkilenmez.
-    store.delete(course_id, document_id=document_id, older_than=document_version)
+    if prune_older:
+        # Yalnızca daha eski sürümler silinir (`$lt`); yeni sürüm bu çağrıdan etkilenmez.
+        store.delete(course_id, document_id=document_id, older_than=document_version)
     return len(chunks)
 
 
