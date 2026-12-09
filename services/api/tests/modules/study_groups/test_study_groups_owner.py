@@ -8,13 +8,14 @@ ayrılırsa grup donar; topluluğa dönünce devredebilir (bilinen kısıt, #108
 import threading
 import time
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime
 
-from sqlalchemy import Engine, delete, func, select, text
+from sqlalchemy import Engine, delete, select, text
 from sqlalchemy.orm import Session
 from study_groups_testdata import API, COMMUNITIES_API, create_group, ok
 
-from app.core.errors import ConflictError
+from app.core.errors import ConflictError, ForbiddenError
 from app.modules.auth.public import CurrentUser
 from app.modules.communities.public import ensure_community_for_course
 from app.modules.study_groups import service
@@ -154,7 +155,7 @@ def test_new_owner_must_be_a_group_member(
     response = as_owner.put(_owner_url(group["id"]), json={"user_id": member.id})
 
     assert response.status_code == 422
-    assert response.json()["error"]["code"] == "NOT_GROUP_MEMBER"
+    assert response.json()["error"]["code"] == "TARGET_NOT_GROUP_MEMBER"
     assert db.get(StudyGroup, group["id"]).owner_id == owner.id
 
 
@@ -172,39 +173,38 @@ def test_new_owner_must_be_a_community_member(
 
 
 # --- Eşzamanlılık --------------------------------------------------------------------------------
-def test_new_owner_leaving_during_the_transfer_cannot_leave_the_group_ownerless(
-    db_engine: Engine,
-) -> None:
-    """Gerçek MySQL, ayrı bağlantı ve thread'lerle (#107'deki kalıp).
+# Gerçek MySQL, ayrı bağlantı ve thread'lerle (#107'deki kalıp). İlk bağlantı devrin yaptığını
+# yapar: grup satırını `FOR UPDATE` ile kilitler ve sahibi `hedef` yapar, commit etmez. Bu sırada
+# başka bir bağlantı sahip kontrolü olan bir işlem çalıştırır. Kontrol sahibi kilitsiz okursa
+# eski sahibi görür. Testler DB'ye gerçekten yazar ve sonunda her şeyi siler.
+Action = Callable[[Session, Callable[[str], CurrentUser], int], None]
 
-    İlk bağlantı devrin yaptığını yapar: grup satırını `FOR UPDATE` ile kilitler ve sahibi
-    değiştirir, commit etmez. Bu sırada hedef gruptan ayrılmaya çalışır. `leave` sahip
-    kontrolünü kilitsiz okursa eski sahibi görür, üyeliği siler ve devir commit edilince grubun
-    sahibi üye olmayan biri olur. Beklenen: `leave` kilidi bekler, yeni sahibi görür ve
-    `OWNER_CANNOT_LEAVE` döner; yeni sahip üye kalır.
 
-    Test DB'ye gerçekten yazar ve sonunda grubu, topluluğu ve kullanıcıları siler.
-    """
+def _during_transfer(db_engine: Engine, action: Action) -> tuple[object, set[str]]:
+    """`action`'ı devir sürerken ayrı bir bağlantıda çalıştırır. Sonucu ("ok" ya da hatayı) ve
+    devirden sonra grubun üyelerini (`sahip`, `hedef`, `ucuncu`) döndürür."""
     tag = uuid.uuid4().hex[:8]
+    names = ("sahip", "hedef", "ucuncu")
     with Session(db_engine) as setup:
-        users = []
-        for role in ("sahip", "hedef"):
-            user = create_user(
-                setup, email=f"devir-{tag}-{role}@itu.edu.tr", full_name=role, password_hash="x"
+        users = {
+            name: create_user(
+                setup, email=f"devir-{tag}-{name}@itu.edu.tr", full_name=name, password_hash="x"
             )
+            for name in names
+        }
+        for user in users.values():
             mark_email_verified(setup, user, at=datetime.now(UTC))
-            users.append(user)
         setup.flush()
-        owner_id, target_id = (u.id for u in users)
+        ids = {name: user.id for name, user in users.items()}
         community = ensure_community_for_course(
-            setup, code=f"DV{tag[:6]}", name="Devir", member_ids=[owner_id, target_id]
+            setup, code=f"DV{tag[:6]}", name="Devir", member_ids=list(ids.values())
         )
         setup.commit()
         community_id = community.id
 
-    def current(user_id: int, name: str) -> CurrentUser:
+    def current(name: str) -> CurrentUser:
         return CurrentUser(
-            id=user_id,
+            id=ids[name],
             email=f"devir-{tag}-{name}@itu.edu.tr",
             full_name=name,
             roles=frozenset({Role.STUDENT}),
@@ -213,49 +213,75 @@ def test_new_owner_leaving_during_the_transfer_cannot_leave_the_group_ownerless(
 
     outcome: dict[str, object] = {}
 
-    def target_leaves() -> None:
+    def in_own_connection() -> None:
         with Session(db_engine) as own:
             try:
-                service.leave(own, current(target_id, "hedef"), group_id)
-                outcome["leave"] = "left"
+                action(own, current, group_id)
+                outcome["result"] = "ok"
             except Exception as exc:  # noqa: BLE001 — sonucu karşılaştırmak için saklanır
                 own.rollback()
-                outcome["leave"] = exc
+                outcome["result"] = exc
 
     try:
         with Session(db_engine) as setup:
             group_id = service.create_group(
                 setup,
-                current(owner_id, "sahip"),
+                current("sahip"),
                 GroupCreate(community_id=community_id, name="Devir", visibility="public"),
             ).id
-            service.join(setup, current(target_id, "hedef"), group_id)
+            service.join(setup, current("hedef"), group_id)
+            service.join(setup, current("ucuncu"), group_id)
         with Session(db_engine) as first:
             group = first.scalars(
                 select(StudyGroup).where(StudyGroup.id == group_id).with_for_update()
             ).one()
-            group.owner_id = target_id
+            group.owner_id = ids["hedef"]
             first.flush()  # commit yok: kilit bu bağlantıda
-            thread = threading.Thread(target=target_leaves)
+            thread = threading.Thread(target=in_own_connection)
             thread.start()
-            time.sleep(1.0)  # `leave` kilidi beklesin
+            time.sleep(1.0)  # işlem kilidi beklesin
             first.commit()
         thread.join(30)
-
-        assert isinstance(outcome["leave"], ConflictError), outcome
-        assert outcome["leave"].code == "OWNER_CANNOT_LEAVE"
         with Session(db_engine) as check:
-            count = check.scalar(
-                select(func.count())
-                .select_from(GroupMember)
-                .where(GroupMember.group_id == group_id, GroupMember.user_id == target_id)
+            member_ids = set(
+                check.scalars(select(GroupMember.user_id).where(GroupMember.group_id == group_id))
             )
-            assert count == 1
+        return outcome["result"], {name for name, uid in ids.items() if uid in member_ids}
     finally:
         with Session(db_engine) as cleanup:
             cleanup.execute(delete(StudyGroup).where(StudyGroup.community_id == community_id))
             cleanup.execute(
                 text("DELETE FROM communities_communities WHERE id = :id"), {"id": community_id}
             )
-            cleanup.execute(delete(User).where(User.id.in_([owner_id, target_id])))
+            cleanup.execute(delete(User).where(User.id.in_(list(ids.values()))))
             cleanup.commit()
+
+
+def test_new_owner_leaving_during_the_transfer_cannot_leave_the_group_ownerless(
+    db_engine: Engine,
+) -> None:
+    """`leave` sahibi kilitsiz okursa eski sahibi görür, hedefin üyeliğini siler ve devir commit
+    edilince grubun sahibi üye olmayan biri olur. Beklenen: kilidi bekler, yeni sahibi görür."""
+
+    def target_leaves(db: Session, current, group_id: int) -> None:
+        service.leave(db, current("hedef"), group_id)
+
+    result, members = _during_transfer(db_engine, target_leaves)
+
+    assert isinstance(result, ConflictError), result
+    assert result.code == "OWNER_CANNOT_LEAVE"
+    assert members == {"sahip", "hedef", "ucuncu"}
+
+
+def test_old_owner_cannot_remove_a_member_during_the_transfer(db_engine: Engine) -> None:
+    """Eski sahibin `remove_member`'ı sahibi kilitsiz okursa devir commit edildikten sonra da üye
+    çıkarır. Beklenen: kilidi bekler, artık sahip olmadığını görür (`NOT_GROUP_OWNER`)."""
+
+    def old_owner_removes(db: Session, current, group_id: int) -> None:
+        service.remove_member(db, current("sahip"), group_id, current("ucuncu").id)
+
+    result, members = _during_transfer(db_engine, old_owner_removes)
+
+    assert isinstance(result, ForbiddenError), result
+    assert result.code == "NOT_GROUP_OWNER"
+    assert members == {"sahip", "hedef", "ucuncu"}
