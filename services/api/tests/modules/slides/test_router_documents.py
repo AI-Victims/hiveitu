@@ -348,6 +348,38 @@ def test_index_failure_on_replace_keeps_old_version_answering(
     assert answer.json()["is_not_covered"] is False
 
 
+def test_store_down_on_replace_is_503_and_keeps_version(
+    as_moderator, document, make_pdf, store, db, monkeypatch, caplog
+) -> None:
+    def broken(*args, **kwargs):
+        raise RuntimeError("chroma kapalı")
+
+    monkeypatch.setattr(store, "delete", broken)
+    monkeypatch.setattr(store, "upsert", broken)
+
+    response = _replace(as_moderator, document["id"], make_pdf("QUIC"))
+
+    assert response.status_code == 503
+    assert _code(response) == "SLIDES_INDEX_UNAVAILABLE"
+    db.expire_all()
+    assert db.get(CourseDocument, document["id"]).document_version == 1
+
+
+def test_cleanup_failure_after_index_failure_is_logged(
+    as_moderator, course_id, upload, make_pdf, store, monkeypatch, caplog
+) -> None:
+    def broken(*args, **kwargs):
+        raise RuntimeError("chroma kapalı")
+
+    monkeypatch.setattr(store, "upsert", broken)
+    monkeypatch.setattr(store, "delete", broken)
+
+    response = upload(as_moderator, course_id, make_pdf("TCP"))
+
+    assert response.status_code == 503
+    assert "Yarım indeksleme temizlenemedi" in caplog.text
+
+
 def test_replace_clears_leftover_chunks_of_the_new_version(
     as_moderator, document, course_id, make_pdf, store, embedder
 ) -> None:
