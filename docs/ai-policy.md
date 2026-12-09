@@ -29,7 +29,14 @@ Her görev (GitHub Issue) aşağıdaki 4 efor kategorisinden birine etiketlenir 
   3. İnsan inceleme süresi (dakika)
   4. Hedef AI/İnsan oranı (`80/20`, `50/50`, `25/75`, `0/100`)
 - CI'daki `pr-governance` işi (`python scripts/ai_usage_report.py --check-env PR_BODY`) bu tablo eksikse PR'ı kırmızıya düşürür.
-- Dönem içi ve sonu raporları için tüm PR'lardaki toplam token ve inceleme süreleri tek komutla çekilir:
+- **PR'lı işin tek kaydı, o PR'ın açıklamasındaki AI Kullanım Raporu tablosudur.** PR'lı bir iş `docs/ai-sessions.json`'a ayrıca yazılmaz; yazılırsa iki kez sayılır.
+- `docs/ai-sessions.json` (ve `log`'un aynı anda yazdığı `docs/AI_USAGE_REPORT.md`) **yalnızca PR'ı olmayan AI kullanımını** tutar:
+  - AI destekli PR incelemeleri (`review-pr` skill'i),
+  - doğrulama oturumları,
+  - bir PR'a bağlı olmayan sohbetler (araştırma, rapor, wireframe vb.).
+
+  Bu kayıtlar `python scripts/ai_usage_report.py log ...` ile eklenir ve kendi küçük PR'ında gönderilir; feature PR'larında `log` çalıştırılmaz.
+- Dönem içi ve sonu raporları için `--summary`, merge edilmiş tüm PR'ların tablolarını ve `docs/ai-sessions.json`'daki PR'sız kayıtları **toplayarak** tek özet üretir:
   ```bash
   python scripts/ai_usage_report.py --summary
   ```
