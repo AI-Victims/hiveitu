@@ -63,6 +63,10 @@ class GroupInvitationCreate(BaseModel):
     user_id: int = Field(description="Davet edilen; topluluğun üyesi olmalı (UC-07 E1).")
 
 
+class GroupOwnerUpdate(BaseModel):
+    user_id: int = Field(description="Yeni sahip; grubun ve topluluğun üyesi olmalı (#108).")
+
+
 class GroupInvitationOut(BaseModel):
     """Bekleyen davetim (FR-20)."""
 

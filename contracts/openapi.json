@@ -779,6 +779,20 @@
         "title": "GroupOut",
         "type": "object"
       },
+      "GroupOwnerUpdate": {
+        "properties": {
+          "user_id": {
+            "description": "Yeni sahip; grubun ve topluluğun üyesi olmalı (#108).",
+            "title": "User Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "GroupOwnerUpdate",
+        "type": "object"
+      },
       "GroupUserOut": {
         "properties": {
           "full_name": {
@@ -5621,6 +5635,94 @@
           }
         ],
         "summary": "Grubun başlığına yaz",
+        "tags": [
+          "study_groups"
+        ]
+      }
+    },
+    "/api/v1/study-groups/{group_id}/owner": {
+      "put": {
+        "description": "Sahiplik grubun bir üyesine geçer; eski sahip üye olarak kalır ve gruptan ayrılabilir. Yeni sahip topluluğun (`422 NOT_COMMUNITY_MEMBER`) ve grubun (`422 NOT_GROUP_MEMBER`) üyesi olmalı. Kendine devir bir şey değiştirmez. Topluluktan ayrılan sahip önce topluluğa geri katılır (#108).",
+        "operationId": "study_groups_transfer_ownership",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupOwnerUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Sahipliği devret (sahip)",
         "tags": [
           "study_groups"
         ]
