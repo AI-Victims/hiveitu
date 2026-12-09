@@ -6,6 +6,9 @@ Erişim her istekte sunucuda denetlenir (NFR-01):
   Topluluktan ayrılanın grup üyeliği silinmez ama erişimi biter; dönerse geri gelir.
 - Sahibin çıkardığı üye açık gruba kendisi dönemez; yalnızca sahip onu yeniden üye yapar (FR-20).
 - Başlığı (mesajlar) ve üye listesini yalnızca grubun üyeleri görür; açık grupta da (FR-21).
+
+Bildirimler (FR-36 b, c; ADR-0009): davet, katılma isteği, isteğe karar ve çıkarılma, her biri tek
+bir yerden ve yalnızca bir şey değiştiğinde, işlem commit edildikten sonra `_notify` ile üretilir.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -22,6 +25,7 @@ from app.modules.communities.public import (
     is_community_member,
     list_user_communities,
 )
+from app.modules.notifications.public import NotificationEvent, NotificationTarget, notify
 from app.modules.users.public import User
 
 from .models import (
@@ -83,6 +87,22 @@ def _insert_once(db: Session, row: object) -> bool:
         if getattr(exc.orig, "args", (None,))[0] == _MYSQL_DUPLICATE_ENTRY:
             return False
         raise
+
+
+def _notify(
+    db: Session, event: NotificationEvent, group: tuple[int, str], *, to: int, by: int
+) -> None:
+    """Commit'ten sonra çağrılır; `group` commit'ten önce okunan (id, ad)."""
+    group_id, name = group
+    notify(
+        db,
+        user_id=to,
+        event=event,
+        target_type=NotificationTarget.STUDY_GROUP,
+        target_id=group_id,
+        actor_id=by,
+        target_title=name,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -316,8 +336,11 @@ def request_to_join(db: Session, user: CurrentUser, group_id: int) -> None:
         raise ConflictError("GROUP_PUBLIC", "Açık gruba doğrudan katılabilirsiniz.")
     if _is_group_member(db, group.id, user.id):
         raise _already_member()
-    _insert_once(db, JoinRequest(group_id=group.id, user_id=user.id, created_at=_now()))
+    created = _insert_once(db, JoinRequest(group_id=group.id, user_id=user.id, created_at=_now()))
+    ref, owner_id = (group.id, group.name), group.owner_id
     db.commit()
+    if created:
+        _notify(db, NotificationEvent.GROUP_JOIN_REQUEST, ref, to=owner_id, by=user.id)
 
 
 def list_join_requests(
@@ -337,22 +360,23 @@ def list_join_requests(
 def decide_join_request(
     db: Session, user: CurrentUser, group_id: int, requester_id: int, *, accept: bool
 ) -> None:
-    """Sahip isteği onaylar (üye olur) ya da reddeder; istek silinir."""
+    """Sahip isteği onaylar (üye olur) ya da reddeder; istek silinir. İsteği gönderen karar
+    bildirimini bir kez alır: aynı isteğe eşzamanlı ikinci karar, silinecek satır bulamaz (404)."""
     group = _owned_group(db, user, group_id)
-    request = db.scalar(
-        select(JoinRequest).where(
-            JoinRequest.group_id == group.id, JoinRequest.user_id == requester_id
-        )
-    )
-    if request is None:
-        raise NotFoundError("JOIN_REQUEST_NOT_FOUND", "Katılma isteği bulunamadı.")
+    pending = (JoinRequest.group_id == group.id, JoinRequest.user_id == requester_id)
+    not_found = NotFoundError("JOIN_REQUEST_NOT_FOUND", "Katılma isteği bulunamadı.")
+    if db.scalar(select(JoinRequest.id).where(*pending)) is None:
+        raise not_found
+    if accept and not is_community_member(db, requester_id, group.community_id):
+        raise _not_community_member()
+    if not db.execute(delete(JoinRequest).where(*pending)).rowcount:
+        db.rollback()
+        raise not_found
     if accept:
-        if not is_community_member(db, requester_id, group.community_id):
-            raise _not_community_member()
         _add_member(db, group.id, requester_id)
-    else:
-        db.delete(request)
+    ref = (group.id, group.name)
     db.commit()
+    _notify(db, NotificationEvent.GROUP_REQUEST_DECISION, ref, to=requester_id, by=user.id)
 
 
 def invite(db: Session, user: CurrentUser, group_id: int, invitee_id: int) -> None:
@@ -363,13 +387,16 @@ def invite(db: Session, user: CurrentUser, group_id: int, invitee_id: int) -> No
         raise _not_community_member()
     if _is_group_member(db, group.id, invitee_id):
         raise _already_member()
-    _insert_once(
+    created = _insert_once(
         db,
         GroupInvitation(
             group_id=group.id, user_id=invitee_id, invited_by_id=user.id, created_at=_now()
         ),
     )
+    ref = (group.id, group.name)
     db.commit()
+    if created:
+        _notify(db, NotificationEvent.GROUP_INVITATION, ref, to=invitee_id, by=user.id)
 
 
 def list_my_invitations(
@@ -442,7 +469,10 @@ def remove_member(db: Session, user: CurrentUser, group_id: int, member_id: int)
     )
     if removed.rowcount:
         _insert_once(db, GroupRemoval(group_id=group.id, user_id=member_id, removed_at=_now()))
+    ref = (group.id, group.name)
     db.commit()
+    if removed.rowcount:
+        _notify(db, NotificationEvent.GROUP_REMOVED, ref, to=member_id, by=user.id)
 
 
 # ---------------------------------------------------------------------------
