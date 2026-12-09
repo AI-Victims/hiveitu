@@ -63,6 +63,7 @@ def _without_student_role(client_for, user, db: Session) -> TestClient:
         ("post", f"{API}/1/invitation/decline"),
         ("get", f"{API}/1/messages"),
         ("post", f"{API}/1/messages"),
+        ("put", f"{API}/1/owner"),
     ],
 )
 def test_every_endpoint_needs_a_login(client: TestClient, db: Session, method, path) -> None:
@@ -84,6 +85,7 @@ def test_every_endpoint_needs_a_login(client: TestClient, db: Session, method, p
         ("owner", "post", "/{group}/invitations", {"user_id": "member"}),
         ("member", "post", "/{group}/invitation/accept", None),
         ("owner", "post", "/{group}/messages", {"body": "Merhaba"}),
+        ("owner", "put", "/{group}/owner", {"user_id": "member"}),
     ],
 )
 def test_every_write_needs_the_student_role(
