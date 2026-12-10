@@ -128,11 +128,11 @@
 | MT-US05-03 | Dilekçe bir kez imzalanır; imza geri çekilebilir | — | FR-14; UC-05 E2, A2 | P1 | ✓ | ✓ | ✓ |
 | MT-US05-04 | Açılmayan ders dilekçesi eşiğe ulaşınca topluluk açılır | US-17 | FR-13, FR-14, FR-17, FR-46; UC-06 | P1 | ✓ | ✓ | ✓ |
 | MT-US05-05 | Eşiğe ulaşmayan dilekçe açık kalır; geri çekilen imza sayılmaz | — | FR-14, FR-17; UC-06 A1, A2 | P1 | ✓ | ✓ | ✓ |
-| MT-US07-01 ⏳ | Özel grup kurulur; davet kabul edilir ya da reddedilir; grup başlığına yazılır | — | FR-18, FR-20, FR-21; UC-07, UC-07 A3 | P1 | ✓ | ✓ | ✓ |
-| MT-US07-02 ⏳ | Açık gruba doğrudan katılınır | — | FR-19; UC-07 A1 | P1 | ✓ | ✓ | ✓ |
-| MT-US07-03 ⏳ | Özel gruba katılma isteği kabul ve reddedilir | — | FR-19; UC-07 A2 | P1 | ✓ | ✓ | ✓ |
-| MT-US07-04 ⏳ | Gruptan çıkarılan üye grup başlığına erişemez | — | FR-20, FR-21; UC-07 A4 | P1 | ✓ | ✓ | ✓ |
-| MT-US07-05 ⏳ | Grup üyesi olmayan başlığı göremez; topluluk dışından kişi davet edilemez | — | FR-20, FR-21; UC-07 E1 | P1 | ✓ | ✓ | ✓ |
+| MT-US07-01 | Özel grup kurulur; davet kabul edilir ya da reddedilir; grup başlığına yazılır | — | FR-18, FR-20, FR-21; UC-07, UC-07 A3 | P1 | ✓ | ✓ | ✓ |
+| MT-US07-02 | Açık gruba doğrudan katılınır | — | FR-19; UC-07 A1 | P1 | ✓ | ✓ | ✓ |
+| MT-US07-03 | Özel gruba katılma isteği kabul ve reddedilir | — | FR-19; UC-07 A2 | P1 | ✓ | ✓ | ✓ |
+| MT-US07-04 | Gruptan çıkarılan üye grup başlığına erişemez | — | FR-20, FR-21; UC-07 A4 | P1 | ✓ | ✓ | ✓ |
+| MT-US07-05 | Grup üyesi olmayan başlığı göremez; topluluk dışından kişi davet edilemez | — | FR-20, FR-21; UC-07 E1 | P1 | ✓ | ✓ | ✓ |
 | MT-US08-01 | Moderatör paylaşım onayıyla PDF doküman ekler | — | FR-22; UC-09 | P1 | ✓ | — | — |
 | MT-US08-02 | Onaysız, PDF olmayan ve 20 MB'tan büyük dosya eklenemez | — | FR-22; UC-09 E1 | P1 | ✓ | — | — |
 | MT-US08-03 | Doküman değiştirilince eski cevaplar kullanılmaz ve işaretlenir | US-09, US-10 | FR-26; UC-09 A1 | P1 | ✓ | — | — |
@@ -573,7 +573,7 @@
 
 ### US-07 — Çalışma grupları
 
-#### MT-US07-01 ⏳ — Özel grup kurulur; davet kabul edilir ya da reddedilir; grup başlığına yazılır (#107)
+#### MT-US07-01 — Özel grup kurulur; davet kabul edilir ya da reddedilir; grup başlığına yazılır (#107)
 
 - **Ön koşul:** `ogrenci-a`, `ogrenci-b` ve `moderator-x` X topluluğuna üye.
 - **Adımlar:**
@@ -590,7 +590,7 @@
   - 4. adımdan sonra `moderator-x` gruba eklenmez.
   - 6. adımda `ogrenci-a`, `ogrenci-b`'nin mesajını görür.
 
-#### MT-US07-02 ⏳ — Açık gruba doğrudan katılınır (#107)
+#### MT-US07-02 — Açık gruba doğrudan katılınır (#107)
 
 - **Ön koşul:** X'te `ogrenci-a`'nın kurduğu açık bir grup var. `ogrenci-b` X topluluğuna üye, gruba değil.
 - **Adımlar:**
@@ -600,7 +600,7 @@
   - 1. adımda katılım hemen gerçekleşir; onay beklenmez.
   - 2. adımda başlık okunabilir ve yazılabilir.
 
-#### MT-US07-03 ⏳ — Özel gruba katılma isteği kabul ve reddedilir (#107)
+#### MT-US07-03 — Özel gruba katılma isteği kabul ve reddedilir (#107)
 
 - **Ön koşul:** `ogrenci-a`'nın X'te özel bir grubu var. `ogrenci-b` ve `moderator-x` X'e üye ama gruba değil.
 - **Adımlar:**
@@ -612,7 +612,7 @@
   - 2. adımda iki istek de grup sayfasında görünür.
   - 3. adımda `ogrenci-b` başlığı açar, `moderator-x` açamaz.
 
-#### MT-US07-04 ⏳ — Gruptan çıkarılan üye grup başlığına erişemez (#107)
+#### MT-US07-04 — Gruptan çıkarılan üye grup başlığına erişemez (#107)
 
 - **Ön koşul:** `ogrenci-b`, `ogrenci-a`'nın grubunun üyesi ve grup başlığını açmış.
 - **Adımlar:**
@@ -621,7 +621,7 @@
 - **Beklenen sonuç:**
   - 2. adımda başlık açılmaz ve mesaj gönderilemez.
 
-#### MT-US07-05 ⏳ — Grup üyesi olmayan başlığı göremez; topluluk dışından kişi davet edilemez (#107)
+#### MT-US07-05 — Grup üyesi olmayan başlığı göremez; topluluk dışından kişi davet edilemez (#107)
 
 - **Ön koşul:** X'te `ogrenci-a`'nın bir açık ve bir özel grubu var. `ogrenci-b` X'e üye ama gruplara değil. `ogrenci-c` X'e üye değil.
 - **Adımlar:**
@@ -1075,8 +1075,8 @@
 
 - **Regresyonda çalıştırılabilen olaylar:** Bildirim merkezi #105 ile `main`'de. Bir olayın satırı ancak olayı üreten
   özellik de `main`'deyse çalıştırılır; değilse kayıtta "çalıştırılamaz (merge edilmedi)" yazılır.
-  2026-12-09 itibarıyla `main`'de bildirim üreten (`notify` çağıran) bir özellik yok.
-  b ve c → çalışma grupları (#107 ⏳); d (dilekçe), e (moderasyon), f (ilan), g (rozet) → henüz PR yok.
+  2026-12-10 itibarıyla `main`'de bildirim üreten (`notify` çağıran) özellikler: a → yanıtlar (#131),
+  b ve c → çalışma grupları (#107). d (dilekçe), e (moderasyon), f (ilan), g (rozet) → henüz PR yok.
 
 #### MT-US14-03 — Profil rozetleri, toplulukları ve aktif ilanları gösterir
 
