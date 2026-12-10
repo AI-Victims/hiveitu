@@ -58,7 +58,6 @@ def test_concurrent_answers_to_one_invitation_apply_once(
             session_id=1,
         )
 
-    invited = (GroupInvitation.user_id == ids["davetli"],)
     outcome: dict[str, object] = {}
 
     def second_answer() -> None:
@@ -78,16 +77,21 @@ def test_concurrent_answers_to_one_invitation_apply_once(
                 GroupCreate(community_id=community_id, name="Davet", visibility="private"),
             ).id
             service.invite(setup, current("sahip"), group_id, ids["davetli"])
+        invited = (GroupInvitation.group_id == group_id, GroupInvitation.user_id == ids["davetli"])
         with Session(db_engine) as first:
             if first_accepts:
                 first.add(
-                    GroupMember(group_id=group_id, user_id=ids["davetli"], joined_at=datetime.now())
+                    GroupMember(
+                        group_id=group_id, user_id=ids["davetli"], joined_at=datetime.now(UTC)
+                    )
                 )
             first.execute(delete(GroupInvitation).where(*invited))  # commit yok: kilit burada
             first.flush()
             thread = threading.Thread(target=second_answer)
             thread.start()
             time.sleep(1.0)  # ikinci yanıt kilidi beklesin
+            # Hâlâ bekliyor olmalı; yoksa ikinci yanıt commit'ten önce bitmiş, yarış sınanmamıştır.
+            assert thread.is_alive(), outcome
             first.commit()
         thread.join(30)
 
