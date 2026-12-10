@@ -453,17 +453,15 @@ def list_my_invitations(
 def answer_invitation(db: Session, user: CurrentUser, group_id: int, *, accept: bool) -> None:
     """Davet edilen kabul eder (üye olur) ya da reddeder; davet silinir (UC-07, A3)."""
     group = _visible_group(db, user, group_id)
-    invitation = db.scalar(
-        select(GroupInvitation).where(
-            GroupInvitation.group_id == group.id, GroupInvitation.user_id == user.id
-        )
-    )
-    if invitation is None:
+    # Daveti silen tek DELETE (`decide_join_request` gibi): aynı davete eşzamanlı ikinci yanıt
+    # silecek satır bulamaz ve 404 alır; ret önce commit olursa eşzamanlı kabul üyelik eklemez
+    # (#134).
+    invited = (GroupInvitation.group_id == group.id, GroupInvitation.user_id == user.id)
+    if not db.execute(delete(GroupInvitation).where(*invited)).rowcount:
+        db.rollback()
         raise NotFoundError("INVITATION_NOT_FOUND", "Davet bulunamadı.")
     if accept:
         _add_member(db, group.id, user.id)
-    else:
-        db.delete(invitation)
     db.commit()
 
 
