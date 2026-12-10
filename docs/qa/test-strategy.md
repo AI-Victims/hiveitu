@@ -141,11 +141,12 @@ WBS-14.4'teki coverage raporunda yayımlanır. Eşik olmasa da `AGENTS.md` altı
 | Dönem | Ortam | Backend | AI sağlayıcı |
 |---|---|---|---|
 | Railway deploy hazır olana kadar (#43) | Her testçinin yerel ortamı | `docker compose up`; telefonlar Expo Go ile LAN IP üzerinden (`.env.example`) | `fake` |
-| Railway deploy hazır olduktan sonra | Ortak Railway ortamı | `main`'den otomatik deploy | Gerçek sağlayıcı (aylık 20 USD sınırı, #43) |
+| Railway deploy hazır olduktan sonra | Ortak Railway ortamı | `main`'de CI yeşil olunca CI'ın test ettiği commit deploy edilir (#87, ADR-0012 §3.1) | Gerçek sağlayıcı (aylık 20 USD sınırı, #43) |
 
   - Kampüs saha testi (#38) ve 14–18 Aralık regresyonu **yalnızca Railway ortamında** yapılır.
     Bu nedenle #43 regresyon penceresinden önce tamamlanmalıdır.
-  - Railway ortamında her test kaydına test edilen commit SHA'sı yazılır (§9).
+  - Railway ortamında her test kaydına test edilen commit SHA'sı yazılır (§9). Yayındaki SHA,
+    `GET /api/v1/health` yanıtındaki `commit` alanından okunur (#100, #88).
   - Railway'de ayrı bir test ortamı yoktur; test verisi canlı veritabanına yazılır.
     Sürüm öncesinde (Q-04, #39) veritabanı sıfırlanır ve yalnızca seed verisi yüklenir.
 
@@ -191,7 +192,7 @@ DB'ye dokunan bir değişiklikte PR'dan önce `--db` ile çalıştırın.
 
 | Tur | Tarih | Kapsam | Koşul |
 |---|---|---|---|
-| Tur 1 | 6 Aralık (Sprint 4 sonu) | Auth API (T-01.1): kayıt, doğrulama, giriş, roller | #55 `main`'de. #65 hafta sonu merge edilirse Tur 1 auth API üzerinden yapılır; edilmezse Tur 1, #65 merge edilene kadar kaydırılır. |
+| Tur 1 | 7 Aralık (yapıldı; plan 6 Aralık, Sprint 4 sonu) | Auth API (T-01.1): kayıt, doğrulama, giriş, roller | #65 6 Aralık'ta merge edildiği için bir gün kaydı. Yerelde, `main` `752243c` ile yapıldı: 54/54 kontrol geçti; MT-US02-04 eki (#95, `main` `cd5d666`) 11/11; toplam 65/65, hata yok. Kayıt #99, özet #48. |
 | Tur 2 | 14–18 Aralık | Regresyon penceresi (§12) Tur 2'nin yerine geçer | — |
 
 - **Başlangıç:** Turlar, senaryo tasarımı (#47, WBS-14.5) bittikten sonra başlar. Project Plan v1.2 §5.1: "test case design
@@ -254,7 +255,7 @@ Aşağıdaki riskli akışlar ise gereksinim önceliğinden bağımsız olarak *
 
 | Öncelik | Tanım | Ne zaman, hangi platformda |
 |---|---|---|
-| P1 | **Must** hikâyeleri + aşağıdaki riskli akışlar | Her turda; web, Android ve iOS |
+| P1 | **Must** hikâyeleri + aşağıdaki riskli akışlar | Her turda; web, Android ve iOS (yalnızca özelliğin bulunduğu platformlarda; ör. admin ve moderasyon ekranları yalnızca web'de, §1) |
 | P2 | **Should** hikâyeleri | Her turda web ve Android; iOS'ta regresyondan önce en az bir kez |
 | P3 | Görünüm, filtreleme/sıralama, boş ekranlar, metinler (belgelerde Could önceliği yoktur; Requirements Specification v1.1 §2.1) | Yalnızca web; regresyon penceresinde |
 
