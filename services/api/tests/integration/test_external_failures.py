@@ -179,7 +179,7 @@ def test_llm_outage_returns_503_and_the_rest_keeps_working(api: TestClient, slid
     slides.fallback.failure = "crash"
 
     response = _ask(api, slides.student, slides.document_id, COVERED)
-    assert response.status_code == 503
+    assert response.status_code == 503, response.text
     assert response.json() == {
         "error": {"code": "LLM_UNAVAILABLE", "message": UNAVAILABLE, "details": {}}
     }
@@ -195,7 +195,7 @@ def test_llm_outage_returns_503_and_the_rest_keeps_working(api: TestClient, slid
         assert api.get(f"{API}{path}", headers=slides.student.headers).status_code == 200, path
     assert _upload(api, slides.admin, slides.course_id, _pdf("Yeni hafta")).status_code == 201
     not_covered = _ask(api, slides.student, slides.document_id, NOT_COVERED)
-    assert not_covered.status_code == 200
+    assert not_covered.status_code == 200, not_covered.text
     assert not_covered.json()["is_not_covered"] is True
     assert slides.calls == 2  # slaytta olmayan soru LLM'e hiç gitmedi
 
