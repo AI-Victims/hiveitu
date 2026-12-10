@@ -444,21 +444,29 @@ def create_comment(
     db: Session, user: CurrentUser, thread_id: int, payload: CommentCreate
 ) -> CommentOut:
     thread = _accessible_thread(db, user, thread_id)
-    if thread.removed_at is not None:
-        raise ConflictError("THREAD_REMOVED", "Bu başlık kaldırıldı; yorum yazılamaz.")
     now = _now()
+    # Önce başlığı güncelleyen tek UPDATE, sonra yorum (#133):
+    # - Başlık satırını baştan özel kilitler. Önce INSERT yapılsaydı, yorumun yabancı anahtarı
+    #   başlığa paylaşımlı kilit alır ve aynı anda gelen iki yorum UPDATE'te birbirini bekleyip
+    #   deadlock olurdu.
+    # - `removed_at IS NULL` satırın son haliyle değerlendirilir: commit edilmemiş bir kaldırmayı
+    #   bekler, sonra hiç satır güncellemez ve yorum 409 alır.
+    # - GREATEST: son etkinlik, eski saatle gelen bir yorumla geri gitmez.
+    # `rowcount` eşleşen satırı sayar (SQLAlchemy'nin MySQL sürücüsü FOUND_ROWS açar): GREATEST
+    # değeri değiştirmese de 1'dir; 0 yalnızca başlık kaldırılmışsa.
+    bumped = db.execute(
+        update(CommunityThread)
+        .where(CommunityThread.id == thread.id, CommunityThread.removed_at.is_(None))
+        .values(last_activity_at=func.greatest(CommunityThread.last_activity_at, now))
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    if not bumped:
+        db.rollback()
+        raise ConflictError("THREAD_REMOVED", "Bu başlık kaldırıldı; yorum yazılamaz.")
     comment = ThreadComment(
         thread_id=thread.id, author_id=user.id, body=payload.body, created_at=now, updated_at=now
     )
     db.add(comment)
-    # Tek UPDATE: aynı anda gelen iki yorumda karşılaştırma satırın son haliyle yapılır ve
-    # son etkinlik geri gitmez (Python'da max() alıp yazmak, diğerinin değerini ezebilir).
-    db.execute(
-        update(CommunityThread)
-        .where(CommunityThread.id == thread.id)
-        .values(last_activity_at=func.greatest(CommunityThread.last_activity_at, now))
-        .execution_options(synchronize_session=False)
-    )
     thread_id, title, author_id = thread.id, thread.title, thread.author_id
     db.commit()
     notify(
