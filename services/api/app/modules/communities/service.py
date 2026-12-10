@@ -1,18 +1,19 @@
-"""T-03.1 iş mantığı: topluluk (FR-09), üyelik, moderatör ataması ve duyurular (FR-10)."""
+"""T-03.1 iş mantığı: topluluk (FR-09), üyelik, moderatör ataması, duyurular (FR-10),
+başlıklar (FR-11), yorumlar ve `since` polling'i (FR-12, ADR-0009)."""
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import UTC
+from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, tuple_, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.errors import AppError, ForbiddenError, NotFoundError
-from app.core.pagination import CursorPage, CursorParams, paginate
+from app.core.errors import AppError, BadRequestError, ConflictError, ForbiddenError, NotFoundError
+from app.core.pagination import CursorPage, CursorParams, decode_cursor, encode_cursor, paginate
 from app.modules.auth.public import CurrentUser
 from app.modules.courses.public import get_course
-from app.modules.users.public import Role, get_user
+from app.modules.users.public import Role, User, get_user
 
 from .models import (
     CODE_MAX,
@@ -21,12 +22,37 @@ from .models import (
     Community,
     CommunityMember,
     CommunityModerator,
+    CommunityThread,
+    ThreadComment,
 )
-from .schemas import AnnouncementCreate, AnnouncementOut, AuthorOut, CommunityOut
+from .schemas import (
+    AnnouncementCreate,
+    AnnouncementOut,
+    AuthorOut,
+    CommentCreate,
+    CommentOut,
+    CommentPage,
+    CommunityOut,
+    ThreadCreate,
+    ThreadOut,
+)
 
 COMMUNITY_NOT_FOUND = "COMMUNITY_NOT_FOUND"
 COURSE_NOT_FOUND = "COURSE_NOT_FOUND"
 _MYSQL_DUPLICATE_ENTRY = 1062  # ER_DUP_ENTRY: unique ihlali
+THREAD_NOT_FOUND = "THREAD_NOT_FOUND"
+
+# `next_since` yalnızca bu kadar eski satırları geçer (ADR-0009 §1). Zaman damgası ve id insert
+# anında atanır: transaction'ı geç biten bir yorum, sonra eklenip önce commit edilen bir yorumun
+# gerisinde kalabilir. Daha yeni satırlar bir sonraki çağrıda tekrar gönderilir; istemci
+# yorumları `id` ile günceller. Transaction'lar tek insert'ten ibaret olduğu için 2 sn yeterli.
+SETTLE_SECONDS = 2
+_BEGINNING = datetime(1970, 1, 1)
+
+
+def _now() -> datetime:
+    """UTC, saat dilimi bilgisi olmadan (tablolar böyle saklar). Testler bunu değiştirir."""
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 @dataclass(frozen=True)
@@ -297,6 +323,219 @@ def list_announcements(
 
 
 # ---------------------------------------------------------------------------
+# Başlıklar ve yorumlar: yalnızca üyeler, topluluğun moderatörleri ve adminler (FR-09, FR-11)
+# ---------------------------------------------------------------------------
+def _require_access(db: Session, user: CurrentUser, community_id: int) -> None:
+    if Role.ADMIN in user.roles or _ids_with_user(db, CommunityMember, user.id, [community_id]):
+        return
+    if Role.COMMUNITY_MODERATOR in user.roles and _is_assigned(db, community_id, user.id):
+        return
+    raise ForbiddenError("COMMUNITY_MEMBERS_ONLY", "Bu içeriği görmek için topluluğa katılın.")
+
+
+def _thread_or_404(db: Session, thread_id: int) -> CommunityThread:
+    thread = db.get(CommunityThread, thread_id)
+    if thread is None:
+        raise NotFoundError(THREAD_NOT_FOUND, "Başlık bulunamadı.")
+    return thread
+
+
+def _accessible_thread(db: Session, user: CurrentUser, thread_id: int) -> CommunityThread:
+    thread = _thread_or_404(db, thread_id)
+    _require_access(db, user, thread.community_id)
+    return thread
+
+
+def _utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=UTC)
+
+
+def _author(user: User) -> AuthorOut:
+    return AuthorOut(id=user.id, full_name=user.full_name)
+
+
+def _thread_outs(db: Session, threads: list[CommunityThread]) -> list[ThreadOut]:
+    ids = [t.id for t in threads]
+    counts: dict[int, int] = {}
+    if ids:
+        rows = db.execute(
+            select(ThreadComment.thread_id, func.count())
+            .where(ThreadComment.thread_id.in_(ids), ThreadComment.removed_at.is_(None))
+            .group_by(ThreadComment.thread_id)
+        )
+        counts = {thread_id: count for thread_id, count in rows}
+    return [
+        ThreadOut(
+            id=t.id,
+            community_id=t.community_id,
+            title=None if t.removed_at else t.title,
+            body=None if t.removed_at else t.body,
+            author=_author(t.author),
+            created_at=_utc(t.created_at),
+            last_activity_at=_utc(t.last_activity_at),
+            comment_count=counts.get(t.id, 0),
+            is_removed=t.removed_at is not None,
+        )
+        for t in threads
+    ]
+
+
+def list_threads(
+    db: Session, user: CurrentUser, community_id: int, params: CursorParams
+) -> CursorPage[ThreadOut]:
+    """Topluluğun başlıkları, son etkinlik (açılış ya da son yorum) en üstte."""
+    community = _community_or_404(db, community_id)
+    _require_access(db, user, community.id)
+    stmt = select(CommunityThread).where(CommunityThread.community_id == community.id)
+    page = paginate(
+        db, stmt, params, order_by=(CommunityThread.last_activity_at, CommunityThread.id)
+    )
+    return CursorPage(items=_thread_outs(db, page.items), next_cursor=page.next_cursor)
+
+
+def create_thread(
+    db: Session, user: CurrentUser, community_id: int, payload: ThreadCreate
+) -> ThreadOut:
+    community = _community_or_404(db, community_id)
+    _require_access(db, user, community.id)
+    now = _now()
+    thread = CommunityThread(
+        community_id=community.id,
+        author_id=user.id,
+        title=payload.title,
+        body=payload.body,
+        created_at=now,
+        updated_at=now,
+        last_activity_at=now,
+    )
+    db.add(thread)
+    db.commit()
+    db.refresh(thread)
+    return _thread_outs(db, [thread])[0]
+
+
+def get_thread(db: Session, user: CurrentUser, thread_id: int) -> ThreadOut:
+    return _thread_outs(db, [_accessible_thread(db, user, thread_id)])[0]
+
+
+def _comment_out(comment: ThreadComment) -> CommentOut:
+    return CommentOut(
+        id=comment.id,
+        thread_id=comment.thread_id,
+        body=None if comment.removed_at else comment.body,
+        author=_author(comment.author),
+        created_at=_utc(comment.created_at),
+        updated_at=_utc(comment.updated_at),
+        is_removed=comment.removed_at is not None,
+    )
+
+
+def create_comment(
+    db: Session, user: CurrentUser, thread_id: int, payload: CommentCreate
+) -> CommentOut:
+    thread = _accessible_thread(db, user, thread_id)
+    if thread.removed_at is not None:
+        raise ConflictError("THREAD_REMOVED", "Bu başlık kaldırıldı; yorum yazılamaz.")
+    now = _now()
+    comment = ThreadComment(
+        thread_id=thread.id, author_id=user.id, body=payload.body, created_at=now, updated_at=now
+    )
+    db.add(comment)
+    # Tek UPDATE: aynı anda gelen iki yorumda karşılaştırma satırın son haliyle yapılır ve
+    # son etkinlik geri gitmez (Python'da max() alıp yazmak, diğerinin değerini ezebilir).
+    db.execute(
+        update(CommunityThread)
+        .where(CommunityThread.id == thread.id)
+        .values(last_activity_at=func.greatest(CommunityThread.last_activity_at, now))
+        .execution_options(synchronize_session=False)
+    )
+    db.commit()
+    db.refresh(comment)
+    return _comment_out(comment)
+
+
+def _since_token(updated_at: datetime, comment_id: int) -> str:
+    return encode_cursor([updated_at, comment_id])
+
+
+def _decode_since(since: str) -> tuple[datetime, int]:
+    invalid = BadRequestError("INVALID_SINCE", "Polling imleci (since) geçersiz.")
+    try:
+        updated_at, comment_id = decode_cursor(since, expected_len=2)
+    except BadRequestError as exc:
+        raise invalid from exc
+    if not isinstance(updated_at, datetime) or type(comment_id) is not int:
+        raise invalid
+    return updated_at, comment_id
+
+
+def _settled_watermark(db: Session, thread_id: int, cutoff: datetime) -> str:
+    """Oturmuş (cutoff'tan eski) en son değişikliğin `since` token'ı."""
+    row = db.execute(
+        select(ThreadComment.updated_at, ThreadComment.id)
+        .where(ThreadComment.thread_id == thread_id, ThreadComment.updated_at <= cutoff)
+        .order_by(ThreadComment.updated_at.desc(), ThreadComment.id.desc())
+        .limit(1)
+    ).first()
+    return _since_token(*row) if row else _since_token(_BEGINNING, 0)
+
+
+def list_comments(
+    db: Session, user: CurrentUser, thread_id: int, params: CursorParams, since: str | None
+) -> CommentPage:
+    """Yorumlar (ADR-0009 §1); üç kullanım için `CommentPage`'e bakın."""
+    thread = _accessible_thread(db, user, thread_id)
+    if since is not None and params.cursor is not None:
+        raise BadRequestError("SINCE_WITH_CURSOR", "`since` ve `cursor` birlikte gönderilemez.")
+    cutoff = _now() - timedelta(seconds=SETTLE_SECONDS)
+    by_thread = ThreadComment.thread_id == thread.id
+
+    if since is not None:
+        key = _decode_since(since)
+        changed = list(
+            db.scalars(
+                select(ThreadComment)
+                .where(by_thread, tuple_(ThreadComment.updated_at, ThreadComment.id) > key)
+                .order_by(ThreadComment.updated_at, ThreadComment.id)
+                .limit(params.limit)
+            )
+        )
+        # Sıralama updated_at'e göre olduğu için oturmuş satırlar listenin başındadır.
+        settled = [c for c in changed if c.updated_at <= cutoff]
+        next_since = _since_token(settled[-1].updated_at, settled[-1].id) if settled else since
+        return CommentPage(items=[_comment_out(c) for c in changed], next_since=next_since)
+
+    page = paginate(
+        db, select(ThreadComment).where(by_thread), params, order_by=(ThreadComment.id,)
+    )
+    return CommentPage(
+        items=[_comment_out(c) for c in reversed(page.items)],
+        next_cursor=page.next_cursor,
+        next_since=None if params.cursor else _settled_watermark(db, thread.id, cutoff),
+    )
+
+
+def remove_thread(db: Session, thread_id: int) -> None:
+    """Başlığı kaldırır (FR-42, #34). İçerik gizlenir; zaten kaldırılmışsa bir şey değişmez.
+    Yalnızca `flush` yapar: commit çağıranın transaction'ındadır."""
+    thread = _thread_or_404(db, thread_id)
+    if thread.removed_at is None:
+        thread.removed_at = thread.updated_at = _now()
+        db.flush()
+
+
+def remove_comment(db: Session, comment_id: int) -> None:
+    """Yorumu kaldırır (FR-42, #34). `updated_at` değiştiği için polling'de görünür.
+    Zaten kaldırılmışsa bir şey değişmez. Yalnızca `flush` yapar."""
+    comment = db.get(ThreadComment, comment_id)
+    if comment is None:
+        raise NotFoundError("COMMENT_NOT_FOUND", "Yorum bulunamadı.")
+    if comment.removed_at is None:
+        comment.removed_at = comment.updated_at = _now()
+        db.flush()
+
+
+# ---------------------------------------------------------------------------
 # Diğer modüller için (public.py)
 # ---------------------------------------------------------------------------
 def is_member(db: Session, user_id: int, course_id: int) -> bool:
@@ -304,6 +543,17 @@ def is_member(db: Session, user_id: int, course_id: int) -> bool:
     return community is not None and bool(
         _ids_with_user(db, CommunityMember, user_id, [community.id])
     )
+
+
+def get_community_ref(db: Session, community_id: int) -> CommunityRef | None:
+    """Topluluk, id ile; ders satırı olmayanlar da dahil (#19 çalışma grupları)."""
+    community = db.get(Community, community_id)
+    return None if community is None else _ref(community)
+
+
+def is_community_member(db: Session, user_id: int, community_id: int) -> bool:
+    """Kullanıcı topluluğun üyesi mi; olmayan toplulukta `False` (#19)."""
+    return bool(_ids_with_user(db, CommunityMember, user_id, [community_id]))
 
 
 def can_moderate(db: Session, user_id: int, course_id: int) -> bool:

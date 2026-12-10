@@ -1,7 +1,8 @@
 """T-03.1 (#15): `communities.public` arayüzü.
 
 Kullananlar: #21 slaytlar (`can_moderate`, `is_member`), #17 dilekçeler (FR-17,
-`ensure_community_for_course`), #31 profil (FR-38, `list_user_communities`).
+`ensure_community_for_course`), #31 profil (FR-38, `list_user_communities`), #19 çalışma
+grupları (FR-18, `get_community_ref`, `is_community_member`).
 """
 
 import pytest
@@ -16,6 +17,8 @@ from app.modules.communities.public import (
     CommunityRef,
     can_moderate,
     ensure_community_for_course,
+    get_community_ref,
+    is_community_member,
     is_member,
     list_user_communities,
 )
@@ -50,6 +53,51 @@ def test_is_member_follows_joining_and_leaving(as_student, student, courses, db)
 def test_is_member_is_false_without_a_community(student, courses, db) -> None:
     assert is_member(db, student.id, courses["MAT 103E"]) is False
     assert is_member(db, student.id, 999_999) is False
+
+
+# --- get_community_ref / is_community_member (#19) ---------------------------------------------
+def test_get_community_ref_returns_a_reference_by_id(as_student, courses, db) -> None:
+    community_id = _community_id(as_student, courses["BLG 101E"])
+
+    ref = get_community_ref(db, community_id)
+
+    assert isinstance(ref, CommunityRef)
+    assert (ref.id, ref.course_id, ref.code) == (community_id, courses["BLG 101E"], "BLG 101E")
+
+
+def test_get_community_ref_finds_a_community_without_a_course(student, db) -> None:
+    created = ensure_community_for_course(db, code="BLG 499E", name="Açılmayan Ders")
+
+    assert get_community_ref(db, created.id) == created
+
+
+def test_get_community_ref_is_none_for_an_unknown_id(db) -> None:
+    assert get_community_ref(db, 999_999) is None
+
+
+def test_is_community_member_follows_joining_and_leaving(as_student, student, courses, db) -> None:
+    community_id = _community_id(as_student, courses["BLG 101E"])
+    assert is_community_member(db, student.id, community_id) is False
+
+    as_student.put(f"{API}/{community_id}/membership")
+    assert is_community_member(db, student.id, community_id) is True
+
+    as_student.delete(f"{API}/{community_id}/membership")
+    assert is_community_member(db, student.id, community_id) is False
+
+
+def test_is_community_member_works_without_a_course(make_user, db) -> None:
+    member, other = make_user(Role.STUDENT), make_user(Role.STUDENT)
+    created = ensure_community_for_course(
+        db, code="BLG 499E", name="Açılmayan Ders", member_ids=[member.id]
+    )
+
+    assert is_community_member(db, member.id, created.id) is True
+    assert is_community_member(db, other.id, created.id) is False
+
+
+def test_is_community_member_is_false_for_an_unknown_community(student, db) -> None:
+    assert is_community_member(db, student.id, 999_999) is False
 
 
 # --- can_moderate ------------------------------------------------------------------------------
