@@ -1,6 +1,6 @@
 # ADR-0006: Document Chat Source and Question Cache — Opened Document Only, Stored Answers Before Any AI Call
 
-- **Status:** Proposed (initial threshold and page check confirmed by Cenk in the PR #54 review; shared question list after a document is replaced decided by Furkan (WBS-6.7, #42) in PR #70; to be reviewed in the WBS-17.4 design review)
+- **Status:** Proposed (initial threshold and page check confirmed by Cenk in the PR #54 review; shared question list after a document is replaced decided by Furkan (WBS-6.7, #42) in PR #70; to be reviewed in the WBS-17.4 design review; implementation notes added in #143)
 - **Related:** WBS-17.3 (#40), WBS-6.6 (#41), WBS-6.7 (#42), WBS-6.5 (#36); amends ADR-0005; ADR-0013 (moderation record)
 - **Requirements:** FR-22–FR-27, NFR-04, NFR-05, NFR-09, NFR-12, NFR-13 (Requirements Specification v1.1); data model of Requirements Analysis v1.0, Section 5.1
 
@@ -21,7 +21,7 @@
 
 ### 2. Stored data
 
-- **MySQL `DocumentQA`** (one row per distinct question per document version): `qa_id`, `document_id`, `document_version`, `question_text`, `question_norm`, `answer_text`, `answer_version` (integer, starts at 1), `page_refs` (list of page/slide numbers), `is_not_covered`, `ask_count`, `is_stale`, `is_removed`, `created_at`, `last_asked_at`. Unique key: (`document_id`, `document_version`, `question_norm`).
+- **MySQL `DocumentQA`** (one row per distinct question per document version): `qa_id`, `document_id`, `document_version`, `question_text`, `question_norm`, `answer_text`, `answer_version` (integer, starts at 1), `page_refs` (list of page/slide numbers), `is_not_covered`, `ask_count`, `is_stale`, `is_removed`, `created_at`, `last_asked_at`. Unique key: (`document_id`, `document_version`, `question_norm`). (See Implementation notes (a).)
 - **Chroma collection `qcache_course_<course_id>`** (the `QuestionCacheVectors` store): one vector per `DocumentQA` row, id = `qa_id`, metadata `document_id`, `document_version`. The vector is the question embedded with the same sentence-transformers model as the chunks. The collection is created with **`metadata={"hnsw:space": "cosine"}`** (Chroma's default is L2), so the distance it returns is cosine distance and similarity = 1 − distance.
 
 ### 3. Normalization
@@ -38,7 +38,7 @@
 
    A similar match on a "not covered" candidate saves no AI cost, because a "not covered" reply never calls the AI; it only counts the question again (`ask_count`, FR-25).
 4. **Reuse (steps 2–3):** return the stored answer, `ask_count += 1`, update `last_asked_at` (FR-25). No AI request and no AI usage log entry; the hit is counted for the WBS-6.5 evaluation.
-5. **Miss:** the ADR-0005 flow through `app.core.llm` (ADR-0004). The answer is stored as a new `DocumentQA` row with its vector, and the AI usage is logged (NFR-12). If a row with the same key exists but was removed by a moderator, that **same row is updated** instead (§5). If two identical questions arrive at once, both requests may call the AI; the unique key keeps one row and the second request returns that row (see Consequences). The row is therefore written with **`INSERT … ON DUPLICATE KEY UPDATE`** and then read back with a locking read (`FOR UPDATE`), as `set_demand` does in #98. The `UPDATE` part changes the row only if it is removed (`is_removed = true`): it then writes the new answer, `answer_version + 1` and `is_removed = false`. If the row is not removed, the existing answer is kept and the second request returns it, so a removed answer regenerated twice at once gets `answer_version + 1` only once. A plain `INSERT` followed by a `SELECT`, a locking read or an update after a unique-key error fails on MySQL (`NoResultFound` or `1213 Deadlock`, #98, #101). The read-only path (step 2, returning a row that is not removed) needs only `FOR SHARE`. The implementing PR must include a concurrency test with separate database connections (as in #98 and #101).
+5. **Miss:** the ADR-0005 flow through `app.core.llm` (ADR-0004). The answer is stored as a new `DocumentQA` row with its vector, and the AI usage is logged (NFR-12). If a row with the same key exists but was removed by a moderator, that **same row is updated** instead (§5). If two identical questions arrive at once, both requests may call the AI; the unique key keeps one row and the second request returns that row (see Consequences). The row is therefore written with **`INSERT … ON DUPLICATE KEY UPDATE`** and then read back with a locking read (`FOR UPDATE`), as `set_demand` does in #98. The `UPDATE` part changes the row only if it is removed (`is_removed = true`): it then writes the new answer, `answer_version + 1` and `is_removed = false`. If the row is not removed, the existing answer is kept and the second request returns it, so a removed answer regenerated twice at once gets `answer_version + 1` only once. A plain `INSERT` followed by a `SELECT`, a locking read or an update after a unique-key error fails on MySQL (`NoResultFound` or `1213 Deadlock`, #98, #101). The read-only path (step 2, returning a row that is not removed) needs only `FOR SHARE`. The implementing PR must include a concurrency test with separate database connections (as in #98 and #101). (See Implementation notes (b).)
 
 ### 5. Replaced, removed and deleted
 
@@ -83,3 +83,15 @@ Steps 1–4 are local and keep working (NFR-09). On a miss the student is told t
 - Two identical questions arriving at the same moment can both call the AI; the answer written second is discarded and the stored one is returned (§4.5). At our volume this is rare, and the cost is accepted instead of adding a lock.
 - Moderation of assistant answers (ADR-0013, PR #72) uses (`qa_id`, `answer_version`) as the item key for reports, moderation records and the "removed" state. A regenerated answer is a new item: earlier reports and the earlier removal do not apply to it, and the same student may report it again.
 - The `slides` module (#21) stores `document_id` and `document_version` on chunks and filters retrieval by them. Done in #92.
+
+## Implementation notes (#41, #143)
+
+These notes record how the decision is implemented; they do not change it.
+
+**(a) Unique key.** The unique key is (`document_id`, `document_version`, `question_hash`), where `question_hash` is the SHA-256 of `question_norm`, stored as `CHAR(64) CHARACTER SET ascii`. `question_norm` is still stored. Why:
+- A question of 1000 characters is 4000 bytes in utf8mb4, more than InnoDB's 3072-byte index limit.
+- The server collation `utf8mb4_0900_ai_ci` is accent-insensitive (`ş` = `s`, `ç` = `c`, `ğ` = `g`; 'şık' = 'sık' verified on MySQL 8.4.13; `ı` ≠ `i`), so a key on `question_norm` would merge questions that §3 keeps apart.
+
+**(b) Hit path.** A hit (§4.2–4.4) runs a non-locking `SELECT` for `qa_id`, then `UPDATE … SET ask_count = ask_count + 1, last_asked_at = … WHERE qa_id = ? AND is_removed = 0 AND is_stale = 0`; `rowcount = 0` is treated as a miss. This replaces "needs only `FOR SHARE`" in §4.5: a hit writes `ask_count`, so `FOR SHARE` followed by `UPDATE` needs an S→X lock upgrade, and two concurrent hits on the same row deadlock (#98, #101).
+- Never `UPDATE` by the unique key when the row may not exist: it takes a gap lock.
+- On a miss, close the transaction before the LLM call.
