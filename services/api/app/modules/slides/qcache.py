@@ -70,17 +70,26 @@ def _locked_row(db: Session, *where) -> DocumentQA:
     ).one()
 
 
-def reuse_exact(
+def find_exact(
     db: Session, *, document_id: int, document_version: int, question_hash: str
-) -> CachedAnswer | None:
-    """Exact isabet: sayacı artırır ve cevabı döner (FR-24, FR-25). Yoksa `None` (miss)."""
-    qa_id = db.scalar(
+) -> int | None:
+    """Tekrar kullanılabilir (kaldırılmamış, eskimemiş) exact satırın `qa_id`'si; kilitsiz."""
+    return db.scalar(
         select(DocumentQA.qa_id).where(
             DocumentQA.document_id == document_id,
             DocumentQA.document_version == document_version,
             DocumentQA.question_hash == question_hash,
             *_reusable(),
         )
+    )
+
+
+def reuse_exact(
+    db: Session, *, document_id: int, document_version: int, question_hash: str
+) -> CachedAnswer | None:
+    """Exact isabet: sayacı artırır ve cevabı döner (FR-24, FR-25). Yoksa `None` (miss)."""
+    qa_id = find_exact(
+        db, document_id=document_id, document_version=document_version, question_hash=question_hash
     )
     if qa_id is None:
         return None

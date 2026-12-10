@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.modules.slides.models import DocumentQA
 from app.modules.slides.normalize import normalize_question, question_hash
 from app.modules.slides.public import RemovedAnswer, remove_answer
+from app.modules.slides.qcache import find_exact
 
 API = "/api/v1/slides"
 QUESTION = "TCP el sıkışması nasıl yapılır?"
@@ -336,6 +337,20 @@ def test_stale_row_is_not_reused(db, as_member, document, fake_llm) -> None:
     _ask(as_member, document["id"], QUESTION)
 
     assert fake_llm.calls == 2
+
+
+# --- find_exact: SELECT kendisi de süzer (isabet UPDATE'indeki ikinci korumadan bağımsız) -------
+@pytest.mark.parametrize("flag", ["is_removed", "is_stale"])
+def test_find_exact_skips_removed_and_stale_rows(db, as_member, document, flag) -> None:
+    _ask(as_member, document["id"], QUESTION)
+    (row,) = _rows(db, document["id"])
+    key = {"document_id": document["id"], "document_version": 1, "question_hash": row.question_hash}
+    assert find_exact(db, **key) == row.qa_id
+
+    db.execute(update(DocumentQA).where(DocumentQA.qa_id == row.qa_id).values({flag: True}))
+    db.commit()
+
+    assert find_exact(db, **key) is None
 
 
 # --- FR-22: kaldırılan dokümanın satırları silinir ----------------------------------------------
