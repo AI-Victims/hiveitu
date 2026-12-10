@@ -17,7 +17,7 @@ from app.core.llm import LLMResult, get_llm_service
 from .chunking import Chunk, chunk_pages
 from .embedding import Embedder, SentenceTransformerEmbedder
 from .pdf import ReaderFactory, pages
-from .vector_store import ChromaStore, ScoredChunk, VectorStore
+from .vector_store import ChromaStore, QuestionCacheVectors, ScoredChunk, VectorStore
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +45,11 @@ def get_embedder() -> Embedder:
 @lru_cache
 def get_vector_store() -> VectorStore:
     return ChromaStore()
+
+
+def get_question_vectors() -> QuestionCacheVectors:
+    """Soru önbelleği vektörleri: parça deposunun kendi deposu (aynı Chroma istemcisi)."""
+    return get_vector_store().question_vectors()
 
 
 @dataclass(frozen=True)
@@ -130,6 +135,23 @@ def delete_document_vectors(
     (store or get_vector_store()).delete(course_id, document_id=document_id)
 
 
+def delete_answer_vector(course_id: int, qa_id: int) -> None:
+    """Moderatörün kaldırdığı cevabın soru vektörünü siler (ADR-0006 §5, ADR-0013 §6.4).
+
+    Çağıran MySQL commit'inden sonra çağırır. Hata yükseltmez, loglanır: kalan vektör sorgulara
+    girse bile satır `is_removed` olduğu için kullanılmaz (#144 tekrar deneme).
+    """
+    try:
+        get_question_vectors().delete(course_id, qa_id=qa_id)
+    except Exception as exc:
+        logger.error(
+            "Kaldırılan cevabın qcache vektörü silinemedi: course_id=%s qa_id=%s",
+            course_id,
+            qa_id,
+            exc_info=exc,
+        )
+
+
 def retrieve(
     question: str,
     *,
@@ -140,11 +162,15 @@ def retrieve(
     store: VectorStore | None = None,
     top_k: int = TOP_K,
     threshold: float = SIMILARITY_THRESHOLD,
+    vector: list[float] | None = None,
 ) -> Retrieval:
-    """Yalnızca açılan dokümanın verilen sürümünde arar (FR-23); LLM çağırmaz."""
-    embedder = embedder or get_embedder()
+    """Yalnızca açılan dokümanın verilen sürümünde arar (FR-23); LLM çağırmaz.
+
+    `vector` verilirse soru yeniden embed edilmez (soru önbelleği aynı vektörü kullanır).
+    """
     store = store or get_vector_store()
-    (vector,) = embedder.embed([question])
+    if vector is None:
+        (vector,) = (embedder or get_embedder()).embed([question])
     hits = store.query(
         course_id, vector, document_id=document_id, document_version=document_version, k=top_k
     )

@@ -11,9 +11,10 @@ moderasyon yetkisi olanlara. Kontrol sırası: 404 (ders/doküman) → 403 → d
 - Kaldırma: MySQL commit → vektörler silinir. Silinemeyen vektör sürüm/doküman filtresi
   yüzünden sorgulara girmez; hata loglanır.
 
-Soru önbelleği (#41, ADR-0006): soru önce saklanan cevaplarda aranır (`qcache.py`). Değiştirme
-eski sürüm satırlarını eskimiş işaretler, kaldırma dokümanın satırlarını siler; ikisi de doküman
-satırıyla aynı transaction'dadır.
+Soru önbelleği (#41, ADR-0006): soru önce saklanan cevaplarda aranır (`qcache.py`): exact, sonra
+benzer (soru vektörleri `store.question_vectors()`'ta). Değiştirme eski sürüm satırlarını eskimiş
+işaretler, kaldırma dokümanın satırlarını siler; ikisi de doküman satırıyla aynı transaction'dadır.
+Soru vektörleri parçalar gibi MySQL commit'inden sonra yazılır ve silinir; hata loglanır (#144).
 """
 
 import logging
@@ -23,6 +24,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.errors import AppError, ForbiddenError, NotFoundError
 from app.core.pagination import CursorPage, CursorParams, paginate
 from app.modules.communities.public import can_moderate, is_member
@@ -35,7 +37,7 @@ from .models import FILENAME_MAX, CourseDocument, utcnow
 from .normalize import normalize_question, question_hash
 from .pdf import PdfUnreadableError, ReaderFactory, pages
 from .service import LLM, AnswerResult, answer, index_chunks, retrieve
-from .vector_store import VectorStore
+from .vector_store import QuestionCacheVectors, VectorStore
 
 logger = logging.getLogger(__name__)
 
@@ -346,6 +348,18 @@ def replace_document(
             version,
             exc_info=exc,
         )
+    try:
+        index.store.question_vectors().delete(
+            course_id, document_id=document_id, older_than_version=version
+        )
+    except Exception as exc:
+        # Kalanlar sürüm filtresi yüzünden sorgulara girmez (#144).
+        logger.warning(
+            "Dokümanın eski sürüm qcache vektörleri silinemedi: document_id=%s document_version=%s",
+            document_id,
+            version,
+            exc_info=exc,
+        )
     return document
 
 
@@ -369,6 +383,14 @@ def remove_document(db: Session, user_id: int, document_id: int, *, store: Vecto
             document_id,
             exc_info=exc,
         )
+    try:
+        store.question_vectors().delete(course_id, document_id=document_id)
+    except Exception as exc:
+        logger.error(
+            "Kaldırılan dokümanın qcache vektörleri silinemedi: document_id=%s",
+            document_id,
+            exc_info=exc,
+        )
 
 
 def ask(
@@ -384,9 +406,11 @@ def ask(
     """Açılan dokümanın güncel sürümünden cevap (FR-23–FR-25, ADR-0006 §4).
 
     Aynı sürümde aynı (normalize) soru daha önce cevaplandıysa saklanan cevap döner: LLM,
-    embedding ve vektör deposu kullanılmaz (NFR-09). Miss'te getirme ve LLM açık transaction ve
-    kilit olmadan çalışır; cevap ardından saklanır ve satırdaki cevap döner. Normalize hâli
-    boş soru (yalnızca noktalama) önbelleğe bakmadan ve saklanmadan cevaplanır.
+    embedding ve vektör deposu kullanılmaz (NFR-09). Değilse soru bir kez embed edilir; aynı
+    vektörle benzer sorular (qcache) ve slayt parçaları aranır. Sayfa kontrolünü geçen benzer
+    soru varsa onun cevabı döner (LLM yok). Miss'te LLM açık transaction ve kilit olmadan
+    çalışır; cevap ardından saklanır, soru vektörü commit'ten sonra yazılır. Normalize hâli boş
+    soruda (yalnızca noktalama) exact adım atlanır ve cevap saklanmaz.
     """
     document = _active_document(db, document_id)
     course_id = document.course_id
@@ -408,20 +432,50 @@ def ask(
             logger.info("qcache hit kind=exact qa_id=%s", cached.qa_id)
             return _answer_result(cached)
 
-    # Miss: yavaş adımlar (getirme, LLM) açık transaction ve kilit tutmadan çalışır.
+    # Yavaş adımlar (embedding, aramalar, LLM) açık transaction ve kilit tutmadan çalışır.
     db.rollback()
+    settings = get_settings()
+    question_vectors = store.question_vectors()
     try:
+        (vector,) = embedder.embed([question])
+        candidates = _similar_candidates(
+            question_vectors,
+            vector,
+            course_id=course_id,
+            document_id=document_id,
+            document_version=version,
+            k=settings.qcache_top_k,
+        )
         retrieval = retrieve(
             question,
             course_id=course_id,
             document_id=document_id,
             document_version=version,
-            embedder=embedder,
             store=store,
+            vector=vector,
         )
     except Exception as exc:
         logger.error("Slayt araması yapılamadı: document_id=%s", document_id, exc_info=exc)
         raise SlidesIndexUnavailableError() from None
+
+    similar = qcache.reuse_similar(
+        db,
+        document_id=document_id,
+        document_version=version,
+        candidates=candidates,
+        threshold=settings.qcache_similarity_threshold,
+        slide_numbers=retrieval.slide_numbers,
+        min_overlap=settings.qcache_min_page_overlap,
+    )
+    if similar is not None:
+        db.commit()
+        logger.info(
+            "qcache hit kind=similar qa_id=%s similarity=%.4f",
+            similar.answer.qa_id,
+            similar.similarity,
+        )
+        return _answer_result(similar.answer)
+    db.rollback()  # LLM çağrısı sırasında transaction açık kalmasın
 
     result = answer(question, retrieval, llm=llm)  # LLMUnavailableError → 503 (NFR-09)
     if result.provider is not None:
@@ -453,7 +507,46 @@ def ask(
         db.rollback()
         raise _document_not_found()  # cevap üretilirken doküman kaldırıldı
     db.commit()
+    try:
+        question_vectors.upsert(
+            course_id,
+            stored.qa_id,
+            vector,
+            document_id=document_id,
+            document_version=stored.document_version,
+        )
+    except Exception as exc:
+        # Cevap saklandı; yalnızca benzer eşleşmede bulunamaz (#144).
+        logger.warning(
+            "Sorunun qcache vektörü yazılamadı: document_id=%s qa_id=%s",
+            document_id,
+            stored.qa_id,
+            exc_info=exc,
+        )
     return _answer_result(stored)
+
+
+def _similar_candidates(
+    question_vectors: QuestionCacheVectors,
+    vector: list[float],
+    *,
+    course_id: int,
+    document_id: int,
+    document_version: int,
+    k: int,
+) -> list[tuple[int, float]]:
+    """qcache adayları; depo hata verirse benzer adım atlanır (miss'e devam)."""
+    try:
+        return question_vectors.query(
+            course_id, vector, document_id=document_id, document_version=document_version, k=k
+        )
+    except Exception as exc:
+        logger.warning(
+            "qcache sorgusu yapılamadı, benzer adım atlandı: document_id=%s",
+            document_id,
+            exc_info=exc,
+        )
+        return []
 
 
 def _answer_result(cached: qcache.CachedAnswer) -> AnswerResult:
