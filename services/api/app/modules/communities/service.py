@@ -452,6 +452,8 @@ def create_comment(
     # - `removed_at IS NULL` satırın son haliyle değerlendirilir: commit edilmemiş bir kaldırmayı
     #   bekler, sonra hiç satır güncellemez ve yorum 409 alır.
     # - GREATEST: son etkinlik, eski saatle gelen bir yorumla geri gitmez.
+    # `rowcount` eşleşen satırı sayar (SQLAlchemy'nin MySQL sürücüsü FOUND_ROWS açar): GREATEST
+    # değeri değiştirmese de 1'dir; 0 yalnızca başlık kaldırılmışsa.
     bumped = db.execute(
         update(CommunityThread)
         .where(CommunityThread.id == thread.id, CommunityThread.removed_at.is_(None))

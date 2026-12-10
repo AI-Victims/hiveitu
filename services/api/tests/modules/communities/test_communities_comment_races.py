@@ -36,12 +36,13 @@ NAMES = ("yazar", "ilk", "ikinci")
 class World:
     engine: Engine
     ids: dict[str, int]
+    emails: dict[str, str]
     thread_id: int
 
     def user(self, name: str) -> CurrentUser:
         return CurrentUser(
             id=self.ids[name],
-            email=f"{name}@itu.edu.tr",
+            email=self.emails[name],
             full_name=name,
             roles=frozenset({Role.STUDENT}),
             session_id=1,
@@ -88,12 +89,13 @@ def world(db_engine: Engine) -> Iterator[World]:
             mark_email_verified(setup, user, at=datetime.now(UTC))
         setup.flush()
         ids = {name: user.id for name, user in users.items()}
+        emails = {name: user.email for name, user in users.items()}
         community = ensure_community_for_course(
             setup, code=f"YR{tag[:6]}", name="Yarış", member_ids=list(ids.values())
         )
         setup.commit()
         community_id = community.id
-    world = World(engine=db_engine, ids=ids, thread_id=0)
+    world = World(engine=db_engine, ids=ids, emails=emails, thread_id=0)
     try:
         with Session(db_engine) as setup:
             world.thread_id = service.create_thread(
@@ -133,6 +135,8 @@ def test_comment_during_an_uncommitted_removal_is_rejected(world: World) -> None
     assert isinstance(outcome["ilk"], ConflictError), outcome
     assert outcome["ilk"].code == "THREAD_REMOVED"
     assert world.comment_count() == 0
+    with Session(world.engine) as check:  # 409'un nedeni gerçekten commit edilen kaldırma
+        assert check.get(CommunityThread, world.thread_id).removed_at is not None
 
 
 @pytest.fixture
