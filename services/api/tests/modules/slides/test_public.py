@@ -10,6 +10,7 @@ def test_public_api_exports() -> None:
         "RemovedAnswer",
         "Retrieval",
         "answer",
+        "delete_answer_vector",
         "delete_document_vectors",
         "index_document",
         "remove_answer",

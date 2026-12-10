@@ -1,4 +1,4 @@
-"""Vektör depoları: InMemoryStore ve sahte `chromadb` ile ChromaStore."""
+"""Vektör depoları: InMemoryStore, ChromaStore ve soru önbelleği vektörleri (sahte `chromadb`)."""
 
 import sys
 import types
@@ -6,7 +6,12 @@ import types
 import pytest
 
 from app.modules.slides.chunking import Chunk
-from app.modules.slides.vector_store import ChromaStore, InMemoryStore
+from app.modules.slides.vector_store import (
+    ChromaQuestionVectors,
+    ChromaStore,
+    InMemoryQuestionVectors,
+    InMemoryStore,
+)
 
 
 def _chunk(document_id: int, version: int, slide: int, text: str = "t") -> Chunk:
@@ -223,4 +228,144 @@ def test_chroma_delete_builds_where_filters(fake_chromadb) -> None:
         ("delete", {"where": {"$and": [{"document_id": 10}, {"document_version": {"$lt": 3}}]}}),
         ("delete", {"where": {"document_id": 10}}),
         ("delete", {"where": {"$and": [{"document_id": 10}, {"document_version": 4}]}}),
+    ]
+
+
+# ---------------------------------------------------------------------------
+# Soru önbelleği vektörleri (#41 PR B; ADR-0006 §2)
+# ---------------------------------------------------------------------------
+def _ids(hits: list[tuple[int, float]]) -> list[int]:
+    return [qa_id for qa_id, _ in hits]
+
+
+def test_in_memory_question_vectors_filter_sort_and_limit() -> None:
+    vectors = InMemoryQuestionVectors()
+    vectors.upsert(1, 11, [1.0, 0.0], document_id=10, document_version=1)
+    vectors.upsert(1, 12, [0.6, 0.8], document_id=10, document_version=1)
+    vectors.upsert(1, 13, [1.0, 0.0], document_id=10, document_version=2)
+    vectors.upsert(1, 14, [1.0, 0.0], document_id=20, document_version=1)
+    vectors.upsert(2, 15, [1.0, 0.0], document_id=10, document_version=1)
+
+    hits = vectors.query(1, [1.0, 0.0], document_id=10, document_version=1, k=5)
+
+    assert _ids(hits) == [11, 12]
+    assert hits[0][1] == pytest.approx(1.0)
+    assert hits[1][1] == pytest.approx(0.6)
+    assert _ids(vectors.query(1, [1.0, 0.0], document_id=10, document_version=1, k=1)) == [11]
+
+
+def test_in_memory_question_vectors_upsert_replaces_same_qa_id() -> None:
+    vectors = InMemoryQuestionVectors()
+    vectors.upsert(1, 11, [1.0, 0.0], document_id=10, document_version=1)
+    vectors.upsert(1, 11, [0.0, 1.0], document_id=10, document_version=1)
+
+    (hit,) = vectors.query(1, [0.0, 1.0], document_id=10, document_version=1, k=5)
+    assert hit == (11, pytest.approx(1.0))
+
+
+def test_in_memory_question_vectors_delete_by_answer_document_or_older_version() -> None:
+    vectors = InMemoryQuestionVectors()
+    for qa_id, document_id, version in [(1, 10, 1), (2, 10, 1), (3, 10, 2), (4, 20, 1)]:
+        vectors.upsert(1, qa_id, [1.0, 0.0], document_id=document_id, document_version=version)
+
+    def remaining(document_id: int, version: int) -> list[int]:
+        q = vectors.query(1, [1.0, 0.0], document_id=document_id, document_version=version, k=9)
+        return sorted(_ids(q))
+
+    vectors.delete(1, qa_id=1)
+    assert remaining(10, 1) == [2]
+    vectors.delete(1, document_id=10, older_than_version=2)
+    assert (remaining(10, 1), remaining(10, 2)) == ([], [3])
+    vectors.delete(1, document_id=10)
+    assert (remaining(10, 2), remaining(20, 1)) == ([], [4])
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {},
+        {"qa_id": 1, "document_id": 10},
+        {"older_than_version": 2},
+        {"qa_id": 1, "older_than_version": 2},
+    ],
+)
+def test_question_vectors_delete_rejects_ambiguous_args(kwargs) -> None:
+    with pytest.raises(ValueError):
+        InMemoryQuestionVectors().delete(1, **kwargs)
+    with pytest.raises(ValueError):
+        ChromaQuestionVectors(ChromaStore(path="p")).delete(1, **kwargs)
+
+
+class _SubclassedStore(InMemoryStore):
+    """Testlerdeki `LockedStore` / `RecordingStore` gibi: kendi `__init__`'i `super()` çağırır."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.extra = True
+
+
+@pytest.mark.parametrize("store_class", [InMemoryStore, _SubclassedStore])
+def test_in_memory_store_returns_the_same_question_vectors_every_time(store_class) -> None:
+    store = store_class()
+    first = store.question_vectors()
+    first.upsert(1, 11, [1.0, 0.0], document_id=10, document_version=1)
+
+    second = store.question_vectors()
+
+    assert second is first
+    assert _ids(second.query(1, [1.0, 0.0], document_id=10, document_version=1, k=5)) == [11]
+    assert InMemoryStore().question_vectors() is not first  # depo başına bir örnek
+
+
+def test_chroma_question_vectors_share_the_store_client(fake_chromadb) -> None:
+    store = ChromaStore(path="chroma-dir")
+    vectors = store.question_vectors()
+    assert store.question_vectors() is vectors
+
+    store.upsert(5, [_chunk(10, 1, 1)], [[1.0, 0.0]])
+    vectors.upsert(5, 11, [1.0, 0.0], document_id=10, document_version=1)
+
+    (client,) = fake_chromadb.instances
+    assert client.created_with == {
+        "course_5": {"hnsw:space": "cosine"},
+        "qcache_course_5": {"hnsw:space": "cosine"},
+    }
+    name, kwargs = client.collections["qcache_course_5"].calls[0]
+    assert name == "upsert"
+    assert kwargs == {
+        "ids": ["11"],
+        "embeddings": [[1.0, 0.0]],
+        "metadatas": [{"document_id": 10, "document_version": 1}],
+    }
+
+
+def test_chroma_question_vectors_query_filters_and_converts(fake_chromadb) -> None:
+    vectors = ChromaStore(path="p").question_vectors()
+    collection = vectors._collection(5)
+    collection.query_result = {"ids": [["11", "12"]], "distances": [[0.05, 0.25]]}
+
+    hits = vectors.query(5, [0.1, 0.2], document_id=10, document_version=2, k=3)
+
+    assert hits == [(11, pytest.approx(0.95)), (12, pytest.approx(0.75))]
+    _, kwargs = collection.calls[-1]
+    assert kwargs == {
+        "query_embeddings": [[0.1, 0.2]],
+        "n_results": 3,
+        "where": {"$and": [{"document_id": 10}, {"document_version": 2}]},
+        "include": ["distances"],
+    }
+
+
+def test_chroma_question_vectors_delete_builds_filters(fake_chromadb) -> None:
+    vectors = ChromaStore(path="p").question_vectors()
+
+    vectors.delete(5, qa_id=11)
+    vectors.delete(5, document_id=10)
+    vectors.delete(5, document_id=10, older_than_version=3)
+
+    calls = fake_chromadb.instances[0].collections["qcache_course_5"].calls
+    assert calls == [
+        ("delete", {"ids": ["11"]}),
+        ("delete", {"where": {"document_id": 10}}),
+        ("delete", {"where": {"$and": [{"document_id": 10}, {"document_version": {"$lt": 3}}]}}),
     ]
