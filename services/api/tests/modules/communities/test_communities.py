@@ -306,6 +306,8 @@ def test_many_concurrent_first_accesses_on_separate_connections_get_one_communit
             for thread in threads:
                 thread.start()
             time.sleep(1.0)  # hepsi ilkinin kilidinde beklesin (kilit tablosunu okuma yetkisi yok)
+            # Hâlâ bekliyor olmalılar; yoksa commit'ten önce bitmişler, yarış sınanmamıştır (#137).
+            assert all(thread.is_alive() for thread in threads), outcomes
             first.commit()
             first_id = created.id
         for thread in threads:

@@ -240,6 +240,8 @@ def _during_transfer(db_engine: Engine, action: Action) -> tuple[object, set[str
             thread = threading.Thread(target=in_own_connection)
             thread.start()
             time.sleep(1.0)  # işlem kilidi beklesin
+            # Hâlâ bekliyor olmalı; yoksa commit'ten önce bitmiş, yarış sınanmamıştır (#137).
+            assert thread.is_alive(), outcome
             first.commit()
         thread.join(30)
         with Session(db_engine) as check:

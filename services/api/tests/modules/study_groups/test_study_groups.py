@@ -418,6 +418,8 @@ def test_concurrent_joins_on_separate_connections_add_one_member(db_engine: Engi
             for thread in threads:
                 thread.start()
             time.sleep(1.0)  # hepsi ilkinin kilidinde beklesin
+            # Hâlâ bekliyor olmalılar; yoksa commit'ten önce bitmişler, yarış sınanmamıştır (#137).
+            assert all(thread.is_alive() for thread in threads), outcomes
             first.commit()
         for thread in threads:
             thread.join(30)

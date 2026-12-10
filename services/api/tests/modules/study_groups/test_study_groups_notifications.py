@@ -142,13 +142,11 @@ def test_concurrent_decisions_on_one_request_notify_once(db_engine: Engine) -> N
             session_id=1,
         )
 
-    def decision_notifications(db: Session) -> int:
+    def requester_notifications(db: Session) -> int:
+        """İsteği gönderenin bütün bildirimleri: kaybeden karar hiçbir türde (eski
+        `group_request_decision` dahil) bildirim üretmemeli (#137)."""
         return db.scalar(
-            text(
-                "SELECT COUNT(*) FROM notifications_notifications"
-                " WHERE user_id = :uid AND event_type IN"
-                " ('group_request_accepted', 'group_request_rejected', 'group_request_decision')"
-            ),
+            text("SELECT COUNT(*) FROM notifications_notifications WHERE user_id = :uid"),
             {"uid": ids["isteyen"]},
         )
 
@@ -182,13 +180,15 @@ def test_concurrent_decisions_on_one_request_notify_once(db_engine: Engine) -> N
             thread = threading.Thread(target=owner_rejects)
             thread.start()
             time.sleep(1.0)  # ikinci karar kilidi beklesin
+            # Hâlâ bekliyor olmalı; yoksa commit'ten önce bitmiş, yarış sınanmamıştır (#137).
+            assert thread.is_alive(), outcome
             first.commit()
         thread.join(30)
 
         assert isinstance(outcome["reject"], NotFoundError), outcome
         assert outcome["reject"].code == "JOIN_REQUEST_NOT_FOUND"
         with Session(db_engine) as check:
-            assert decision_notifications(check) == 0
+            assert requester_notifications(check) == 0
     finally:
         with Session(db_engine) as cleanup:
             cleanup.execute(delete(StudyGroup).where(StudyGroup.community_id == community_id))
