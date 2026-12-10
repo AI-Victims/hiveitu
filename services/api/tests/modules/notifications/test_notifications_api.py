@@ -107,6 +107,23 @@ def test_list_without_actor(db: Session, clock: Clock, as_alice: TestClient, ali
     assert item["target_title"] is None
 
 
+def test_legacy_group_request_decision_is_still_listed(
+    db: Session, as_alice: TestClient, alice: User
+) -> None:
+    """#128'den önce yazılmış `group_request_decision` satırları listede dönmeye devam eder."""
+    notify(
+        db,
+        user_id=alice.id,
+        event="group_request_decision",  # type: ignore[arg-type]
+        target_type=NotificationTarget.STUDY_GROUP,
+        target_id=7,
+    )
+
+    [item] = as_alice.get(API).json()["items"]
+
+    assert item["event_type"] == "group_request_decision"
+
+
 def test_empty_list(db: Session, as_alice: TestClient) -> None:
     assert as_alice.get(API).json() == {"items": [], "next_cursor": None}
 

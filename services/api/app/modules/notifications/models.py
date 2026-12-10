@@ -24,7 +24,11 @@ class NotificationEvent(StrEnum):
     THREAD_REPLY = "thread_reply"  # (a)
     GROUP_INVITATION = "group_invitation"  # (b)
     GROUP_JOIN_REQUEST = "group_join_request"  # (b)
-    GROUP_REQUEST_DECISION = "group_request_decision"  # (b)
+    # (b) Eski kayıtlar: #128'den önce onay ve ret için tek tür. Artık üretilmez; yazılmış satırlar
+    # listede dönmeye devam etsin diye kalır.
+    GROUP_REQUEST_DECISION = "group_request_decision"
+    GROUP_REQUEST_ACCEPTED = "group_request_accepted"  # (b)
+    GROUP_REQUEST_REJECTED = "group_request_rejected"  # (b)
     GROUP_REMOVED = "group_removed"  # (c)
     PETITION_COMMUNITY_CREATED = "petition_community_created"  # (d)
     CONTENT_REMOVED = "content_removed"  # (e)

@@ -25,7 +25,12 @@ class NotificationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    event_type: NotificationEvent = Field(description="FR-36 olayı.")
+    event_type: NotificationEvent = Field(
+        description=(
+            "FR-36 olayı. `group_request_decision` yalnızca eski kayıtlarda görünür; yeni kararlar "
+            "`group_request_accepted` / `group_request_rejected` olarak gelir (#128)."
+        )
+    )
     target_type: NotificationTarget = Field(description="Bildirimin açtığı öğenin türü.")
     target_id: int
     target_title: str | None = Field(

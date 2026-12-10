@@ -977,6 +977,8 @@
           "group_invitation",
           "group_join_request",
           "group_request_decision",
+          "group_request_accepted",
+          "group_request_rejected",
           "group_removed",
           "petition_community_created",
           "content_removed",
@@ -1009,7 +1011,7 @@
           },
           "event_type": {
             "$ref": "#/components/schemas/NotificationEvent",
-            "description": "FR-36 olayı."
+            "description": "FR-36 olayı. `group_request_decision` yalnızca eski kayıtlarda görünür; yeni kararlar `group_request_accepted` / `group_request_rejected` olarak gelir (#128)."
           },
           "id": {
             "title": "Id",

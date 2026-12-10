@@ -1,9 +1,9 @@
 """T-05.1 (#19): grup olaylarının uygulama içi bildirimleri (FR-36 b, c; ADR-0009).
 
 Her olay doğru kişiye tam olarak bir bildirim üretir: davet edilene davet, sahibe katılma isteği,
-isteği gönderene karar (onay ya da ret), çıkarılana çıkarılma. Tekrarlanan ama bir şey
-değiştirmeyen istekler (bekleyen davet, bekleyen istek, üye olmayanı çıkarma) yeni bildirim
-üretmez. FR-36'da olmayan grup olayları kimseye bildirim üretmez.
+isteği gönderene karar (onay ve ret ayrı türler, #128), çıkarılana çıkarılma. Tekrarlanan ama
+bir şey değiştirmeyen istekler (bekleyen davet, bekleyen istek, üye olmayanı çıkarma) yeni
+bildirim üretmez. FR-36'da olmayan grup olayları kimseye bildirim üretmez.
 
 Bildirimler alıcının `GET /notifications` ucundan okunur (modül sınırı: yalnızca API).
 """
@@ -89,7 +89,7 @@ def test_requester_is_notified_when_the_request_is_accepted(
     ok(as_owner.post(f"{API}/{group['id']}/join-requests/{member.id}/accept"))
 
     assert _notifications(as_member) == [
-        ("group_request_decision", "study_group", group["id"], owner.id, "Algoritma Çalışma")
+        ("group_request_accepted", "study_group", group["id"], owner.id, "Algoritma Çalışma")
     ]
 
 
@@ -102,7 +102,7 @@ def test_requester_is_notified_when_the_request_is_rejected(
     ok(as_owner.post(f"{API}/{group['id']}/join-requests/{member.id}/reject"))
 
     assert _notifications(as_member) == [
-        ("group_request_decision", "study_group", group["id"], owner.id, "Algoritma Çalışma")
+        ("group_request_rejected", "study_group", group["id"], owner.id, "Algoritma Çalışma")
     ]
 
 
@@ -146,7 +146,8 @@ def test_concurrent_decisions_on_one_request_notify_once(db_engine: Engine) -> N
         return db.scalar(
             text(
                 "SELECT COUNT(*) FROM notifications_notifications"
-                " WHERE user_id = :uid AND event_type = 'group_request_decision'"
+                " WHERE user_id = :uid AND event_type IN"
+                " ('group_request_accepted', 'group_request_rejected', 'group_request_decision')"
             ),
             {"uid": ids["isteyen"]},
         )

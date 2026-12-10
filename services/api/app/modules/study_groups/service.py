@@ -381,11 +381,14 @@ def decide_join_request(
         raise not_found
     if accept:
         _add_member(db, group.id, requester_id)
+        event = NotificationEvent.GROUP_REQUEST_ACCEPTED
+    else:
+        event = NotificationEvent.GROUP_REQUEST_REJECTED
     group_id, group_name = group.id, group.name
     db.commit()
     _notify(
         db,
-        NotificationEvent.GROUP_REQUEST_DECISION,
+        event,
         group_id=group_id,
         group_name=group_name,
         to=requester_id,
