@@ -108,7 +108,9 @@ def test_role_change_applies_to_the_open_session(
     set_user_roles(db, admin.id, {Role.STUDENT})
     db.commit()
 
-    assert api.delete(url, headers=admin.headers).status_code == 403
+    response = api.delete(url, headers=admin.headers)
+    assert response.status_code == 403
+    assert code(response) == "FORBIDDEN"
 
 
 def test_logout_ends_the_token_everywhere(api: TestClient, accounts: Accounts) -> None:

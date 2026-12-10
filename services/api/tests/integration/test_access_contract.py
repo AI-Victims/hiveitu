@@ -56,6 +56,9 @@ ROLES = {
 }
 
 # Çağrısı token'ı geçersiz kılar; izinli rol kontrolünde atlanır (akış testinde denenir).
+# Rol token'ları tüm uçlarda paylaşılır: oturumu ya da token'ı bitiren her yeni uç (tüm
+# cihazlardan çıkış, şifre değiştirme, hesap silme…) buraya eklenir, yoksa sonraki uçlar
+# yanıltıcı 401 alır.
 ENDS_SESSION = {("POST", f"{A}/auth/logout")}
 
 
@@ -179,11 +182,12 @@ def test_public_operations_do_not_ask_for_a_token(api: TestClient) -> None:
 
 # --- 403: rol ---------------------------------------------------------------------------------
 def test_role_contract_matches_the_code() -> None:
-    """`ROLES`'taki her uç kodda aynı rolleri istiyor (kontrol kalkmamış, değişmemiş)."""
+    """`ROLES`'taki her uç kodda var ve aynı rolleri istiyor (kontrol kalkmamış, değişmemiş)."""
     found = {(op.method, op.path): op.roles for op in OPERATIONS}
-    assert {key: found[key] for key in ROLES if key in found} == {
-        key: roles for key, roles in ROLES.items() if key in found
-    }
+    # Yolu değişen ya da kaldırılan bir uç sessizce atlanmasın: sözleşme kaybolmuş olur.
+    missing = set(ROLES) - found.keys()
+    assert not missing, missing
+    assert {key: found[key] for key in ROLES} == ROLES
 
 
 def test_roles_without_permission_are_forbidden(api: TestClient, tokens: dict[Role, str]) -> None:
