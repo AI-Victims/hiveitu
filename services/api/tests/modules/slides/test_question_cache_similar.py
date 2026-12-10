@@ -317,10 +317,12 @@ def test_not_covered_candidate_is_not_used_for_covered_question(
 
 # --- top_k ---------------------------------------------------------------------------------------
 @pytest.fixture
-def best_candidate_removed(db, as_member, document) -> None:
+def best_candidate_removed(db, as_member, document, qcache_settings) -> None:
     """ADV (en yakın aday) kaldırılmış ama vektörü depoda; ADV_TWIN ikinci aday ve geçerli."""
+    qcache_settings(similarity_threshold=1.0)  # ADV_TWIN ADV'ye benzer: ayrı satır olsun
     _ask(as_member, document["id"], ADV)
     _ask(as_member, document["id"], ADV_TWIN)
+    qcache_settings(similarity_threshold=0.90)
     assert remove_answer(db, qa_id=_row(db, document["id"], ADV).qa_id, answer_version=1)
     db.commit()
     assert _similarity(ADV, ADV_REPHRASED) > _similarity(ADV_TWIN, ADV_REPHRASED) >= 0.9
