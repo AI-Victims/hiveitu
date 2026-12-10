@@ -1042,9 +1042,10 @@
 
 ### US-14 — Bildirimler ve profil (P2)
 
-#### MT-US14-01 ⏳ — Yanıt bildirimi gelir; okununca okunmamış sayısı azalır; tümü okundu işaretlenir (#102)
+#### MT-US14-01 ⏳ — Yanıt bildirimi gelir; okununca okunmamış sayısı azalır; tümü okundu işaretlenir (#102, #130)
 
 - **Ön koşul:** X'te `ogrenci-a`'nın bir başlığı var. Bildirim merkezinde okunmamış bildirim yok.
+- **Not (#130):** Yanıt bildirimini (`thread_reply`) #130 üretir. Bildirimi yalnızca başlık sahibi alır; önceki yorumcular almaz, kendi başlığına yazan da almaz.
 - **Adımlar:**
   1. `ogrenci-b` ile başlığa iki yorum yaz.
   2. `ogrenci-a` ile bildirim merkezini aç.
@@ -1098,12 +1099,13 @@
   - 2. adımda lokasyon rozetleri görünmez; aktivite rozetleri görünür.
   - 3. adımda `ogrenci-a` kendi rozetlerini görmeye devam eder.
 
-#### MT-US14-05 ⏳ — Artık olmayan bir öğenin bildirimi açılınca mesaj görünür (#102)
+#### MT-US14-05 ⏳ — Artık olmayan bir öğenin bildirimi açılınca mesaj görünür (#102, #130)
 
-- **Ön koşul:** `ogrenci-a`'nın, sonradan moderatörce kaldırılan bir yoruma ait okunmamış bir yanıt bildirimi var.
+- **Ön koşul:** `ogrenci-a`'nın, sonradan moderatörce kaldırılan bir başlığa ait okunmamış bir yanıt bildirimi var. Yanıt bildirimi başlığa bağlıdır (#130, `target_type=thread`); yorumun kaldırılması bildirimi etkilemez.
 - **Adımlar:**
   1. `ogrenci-a` ile bildirimi aç.
 - **Beklenen sonuç:**
+  - Bildirim merkezinde bu bildirimde başlığın adı görünmez (#130: başlık kaldırılınca `target_title` boşalır).
   - Öğenin artık mevcut olmadığını söyleyen bir mesaj görünür; hata sayfası görünmez.
   - Bildirim okundu olarak işaretlenir.
 
