@@ -17,8 +17,10 @@ TITLE_MAX = 200
 FILENAME_MAX = 255
 
 
-def _utcnow() -> datetime:
-    return datetime.now(UTC).replace(tzinfo=None)
+def utcnow() -> datetime:
+    """Saat dilimsiz UTC, saniyeye kesilmiş: MySQL DATETIME kesirli saniyeyi yuvarlar ve
+    yazan yanıtla sonraki okuma aynı değeri göstermeli."""
+    return datetime.now(UTC).replace(tzinfo=None, microsecond=0)
 
 
 class CourseDocument(Base):
@@ -39,7 +41,7 @@ class CourseDocument(Base):
     share_consent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     uploaded_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     updated_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     removed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)

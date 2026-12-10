@@ -1,11 +1,20 @@
 """T-06.1 istek/yanıt şemaları (API sözleşmesinin kaynağı)."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 QUESTION_MAX = 1000
+
+
+def _as_utc(value: datetime) -> datetime:
+    """MySQL DATETIME saat dilimsiz döner; değer UTC'dir. Yanıtta `Z` ile gösterilir."""
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
+# ADR-0008 §1. `notifications.schemas.UtcDatetime` ile aynı; modül sınırı yüzünden kopya.
+UtcDatetime = Annotated[datetime, AfterValidator(_as_utc)]
 
 QuestionText = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=QUESTION_MAX)
@@ -24,8 +33,8 @@ class DocumentOut(BaseModel):
     size_bytes: int
     page_count: int
     document_version: int = Field(description="Her değiştirmede 1 artar.")
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
 
 
 class QuestionIn(BaseModel):

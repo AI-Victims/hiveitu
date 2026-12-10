@@ -15,7 +15,6 @@ moderasyon yetkisi olanlara. Kontrol sırası: 404 (ders/doküman) → 403 → d
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -27,7 +26,7 @@ from app.modules.courses.public import get_course
 
 from .chunking import Chunk, chunk_pages
 from .embedding import Embedder
-from .models import FILENAME_MAX, CourseDocument
+from .models import FILENAME_MAX, CourseDocument, utcnow
 from .pdf import PdfUnreadableError, ReaderFactory, pages
 from .service import LLM, AnswerResult, answer, index_chunks, retrieve
 from .vector_store import VectorStore
@@ -104,10 +103,6 @@ class _ParsedPdf:
     filename: str
     size_bytes: int
     pages: list[tuple[int, str]]
-
-
-def _utcnow() -> datetime:
-    return datetime.now(UTC).replace(tzinfo=None)
 
 
 def _can_read(db: Session, user_id: int, course_id: int) -> bool:
@@ -232,7 +227,7 @@ def add_document(
         raise _not_moderator()
     parsed = _parse(upload, share_consent=share_consent, index=index)
 
-    now = _utcnow()
+    now = utcnow()
     document = CourseDocument(
         course_id=course_id,
         title=title,
@@ -318,7 +313,7 @@ def replace_document(
         cleanup=drop_new_version,
     )
 
-    now = _utcnow()
+    now = utcnow()
     document.document_version = version
     document.original_filename = parsed.filename
     document.size_bytes = parsed.size_bytes
@@ -350,7 +345,7 @@ def remove_document(db: Session, user_id: int, document_id: int, *, store: Vecto
     if not can_moderate(db, user_id, document.course_id):
         raise _not_moderator()
     course_id = document.course_id
-    document.removed_at = _utcnow()
+    document.removed_at = utcnow()
     document.removed_by = user_id
     db.commit()
     try:
