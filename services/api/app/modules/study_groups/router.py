@@ -21,6 +21,7 @@ from .schemas import (
     GroupMessageOut,
     GroupMessagePage,
     GroupOut,
+    GroupOwnerUpdate,
 )
 
 router = APIRouter(prefix="/study-groups", tags=["study_groups"])
@@ -168,6 +169,27 @@ def remove_member(
     db: Session = Depends(get_db),
 ) -> None:
     service.remove_member(db, user, group_id, user_id)
+
+
+@router.put(
+    "/{group_id}/owner",
+    response_model=GroupOut,
+    responses=error_responses(401, 403, 404, 422),
+    summary="Sahipliği devret (sahip)",
+    description=(
+        "Sahiplik grubun bir üyesine geçer; eski sahip üye olarak kalır ve gruptan ayrılabilir. "
+        "Yeni sahip topluluğun (`422 NOT_COMMUNITY_MEMBER`) ve grubun "
+        "(`422 TARGET_NOT_GROUP_MEMBER`) üyesi olmalı. Kendine devir bir şey değiştirmez. "
+        "Topluluktan ayrılan sahip önce topluluğa geri katılır (#108)."
+    ),
+)
+def transfer_ownership(
+    group_id: int,
+    payload: GroupOwnerUpdate,
+    user: CurrentUser = Depends(_students),
+    db: Session = Depends(get_db),
+) -> GroupOut:
+    return service.transfer_ownership(db, user, group_id, payload.user_id)
 
 
 @router.post(

@@ -134,15 +134,27 @@ def _visible_group(db: Session, user: CurrentUser, group_id: int) -> StudyGroup:
     return group
 
 
-def _is_group_member(db: Session, group_id: int, user_id: int) -> bool:
-    return (
-        db.scalar(
-            select(GroupMember.id).where(
-                GroupMember.group_id == group_id, GroupMember.user_id == user_id
-            )
-        )
-        is not None
+def _locked_group(db: Session, group_id: int, *, write: bool) -> StudyGroup:
+    """Grup satırını kilitleyip güncel hâliyle okur (`write`: FOR UPDATE, yoksa FOR SHARE).
+
+    Sahip kontrolleri bununla yapılır: devir (#108) satırı FOR UPDATE ile kilitler, `leave` ve
+    `remove_member` FOR SHARE ile okur. Böylece devir sürerken sahibi eski hâliyle okuyup grubu
+    üye olmayan bir sahiple bırakamazlar."""
+    return db.scalars(
+        select(StudyGroup)
+        .where(StudyGroup.id == group_id)
+        .with_for_update(read=not write)
+        .execution_options(populate_existing=True)
+    ).one()
+
+
+def _is_group_member(db: Session, group_id: int, user_id: int, *, lock: bool = False) -> bool:
+    """`lock`: satırı FOR SHARE ile okur; transaction'ın eski görüntüsü yerine son commit'i görür
+    ve satır silinemez."""
+    query = select(GroupMember.id).where(
+        GroupMember.group_id == group_id, GroupMember.user_id == user_id
     )
+    return db.scalar(query.with_for_update(read=True) if lock else query) is not None
 
 
 def _member_group(db: Session, user: CurrentUser, group_id: int) -> StudyGroup:
@@ -156,8 +168,12 @@ def _member_group(db: Session, user: CurrentUser, group_id: int) -> StudyGroup:
 def _owned_group(db: Session, user: CurrentUser, group_id: int) -> StudyGroup:
     group = _visible_group(db, user, group_id)
     if group.owner_id != user.id:
-        raise ForbiddenError("NOT_GROUP_OWNER", "Bu işlemi yalnızca grubun sahibi yapabilir.")
+        raise _not_owner()
     return group
+
+
+def _not_owner() -> ForbiddenError:
+    return ForbiddenError("NOT_GROUP_OWNER", "Bu işlemi yalnızca grubun sahibi yapabilir.")
 
 
 def _already_member() -> ConflictError:
@@ -315,8 +331,9 @@ def join(db: Session, user: CurrentUser, group_id: int) -> GroupOut:
 
 
 def leave(db: Session, user: CurrentUser, group_id: int) -> None:
-    """Gruptan ayrılır. Üye değilse bir şey değişmez. Sahip ayrılamaz."""
-    group = _group_or_404(db, group_id)
+    """Gruptan ayrılır. Üye değilse bir şey değişmez. Sahip ayrılamaz; sahip, devir (#108)
+    sürüyorsa onun sonucuna göre okunur."""
+    group = _locked_group(db, _group_or_404(db, group_id).id, write=False)
     if group.owner_id == user.id:
         raise _owner_cannot_leave()
     db.execute(
@@ -481,7 +498,9 @@ def list_members(
 def remove_member(db: Session, user: CurrentUser, group_id: int, member_id: int) -> None:
     """Sahip bir üyeyi çıkarır; başlığa erişimi biter ve açık gruba kendisi dönemez (A4, FR-20).
     Üye değilse bir şey değişmez."""
-    group = _owned_group(db, user, group_id)
+    group = _locked_group(db, _owned_group(db, user, group_id).id, write=False)
+    if group.owner_id != user.id:
+        raise _not_owner()
     if member_id == group.owner_id:
         raise _owner_cannot_leave()
     removed = db.execute(
@@ -502,6 +521,33 @@ def remove_member(db: Session, user: CurrentUser, group_id: int, member_id: int)
             to=member_id,
             by=user.id,
         )
+
+
+def transfer_ownership(
+    db: Session, user: CurrentUser, group_id: int, new_owner_id: int
+) -> GroupOut:
+    """Sahipliği grubun bir üyesine devreder (#108). Eski sahip üye olarak kalır ve artık gruptan
+    ayrılabilir. Kendine devir bir şey değiştirmez.
+
+    Yeni sahip hem topluluğun (`422 NOT_COMMUNITY_MEMBER`) hem grubun
+    (`422 TARGET_NOT_GROUP_MEMBER`) üyesi olmalı. Bilinen kısıt: sahip devretmeden topluluktan
+    ayrılırsa grubu yönetemez (`403 COMMUNITY_MEMBERS_ONLY`); topluluğa dönünce devredebilir."""
+    group = _locked_group(db, _owned_group(db, user, group_id).id, write=True)
+    if group.owner_id != user.id:
+        raise _not_owner()
+    if new_owner_id != user.id:
+        if not is_community_member(db, new_owner_id, group.community_id):
+            raise _not_community_member()
+        if not _is_group_member(db, group.id, new_owner_id, lock=True):
+            raise AppError(
+                "TARGET_NOT_GROUP_MEMBER",
+                "Sahiplik yalnızca grubun bir üyesine devredilebilir.",
+                status_code=422,
+            )
+        group.owner_id = new_owner_id
+    db.commit()
+    db.refresh(group)
+    return _out(db, user, group)
 
 
 # ---------------------------------------------------------------------------
