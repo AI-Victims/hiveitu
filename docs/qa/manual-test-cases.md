@@ -1107,6 +1107,8 @@
 - **Beklenen sonuç:**
   - Bildirim merkezinde bu bildirimde başlığın adı görünmez (#130: başlık kaldırılınca `target_title` boşalır).
   - Öğenin artık mevcut olmadığını söyleyen bir mesaj görünür; hata sayfası görünmez.
+    (API: `GET /api/v1/communities/threads/{id}` → **200**, `is_removed: true`, `title` ve `body` `null`; 404 değil.
+    İstemci mesajı `is_removed`'a bakarak gösterir.)
   - Bildirim okundu olarak işaretlenir.
 
 #### MT-US14-06 — Kullanıcı başkasının bildirimini okundu yapamaz (P1, #105)
