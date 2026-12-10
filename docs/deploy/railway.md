@@ -124,7 +124,8 @@ Railway → api → **Variables**. Gerçek değerler yalnızca burada durur.
 - **Açılışta migration (yedek, #114; prod'da şimdilik kapalı, §4):** `MIGRATE_ON_START=true` iken imajın entrypoint'i, uygulamadan önce `alembic upgrade head` çalıştırır (`app` kullanıcısıyla, uid 10001). Pre-deploy ayarı panelden silinse ya da servis yeniden kurulurken unutulsa da migration atlanmaz.
   - Pre-deploy zaten çalıştırdıysa ikinci çalıştırma bir şey yapmaz (DB head'de).
   - Migration her container açılışında çalışır (restart ve taşıma dahil), yani açılış veritabanına bağlı olur. Veritabanı henüz hazır değilse 5 sn arayla en çok 5 kez denenir.
-  - Beşi de başarısız olursa container açılmaz. Healthcheck ayarı panelde olduğu için Railway eski sürümle devam eder; Restart Policy (`On Failure`) aynı hatayı birkaç kez dener. Deploy logunda alembic hatasına bak.
+  - Beşi de başarısız olursa container açılmaz. **Deploy sırasında** healthcheck ayarı panelde olduğu için Railway eski sürümle devam eder. Deploy logunda alembic hatasına bak.
+  - **Deploy dışı bir restart'ta** (çökme, Railway'in container'ı taşıması) dönülecek eski sürüm yoktur. Restart Policy (`On Failure`, 10 deneme) da tükenirse API, veritabanı geri gelse bile elle yeniden başlatılana kadar kapalı kalır: Railway → api → Deployments → **Restart**.
   - Tek API instance'ı olduğu için iki container aynı anda migrate etmez (ADR-0012 §2.4). Replica sayısı artarsa bu yol yeniden değerlendirilir.
   - Yerelde (`docker compose`) ve CI'da kapalıdır; açmak için `.env`'de `MIGRATE_ON_START=true`.
 
