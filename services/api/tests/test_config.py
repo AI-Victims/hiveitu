@@ -89,3 +89,41 @@ def test_prod_accepts_https_web_base_url() -> None:
 @pytest.mark.parametrize("env", ["dev", "test"])
 def test_local_web_base_url_is_fine_outside_prod(env: str) -> None:
     assert Settings(_env_file=None, env=env).web_base_url == "http://localhost:5173"
+
+
+# --- Soru önbelleği (#143, ADR-0006 §7): sabit değil ayar ---------------------------
+def test_qcache_defaults_match_adr_0006() -> None:
+    settings = Settings(_env_file=None)
+    assert settings.qcache_similarity_threshold == 0.90
+    assert settings.qcache_top_k == 3
+    assert settings.qcache_min_page_overlap == 1
+
+
+def test_qcache_settings_are_read_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("QCACHE_SIMILARITY_THRESHOLD", "0.85")
+    monkeypatch.setenv("QCACHE_TOP_K", "5")
+    monkeypatch.setenv("QCACHE_MIN_PAGE_OVERLAP", "2")
+    settings = Settings(_env_file=None)
+    assert settings.qcache_similarity_threshold == 0.85
+    assert settings.qcache_top_k == 5
+    assert settings.qcache_min_page_overlap == 2
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("qcache_similarity_threshold", 1.01),
+        ("qcache_similarity_threshold", -0.01),
+        ("qcache_top_k", 0),
+        ("qcache_min_page_overlap", 0),
+    ],
+)
+def test_qcache_rejects_out_of_range_values(field: str, value: float) -> None:
+    with pytest.raises(ValidationError, match=field):
+        Settings(_env_file=None, **{field: value})
+
+
+@pytest.mark.parametrize("threshold", [0, 1])
+def test_qcache_threshold_bounds_are_valid(threshold: float) -> None:
+    settings = Settings(_env_file=None, qcache_similarity_threshold=threshold)
+    assert settings.qcache_similarity_threshold == threshold
