@@ -10,6 +10,10 @@ moderasyon yetkisi olanlara. Kontrol sırası: 404 (ders/doküman) → 403 → d
   ve yeni sürümün yarım vektörleri en iyi çabayla silinir.
 - Kaldırma: MySQL commit → vektörler silinir. Silinemeyen vektör sürüm/doküman filtresi
   yüzünden sorgulara girmez; hata loglanır.
+
+Soru önbelleği (#41, ADR-0006): soru önce saklanan cevaplarda aranır (`qcache.py`). Değiştirme
+eski sürüm satırlarını eskimiş işaretler, kaldırma dokümanın satırlarını siler; ikisi de doküman
+satırıyla aynı transaction'dadır.
 """
 
 import logging
@@ -24,9 +28,11 @@ from app.core.pagination import CursorPage, CursorParams, paginate
 from app.modules.communities.public import can_moderate, is_member
 from app.modules.courses.public import get_course
 
+from . import qcache
 from .chunking import Chunk, chunk_pages
 from .embedding import Embedder
 from .models import FILENAME_MAX, CourseDocument, utcnow
+from .normalize import normalize_question, question_hash
 from .pdf import PdfUnreadableError, ReaderFactory, pages
 from .service import LLM, AnswerResult, answer, index_chunks, retrieve
 from .vector_store import VectorStore
@@ -285,6 +291,8 @@ def replace_document(
     # Eşzamanlı iki değiştirme sırayla sürüm alır; okumalar (soru, liste) kilitlenmez.
     document = _active_document(db, document_id, lock=True)
     version = document.document_version + 1
+    # Eski sürümün cevapları bir daha kullanılmaz (FR-26); indeksleme çökerse geri alınır.
+    qcache.mark_stale(db, document_id=document_id, current_version=version)
     chunks = chunk_pages(
         parsed.pages,
         course_id=course_id,
@@ -347,6 +355,9 @@ def remove_document(db: Session, user_id: int, document_id: int, *, store: Vecto
     course_id = document.course_id
     document.removed_at = utcnow()
     document.removed_by = user_id
+    # Sıra soru yazımıyla aynı: önce doküman satırı, sonra önbellek satırları.
+    db.flush()
+    qcache.delete_for_document(db, document_id=document_id)
     db.commit()
     try:
         store.delete(course_id, document_id=document_id)
@@ -368,16 +379,37 @@ def ask(
     store: VectorStore,
     llm: LLM,
 ) -> AnswerResult:
-    """Açılan dokümanın güncel sürümünden cevap (FR-23). Soru ve cevap saklanmaz (#41)."""
+    """Açılan dokümanın güncel sürümünden cevap (FR-23–FR-25, ADR-0006 §4).
+
+    Aynı sürümde aynı (normalize) soru daha önce cevaplandıysa saklanan cevap döner: LLM,
+    embedding ve vektör deposu kullanılmaz (NFR-09). Miss'te getirme ve LLM açık transaction ve
+    kilit olmadan çalışır; cevap ardından saklanır ve satırdaki cevap döner.
+    """
     document = _active_document(db, document_id)
-    if not _can_read(db, user_id, document.course_id):
+    course_id = document.course_id
+    version = document.document_version
+    if not _can_read(db, user_id, course_id):
         raise _not_member()
+    norm = normalize_question(question)
+    key = question_hash(norm)
+
+    cached = qcache.reuse_exact(
+        db, document_id=document_id, document_version=version, question_hash=key
+    )
+    if cached is not None:
+        db.commit()
+        # #36 isabet sayımı için. Soru metni loglanmaz; AI kullanımı yok.
+        logger.info("qcache hit kind=exact qa_id=%s", cached.qa_id)
+        return _answer_result(cached)
+
+    # Miss: yavaş adımlar (getirme, LLM) açık transaction ve kilit tutmadan çalışır.
+    db.rollback()
     try:
         retrieval = retrieve(
             question,
-            course_id=document.course_id,
-            document_id=document.id,
-            document_version=document.document_version,
+            course_id=course_id,
+            document_id=document_id,
+            document_version=version,
             embedder=embedder,
             store=store,
         )
@@ -398,4 +430,29 @@ def ask(
             result.input_tokens,
             result.output_tokens,
         )
-    return result
+    stored = qcache.store_answer(
+        db,
+        document_id=document_id,
+        document_version=version,
+        question_text=question,
+        question_norm=norm,
+        question_hash=key,
+        answer_text=result.answer_text,
+        page_refs=result.page_refs,
+        is_not_covered=result.is_not_covered,
+    )
+    if stored is None:
+        db.rollback()
+        raise _document_not_found()  # cevap üretilirken doküman kaldırıldı
+    db.commit()
+    return _answer_result(stored)
+
+
+def _answer_result(cached: qcache.CachedAnswer) -> AnswerResult:
+    return AnswerResult(
+        document_id=cached.document_id,
+        document_version=cached.document_version,
+        answer_text=cached.answer_text,
+        page_refs=cached.page_refs,
+        is_not_covered=cached.is_not_covered,
+    )

@@ -1,0 +1,229 @@
+"""Soru önbelleği, MySQL tarafı (#41; ADR-0006 §2, §4–§5 ve uygulama notları (a), (b)).
+
+Fonksiyonlar commit etmez; transaction sınırlarını `documents.py` (ve moderasyon için çağıran
+modül) belirler. Kilit kuralları (#98, #101'deki MySQL sorunları yüzünden):
+
+- **İsabet:** kilitsiz `SELECT` ile `qa_id` bulunur, ardından satır `qa_id` ile atomik
+  `UPDATE` edilir (`is_removed = 0 AND is_stale = 0` koşuluyla). Etkilenen satır yoksa cevap o
+  arada kaldırılmıştır ve miss sayılır. `FOR SHARE` + `UPDATE` kullanılmaz (S→X yükseltmesi
+  eşzamanlı iki isabette deadlock verir). Satır yokken anahtarla `UPDATE` yapılmaz (gap lock).
+- **Miss yazımı:** önce doküman satırı `FOR SHARE` ile okunur (eşzamanlı değiştirmeyle sıra
+  kurulur), sonra tek `INSERT … ON DUPLICATE KEY UPDATE`, sonra satır `FOR UPDATE` ile okunur.
+"""
+
+from dataclasses import dataclass
+
+from sqlalchemy import delete, false, func, or_, select, update
+from sqlalchemy.dialects.mysql import insert as mysql_insert
+from sqlalchemy.orm import Session
+
+from .models import CourseDocument, DocumentQA, utcnow
+
+
+@dataclass(frozen=True)
+class CachedAnswer:
+    """Saklanan bir cevabın commit'ten sonra da okunabilen kopyası."""
+
+    qa_id: int
+    answer_version: int
+    document_id: int
+    document_version: int
+    answer_text: str
+    page_refs: list[int]
+    is_not_covered: bool
+
+
+@dataclass(frozen=True)
+class RemovedAnswer:
+    """Moderatörün kaldırdığı cevabın kopyası; moderasyon kaydına yazılır (ADR-0013 §6.4)."""
+
+    qa_id: int
+    answer_version: int
+    document_id: int
+    course_id: int
+    question_text: str
+    answer_text: str
+    page_refs: list[int]
+    is_not_covered: bool
+
+
+def _copy(row: DocumentQA) -> CachedAnswer:
+    return CachedAnswer(
+        qa_id=row.qa_id,
+        answer_version=row.answer_version,
+        document_id=row.document_id,
+        document_version=row.document_version,
+        answer_text=row.answer_text,
+        page_refs=list(row.page_refs),
+        is_not_covered=row.is_not_covered,
+    )
+
+
+def _reusable():
+    return (DocumentQA.is_removed.is_(False), DocumentQA.is_stale.is_(False))
+
+
+def _locked_row(db: Session, *where) -> DocumentQA:
+    # Satırın yazma kilidi bu işlemde: kilitli okuma son hâlini görür, yükseltme gerekmez.
+    return db.scalars(
+        select(DocumentQA).where(*where).with_for_update().execution_options(populate_existing=True)
+    ).one()
+
+
+def reuse_exact(
+    db: Session, *, document_id: int, document_version: int, question_hash: str
+) -> CachedAnswer | None:
+    """Exact isabet: sayacı artırır ve cevabı döner (FR-24, FR-25). Yoksa `None` (miss)."""
+    qa_id = db.scalar(
+        select(DocumentQA.qa_id).where(
+            DocumentQA.document_id == document_id,
+            DocumentQA.document_version == document_version,
+            DocumentQA.question_hash == question_hash,
+            *_reusable(),
+        )
+    )
+    if qa_id is None:
+        return None
+    counted = db.execute(
+        update(DocumentQA)
+        .where(DocumentQA.qa_id == qa_id, *_reusable())
+        .values(ask_count=DocumentQA.ask_count + 1, last_asked_at=utcnow())
+        .execution_options(synchronize_session=False)
+    )
+    if counted.rowcount != 1:
+        return None  # okuma ile UPDATE arasında kaldırıldı ya da eskidi
+    return _copy(_locked_row(db, DocumentQA.qa_id == qa_id))
+
+
+def store_answer(
+    db: Session,
+    *,
+    document_id: int,
+    document_version: int,
+    question_text: str,
+    question_norm: str,
+    question_hash: str,
+    answer_text: str,
+    page_refs: list[int],
+    is_not_covered: bool,
+) -> CachedAnswer | None:
+    """Miss cevabını yazar ve satırdaki cevabı döner (ADR-0006 §4.5, §5).
+
+    `document_version`, cevabın üretildiği sürümdür. Doküman o arada değiştirildiyse satır
+    `is_stale` yazılır ve cevap yine döner. Satır zaten varsa ve kaldırılmamışsa saklı cevap
+    korunur (eşzamanlı ikinci istek ilk yazılanı alır); kaldırılmışsa aynı satır yeni cevapla
+    güncellenir ve `answer_version` bir artar. Doküman kaldırıldıysa hiçbir şey yazılmaz: `None`.
+    """
+    current_version = db.scalar(
+        select(CourseDocument.document_version)
+        .where(CourseDocument.id == document_id, CourseDocument.removed_at.is_(None))
+        .with_for_update(read=True)
+    )
+    if current_version is None:
+        return None
+    now = utcnow()
+    upsert = mysql_insert(DocumentQA).values(
+        document_id=document_id,
+        document_version=document_version,
+        question_text=question_text,
+        question_norm=question_norm,
+        question_hash=question_hash,
+        answer_text=answer_text,
+        answer_version=1,
+        page_refs=page_refs,
+        is_not_covered=is_not_covered,
+        ask_count=1,
+        is_stale=current_version != document_version,
+        is_removed=False,
+        created_at=now,
+        last_asked_at=now,
+    )
+    new = upsert.inserted
+    removed = DocumentQA.is_removed  # bu ifadede satırın o anki değeri
+    db.execute(
+        upsert.on_duplicate_key_update(
+            # Sıra önemli: MySQL atamaları soldan sağa yapar. `is_removed` en sonda sıfırlanır;
+            # öncekiler satırın kaldırılmış olup olmadığını onun eski değerinden okur.
+            [
+                ("answer_text", func.if_(removed, new.answer_text, DocumentQA.answer_text)),
+                ("page_refs", func.if_(removed, new.page_refs, DocumentQA.page_refs)),
+                (
+                    "is_not_covered",
+                    func.if_(removed, new.is_not_covered, DocumentQA.is_not_covered),
+                ),
+                (
+                    "answer_version",
+                    func.if_(removed, DocumentQA.answer_version + 1, DocumentQA.answer_version),
+                ),
+                ("ask_count", DocumentQA.ask_count + 1),
+                ("last_asked_at", new.last_asked_at),
+                ("is_stale", or_(DocumentQA.is_stale, new.is_stale)),
+                ("is_removed", false()),
+            ]
+        )
+    )
+    return _copy(
+        _locked_row(
+            db,
+            DocumentQA.document_id == document_id,
+            DocumentQA.document_version == document_version,
+            DocumentQA.question_hash == question_hash,
+        )
+    )
+
+
+def mark_stale(db: Session, *, document_id: int, current_version: int) -> None:
+    """Değiştirilen dokümanın eski sürüm satırları bir daha kullanılmaz (FR-26)."""
+    db.execute(
+        update(DocumentQA)
+        .where(
+            DocumentQA.document_id == document_id,
+            DocumentQA.document_version < current_version,
+            DocumentQA.is_stale.is_(False),
+        )
+        .values(is_stale=True)
+        .execution_options(synchronize_session=False)
+    )
+
+
+def delete_for_document(db: Session, *, document_id: int) -> None:
+    """Kaldırılan dokümanın tüm satırları silinir (FR-22, ADR-0006 §5)."""
+    db.execute(
+        delete(DocumentQA)
+        .where(DocumentQA.document_id == document_id)
+        .execution_options(synchronize_session=False)
+    )
+
+
+def remove_answer(db: Session, *, qa_id: int, answer_version: int) -> RemovedAnswer | None:
+    """Cevabın bu sürümünü kaldırır (FR-24, ADR-0013 §6.4). Commit etmez.
+
+    Yalnızca (`qa_id`, `answer_version`) hâlâ güncel ve kaldırılmamışsa uygulanır; eski bir
+    sürüm, zaten kaldırılmış ya da olmayan cevap için `None` döner ve satıra dokunmaz.
+    """
+    result = db.execute(
+        update(DocumentQA)
+        .where(
+            DocumentQA.qa_id == qa_id,
+            DocumentQA.answer_version == answer_version,
+            DocumentQA.is_removed.is_(False),
+        )
+        .values(is_removed=True)
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        return None
+    row = _locked_row(db, DocumentQA.qa_id == qa_id)
+    course_id = db.scalar(
+        select(CourseDocument.course_id).where(CourseDocument.id == row.document_id)
+    )
+    return RemovedAnswer(
+        qa_id=row.qa_id,
+        answer_version=row.answer_version,
+        document_id=row.document_id,
+        course_id=course_id,
+        question_text=row.question_text,
+        answer_text=row.answer_text,
+        page_refs=list(row.page_refs),
+        is_not_covered=row.is_not_covered,
+    )
