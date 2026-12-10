@@ -1,7 +1,7 @@
 # HiveITU Test Stratejisi ve Test Planı
 
 > **Issue:** #45 (Q-05) · **WBS:** WBS-14.1 · **Sahip:** M-05 · **Durum:** Taslak
-> **Son güncelleme:** 2026-12-05
+> **Son güncelleme:** 2026-12-10
 >
 > `TBD` ile işaretli alanlar ekip kararı bekler (§15). `TODO` ile işaretli alanlar yalnızca eksik bilgidir
 > (ör. cihaz sürümü); karar gerektirmez ve öğrenildiğinde doldurulur.
@@ -71,8 +71,15 @@ Mevcut proje kuralları (bağlayıcı):
 Bu planla eklenen kurallar:
 
 - **Test aynı PR'da:** Yeni veya değişen her davranışın testi, kodla aynı PR'da gelir.
-  Testi koddan önce yazmak teşvik edilir, zorunlu değildir. İnceleyen kişi bunu
-  PR şablonundaki "Nasıl Test Edildi?" bölümünden kontrol eder.
+- **Backend'de test-first zorunlu:** Davranış ekleyen ya da değiştiren her backend PR'ında testler koddan
+  önce, ayrı bir commit'te gelir ve o commit'te kırmızıdır ("önce kırmızı"). Ardından kodu getiren commit
+  testleri yeşile çevirir. Kaynak: Project Plan v1.2 §2, "Unit tests are part of each implementation
+  activity (test-first)". İnceleyen kişi bunu commit sırasından ve PR şablonundaki "Nasıl Test Edildi?"
+  bölümünden kontrol eder. Backend PR'ları (#65, #78, #83, #98, #117) bu sırayla geliyor.
+- **Web ve mobilde test-first önerilir:** Testi koddan önce yazmak önerilir, zorunlu değildir; testin
+  kodla aynı PR'da gelmesi zorunludur. Bu, Plan'daki test-first kuralından bilinçli bir sapmadır:
+  ekran ve bileşen davranışı çoğu zaman tasarımla birlikte netleşir ve web ve mobil testleri #1 (F-01)
+  gelene kadar CI'da koşmaz (§8). (M-05 önerisi, PR #58 incelemesinde onaylanır)
 - **Her hata düzeltmesinde regresyon testi:** Düzeltmeden önce hatayı yeniden üreten ve
   başarısız olan bir otomatik test eklenir. Hata otomatik testle yakalanamıyorsa
   (ör. görsel bir sorun) `docs/qa/manual-test-cases.md` dosyasına bir manuel senaryo eklenir.
@@ -163,14 +170,15 @@ DB'ye dokunan bir değişiklikte PR'dan önce `--db` ile çalıştırın.
   Alembic tek head + upgrade → downgrade → upgrade ve filtresiz `pytest --cov`. Yani `db` testleri dahil
   **tüm** testler koşar. Backend coverage %70'in altına düşerse iş kırmızı olur (`fail_under = 70`, §6).
 - `frontend`: generate drift, lint, typecheck, test, build
-- **Bilinen sorun:** `frontend` işi `pnpm-lock.yaml` olmadığı için şu an her PR'da kırmızı (F-01, #1). #69 bu işi
-  lock dosyası gelene kadar atlıyor.
+- **Bilinen sorun:** `pnpm-lock.yaml` henüz yok (F-01, #1). #69'dan beri `frontend` işi lock dosyası yokken pnpm
+  adımlarını **atlıyor** ve yalnızca bir uyarıyla **yeşil** bitiyor. Yani `frontend` yeşil olsa da web ve mobil
+  lint, typecheck, test ve build CI'da **çalışmıyor**. Lock dosyası gelince adımlar kendiliğinden çalışır.
+  O zamana kadar web ve mobil PR'larında testlerin yerelde koşulduğu "Nasıl Test Edildi?" bölümünde gösterilir.
 
 ### Merge kuralları
 
-- **Kırmızı CI:** Bir PR yalnızca şu durumda kırmızı CI ile merge edilebilir: kırmızı olan tek iş `frontend` ise
-  ve #69 henüz merge edilmemişse. `backend` ve `pr-governance` işleri **her zaman** yeşil olmalıdır.
-  #69 merge edildikten sonra kırmızı CI ile merge yapılmaz. (M-05 önerisi, PR #58 incelemesinde onaylanır)
+- **Kırmızı CI:** Tüm CI işleri yeşil olmadan merge yapılmaz. #1 gelene kadar `frontend`'in yeşil olması web ve
+  mobil kontrollerinin geçtiği anlamına gelmez (yukarıdaki "Bilinen sorun"). (M-05 önerisi, PR #58 incelemesinde onaylanır)
 - **Onaysız merge yok:** GitHub, ücretsiz organizasyondaki özel repolarda branch protection'a izin vermediği için
   `main` teknik olarak korunmuyor. Bu nedenle ekip kuralı: hiçbir PR, PR sahibi dışında en az bir ekip üyesinin
   onayı (Approve) olmadan merge edilmez. CODEOWNERS'taki onaylayıcı kuralları da bu kurala dahildir.
@@ -364,7 +372,7 @@ Bu nedenle sahip, rolden değil WBS numarasından bulunur.
 | Ekipte gerçek iPhone sahibi henüz belli değil (§10.2) | iOS'ta check-in ve geofence gerçek konumla test edilemez | Sahibi bulunana kadar simülatörde konum simülasyonu ve demo modu kullanılır; saha testinden (#38) önce bir iPhone ayarlanır |
 | Tek Mac M-01'de | iOS simülatörü ve masaüstü Safari testleri tek kişiye bağlı | iOS ve Safari senaryoları M-01'in tur planına önceden konur; M-01 yoksa bu senaryolar bir sonraki tura kayar |
 | Expo Go yalnızca güncel Expo SDK'yı destekler | Eski SDK ile iOS'ta test yapılamaz | SDK yükseltmesi regresyon penceresinden önce yapılır |
-| `frontend` CI işi kırmızı | Web ve mobil testleri CI'da doğrulanmaz | F-01 (#1) ile lock dosyası eklenir |
+| `frontend` CI işi lock dosyası olmadan testleri atlıyor (§8) | Web ve mobil testleri CI'da doğrulanmaz; iş yine de yeşil görünür | F-01 (#1) ile lock dosyası eklenir; o zamana kadar testler yerelde koşulur ve PR'da gösterilir |
 
 ## 15. Açık Sorular
 
