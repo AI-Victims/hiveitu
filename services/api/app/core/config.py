@@ -10,7 +10,7 @@ from functools import lru_cache
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Yalnızca geliştirme/test varsayılanı; prod'da reddedilir. PyJWT kısa anahtarda uyarı verdiği için
@@ -56,6 +56,16 @@ class Settings(BaseSettings):
     gemini_model: str = ""
     embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
     chroma_path: str = "./data/chroma"
+
+    # --- Soru önbelleği (bkz. ADR-0006 §7) ---
+    # Sabit değil ayar: WBS-6.5 (#36) değerlendirme setinde ayarlar.
+    # Aralık dışı bir değerde uygulama açılmaz.
+    # Benzer soru isabeti için en düşük kosinüs benzerliği (0–1).
+    qcache_similarity_threshold: float = Field(0.90, ge=0, le=1)
+    # Benzer soru aramasında bakılan en fazla aday sayısı.
+    qcache_top_k: int = Field(3, ge=1)
+    # Benzer isabette yeni sorunun sayfalarıyla adayın `page_refs`'i arasındaki en az ortak sayfa.
+    qcache_min_page_overlap: int = Field(1, ge=1)
 
     # --- Build bilgisi (#88) ---
     # Çalışan imajın commit SHA'sı; `/api/v1/health` döndürür, `deploy.yml` deploy sonrası bekler.
