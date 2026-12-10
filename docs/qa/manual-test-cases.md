@@ -5,7 +5,7 @@
 >
 > **Kaynaklar:** Requirements Specification v1.1 (§2.1 FR doğrulama koşulları, §2.2 NFR'ler, §3.4 use case'ler);
 > test stratejisi `docs/qa/test-strategy.md` (#45, PR #58); auth API (#7, PR #65); ders talebi (#91, PR #98);
-> rol ve askı CLI'ı (#81, PR #95); topluluklar (#15, PR #101); bildirimler (#31, PR #105).
+> rol ve askı CLI'ı (#81, PR #95); topluluklar (#15, PR #101); başlıklar ve yorumlar (#15, PR #102); bildirimler (#31, PR #105).
 >
 > `TBD` ile işaretli alanlar ekip kararı bekler. `TODO` ile işaretli alanlar yalnızca eksik bilgidir.
 
@@ -116,11 +116,11 @@
 | MT-US03-04 | Dönemin ders listesi yokken katalog açılır | — | FR-06; UC-03 E1 | P1 | ✓ | — | — |
 | MT-US03-05 | Listedeki dersi tekrar eklemek ikinci kayıt oluşturmaz | — | FR-07, FR-08; UC-03 | P1 | ✓ | ✓ | ✓ |
 | MT-US03-06 | Derse ait olmayan şube seçilemez; sayılar değişmez | — | FR-07; UC-03 | P1 | ✓ | ✓ | ✓ |
-| MT-US04-01 ⏳ | Topluluğa katılmak üyelere özel içeriği açar | — | FR-09; UC-04 | P1 | ✓ | ✓ | ✓ |
-| MT-US04-02 ⏳ | Üye başlık açar ve yorum yazar; diğer üye görür | — | FR-11; UC-04 | P1 | ✓ | ✓ | ✓ |
-| MT-US04-03 ⏳ | Açık başlıktaki yeni yorum 10 saniye içinde, sayfa yenilenmeden görünür | — | FR-12; UC-04 | P1 | ✓ | ✓ | ✓ |
-| MT-US04-04 ⏳ | Boş başlık ve yorum gönderilemez | — | FR-11; UC-04 E1 | P1 | ✓ | ✓ | ✓ |
-| MT-US04-05 ⏳ | Topluluktan ayrılınca üyelere özel içerik gizlenir | — | FR-09; UC-04 A2 | P1 | ✓ | ✓ | ✓ |
+| MT-US04-01 | Topluluğa katılmak üyelere özel içeriği açar | — | FR-09; UC-04 | P1 | ✓ | ✓ | ✓ |
+| MT-US04-02 | Üye başlık açar ve yorum yazar; diğer üye görür | — | FR-11; UC-04 | P1 | ✓ | ✓ | ✓ |
+| MT-US04-03 | Açık başlıktaki yeni yorum 10 saniye içinde, sayfa yenilenmeden görünür | — | FR-12; UC-04 | P1 | ✓ | ✓ | ✓ |
+| MT-US04-04 | Boş başlık ve yorum gönderilemez | — | FR-11; UC-04 E1 | P1 | ✓ | ✓ | ✓ |
+| MT-US04-05 | Topluluktan ayrılınca üyelere özel içerik gizlenir | — | FR-09; UC-04 A2 | P1 | ✓ | ✓ | ✓ |
 | MT-US04-06 | Admin, moderatörü olmadığı bir toplulukta duyuru yayımlar | US-02 | FR-10; UC-04 A1 | P1 | ✓ | — | — |
 | MT-US04-07 | Admin moderatör atar ve kaldırır; kaldırılan moderatör duyuru yayımlayamaz | US-02, US-17 | FR-04, FR-10, FR-43; UC-16 A3 | P1 | ✓ | — | — |
 | MT-US05-01 | Kontenjan artışı ve yeni şube dilekçesi oluşturulur ve yayımlanır | — | FR-13; UC-05 | P1 | ✓ | ✓ | ✓ |
@@ -416,7 +416,7 @@
 
 ### US-04 — Ders toplulukları
 
-#### MT-US04-01 ⏳ — Topluluğa katılmak üyelere özel içeriği açar (#102)
+#### MT-US04-01 — Topluluğa katılmak üyelere özel içeriği açar (#102)
 
 - **Ön koşul:** `ogrenci-a` giriş yapmış ve X topluluğuna üye değil. X'te en az bir duyuru, başlık, doküman ve çalışma grubu var.
 - **Adımlar:**
@@ -427,7 +427,7 @@
   - 1. adımda başlıklar, dokümanlar ve çalışma grupları görünmez.
   - 2. adımdan sonra başlıklar, dokümanlar ve çalışma grupları görünür.
 
-#### MT-US04-02 ⏳ — Üye başlık açar ve yorum yazar; diğer üye görür (#102)
+#### MT-US04-02 — Üye başlık açar ve yorum yazar; diğer üye görür (#102)
 
 - **Ön koşul:** `ogrenci-a` ve `ogrenci-b` X topluluğuna üye.
 - **Adımlar:**
@@ -438,7 +438,7 @@
   - 2. adımda `ogrenci-b` başlığı görür ve yorumu gönderilir.
   - 3. adımda `ogrenci-a` yorumu görür.
 
-#### MT-US04-03 ⏳ — Açık başlıktaki yeni yorum 10 saniye içinde, sayfa yenilenmeden görünür (#102)
+#### MT-US04-03 — Açık başlıktaki yeni yorum 10 saniye içinde, sayfa yenilenmeden görünür (#102)
 
 - **Ön koşul:** `ogrenci-a` ve `ogrenci-b` X topluluğuna üye. Bir başlık var. İkisi farklı cihazlarda (ör. web ve mobil) aynı başlığı açmış.
 - **Adımlar:**
@@ -447,7 +447,7 @@
 - **Beklenen sonuç:**
   - Yorum `ogrenci-a`'nın ekranında en geç 10 saniye içinde, sayfa yenilenmeden görünür.
 
-#### MT-US04-04 ⏳ — Boş başlık ve yorum gönderilemez (#102)
+#### MT-US04-04 — Boş başlık ve yorum gönderilemez (#102)
 
 - **Ön koşul:** `ogrenci-a` X topluluğuna üye.
 - **Adımlar:**
@@ -457,7 +457,7 @@
   - İki denemede de içerik gönderilmez ve metin girilmesi istenir.
   - Başlık listesinde ve başlıkta boş bir kayıt oluşmaz.
 
-#### MT-US04-05 ⏳ — Topluluktan ayrılınca üyelere özel içerik gizlenir (#102)
+#### MT-US04-05 — Topluluktan ayrılınca üyelere özel içerik gizlenir (#102)
 
 - **Ön koşul:** `ogrenci-a` X topluluğuna üye.
 - **Adımlar:**
@@ -1042,7 +1042,7 @@
 
 ### US-14 — Bildirimler ve profil (P2)
 
-#### MT-US14-01 ⏳ — Yanıt bildirimi gelir; okununca okunmamış sayısı azalır; tümü okundu işaretlenir (#102, #130)
+#### MT-US14-01 ⏳ — Yanıt bildirimi gelir; okununca okunmamış sayısı azalır; tümü okundu işaretlenir (#130)
 
 - **Ön koşul:** X'te `ogrenci-a`'nın bir başlığı var. Bildirim merkezinde okunmamış bildirim yok.
 - **Not (#130):** Yanıt bildirimini (`thread_reply`) #130 üretir. Bildirimi yalnızca başlık sahibi alır; önceki yorumcular almaz, kendi başlığına yazan da almaz.
@@ -1099,7 +1099,7 @@
   - 2. adımda lokasyon rozetleri görünmez; aktivite rozetleri görünür.
   - 3. adımda `ogrenci-a` kendi rozetlerini görmeye devam eder.
 
-#### MT-US14-05 ⏳ — Artık olmayan bir öğenin bildirimi açılınca mesaj görünür (#102, #130)
+#### MT-US14-05 ⏳ — Artık olmayan bir öğenin bildirimi açılınca mesaj görünür (#130)
 
 - **Ön koşul:** `ogrenci-a`'nın, sonradan moderatörce kaldırılan bir başlığa ait okunmamış bir yanıt bildirimi var. Yanıt bildirimi başlığa bağlıdır (#130, `target_type=thread`); yorumun kaldırılması bildirimi etkilemez.
 - **Adımlar:**
