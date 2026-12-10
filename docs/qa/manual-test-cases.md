@@ -173,11 +173,11 @@
 | MT-US12-08 | Admin lokasyon ekler, düzenler, kaldırır; yaklaşan etkinliği olan lokasyon kaldırılamaz | US-13, US-17 | FR-45; UC-16 A1 | P2 | ✓ | — | — |
 | MT-US13-04 | İlk check-in lokasyon rozeti verir; tekrarlanan check-in yalnızca aktivite rozetine sayılır | — | FR-34; UC-13, UC-13 A1 | P2 | — | ✓ | ✓ |
 | MT-US13-05 | Demo modu yalnızca demo hesabında açılır ve seçilen lokasyonla check-in yapar | — | FR-35; UC-13 A2 | P2 | — | ✓ | ✓ |
-| MT-US14-01 ⏳ | Yanıt bildirimi gelir; okununca okunmamış sayısı azalır; tümü okundu işaretlenir | US-04 | FR-36 a, FR-37; UC-14, UC-14 A1 | P2 | ✓ | ✓ | ✓ |
+| MT-US14-01 | Yanıt bildirimi gelir; okununca okunmamış sayısı azalır; tümü okundu işaretlenir | US-04 | FR-36 a, FR-37; UC-14, UC-14 A1 | P2 | ✓ | ✓ | ✓ |
 | MT-US14-02 | FR-36'daki her olay doğru kişiye tek bildirim oluşturur | US-07, US-05, US-16, US-11, US-13 | FR-36 b–g | P2 | ✓ | ✓ | ✓ |
 | MT-US14-03 | Profil rozetleri, toplulukları ve aktif ilanları gösterir | — | FR-38; UC-14 A2 | P2 | ✓ | ✓ | ✓ |
 | MT-US14-04 | Gizlenen lokasyon rozetleri başkalarına görünmez | US-13 | FR-48; UC-14 A3 | P2 | ✓ | ✓ | ✓ |
-| MT-US14-05 ⏳ | Artık olmayan bir öğenin bildirimi açılınca mesaj görünür | — | FR-37; UC-14 E1 | P2 | ✓ | ✓ | ✓ |
+| MT-US14-05 | Artık olmayan bir öğenin bildirimi açılınca mesaj görünür | — | FR-37; UC-14 E1 | P2 | ✓ | ✓ | ✓ |
 
 ## 5. Senaryolar
 
@@ -1042,10 +1042,10 @@
 
 ### US-14 — Bildirimler ve profil (P2)
 
-#### MT-US14-01 ⏳ — Yanıt bildirimi gelir; okununca okunmamış sayısı azalır; tümü okundu işaretlenir (#130)
+#### MT-US14-01 — Yanıt bildirimi gelir; okununca okunmamış sayısı azalır; tümü okundu işaretlenir (#130)
 
 - **Ön koşul:** X'te `ogrenci-a`'nın bir başlığı var. Bildirim merkezinde okunmamış bildirim yok.
-- **Not (#130):** Yanıt bildirimini (`thread_reply`) #130 üretir. Bildirimi yalnızca başlık sahibi alır; önceki yorumcular almaz, kendi başlığına yazan da almaz.
+- **Not (#130):** Yanıt bildirimini (`thread_reply`) #130 üretir (PR #131 ile `main`'de). Bildirimi yalnızca başlık sahibi alır; önceki yorumcular almaz, kendi başlığına yazan da almaz.
 - **Adımlar:**
   1. `ogrenci-b` ile başlığa iki yorum yaz.
   2. `ogrenci-a` ile bildirim merkezini aç.
@@ -1099,7 +1099,7 @@
   - 2. adımda lokasyon rozetleri görünmez; aktivite rozetleri görünür.
   - 3. adımda `ogrenci-a` kendi rozetlerini görmeye devam eder.
 
-#### MT-US14-05 ⏳ — Artık olmayan bir öğenin bildirimi açılınca mesaj görünür (#130)
+#### MT-US14-05 — Artık olmayan bir öğenin bildirimi açılınca mesaj görünür (#130)
 
 - **Ön koşul:** `ogrenci-a`'nın, sonradan moderatörce kaldırılan bir başlığa ait okunmamış bir yanıt bildirimi var. Yanıt bildirimi başlığa bağlıdır (#130, `target_type=thread`); yorumun kaldırılması bildirimi etkilemez.
 - **Adımlar:**
