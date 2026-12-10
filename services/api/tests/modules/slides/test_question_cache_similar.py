@@ -544,3 +544,13 @@ def test_delete_answer_vector_failure_is_logged(document, store, monkeypatch, ca
 
     assert spy.calls == ["delete"]
     assert any(r.levelno >= logging.WARNING for r in caplog.records)
+
+
+def test_delete_answer_vector_uses_the_given_store(db, as_member, document, store) -> None:
+    _ask(as_member, document["id"], ADV)
+    _ask(as_member, document["id"], DIS)
+    adv, dis = _row(db, document["id"], ADV), _row(db, document["id"], DIS)
+
+    delete_answer_vector(document["course_id"], adv.qa_id, store=store)
+
+    assert _stored_vectors(store, document["course_id"], document["id"], 1) == [dis.qa_id]
