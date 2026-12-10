@@ -496,3 +496,56 @@ def test_vector_failure_on_remove_still_removes(
     assert response.status_code == 204
     assert db.get(CourseDocument, document["id"]).removed_at is not None
     assert "vektörleri silinemedi" in caplog.text
+
+
+# --- Zamanlar (ADR-0008 §1: ISO 8601, UTC) ------------------------------------------------------
+TIME_FIELDS = ("created_at", "updated_at")
+
+
+def _is_utc(value: str) -> bool:
+    return value.endswith(("Z", "+00:00"))
+
+
+def _listed(client, course_id: int, document_id: int, db) -> dict:
+    # Uçlar testin oturumunu paylaşır: GET, kimlik haritasındaki (POST'un bellekteki) nesneyi
+    # değil, MySQL'in sakladığı değeri okusun.
+    db.expire_all()
+    response = client.get(f"{API}/courses/{course_id}/documents")
+    assert response.status_code == 200, response.text
+    return next(d for d in response.json()["items"] if d["id"] == document_id)
+
+
+def test_add_and_list_return_utc_times(
+    as_moderator, as_member, course_id, upload, make_pdf, db
+) -> None:
+    created = upload(as_moderator, course_id, make_pdf("TCP")).json()
+    listed = _listed(as_member, course_id, created["id"], db)
+
+    for field in TIME_FIELDS:
+        assert _is_utc(created[field]), created
+        assert _is_utc(listed[field]), listed
+
+
+def test_replace_returns_utc_times(as_moderator, document, make_pdf) -> None:
+    replaced = _replace(as_moderator, document["id"], make_pdf("QUIC")).json()
+
+    for field in TIME_FIELDS:
+        assert _is_utc(replaced[field]), replaced
+
+
+def test_add_returns_the_times_the_list_returns(
+    as_moderator, as_member, course_id, upload, make_pdf, db
+) -> None:
+    created = upload(as_moderator, course_id, make_pdf("TCP")).json()
+    listed = _listed(as_member, course_id, created["id"], db)
+
+    assert {f: created[f] for f in TIME_FIELDS} == {f: listed[f] for f in TIME_FIELDS}
+
+
+def test_replace_returns_the_times_the_list_returns(
+    as_moderator, as_member, document, course_id, make_pdf, db
+) -> None:
+    replaced = _replace(as_moderator, document["id"], make_pdf("QUIC")).json()
+    listed = _listed(as_member, course_id, document["id"], db)
+
+    assert {f: replaced[f] for f in TIME_FIELDS} == {f: listed[f] for f in TIME_FIELDS}
