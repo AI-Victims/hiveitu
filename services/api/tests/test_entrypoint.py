@@ -31,10 +31,18 @@ while [ "${1#--}" != "$1" ]; do shift; done
 FAKE_UID=10001 exec "$@"
 """
 FAKE_FIND = '#!/bin/sh\necho "find uid=${FAKE_UID:-0}" >> "$LOG"\n'
+# FAKE_ALEMBIC_FAILS=n: ilk n çağrı başarısız olur (çıkış kodu 3), sonrakiler başarılı.
 FAKE_ALEMBIC = """#!/bin/sh
 echo "alembic uid=${FAKE_UID:-0} $*" >> "$LOG"
-exit "${FAKE_ALEMBIC_RC:-0}"
+n=$(cat "$LOG.alembic-calls" 2>/dev/null || echo 0)
+n=$((n + 1))
+echo "$n" > "$LOG.alembic-calls"
+[ "$n" -le "${FAKE_ALEMBIC_FAILS:-0}" ] && exit 3
+exit 0
 """
+# Gerçekten beklemez; yalnızca kaç saniye bekleneceğini log'a yazar.
+FAKE_SLEEP = '#!/bin/sh\necho "sleep $*" >> "$LOG"\n'
+MIGRATE = f"alembic uid={APP_UID} upgrade head"
 FAKE_APP = '#!/bin/sh\necho "app uid=${FAKE_UID:-0}" >> "$LOG"\n'
 
 
@@ -67,6 +75,7 @@ def run_entrypoint(tmp_path: Path):
         "setpriv": FAKE_SETPRIV,
         "find": FAKE_FIND,
         "alembic": FAKE_ALEMBIC,
+        "sleep": FAKE_SLEEP,
         "fake-app": FAKE_APP,
     }.items():
         _write_exec(bin_dir / name, body)
@@ -114,13 +123,23 @@ def test_does_not_migrate_when_disabled(run_entrypoint, value: str | None) -> No
     assert log == [f"app uid={APP_UID}"]
 
 
-def test_failed_migration_stops_the_container(run_entrypoint) -> None:
+def test_retries_the_migration_while_the_database_is_not_ready(run_entrypoint) -> None:
+    """Veritabanı geç açılırsa (ör. restart sonrası) migration 5 sn arayla yeniden denenir."""
     code, log = run_entrypoint(
-        {"FAKE_UID": APP_UID, "MIGRATE_ON_START": "true", "FAKE_ALEMBIC_RC": "3"}
+        {"FAKE_UID": APP_UID, "MIGRATE_ON_START": "true", "FAKE_ALEMBIC_FAILS": "2"}
+    )
+
+    assert code == 0
+    assert log == [MIGRATE, "sleep 5", MIGRATE, "sleep 5", MIGRATE, f"app uid={APP_UID}"]
+
+
+def test_failed_migration_stops_the_container_after_five_attempts(run_entrypoint) -> None:
+    code, log = run_entrypoint(
+        {"FAKE_UID": APP_UID, "MIGRATE_ON_START": "true", "FAKE_ALEMBIC_FAILS": "99"}
     )
 
     assert code != 0
-    assert not any(line.startswith("app ") for line in log), log
+    assert log == [MIGRATE, "sleep 5"] * 4 + [MIGRATE]
 
 
 def test_migration_and_app_run_as_app_user_when_started_as_root(run_entrypoint) -> None:
