@@ -977,6 +977,8 @@
           "group_invitation",
           "group_join_request",
           "group_request_decision",
+          "group_request_accepted",
+          "group_request_rejected",
           "group_removed",
           "petition_community_created",
           "content_removed",
