@@ -1,7 +1,7 @@
 """add slides documents table (#21)
 
 Revision ID: 00c26c754011
-Revises: 15cfaeb2ee75
+Revises: 27b6e71bf313
 Create Date: 2026-12-09 22:05:51.022799
 
 Kural: Her migration geri alınabilir olmalı (downgrade dolu). CI upgrade → downgrade → upgrade çalıştırır.
@@ -14,7 +14,7 @@ from alembic import op
 
 
 revision: str = '00c26c754011'
-down_revision: str | None = '15cfaeb2ee75'
+down_revision: str | None = '27b6e71bf313'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
