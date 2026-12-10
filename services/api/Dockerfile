@@ -76,13 +76,28 @@ RUN groupadd --system --gid 10001 app \
 # kullanıcısına geçerek çalıştırır. Railway volume'u `root:root 755` olarak bağlıyor; imajdaki
 # `chown` volume'un altında kalır ve `app` yazamaz (#43). `setpriv` util-linux'tan, imajda var.
 # Komut zaten root olmayan bir kullanıcıyla başlatılırsa (`docker run --user`) dokunmadan çalıştırır.
+# Root'tan `app`'e geçerken betik kendini yeniden çalıştırır ("$0"), böylece migration da `app` olur.
+# `MIGRATE_ON_START=true` ise komuttan önce `alembic upgrade head` çalışır. Veritabanı henüz hazır
+# değilse (ör. restart sonrası) 5 sn arayla en çok 5 kez denenir; hepsi başarısız olursa container
+# açılmaz (#114). Railway'de pre-deploy ayarı yalnızca panelde durduğu için yedektir (#103).
+# Tek API instance'ı olduğu için eşzamanlı migration yok (ADR-0012 §2.4). Yerelde ve CI'da kapalı.
+# Testi: tests/test_entrypoint.py (bu satırları okur; içlerinde tek tırnak kullanma).
 RUN printf '%s\n' \
       '#!/bin/sh' \
       'set -e' \
       'if [ "$(id -u)" = "0" ]; then' \
       '  mkdir -p "$CHROMA_PATH"' \
       '  find "$CHROMA_PATH" ! -user app -exec chown app:app {} +' \
-      '  exec setpriv --reuid=app --regid=app --init-groups "$@"' \
+      '  exec setpriv --reuid=app --regid=app --init-groups "$0" "$@"' \
+      'fi' \
+      'if [ "${MIGRATE_ON_START:-false}" = "true" ]; then' \
+      '  attempt=1' \
+      '  until alembic upgrade head; do' \
+      '    if [ "$attempt" -ge 5 ]; then exit 1; fi' \
+      '    echo "hiveitu-entrypoint: alembic upgrade head failed (attempt $attempt/5), retrying in 5 s" >&2' \
+      '    attempt=$((attempt + 1))' \
+      '    sleep 5' \
+      '  done' \
       'fi' \
       'exec "$@"' \
       > /usr/local/bin/hiveitu-entrypoint \

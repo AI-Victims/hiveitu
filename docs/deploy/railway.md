@@ -110,6 +110,7 @@ Railway → api → **Variables**. Gerçek değerler yalnızca burada durur.
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Yedek sağlayıcı | ADR-0004. |
 | `EMBEDDING_MODEL` | Ayarlama (imajdaki varsayılan) | Değiştirmek **yeniden build** gerektirir (§8). |
 | `CHROMA_PATH` | Ayarlama (`/data/chroma`) | Volume'un mount path'iyle aynı olmalı. |
+| `MIGRATE_ON_START` | Boş (kapalı); pre-deploy ayarı kaybolursa `true` | `true` iken container açılırken, uygulamadan önce `alembic upgrade head` çalışır (#114). Pre-deploy ayarına yedektir (§5). Pre-deploy ayarı çalıştığı sürece kapalı kalır (M-01 ile karar, 2026-12-10). Yalnızca tam olarak `true` açar. |
 | `GIT_SHA` | **Elle girme** | `deploy.yml` her deploy'dan önce deploy edilen commit'i yazar (`--skip-deploys`); build argümanı olarak imaja **`BUILD_GIT_SHA`** adıyla gömülür, health `commit` alanında döner (#88, §7). `BUILD_GIT_SHA` adında servis değişkeni **açma**: çalışma anında imajdakini ezer. |
 
 `PORT`'u Railway kendisi verir; ayarlama.
@@ -120,6 +121,13 @@ Railway → api → **Variables**. Gerçek değerler yalnızca burada durur.
 - **Düzeltme (#103):** 2026-12-06 ve 2026-12-07'deki ilk deploy'larda pre-deploy adımı **hiç çalışmadı**; Railway `railway.json`'ı uygulamadı (§3.6). Daha önce burada yazan "pre-deploy adımı hatasız geçti" notu yanlıştı. Prod veritabanı boş kaldı ve 2026-12-07'de `alembic upgrade head` elle çalıştırıldı (#43). Ayar panele girildikten sonraki ilk deploy'da (`e5ab2828`) pre-deploy ayrı bir container'da çalıştı; veritabanı zaten head'de olduğu için migration uygulanmadı.
 - **Migration başarısız olursa** yeni sürüm başlamaz, eski sürüm çalışmaya devam eder (Railway davranışı; prod'da bilinçli olarak denenmedi). `deploy.yml`'ın health kontrolü bunu **yakalamaz** (§7). Railway → api → Deployments'ta son deploy'un durumuna bak.
 - Eski sürüm migration sırasında hâlâ çalışır. Eski kodun kullandığı bir kolonu silen ya da yeniden adlandıran migration iki sürüme bölünür (ADR-0012 Consequences).
+- **Açılışta migration (yedek, #114; prod'da şimdilik kapalı, §4):** `MIGRATE_ON_START=true` iken imajın entrypoint'i, uygulamadan önce `alembic upgrade head` çalıştırır (`app` kullanıcısıyla, uid 10001). Pre-deploy ayarı panelden silinse ya da servis yeniden kurulurken unutulsa da migration atlanmaz.
+  - Pre-deploy zaten çalıştırdıysa ikinci çalıştırma bir şey yapmaz (DB head'de).
+  - Migration her container açılışında çalışır (restart ve taşıma dahil), yani açılış veritabanına bağlı olur. Veritabanı henüz hazır değilse 5 sn arayla en çok 5 kez denenir.
+  - Beşi de başarısız olursa container açılmaz. **Deploy sırasında** healthcheck ayarı panelde olduğu için Railway eski sürümle devam eder. Deploy logunda alembic hatasına bak.
+  - **Deploy dışı bir restart'ta** (çökme, Railway'in container'ı taşıması) dönülecek eski sürüm yoktur. Restart Policy (`On Failure`, 10 deneme) da tükenirse API, veritabanı geri gelse bile elle yeniden başlatılana kadar kapalı kalır: Railway → api → Deployments → **Restart**.
+  - Tek API instance'ı olduğu için iki container aynı anda migrate etmez (ADR-0012 §2.4). Replica sayısı artarsa bu yol yeniden değerlendirilir.
+  - Yerelde (`docker compose`) ve CI'da kapalıdır; açmak için `.env`'de `MIGRATE_ON_START=true`.
 
 ## 6. GitHub ayarları
 
@@ -166,6 +174,7 @@ Sonraki merge'lerde deploy otomatik: CI yeşilse ve prod'da çalışan commit'te
 ## 10. Geri alma ve secret değişikliği
 
 - **Geri alma:** Railway → api → Deployments → önceki deploy → **Redeploy**. Şema değiştiyse önce eski sürümün beklediği şemaya dön: `railway ssh --service api` → `alembic downgrade -1` (migration'lar geri alınabilir, ADR-0001). Sonra redeploy. Kim yapar: `TBD` (ADR-0012 açık soru 2).
+  - `MIGRATE_ON_START=true` iken downgrade'den hemen sonra redeploy et: arada container yeniden başlarsa migration'ı yeniden uygular. Eski sürüm açılmazsa deploy logunda alembic hatasına bak.
 - **`JWT_SECRET` değiştirmek** tüm access token'ları geçersiz kılar: kullanıcılar yeniden giriş yapar ya da refresh eder. Oturum süreleri (web 1 gün, mobil 30 gün) sunucudaki oturumlarla sağlanır (ADR-0007), secret'la değil.
 
 ## 11. Railway yetmezse
