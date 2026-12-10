@@ -212,21 +212,30 @@ npx tokscale@latest
 > python scripts/ai_usage_report.py --import-ccusage ccusage.json
 > ```
 
-**Her Oturum Sonunda (`origin` ve Hocanın `softeng` Reposunda Görünmesi İçin) Kalıcı Kayıt:**
-Hem PR açılan kodlama görevlerinde hem de PR açılmayan araştırma/rapor/wireframe oturumlarında şu komutu çalıştırarak oturumu [`docs/AI_USAGE_REPORT.md`](docs/AI_USAGE_REPORT.md) tablosuna ekleyin (böylece hocanın `SoftwareEng-ai-magdurlari` reposuna `main` aktarıldığında bile tüm token geçmişi dosyada görünür):
+**PR'sız AI Kullanımının Kaydı (`log`):**
+Kural [`docs/ai-policy.md` §3](docs/ai-policy.md#3-zorunlu-pr-takibi-ve-raporlama)'tedir. Kısaca:
+
+- **PR'lı işin tek kaydı, PR açıklamasındaki AI Kullanım Raporu tablosudur.** Feature PR'larında `log` çalıştırmayın. Çalıştırırsanız `--summary` aynı işi iki kez sayar.
+- `log` yalnızca PR'ı olmayan AI kullanımı içindir:
+  - AI destekli PR incelemesi (`review-pr` skill'i),
+  - doğrulama oturumu,
+  - bir PR'a bağlı olmayan sohbet (araştırma, rapor, wireframe, claude.ai sohbeti).
+- `log`, [`docs/ai-sessions.json`](docs/ai-sessions.json) ve [`docs/AI_USAGE_REPORT.md`](docs/AI_USAGE_REPORT.md) dosyalarını birlikte yazar. Bu kayıtları kendi küçük PR'ında gönderin.
+
+Örnek: #132'nin AI destekli incelemesini kaydetmek:
 
 ```bash
 python scripts/ai_usage_report.py log \
-  --member "M-02 (@itu-itis22-saglamc22)" \
-  --task "#2" \
-  --tool "Antigravity-Gemini (AI-02)" \
-  --model "gemini-2.5-pro" \
-  --source "tokscale" \
-  --ratio "80/20" \
-  --input-tokens 128450 \
-  --output-tokens 14320 \
-  --total-tokens 142770 \
-  --review-minutes 25
+  --member "M-03 (@itu-itis23-canha22)" \
+  --task "#132 incelemesi" \
+  --tool "Claude Code (AI-01)" \
+  --model "claude-opus-5-5" \
+  --source "ccusage" \
+  --ratio "50/50" \
+  --input-tokens 48210 \
+  --output-tokens 6130 \
+  --total-tokens 54340 \
+  --review-minutes 15
 ```
 
 ### Adım 4.3 — Kodu Önce Özel Repomuza (`origin`) Push Edin
