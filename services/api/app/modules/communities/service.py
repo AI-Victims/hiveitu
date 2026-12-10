@@ -1,5 +1,9 @@
 """T-03.1 iş mantığı: topluluk (FR-09), üyelik, moderatör ataması, duyurular (FR-10),
-başlıklar (FR-11), yorumlar ve `since` polling'i (FR-12, ADR-0009)."""
+başlıklar (FR-11), yorumlar ve `since` polling'i (FR-12, ADR-0009).
+
+Bildirim (FR-36 a, #130): başlığa yazılan yorum, başlık sahibine bir `thread_reply` üretir. Yalnızca
+başlık sahibi alır; kendi başlığına yazana `notify` bildirim üretmez. Başlık kaldırılınca
+bildirimlerdeki başlık adı silinir."""
 
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -13,6 +17,12 @@ from app.core.errors import AppError, BadRequestError, ConflictError, ForbiddenE
 from app.core.pagination import CursorPage, CursorParams, decode_cursor, encode_cursor, paginate
 from app.modules.auth.public import CurrentUser
 from app.modules.courses.public import get_course
+from app.modules.notifications.public import (
+    NotificationEvent,
+    NotificationTarget,
+    clear_target_title,
+    notify,
+)
 from app.modules.users.public import Role, User, get_user
 
 from .models import (
@@ -449,7 +459,17 @@ def create_comment(
         .values(last_activity_at=func.greatest(CommunityThread.last_activity_at, now))
         .execution_options(synchronize_session=False)
     )
+    thread_id, title, author_id = thread.id, thread.title, thread.author_id
     db.commit()
+    notify(
+        db,
+        user_id=author_id,
+        event=NotificationEvent.THREAD_REPLY,
+        target_type=NotificationTarget.THREAD,
+        target_id=thread_id,
+        actor_id=user.id,
+        target_title=title,
+    )
     db.refresh(comment)
     return _comment_out(comment)
 
@@ -521,6 +541,7 @@ def remove_thread(db: Session, thread_id: int) -> None:
     thread = _thread_or_404(db, thread_id)
     if thread.removed_at is None:
         thread.removed_at = thread.updated_at = _now()
+        clear_target_title(db, target_type=NotificationTarget.THREAD, target_id=thread.id)
         db.flush()
 
 
