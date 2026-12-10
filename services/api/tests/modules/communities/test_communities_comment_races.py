@@ -123,6 +123,7 @@ def _hold_then_commit(first: Session, waiter: threading.Thread, outcome: dict) -
     assert waiter.is_alive(), outcome
     first.commit()
     waiter.join(30)
+    assert not waiter.is_alive(), outcome  # takılırsa KeyError yerine anlaşılır mesaj
 
 
 def test_comment_during_an_uncommitted_removal_is_rejected(world: World) -> None:
@@ -166,6 +167,7 @@ def test_concurrent_comments_on_one_thread_are_both_written(world: World) -> Non
     waiters = [world.comment_in_thread(name, outcome) for name in ("ilk", "ikinci")]
     for waiter in waiters:
         waiter.join(30)
+    assert not any(waiter.is_alive() for waiter in waiters), outcome
 
     assert outcome == {"ilk": "ok", "ikinci": "ok"}
     assert world.comment_count() == 2
