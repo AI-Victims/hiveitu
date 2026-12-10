@@ -8,20 +8,22 @@ AI sağlayıcısı: main'de henüz LLM kullanan bir uç yok; #125 (slides) merge
 """
 
 from fastapi.testclient import TestClient
-from integration_support import API, Accounts, FakeEmailSender, code
+from integration_support import API, Accounts, FakeEmailSender, bearer, code, load_courses
+from sqlalchemy.orm import Session
 
 
 def test_email_outage_does_not_block_signed_up_users(
-    api: TestClient, accounts: Accounts, email_sender: FakeEmailSender
+    api: TestClient, accounts: Accounts, email_sender: FakeEmailSender, db: Session
 ) -> None:
+    load_courses(db)
     student = accounts.sign_up()
     email_sender.fail = True
 
     relogin = accounts.login(student.email)
     assert relogin.status_code == 200
-    headers = {"Authorization": f"Bearer {relogin.json()['access_token']}"}
+    headers = bearer(relogin.json()["access_token"])
     for path in ("/users/me", "/courses/terms/current", "/communities/mine", "/notifications"):
-        assert api.get(f"{API}{path}", headers=headers).status_code in (200, 404), path
+        assert api.get(f"{API}{path}", headers=headers).status_code == 200, path
 
 
 def test_registration_during_an_outage_can_be_completed_later(
@@ -44,6 +46,4 @@ def test_registration_during_an_outage_can_be_completed_later(
     login = accounts.login(email)
     assert login.status_code == 200
     token = login.json()["access_token"]
-    assert (
-        api.get(f"{API}/users/me", headers={"Authorization": f"Bearer {token}"}).status_code == 200
-    )
+    assert api.get(f"{API}/users/me", headers=bearer(token)).status_code == 200

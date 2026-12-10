@@ -5,30 +5,16 @@ auth → users → courses → communities, admin ve moderatör rolleriyle, çı
 """
 
 from fastapi.testclient import TestClient
-from integration_support import API, Accounts
+from integration_support import API, Accounts, code, load_courses
 from sqlalchemy.orm import Session
 
-from app.modules.courses.public import import_course_csv, set_current_term
 from app.modules.users.public import Role, set_user_roles
-
-TERM = "2026-2027-bahar"
-CSV = (
-    "course_code,course_name,crn,instructor\r\n"
-    "BLG 101E,Bilgisayar Mühendisliğine Giriş,21345,Ayşe Yılmaz\r\n"
-    "MAT 103E,Matematik I,22001,Zeynep Kaya\r\n"
-).encode()
-
-
-def _load_courses(db: Session) -> None:
-    import_course_csv(db, term_code=TERM, term_name="2026–2027 Bahar", data=CSV)
-    set_current_term(db, TERM)
-    db.commit()
 
 
 def test_student_demand_community_and_announcement(
     api: TestClient, accounts: Accounts, db: Session
 ) -> None:
-    _load_courses(db)
+    load_courses(db)
     student = accounts.sign_up(full_name="Mert Öğrenci")
     admin = accounts.sign_up(Role.ADMIN, full_name="Deniz Yönetici")
     moderator = accounts.sign_up(Role.STUDENT, Role.COMMUNITY_MODERATOR, full_name="Zeynep Mod")
@@ -78,7 +64,7 @@ def test_student_demand_community_and_announcement(
 def test_student_cannot_do_what_the_admin_and_moderator_do(
     api: TestClient, accounts: Accounts, db: Session
 ) -> None:
-    _load_courses(db)
+    load_courses(db)
     student = accounts.sign_up()
     other = accounts.sign_up(Role.STUDENT, Role.COMMUNITY_MODERATOR)
     course_id = api.get(f"{API}/courses", headers=student.headers).json()["items"][0]["id"]
@@ -96,8 +82,10 @@ def test_student_cannot_do_what_the_admin_and_moderator_do(
         headers=student.headers,
     )
 
-    assert assign.status_code == 403
-    assert publish.status_code == 403
+    # İki ret farklı yerden gelir (require_roles / servisteki moderatör kontrolü); kod, nedenin
+    # yetki olduğunu gösterir (ör. üyelik hatası COMMUNITY_MEMBERS_ONLY döner).
+    assert (assign.status_code, code(assign)) == (403, "FORBIDDEN")
+    assert (publish.status_code, code(publish)) == (403, "FORBIDDEN")
     listed = api.get(f"{API}/communities/{community_id}/announcements", headers=student.headers)
     assert listed.json()["items"] == []
 
@@ -107,7 +95,7 @@ def test_role_change_applies_to_the_open_session(
 ) -> None:
     """Rol, token'da değil her istekte DB'den okunur: admin rolü alınan kullanıcı aynı token'la
     yetkisini kaybeder (FR-04)."""
-    _load_courses(db)
+    load_courses(db)
     admin = accounts.sign_up(Role.ADMIN)
     moderator = accounts.sign_up(Role.STUDENT, Role.COMMUNITY_MODERATOR)
     course_id = api.get(f"{API}/courses", headers=admin.headers).json()["items"][0]["id"]

@@ -9,6 +9,7 @@ from httpx import Response
 from sqlalchemy.orm import Session
 
 from app.modules.auth.email import EmailDeliveryError
+from app.modules.courses.public import import_course_csv, set_current_term
 from app.modules.users.public import Role, set_user_roles
 
 API = "/api/v1"
@@ -91,3 +92,18 @@ class Accounts:
         logged_in = self.login(email)
         assert logged_in.status_code == 200, logged_in.text
         return Account(id=user_id, email=email, token=logged_in.json()["access_token"])
+
+
+TERM = "2026-2027-bahar"
+CSV = (
+    "course_code,course_name,crn,instructor\r\n"
+    "BLG 101E,Bilgisayar Mühendisliğine Giriş,21345,Ayşe Yılmaz\r\n"
+    "MAT 103E,Matematik I,22001,Zeynep Kaya\r\n"
+).encode()
+
+
+def load_courses(db: Session) -> None:
+    """Güncel döneme iki ders yükler (admin CSV ucu henüz yok, #34)."""
+    import_course_csv(db, term_code=TERM, term_name="2026–2027 Bahar", data=CSV)
+    set_current_term(db, TERM)
+    db.commit()
