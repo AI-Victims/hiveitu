@@ -3,9 +3,15 @@
 Her dersin parçaları ayrı bir koleksiyondadır (`course_<course_id>`). Sorgu her zaman tek
 bir dokümanın tek bir sürümüyle sınırlıdır (FR-23). `ChromaStore` koleksiyonları kosinüs
 uzaklığıyla açar (Chroma'nın varsayılanı L2); benzerlik = 1 − uzaklık.
+
+Soru önbelleği vektörleri (#41, ADR-0006 §2) ayrı koleksiyondadır (`qcache_course_<course_id>`):
+bir `DocumentQA` satırına bir vektör, id = `qa_id`. Her parça deposu kendi soru vektörü deposunu
+verir (`question_vectors()`): Chroma'da aynı istemci, bellekte aynı örnek. Böylece parça deposunu
+sahtesiyle değiştiren bir test soru vektörlerini de bellekte tutar.
 """
 
 import math
+import threading
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -51,14 +57,70 @@ class VectorStore(Protocol):
         """
         ...
 
+    def question_vectors(self) -> "QuestionCacheVectors":
+        """Bu depoya ait soru önbelleği vektörleri; her çağrıda aynı örnek."""
+        ...
+
+
+class QuestionCacheVectors(Protocol):
+    def upsert(
+        self,
+        course_id: int,
+        qa_id: int,
+        vector: list[float],
+        *,
+        document_id: int,
+        document_version: int,
+    ) -> None: ...
+
+    def query(
+        self,
+        course_id: int,
+        vector: list[float],
+        *,
+        document_id: int,
+        document_version: int,
+        k: int,
+    ) -> list[tuple[int, float]]:
+        """Dokümanın bu sürümündeki en benzer `k` soru: `(qa_id, benzerlik)`, yüksekten düşüğe."""
+        ...
+
+    def delete(
+        self,
+        course_id: int,
+        *,
+        qa_id: int | None = None,
+        document_id: int | None = None,
+        older_than_version: int | None = None,
+    ) -> None:
+        """Bir cevabın (`qa_id`) ya da bir dokümanın vektörlerini siler.
+
+        `qa_id` ile `document_id`'den tam biri verilir. `older_than_version` yalnızca
+        `document_id` ile: o sürümden eski vektörler silinir.
+        """
+        ...
+
 
 def _check_delete_args(older_than: int | None, version: int | None) -> None:
     if older_than is not None and version is not None:
         raise ValueError("`older_than` ve `version` birlikte verilemez.")
 
 
+def _check_question_delete_args(
+    qa_id: int | None, document_id: int | None, older_than_version: int | None
+) -> None:
+    if (qa_id is None) == (document_id is None):
+        raise ValueError("`qa_id` ile `document_id`'den tam biri verilmeli.")
+    if older_than_version is not None and document_id is None:
+        raise ValueError("`older_than_version` yalnızca `document_id` ile verilebilir.")
+
+
 def collection_name(course_id: int) -> str:
     return f"course_{course_id}"
+
+
+def question_collection_name(course_id: int) -> str:
+    return f"qcache_course_{course_id}"
 
 
 class InMemoryStore:
@@ -66,6 +128,10 @@ class InMemoryStore:
 
     def __init__(self) -> None:
         self._items: dict[int, dict[str, tuple[Chunk, list[float]]]] = {}
+        self._question_vectors = InMemoryQuestionVectors()
+
+    def question_vectors(self) -> "InMemoryQuestionVectors":
+        return self._question_vectors
 
     def upsert(self, course_id: int, chunks: list[Chunk], vectors: list[list[float]]) -> None:
         items = self._items.setdefault(course_id, {})
@@ -110,6 +176,67 @@ class InMemoryStore:
                 del items[chunk_id]
 
 
+class InMemoryQuestionVectors:
+    """Testler için soru vektörleri; iki thread'den güvenle çağrılır (yarış testleri)."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        # course_id → qa_id → (vektör, document_id, document_version)
+        self._items: dict[int, dict[int, tuple[list[float], int, int]]] = {}
+
+    def upsert(
+        self,
+        course_id: int,
+        qa_id: int,
+        vector: list[float],
+        *,
+        document_id: int,
+        document_version: int,
+    ) -> None:
+        with self._lock:
+            self._items.setdefault(course_id, {})[qa_id] = (vector, document_id, document_version)
+
+    def query(
+        self,
+        course_id: int,
+        vector: list[float],
+        *,
+        document_id: int,
+        document_version: int,
+        k: int,
+    ) -> list[tuple[int, float]]:
+        with self._lock:
+            items = list(self._items.get(course_id, {}).items())
+        hits = [
+            (qa_id, _cosine(vector, stored))
+            for qa_id, (stored, doc, version) in items
+            if doc == document_id and version == document_version
+        ]
+        hits.sort(key=lambda h: h[1], reverse=True)
+        return hits[:k]
+
+    def delete(
+        self,
+        course_id: int,
+        *,
+        qa_id: int | None = None,
+        document_id: int | None = None,
+        older_than_version: int | None = None,
+    ) -> None:
+        _check_question_delete_args(qa_id, document_id, older_than_version)
+        with self._lock:
+            items = self._items.get(course_id, {})
+            for key, (_, doc, version) in list(items.items()):
+                if qa_id is not None:
+                    matches = key == qa_id
+                else:
+                    matches = doc == document_id and (
+                        older_than_version is None or version < older_than_version
+                    )
+                if matches:
+                    del items[key]
+
+
 def _cosine(a: list[float], b: list[float]) -> float:
     norm = math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b))
     return sum(x * y for x, y in zip(a, b, strict=True)) / norm if norm else 0.0
@@ -121,15 +248,23 @@ class ChromaStore:
     def __init__(self, path: str | None = None) -> None:
         self.path = path or get_settings().chroma_path
         self._client: Any = None
+        self._question_vectors = ChromaQuestionVectors(self)
 
-    def _collection(self, course_id: int) -> Any:
+    def client(self) -> Any:
+        """Paylaşılan `PersistentClient`; ilk kullanımda oluşturulur."""
         if self._client is None:
             import chromadb
 
             self._client = chromadb.PersistentClient(path=self.path)
-        return self._client.get_or_create_collection(
+        return self._client
+
+    def _collection(self, course_id: int) -> Any:
+        return self.client().get_or_create_collection(
             name=collection_name(course_id), metadata={"hnsw:space": "cosine"}
         )
+
+    def question_vectors(self) -> "ChromaQuestionVectors":
+        return self._question_vectors
 
     def upsert(self, course_id: int, chunks: list[Chunk], vectors: list[list[float]]) -> None:
         if not chunks:
@@ -183,4 +318,68 @@ class ChromaStore:
         elif version is not None:
             # `query` ile aynı söz dizimi (eşitlik), Chroma 1.5.9'da denenmiş.
             where = {"$and": [where, {"document_version": version}]}
+        self._collection(course_id).delete(where=where)
+
+
+class ChromaQuestionVectors:
+    """Soru vektörleri `qcache_course_<course_id>` koleksiyonunda; istemci `ChromaStore`'un."""
+
+    def __init__(self, store: ChromaStore) -> None:
+        self._store = store
+
+    def _collection(self, course_id: int) -> Any:
+        return self._store.client().get_or_create_collection(
+            name=question_collection_name(course_id), metadata={"hnsw:space": "cosine"}
+        )
+
+    def upsert(
+        self,
+        course_id: int,
+        qa_id: int,
+        vector: list[float],
+        *,
+        document_id: int,
+        document_version: int,
+    ) -> None:
+        self._collection(course_id).upsert(
+            ids=[str(qa_id)],
+            embeddings=[vector],
+            metadatas=[{"document_id": document_id, "document_version": document_version}],
+        )
+
+    def query(
+        self,
+        course_id: int,
+        vector: list[float],
+        *,
+        document_id: int,
+        document_version: int,
+        k: int,
+    ) -> list[tuple[int, float]]:
+        result = self._collection(course_id).query(
+            query_embeddings=[vector],
+            n_results=k,
+            where={"$and": [{"document_id": document_id}, {"document_version": document_version}]},
+            include=["distances"],
+        )
+        return [
+            (int(qa_id), 1.0 - distance)
+            for qa_id, distance in zip(result["ids"][0], result["distances"][0], strict=True)
+        ]
+
+    def delete(
+        self,
+        course_id: int,
+        *,
+        qa_id: int | None = None,
+        document_id: int | None = None,
+        older_than_version: int | None = None,
+    ) -> None:
+        _check_question_delete_args(qa_id, document_id, older_than_version)
+        if qa_id is not None:
+            self._collection(course_id).delete(ids=[str(qa_id)])
+            return
+        where: dict[str, Any] = {"document_id": document_id}
+        if older_than_version is not None:
+            where = {"$and": [where, {"document_version": {"$lt": older_than_version}}]}
         self._collection(course_id).delete(where=where)
