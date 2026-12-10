@@ -371,6 +371,31 @@ def test_recent_comments_are_sent_again_until_they_settle(as_student, courses, c
     assert _comments(as_student, thread["id"], since=settled["next_since"])["items"] == []
 
 
+def test_a_full_page_of_unsettled_comments_does_not_move_since(as_student, courses, clock) -> None:
+    """#133: `limit` kadar yorumun hiçbiri henüz oturmamışsa `next_since` ilerlemez ve aynı
+    sayfa tekrar gelir; arkadaki yorum o sırada gelmez. Oturunca (`SETTLE_SECONDS`) ilerler ve
+    arkadaki yorum da gelir. İstemci yorumları `id` ile güncellediği için tekrar zararsızdır."""
+    thread = _thread(as_student, _joined(as_student, courses["BLG 101E"]))
+    clock.at(10)
+    since = _comments(as_student, thread["id"])["next_since"]
+    clock.at(20)
+    for name in ("A", "B", "C"):
+        _comment(as_student, thread["id"], name)
+
+    fresh = _comments(as_student, thread["id"], since=since, limit=2)
+    again = _comments(as_student, thread["id"], since=fresh["next_since"], limit=2)
+    clock.at(20 + service.SETTLE_SECONDS)
+    settled = _comments(as_student, thread["id"], since=again["next_since"], limit=2)
+    rest = _comments(as_student, thread["id"], since=settled["next_since"], limit=2)
+
+    assert (_bodies(fresh), fresh["next_since"]) == (["A", "B"], since)
+    assert (_bodies(again), again["next_since"]) == (["A", "B"], since)
+    assert _bodies(settled) == ["A", "B"]
+    assert settled["next_since"] != since
+    assert _bodies(rest) == ["C"]
+    assert _comments(as_student, thread["id"], since=rest["next_since"])["items"] == []
+
+
 def test_late_commit_with_an_earlier_time_is_not_lost(
     as_student, student, courses, db, clock
 ) -> None:
