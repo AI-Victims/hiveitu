@@ -6,7 +6,8 @@ hâlde yarış sınanmamış olur.
 
 - `CommitGate`: adı verilen thread soru önbelleğine yazdıktan sonra commit'ten önce bekler; satır
   kilidini tutar. Bu sırada ikinci istek aynı satıra yazmak isterse beklemelidir.
-- `UpdateBarrier`: iki thread de isabet UPDATE'inden hemen önce buluşur ve birlikte devam eder.
+- `StatementBarrier`: iki thread de aynı ifadeden (isabet UPDATE'i ya da miss INSERT'i) hemen önce
+  buluşur ve birlikte devam eder.
 
 Testler DB'ye gerçekten yazar ve sonunda satırları, dokümanı, topluluğu, dersi, dönemi ve
 kullanıcıyı siler.
@@ -148,24 +149,23 @@ class CommitGate:
         event.remove(Session, "before_commit", self._before_commit)
 
 
-class UpdateBarrier:
-    """Adı verilen thread'ler önbellek UPDATE'inden hemen önce buluşur."""
+class StatementBarrier:
+    """Adı verilen thread'ler `prefix` ile başlayan ifadeden hemen önce buluşur."""
 
-    def __init__(self, engine: Engine, thread_names: set[str]) -> None:
+    def __init__(self, engine: Engine, thread_names: set[str], prefix: str) -> None:
         self.engine = engine
         self.thread_names = thread_names
+        self.prefix = prefix.upper()
         self.barrier = threading.Barrier(len(thread_names), timeout=10)
         self.arrived: list[str] = []
 
     def _on_execute(self, conn, cursor, statement, parameters, context, executemany) -> None:
         name = threading.current_thread().name
-        if name in self.thread_names and statement.lstrip().upper().startswith(
-            "UPDATE SLIDES_DOCUMENT_QA"
-        ):
+        if name in self.thread_names and statement.lstrip().upper().startswith(self.prefix):
             self.arrived.append(name)
             self.barrier.wait()
 
-    def __enter__(self) -> "UpdateBarrier":
+    def __enter__(self) -> "StatementBarrier":
         event.listen(self.engine, "before_cursor_execute", self._on_execute)
         return self
 
@@ -286,6 +286,9 @@ def _join(*threads: threading.Thread, outcome: dict) -> None:
     for thread in threads:
         thread.join(30)
         assert not thread.is_alive(), outcome
+    # Hata (ör. 1213 Deadlock) mesajda görünsün.
+    failed = {name: repr(value) for name, value in outcome.items() if isinstance(value, Exception)}
+    assert not failed, failed
 
 
 # --- (1) aynı soru aynı anda iki kez miss --------------------------------------------------------
@@ -314,6 +317,29 @@ def test_concurrent_identical_misses_keep_one_row(env: Env) -> None:
     assert row.ask_count == 2
     assert row.answer_version == 1
     assert row.answer_text == first_llm.reply
+
+
+def test_simultaneous_identical_misses_do_not_deadlock(env: Env) -> None:
+    """İkisi de miss olur ve satırı aynı anda yazmaya girer (satır yokken gap lock tutulmamalı)."""
+    outcome: dict[str, object] = {}
+    first_llm = ReplyLLM("İlk cevap [Slayt #2].")
+    second_llm = ReplyLLM("İkinci cevap [Slayt #2].")
+
+    with StatementBarrier(
+        env.engine, {"first", "second"}, "INSERT INTO slides_document_qa"
+    ) as meeting:
+        first = _ask_in_thread(env, "first", first_llm, outcome)
+        second = _ask_in_thread(env, "second", second_llm, outcome)
+        first.start()
+        second.start()
+        _join(first, second, outcome=outcome)
+
+    assert sorted(meeting.arrived) == ["first", "second"], outcome
+    assert first_llm.calls == second_llm.calls == 1
+    (row,) = _rows(env)
+    assert outcome["first"].answer_text == outcome["second"].answer_text == row.answer_text
+    assert row.ask_count == 2
+    assert row.answer_version == 1
 
 
 # --- (2) kaldırılmış cevap aynı anda iki kez yeniden üretilir ------------------------------------
@@ -380,7 +406,7 @@ def test_simultaneous_hits_do_not_deadlock(env: Env) -> None:
     no_llm = ReplyLLM("çağrılmamalı")
     outcome: dict[str, object] = {}
 
-    with UpdateBarrier(env.engine, {"first", "second"}) as meeting:
+    with StatementBarrier(env.engine, {"first", "second"}, "UPDATE slides_document_qa") as meeting:
         first = _ask_in_thread(env, "first", no_llm, outcome)
         second = _ask_in_thread(env, "second", no_llm, outcome)
         first.start()
