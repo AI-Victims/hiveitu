@@ -90,6 +90,43 @@ def test_late_finishing_older_index_keeps_newer_version(index, ask, store) -> No
     assert 3 in versions
 
 
+def test_index_document_without_pruning_keeps_older_version(store, embedder, reader_for, ask):
+    # Upload ucu eski sürümü DB commit'inden sonra siler (ADR-0006 §5: önce MySQL).
+    for version, text in ((1, "TCP üç yollu el sıkışması"), (2, "UDP bağlantısız iletişim")):
+        service.index_document(
+            b"%PDF",
+            course_id=COURSE,
+            deck_id=10,
+            document_id=10,
+            document_version=version,
+            embedder=embedder,
+            store=store,
+            reader_factory=reader_for(text),
+            prune_older=False,
+        )
+
+    assert ask("TCP el sıkışması nedir", 10, 1).slide_numbers == [1]
+    assert ask("UDP bağlantısız mı", 10, 2).slide_numbers == [1]
+
+
+def test_index_chunks_indexes_given_chunks_and_prunes_older(store, embedder, index, ask) -> None:
+    index(10, 1, "TCP üç yollu el sıkışması")
+    chunks, _ = _extra_version(embedder)
+
+    count = service.index_chunks(
+        chunks,
+        course_id=COURSE,
+        document_id=10,
+        document_version=2,
+        embedder=embedder,
+        store=store,
+    )
+
+    assert count == 1
+    assert ask("TCP el sıkışması", 10, 1).is_not_covered
+    assert ask("TCP el sıkışması", 10, 2).slide_numbers == [1]
+
+
 def test_retrieve_below_threshold_is_not_covered(index, ask) -> None:
     index(10, 1, "TCP üç yollu el sıkışması")
 
