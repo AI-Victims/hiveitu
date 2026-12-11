@@ -22,6 +22,9 @@ dependencies = [
   # positionally (TypeError on every request). Remove this bound once a
   # FastAPI release calls get_logger() with keyword arguments. See #73.
   "opentelemetry-api>=1.44,<1.46",
+  # Dilekçe PDF'i (FR-16, #155). Yalnızca pip: Pillow ve fonttools'u getirir, sistem paketi
+  # istemez. Türkçe harfler için TTF font gömülür (#174).
+  "fpdf2>=2.8",
 ]
 
 [project.optional-dependencies]
@@ -29,6 +32,8 @@ dev = [
   "pytest>=8",
   "pytest-cov>=5",
   "ruff>=0.6",
+  # Testlerde üretilen PDF'in metnini okumak için (#155). `[ai]` extra'sında da var (slaytlar).
+  "pypdf>=4",
 ]
 # AI bağımlılıkları ağırdır (torch). CI'da ve AI dışı geliştirmede kurulmaz;
 # testler sahte (fake) LLM / embedding kullanır. Bkz. ADR-0004.
