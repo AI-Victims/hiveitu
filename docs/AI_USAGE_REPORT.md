@@ -8,11 +8,11 @@
 
 ## 1. Genel Toplam
 
-- **Kayıtlı Oturum / Görev Sayısı:** `7`
-- **Toplam Input + Cache Token:** `48,128,225`
-- **Toplam Output Token:** `142,592`
-- **Genel Toplam Token:** `48,270,817`
-- **Toplam İnsan İnceleme Süresi:** `90` dk
+- **Kayıtlı Oturum / Görev Sayısı:** `21`
+- **Toplam Input + Cache Token:** `123,930,844`
+- **Toplam Output Token:** `379,189`
+- **Genel Toplam Token:** `124,310,033`
+- **Toplam İnsan İnceleme Süresi:** `222` dk
 
 ## 2. Görev / Oturum Bazlı Ayrıntılı Kayıtlar
 
@@ -25,3 +25,17 @@
 | 2026-12-08 | M-05 (@itu-itis23-halisc23) | PR'sız iş: #110 ready/merge kontrolü, #98 ölçüm sonu, #100 durumu, shell kuralları | Claude Code (AI-01) (claude-opus-5-5) | ccusage | 50/50 | 3,564,779 | 13,442 | **3,578,221** | 5 |
 | 2026-12-09 | M-05 (@itu-itis23-halisc23) | Durum kontrolleri ve merge yardımı (#98/#100/#105/#101, #1/#4/#44, #99/#60, #113 notu) | Claude Code (AI-01) (claude-opus-5-5) | ccusage | 50/50 | 7,510,886 | 27,450 | **7,538,336** | 10 |
 | 2026-12-09 | M-05 (@itu-itis23-halisc23) | #54 incelemesi (M-03'ün PR'ı) | Claude Code (AI-01) (claude-opus-5-5) | ccusage | 50/50 | 5,212,713 | 15,498 | **5,228,211** | 10 |
+| 2026-12-09 | M-05 (@itu-itis23-halisc23) | PR'sız iş: #117/#116/#119 artıkları, SDR araştırması ve §9/§10 taslakları, #80 rebase/§3.4, #60 ⏳ temizliği, branch silme, #54 yanıtı, durum kontrolleri | Claude Code (AI-01) (claude-opus-5-5) | ccusage | 50/50 | 16,198,714 | 42,907 | **16,241,621** | 10 |
+| 2026-12-10 | M-05 (@itu-itis23-halisc23) | PR'sız iş: prod deploy/health kontrolleri, #117 artıkları, #60 commit'leri, onay kontrolleri, Yusuf'a yanıt taslakları, durum kontrolleri, token hesabı | Claude Code (AI-01) (claude-opus-5-5) | ccusage | 50/50 | 21,092,897 | 68,432 | **21,161,329** | 15 |
+| 2026-12-11 | M-05 (@itu-itis23-halisc23) | PR'sız iş: durum özeti, #150/#159 issue'ları, egg-info geri alma, #58/#60/#99 rapor payları, #152/#138 artıkları, #157 süre ve açıklama | Claude Code (AI-01) (claude-opus-5-5) | ccusage | 50/50 | 14,391,157 | 44,814 | **14,435,971** | 10 |
+| 2026-12-10 | M-05 (@itu-itis23-halisc23) | #102 incelemesi (başka üyenin PR'ı) | Claude Code (AI-01) (claude-opus-5-5) | ccusage | 50/50 | 3,231,673 | 10,909 | **3,242,582** | 15 |
+| 2026-12-10 | M-05 (@itu-itis23-halisc23) | #131 incelemesi (Yusuf'un PR'ı, FR-36 a) | Claude Code (AI-01) (claude-opus-5-5) | ccusage | 50/50 | 2,122,115 | 6,137 | **2,128,252** | 8 |
+| 2026-12-10 | M-05 (@itu-itis23-halisc23) | #107 incelemesi (Yusuf'un PR'ı, çalışma grupları + FR-36 b/c) | Claude Code (AI-01) (claude-opus-5-5) | ccusage | 50/50 | 4,356,887 | 12,322 | **4,369,209** | 15 |
+| 2026-12-10 | M-05 (@itu-itis23-halisc23) | #129 incelemesi | Claude Code (AI-01) (claude-opus-5-5) | ccusage | 50/50 | 1,209,698 | 6,044 | **1,215,742** | 8 |
+| 2026-12-10 | M-05 (@itu-itis23-halisc23) | #135 incelemesi | Claude Code (AI-01) (claude-opus-5-5) | ccusage | 50/50 | 1,220,266 | 6,152 | **1,226,418** | 8 |
+| 2026-12-10 | M-05 (@itu-itis23-halisc23) | #121 incelemesi | Claude Code (AI-01) (claude-opus-5-5) | ccusage | 50/50 | 1,711,371 | 9,765 | **1,721,136** | 12 |
+| 2026-12-11 | M-05 (@itu-itis23-halisc23) | #138 incelemesi | Claude Code (AI-01) (claude-opus-5-5) | ccusage | 50/50 | 1,593,477 | 6,399 | **1,599,876** | 8 |
+| 2026-12-11 | M-05 (@itu-itis23-halisc23) | #138 ikinci tur kontrolü | Claude Code (AI-01) (claude-opus-5-5) | ccusage | 50/50 | 1,290,707 | 1,819 | **1,292,526** | 3 |
+| 2026-12-11 | M-05 (@itu-itis23-halisc23) | #4 plan araştırması (PR #160 açılmadan önce) | Claude Code (AI-01) (claude-opus-5-5) | ccusage | 50/50 | 1,391,872 | 2,999 | **1,394,871** | 5 |
+| 2026-12-11 | M-05 (@itu-itis23-halisc23) | #158 incelemesi (Yusuf'un PR'ı, #115 A deploy ayarları job'u) | Claude Code (AI-01) (claude-opus-5-5) | ccusage | 50/50 | 3,843,863 | 13,123 | **3,856,986** | 10 |
+| 2026-12-11 | M-05 (@itu-itis23-halisc23) | #158 ikinci tur incelemesi | Claude Code (AI-01) (claude-opus-5-5) | ccusage | 50/50 | 2,147,922 | 4,775 | **2,152,697** | 5 |
