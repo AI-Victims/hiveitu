@@ -4,6 +4,7 @@
 """
 
 import warnings
+from pathlib import Path
 
 import jwt
 import pytest
@@ -127,3 +128,38 @@ def test_qcache_rejects_out_of_range_values(field: str, value: float) -> None:
 def test_qcache_threshold_bounds_are_valid(threshold: float) -> None:
     settings = Settings(_env_file=None, qcache_similarity_threshold=threshold)
     assert settings.qcache_similarity_threshold == threshold
+
+
+# --- Dilekçe imza eşiği (#153; FR-17, FR-46) ---
+# Boş ya da tanımsız: eşik belirlenmemiş, topluluk açılmaz (UC-06 E1). #34 yönetici ayarına bağlar.
+
+
+def test_petition_threshold_is_unset_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("PETITION_SIGNATURE_THRESHOLD", raising=False)
+    assert Settings(_env_file=None).petition_signature_threshold is None
+
+
+def test_empty_petition_threshold_means_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`.env.example`'daki boş satır (`PETITION_SIGNATURE_THRESHOLD=`) uygulamayı açar."""
+    monkeypatch.setenv("PETITION_SIGNATURE_THRESHOLD", "")
+    assert Settings(_env_file=None).petition_signature_threshold is None
+
+
+def test_petition_threshold_is_read_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PETITION_SIGNATURE_THRESHOLD", "25")
+    assert Settings(_env_file=None).petition_signature_threshold == 25
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "yirmi"])
+def test_petition_threshold_rejects_invalid_values(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("PETITION_SIGNATURE_THRESHOLD", value)
+    with pytest.raises(ValidationError, match="petition_signature_threshold"):
+        Settings(_env_file=None)
+
+
+def test_env_example_lists_the_petition_threshold_empty() -> None:
+    env_example = Path(__file__).resolve().parents[3] / ".env.example"
+    lines = env_example.read_text(encoding="utf-8").splitlines()
+    assert "PETITION_SIGNATURE_THRESHOLD=" in lines
