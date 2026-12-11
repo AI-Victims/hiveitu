@@ -184,6 +184,8 @@ def test_concurrent_decisions_on_one_request_notify_once(db_engine: Engine) -> N
             assert thread.is_alive(), outcome
             first.commit()
         thread.join(30)
+        # Takılan thread KeyError ya da yanıltıcı bir karşılaştırma yerine burada görünsün.
+        assert not thread.is_alive(), outcome
 
         assert isinstance(outcome["reject"], NotFoundError), outcome
         assert outcome["reject"].code == "JOIN_REQUEST_NOT_FOUND"

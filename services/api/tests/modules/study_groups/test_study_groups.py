@@ -423,6 +423,8 @@ def test_concurrent_joins_on_separate_connections_add_one_member(db_engine: Engi
             first.commit()
         for thread in threads:
             thread.join(30)
+        # Takılan thread KeyError ya da yanıltıcı bir karşılaştırma yerine burada görünsün.
+        assert not any(thread.is_alive() for thread in threads), outcomes
 
         assert outcomes == dict.fromkeys(range(waiting), "member")
         with Session(db_engine) as check:
