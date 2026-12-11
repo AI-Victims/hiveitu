@@ -157,12 +157,15 @@ def _check_settings(tmp_path: Path, output: object, *, cli_fails: bool = False):
         encoding="utf-8",
     )
     fake.chmod(0o755)
+    # Adım yalnızca sahte `railway`'i, `jq`'yu ve sistem araçlarını görsün: mesajdaki bir şey
+    # yanlışlıkla komut olarak çalışırsa (ör. `alembic`) bulunamasın ve test bunu yakalasın.
+    (bin_dir / "jq").symlink_to(shutil.which("jq") or "jq")
     script = tmp_path / "check.sh"
     script.write_text(_settings_script(), encoding="utf-8")
     env = {
         **os.environ,
         **_settings_env(),
-        "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+        "PATH": os.pathsep.join([str(bin_dir), "/usr/bin", "/bin"]),
         "FAKE_DIR": str(tmp_path),
         "SERVICE": "api",
         "GITHUB_STEP_SUMMARY": os.devnull,
@@ -236,6 +239,8 @@ def test_settings_check_fails_when_a_setting_is_missing_or_wrong(
 
     assert code != 0, out
     assert "::error::" in out and missing in out and "§3.6" in out, out
+    # Mesajdaki bir şey kabukta komut olarak çalışmasın (ör. çift tırnak içinde ters tırnak).
+    assert "not found" not in out, out
 
 
 @needs_jq

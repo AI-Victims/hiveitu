@@ -102,10 +102,19 @@ jobs:
         working-directory: services/api
         run: railway up . --path-as-root --service "${{ vars.RAILWAY_API_SERVICE || 'api' }}" --ci
 
-      # Deploy ayarları yalnızca panelde (docs/deploy/railway.md §3.6, #115 kararı A). Railway bir
-      # ayarı uygulamazsa (#103: `railway.json` okundu ama uygulanmadı) yeni deploy'un kaydında alan
-      # boş kalır ve kimse fark etmez. Bu adım §3.6'daki 1. kontrolün otomatik hâli. CLI imajı
-      # Alpine; `jq` içinde yok.
+  # Deploy ayarları yalnızca panelde (docs/deploy/railway.md §3.6, #115 kararı A). Railway bir ayarı
+  # uygulamazsa (#103: `railway.json` okundu ama uygulanmadı) yeni deploy'un kaydında alan boş kalır
+  # ve kimse fark etmez. Bu job §3.6'daki 1. kontrolün otomatik hâli. `verify`'dan ayrı: biri
+  # kırmızı olsa da diğeri çalışır ve sonucunu gösterir (ortak inceleme, M-01).
+  settings:
+    name: "Deploy ayarları kontrolü (pre-deploy, healthcheck)"
+    needs: [changes, deploy]
+    runs-on: ubuntu-latest
+    container: ghcr.io/railwayapp/cli:5.77.2
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+    steps:
+      # CLI imajı Alpine; `jq` içinde yok.
       - name: jq kur (deploy ayarları kontrolü için)
         run: apk add --no-cache jq
 
@@ -131,7 +140,7 @@ jobs:
           echo "Deploy ayarları: preDeployCommand=\`$pre\`, healthcheckPath=\`$health\`" >> "$GITHUB_STEP_SUMMARY"
           failed=0
           if [ "$pre" != "$EXPECTED_PRE_DEPLOY" ]; then
-            echo "::error::preDeployCommand '$pre', beklenen '$EXPECTED_PRE_DEPLOY'. Migration pre-deploy'da çalışmadı; yalnızca container açılırken çalışan yedek (MIGRATE_ON_START, #114) var. Railway → api → Settings → Deploy: docs/deploy/railway.md §3.6."
+            echo "::error::preDeployCommand '$pre', beklenen '$EXPECTED_PRE_DEPLOY'. Pre-deploy'da '$EXPECTED_PRE_DEPLOY' çalışmamış olabilir; migration'ı yalnızca container açılırken çalışan yedek (MIGRATE_ON_START, #114) yapmış olabilir. Railway → api → Settings → Deploy: docs/deploy/railway.md §3.6."
             failed=1
           fi
           if [ "$health" != "$EXPECTED_HEALTHCHECK" ]; then
