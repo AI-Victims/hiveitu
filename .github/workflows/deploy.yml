@@ -102,6 +102,44 @@ jobs:
         working-directory: services/api
         run: railway up . --path-as-root --service "${{ vars.RAILWAY_API_SERVICE || 'api' }}" --ci
 
+      # Deploy ayarları yalnızca panelde (docs/deploy/railway.md §3.6, #115 kararı A). Railway bir
+      # ayarı uygulamazsa (#103: `railway.json` okundu ama uygulanmadı) yeni deploy'un kaydında alan
+      # boş kalır ve kimse fark etmez. Bu adım §3.6'daki 1. kontrolün otomatik hâli. CLI imajı
+      # Alpine; `jq` içinde yok.
+      - name: jq kur (deploy ayarları kontrolü için)
+        run: apk add --no-cache jq
+
+      # Beklenen değerler §3.6'daki tabloyla aynı; panelde değişirse burası da değişir
+      # (testi: services/api/tests/test_deploy_workflow.py). JSON'un tamamı loga basılmaz.
+      - name: Deploy ayarlarını kontrol et (pre-deploy, healthcheck)
+        env:
+          SERVICE: ${{ vars.RAILWAY_API_SERVICE || 'api' }}
+          EXPECTED_PRE_DEPLOY: alembic upgrade head
+          EXPECTED_HEALTHCHECK: /api/v1/health
+        run: |
+          out=$(mktemp)
+          if ! railway deployment list --service "$SERVICE" --limit 1 --json > "$out" \
+            || ! jq -e 'type == "array" and length > 0' "$out" > /dev/null 2>&1; then
+            echo "::error::Son deploy Railway'den okunamadı; pre-deploy ve healthcheck ayarları kontrol edilemedi. Elle kontrol et: docs/deploy/railway.md §3.6."
+            exit 1
+          fi
+          pre=$(jq -r '.[0].meta.serviceManifest.deploy.preDeployCommand
+            | if type == "array" then join(" ") elif . == null then "null" else tostring end' "$out")
+          health=$(jq -r '.[0].meta.serviceManifest.deploy.healthcheckPath // "null" | tostring' "$out")
+          echo "preDeployCommand: $pre"
+          echo "healthcheckPath: $health"
+          echo "Deploy ayarları: preDeployCommand=\`$pre\`, healthcheckPath=\`$health\`" >> "$GITHUB_STEP_SUMMARY"
+          failed=0
+          if [ "$pre" != "$EXPECTED_PRE_DEPLOY" ]; then
+            echo "::error::preDeployCommand '$pre', beklenen '$EXPECTED_PRE_DEPLOY'. Migration pre-deploy'da çalışmadı; yalnızca container açılırken çalışan yedek (MIGRATE_ON_START, #114) var. Railway → api → Settings → Deploy: docs/deploy/railway.md §3.6."
+            failed=1
+          fi
+          if [ "$health" != "$EXPECTED_HEALTHCHECK" ]; then
+            echo "::error::healthcheckPath '$health', beklenen '$EXPECTED_HEALTHCHECK'. Railway yeni sürüm hazır olmadan trafiği ona verebilir. Railway → api → Settings → Deploy: docs/deploy/railway.md §3.6."
+            failed=1
+          fi
+          exit "$failed"
+
   verify:
     name: "Deploy sonrası kontrol (/api/v1/health)"
     needs: [changes, deploy]
