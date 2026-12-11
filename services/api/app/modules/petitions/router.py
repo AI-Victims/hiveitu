@@ -1,4 +1,4 @@
-"""T-04.1 uçları: dilekçe (FR-13), imza ve geri çekme (FR-14)."""
+"""T-04.1 uçları: dilekçe (FR-13), imza ve geri çekme (FR-14), PDF (FR-16)."""
 
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
@@ -64,6 +64,35 @@ def get_petition(
     db: Session = Depends(get_db),
 ) -> PetitionOut:
     return service.get_petition(db, user.id, petition_id)
+
+
+_PDF_RESPONSE = {
+    200: {
+        "description": "Dilekçenin PDF'i (`Content-Disposition: attachment`).",
+        "content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}},
+    }
+}
+
+
+@router.get(
+    "/{petition_id}/pdf",
+    response_class=Response,
+    responses={**_PDF_RESPONSE, **error_responses(401, 403, 404, 422)},
+    summary="Dilekçenin PDF'i",
+    description="Metin ve güncel imza sayısı; imzalayanların adları yok (FR-16, UC-05 A3). "
+    "Yalnızca dilekçeyi açan kişi indirir; diğerleri 403 `PETITION_NOT_CREATOR`.",
+)
+def export_pdf(
+    petition_id: int,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    filename, content = service.export_pdf(db, user.id, petition_id)
+    return Response(
+        content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.put(

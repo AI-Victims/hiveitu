@@ -22,6 +22,7 @@ from petitions_testdata import (
     withdraw,
 )
 from pypdf import PdfReader
+from sqlalchemy.orm import Session
 
 from app.main import create_app
 from app.modules.petitions.models import BODY_MAX
@@ -119,6 +120,16 @@ def test_petition_text_is_printed_as_plain_text(as_creator) -> None:
     assert body in _text(_pdf(as_creator, petition["id"]))
 
 
+def test_characters_missing_from_the_font_do_not_break_the_pdf(as_creator) -> None:
+    """Noto Sans'ta emoji ve CJK yok: fpdf2 yalnızca uyarı yazar, harf atlanır, PDF üretilir."""
+    petition = create(as_creator, unoffered(body="Mezuniyet 🎓 için gerekli ✓ 中文 son."))
+
+    text = _text(_pdf(as_creator, petition["id"]))
+
+    assert "Mezuniyet" in text
+    assert "son." in text
+
+
 def test_long_petition_flows_onto_more_pages_without_losing_text(as_creator) -> None:
     words = [f"k{i:04d}" for i in range(BODY_MAX // 6)]  # "k0001 " = 6 karakter
     body = " ".join(words)
@@ -159,7 +170,8 @@ def test_admin_cannot_download_someone_elses_petition(
     assert error_code(response) == "PETITION_NOT_CREATOR"
 
 
-def test_pdf_needs_a_login(client: TestClient) -> None:
+def test_pdf_needs_a_login(client: TestClient, db: Session) -> None:
+    # `db`: uç bağımlılık olarak oturum açar; test DB'si olmadan çalışmaz (bkz. test_petitions).
     response = client.get(f"{API}/1/pdf")
 
     assert response.status_code == 401

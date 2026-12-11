@@ -4876,6 +4876,85 @@
         ]
       }
     },
+    "/api/v1/petitions/{petition_id}/pdf": {
+      "get": {
+        "description": "Metin ve güncel imza sayısı; imzalayanların adları yok (FR-16, UC-05 A3). Yalnızca dilekçeyi açan kişi indirir; diğerleri 403 `PETITION_NOT_CREATOR`.",
+        "operationId": "petitions_export_pdf",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "petition_id",
+            "required": true,
+            "schema": {
+              "title": "Petition Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Dilekçenin PDF'i (`Content-Disposition: attachment`)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dilekçenin PDF'i",
+        "tags": [
+          "petitions"
+        ]
+      }
+    },
     "/api/v1/petitions/{petition_id}/signature": {
       "delete": {
         "description": "İmza yoksa bir şey değişmez (204). Açılmış topluluk kalır.",
