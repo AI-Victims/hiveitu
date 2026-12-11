@@ -9,9 +9,9 @@ Bu doküman mimarinin özetidir; kararların gerekçeleri ve değerlendirilen se
 ```mermaid
 flowchart LR
     subgraph Clients["Clients"]
-        Web["Web app<br/>React + Vite + MUI<br/>all features + admin (web only)"]
-        Mobile["Mobile app (Expo)<br/>native: auth, map & events, badges,<br/>listings, notifications, profile"]
-        WebView["Embedded web view<br/>/embed/* course features"]
+        Web["Web app (planned)<br/>React + Vite + MUI<br/>all features + admin (web only)"]
+        Mobile["Mobile app (Expo, planned)<br/>native: auth, map & events, badges,<br/>listings, notifications, profile"]
+        WebView["Embedded web view (planned)<br/>/embed/* course features"]
     end
 
     subgraph Shared["Shared packages"]
@@ -21,11 +21,11 @@ flowchart LR
 
     subgraph API["services/api — FastAPI modular monolith (ADR-0001)"]
         Core["app.core<br/>module discovery · error envelope ·<br/>cursor pagination (ADR-0008)"]
-        Auth["auth + users<br/>JWT + server sessions, roles<br/>(ADR-0007)"]
+        Auth["auth + users<br/>JWT + server sessions, roles,<br/>handoff codes (ADR-0007, ADR-0003)"]
         Course["courses · communities · petitions ·<br/>study groups<br/>(CSV import ADR-0011, polling ADR-0009)"]
         Docs["documents / assistant<br/>RAG + question cache<br/>(ADR-0005, ADR-0006)"]
-        Campus["listings · events & locations ·<br/>badges & check-in (ADR-0010)"]
-        Notif["notifications · profiles<br/>(ADR-0009)"]
+        Campus["listings · events & locations ·<br/>badges & check-in<br/>(ADR-0010, planned)"]
+        Notif["notifications · profiles<br/>(ADR-0009; profiles planned)"]
         Mod["moderation & admin<br/>(ADR-0013, planned)"]
         LLM["app.core.llm<br/>Claude Haiku 5.5 → Gemini fallback<br/>(ADR-0004)"]
     end
@@ -65,6 +65,11 @@ flowchart LR
     Mod --> MySQL
     Docs --> Chroma
 ```
+
+**Durum (2026-12-11).** "planned" yazan kutuların kodu henüz yok.
+- **Yazılmış backend modülleri:** `auth` (handoff kodları dahil, #149), `users`, `courses`, `communities`, `study_groups`, `slides` (doküman yükleme ve soru önbelleği; #147 ve #148 incelemede), `notifications`, `health`. `petitions` #157'de incelemede.
+- **Ortak paketler:** `@hiveitu/tokens` (#139) var. `@hiveitu/shared` için istemci üretimi henüz yok (#4).
+- **İstemciler:** `apps/web` ve `apps/mobile` henüz yalnızca kurallar dosyasından (`AGENTS.md`) ibaret (web iskeleti #5, mobil iskelet #6).
 
 Modüller birbirini yalnızca `app.modules.<modül>.public` üzerinden çağırır (ADR-0001). Örneğin bildirim üretmek için `notifications.public.notify()`, kimlik için `auth.public.get_current_user` kullanılır. Diyagramdaki modül kutuları bu kuralla gruplanmış iş alanlarıdır.
 
@@ -130,25 +135,40 @@ sequenceDiagram
 - Sütunlar yanlışsa dosyanın tamamı reddedilir. Hatalı satırlar ise gerekçesiyle raporlanır, geçerli satırlar yüklenir.
 - Yeni yüklemede bulunmayan dersler silinmez, pasifleştirilir; talepler ve topluluklar korunur.
 
-## 8. Dağıtım (ADR-0012, planlanan)
+## 8. Dağıtım (ADR-0012)
+
+API 2026-12-06'dan beri Railway'de çalışıyor (#43, PR #87). Kurulum ve işletme adımları `docs/deploy/railway.md`'de.
 
 ```mermaid
 flowchart LR
     Dev["Developer PR"] --> CI["GitHub Actions CI<br/>backend: ruff, pytest ≥70%, OpenAPI drift,<br/>Alembic up/down/up on MySQL 8.4<br/>frontend: lint, typecheck, test"]
-    CI -->|"merge to main"| Deploy["deploy.yml<br/>railway up (services/api)"]
-    subgraph Railway["Railway"]
+    CI -->|"merge to main,<br/>CI green on main"| Deploy["deploy.yml: deploy<br/>railway up (services/api)"]
+    subgraph Railway["Railway (production)"]
         APIC["API container (Dockerfile)<br/>pre-deploy: alembic upgrade head<br/>health: /api/v1/health"]
         DBR[("MySQL")]
         Vol[("Volume: Chroma data")]
+        WebS["Web service<br/>static build (planned)"]
     end
     Deploy --> APIC
+    Deploy --> Verify["deploy.yml: verify<br/>polls /api/v1/health until<br/>the new commit answers"]
+    Deploy --> Settings["deploy.yml: settings<br/>pre-deploy and healthcheck<br/>set as documented"]
+    Verify -.-> APIC
+    Settings -.->|"railway deployment list"| APIC
     APIC --> DBR
     APIC --> Vol
     APIC --> Ext["Brevo · Claude · Gemini<br/>(secrets in Railway)"]
 ```
 
-- Yerelde `docker compose up -d` MySQL'i ve API'yi başlatır.
-- Web uygulamasının nerede barındırılacağı, ortamlar ve AI harcama limiti ADR-0012'de (Cenk) karara bağlanacak.
+- **Deploy CI'ı bekler:** `deploy.yml`, `main`'deki CI yeşil olunca çalışır (`workflow_run`) ve o commit'i deploy eder.
+- **Migration yeni sürümden önce çalışır:** Railway'in pre-deploy komutu `alembic upgrade head`'dir. Başarısız olursa yeni sürüm açılmaz, eski sürüm çalışmaya devam eder.
+  - Yedek olarak, `MIGRATE_ON_START=true` iken container açılırken de migration çalışır (#114). Prod'da şimdilik kapalıdır.
+- **Her deploy'dan sonra iki kontrol yapılır.** İkisi paralel çalışır:
+  - `verify`: `/api/v1/health` yeni commit'i döndürene kadar bekler (#88, PR #100).
+  - `settings`: Railway'in pre-deploy ve healthcheck ayarlarının `railway.md` §3.6'daki değerlerde olduğunu kontrol eder (#115, PR #158).
+- **API tek instance çalışır:** Chroma verisi tek bir servise bağlanabilen bir volume'da (ADR-0012 §2.4).
+- **Web servisi:** Web uygulaması aynı Railway projesinde ayrı bir statik servis olacak (PR #80). Uygulama henüz yazılmadı.
+- **Geri alma ve secret değişikliği:** `docs/deploy/railway.md` §10.
+- **Yerel geliştirme:** `docker compose up -d` MySQL'i ve API'yi başlatır.
 
 ## 9. Mimari Karar Kayıtları (ADR) Dizini
 
@@ -156,16 +176,16 @@ flowchart LR
 |---|---|---|
 | [0001](decisions/0001-modular-monolith-and-db.md) | Otomatik keşifli modüler monolit, geri alınabilir MySQL migration'ları | Kabul edildi |
 | [0002](decisions/0002-openapi-first-shared-client.md) | OpenAPI'den üretilen paylaşılan TypeScript istemcisi | Kabul edildi |
-| [0003](decisions/0003-hybrid-mobile-webview-auth-handoff.md) | Hibrit mobil, gömülü WebView ve tek kullanımlık auth handoff | Kabul edildi |
+| [0003](decisions/0003-hybrid-mobile-webview-auth-handoff.md) | Hibrit mobil, gömülü WebView ve tek kullanımlık auth handoff | Kabul edildi; handoff uçları yazıldı (#149) |
 | [0004](decisions/0004-llm-abstraction-claude-gemini-fallback.md) | LLM katmanı: Claude Haiku 5.5 birincil, Gemini yedek, fake sağlayıcı | Kabul edildi |
 | [0005](decisions/0005-slide-rag-chroma-isolation.md) | Slayt asistanı: ders bazlı Chroma koleksiyonu, yalnızca slayttan yanıt | Kabul edildi |
-| 0006 | Doküman sohbeti kaynağı ve soru önbelleği | Önerildi (PR #54) |
-| [0007](decisions/0007-authentication-and-sessions.md) | Kimlik doğrulama ve oturumlar | Önerildi; tasarım incelemesi 1'de karara bağlanacak |
-| [0008](decisions/0008-api-conventions.md) | API kuralları: `/api/v1`, hata zarfı, cursor sayfalama | Önerildi; tasarım incelemesi 1'de karara bağlanacak |
-| 0009 | Polling ile canlı güncellemeler, yalnızca uygulama içi bildirimler | Önerildi (PR #70) |
-| 0010 | Konum gizliliği ve check-in | Önerildi (PR #70) |
-| 0011 | Ders verisinin yönetici CSV'siyle yüklenmesi | Önerildi (PR #70) |
-| 0012 | Dağıtım ve ortamlar | Ayrıldı (Cenk) |
-| 0013 | AI moderasyon ve içerik bildirme | Ayrıldı (Hamza) |
+| [0006](decisions/0006-question-cache.md) | Doküman sohbeti kaynağı ve soru önbelleği | Önerildi; kodu yazılıyor (#145, #147, #148) |
+| [0007](decisions/0007-authentication-and-sessions.md) | Kimlik doğrulama ve oturumlar | Önerildi; kodu yazıldı (PR #65, #79) |
+| [0008](decisions/0008-api-conventions.md) | API kuralları: `/api/v1`, hata zarfı, cursor sayfalama | Önerildi; kodu yazıldı (PR #55, #82) |
+| [0009](decisions/0009-polling-and-in-app-notifications.md) | Polling ile canlı güncellemeler, yalnızca uygulama içi bildirimler | Önerildi; bildirimler ve topluluk yorumlarının `since` polling'i yazıldı |
+| [0010](decisions/0010-location-privacy-and-check-in.md) | Konum gizliliği ve check-in | Önerildi; kodu yok |
+| [0011](decisions/0011-course-data-csv-import.md) | Ders verisinin yönetici CSV'siyle yüklenmesi | Önerildi; kodu yok |
+| [0012](decisions/0012-deployment-and-environments.md) | Dağıtım ve ortamlar | Önerildi; API Railway'de çalışıyor (PR #87, #100) |
+| [0013](decisions/0013-ai-moderation-and-reporting.md) | AI moderasyon ve içerik bildirme | Önerildi; kodu yok |
 
-Önerilen ADR'ler tasarım inceleme oturumlarında (WBS-17.4) kabul edilince bu tablo ve dosyalara bağlantılar güncellenir.
+Önerilen ADR'ler tasarım inceleme oturumlarında (WBS-17.4) karara bağlanır; oturumların tarihini asistan belirler. Kabul edilen ADR'lerin durumu hem dosyasında hem bu tabloda güncellenir.
