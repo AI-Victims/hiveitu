@@ -7,7 +7,12 @@
  */
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
-import { createApiClient, type ApiClientOptions, type ApiErrorResponse } from "../src/index";
+import {
+  createApiClient,
+  type ApiClientOptions,
+  type ApiErrorResponse,
+  type components,
+} from "../src/index";
 
 const BASE = "https://api.test";
 const REFRESH = "/api/v1/auth/refresh";
@@ -128,16 +133,16 @@ describe("401 TOKEN_EXPIRED → tek refresh ve tekrar", () => {
   });
 
   it("tekrarlanan istek gövdesini yeniden gönderir", async () => {
-    const payload = { type: "unoffered_course", course_code: "BLG 999E", course_name: "Ders", title: "T", body: "B" };
+    const payload = { community_id: 1, name: "Grup", visibility: "public" };
     const server = fakeServer({
-      "/api/v1/petitions": [() => apiError(401, "TOKEN_EXPIRED"), () => json(201, {})],
+      "/api/v1/study-groups": [() => apiError(401, "TOKEN_EXPIRED"), () => json(201, {})],
       [REFRESH]: [() => tokensOut("access-2", "refresh-2")],
     });
     const api = client(server, store());
 
-    await api.POST("/api/v1/petitions", { body: payload as never });
+    await api.POST("/api/v1/study-groups", { body: payload as never });
 
-    const sent = server.calls("/api/v1/petitions").map((s) => JSON.parse(s.body));
+    const sent = server.calls("/api/v1/study-groups").map((s) => JSON.parse(s.body));
     expect(sent).toEqual([payload, payload]);
   });
 
@@ -168,7 +173,7 @@ describe("401 TOKEN_EXPIRED → tek refresh ve tekrar", () => {
       body: { email: "a@itu.edu.tr", password: "x", client_type: "web" } as never,
     });
 
-    expect(error?.error.code).toBe("INVALID_CREDENTIALS");
+    expect(error && "error" in error ? error.error.code : undefined).toBe("INVALID_CREDENTIALS");
     expect(server.calls(REFRESH)).toHaveLength(0);
     expect(tokens.options.onUnauthorized).not.toHaveBeenCalled();
   });
@@ -291,11 +296,11 @@ describe("oturum bitti ya da hesap askıda → onUnauthorized", () => {
   });
 
   it("yetkisi olmayan bir rolün 403 FORBIDDEN'ı çıkış yaptırmaz", async () => {
-    const server = fakeServer({ "/api/v1/petitions": [() => apiError(403, "FORBIDDEN")] });
+    const server = fakeServer({ "/api/v1/study-groups": [() => apiError(403, "FORBIDDEN")] });
     const tokens = store();
     const api = client(server, tokens);
 
-    await api.POST("/api/v1/petitions", { body: {} as never });
+    await api.POST("/api/v1/study-groups", { body: {} as never });
 
     expect(tokens.options.onUnauthorized).not.toHaveBeenCalled();
     expect(tokens.options.clearTokens).not.toHaveBeenCalled();
@@ -305,19 +310,28 @@ describe("oturum bitti ya da hesap askıda → onUnauthorized", () => {
 describe("tipli hata zarfı (ADR-0008)", () => {
   it("hata yanıtı `{ error: { code, message, details } }` olarak döner", async () => {
     const server = fakeServer({
-      "/api/v1/petitions/42": [() => apiError(404, "PETITION_NOT_FOUND", "Dilekçe bulunamadı.")],
+      "/api/v1/study-groups/42": [() => apiError(404, "GROUP_NOT_FOUND", "Grup bulunamadı.")],
     });
     const api = client(server, store());
 
-    const { data, error } = await api.GET("/api/v1/petitions/{petition_id}", {
-      params: { path: { petition_id: 42 } },
+    const { data, error } = await api.GET("/api/v1/study-groups/{group_id}", {
+      params: { path: { group_id: 42 } },
     });
 
     expect(data).toBeUndefined();
     expect(error).toEqual({
-      error: { code: "PETITION_NOT_FOUND", message: "Dilekçe bulunamadı.", details: {} },
+      error: { code: "GROUP_NOT_FOUND", message: "Grup bulunamadı.", details: {} },
     });
-    expectTypeOf(error).toEqualTypeOf<ApiErrorResponse | undefined>();
+    // Sözleşme 422'yi FastAPI'nin varsayılan şemasıyla tanımlıyor; backend ise 422'yi de zarfla
+    // döner (`VALIDATION_ERROR`). Bu yüzden hata tipi şimdilik iki şemanın birleşimi; zarf
+    // `"error" in error` ile daraltılınca `code` ve `message` tiplidir.
+    expectTypeOf(error).toMatchTypeOf<
+      ApiErrorResponse | components["schemas"]["HTTPValidationError"] | undefined
+    >();
+    if (error && "error" in error) {
+      expectTypeOf(error.error.code).toEqualTypeOf<string>();
+      expectTypeOf(error.error.message).toEqualTypeOf<string>();
+    }
   });
 });
 
