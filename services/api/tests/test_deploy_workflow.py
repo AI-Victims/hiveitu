@@ -97,6 +97,7 @@ def test_wait_deadline_is_relative_to_the_start_of_the_wait(tmp_path: Path) -> N
 SETTINGS_STEP = "- name: Deploy ayarlarını kontrol et (pre-deploy, healthcheck)"
 PRE_DEPLOY = "alembic upgrade head"
 HEALTHCHECK = "/api/v1/health"
+RAILWAY_DOC = WORKFLOW.parents[2] / "docs" / "deploy" / "railway.md"
 
 needs_jq = pytest.mark.skipif(shutil.which("jq") is None, reason="jq gerekir")
 
@@ -178,8 +179,20 @@ def _check_settings(tmp_path: Path, output: object, *, cli_fails: bool = False):
     return proc.returncode, proc.stdout + proc.stderr, args
 
 
+def _section_3_6_table() -> dict[str, str]:
+    """`docs/deploy/railway.md` §3.6 tablosundaki ayar adı → ilk `kod` değeri."""
+    text = RAILWAY_DOC.read_text(encoding="utf-8")
+    section = text[text.index("### 3.6") :]
+    section = section[: section.index("\n## ")]
+    return dict(re.findall(r"\*\*([^*]+)\*\* \| `([^`]+)`", section))
+
+
 def test_settings_step_expects_the_panel_values_in_section_3_6() -> None:
-    """Beklenen değerler §3.6'daki panel ayarlarıyla aynı."""
+    """Adımdaki beklenen değerler §3.6'daki panel tablosuyla aynı (biri unutulmasın)."""
+    table = _section_3_6_table()
+
+    assert table["Pre-deploy Command"] == PRE_DEPLOY, table
+    assert table["Healthcheck Path"] == HEALTHCHECK, table
     assert _settings_env() == {
         "EXPECTED_PRE_DEPLOY": PRE_DEPLOY,
         "EXPECTED_HEALTHCHECK": HEALTHCHECK,
@@ -187,8 +200,16 @@ def test_settings_step_expects_the_panel_values_in_section_3_6() -> None:
 
 
 @needs_jq
-def test_settings_check_passes_when_both_settings_are_applied(tmp_path: Path) -> None:
-    code, out, args = _check_settings(tmp_path, _deployments())
+@pytest.mark.parametrize(
+    "pre_deploy",
+    [(PRE_DEPLOY,), PRE_DEPLOY, tuple(PRE_DEPLOY.split())],
+    ids=["array", "string", "split-array"],
+)
+def test_settings_check_passes_when_both_settings_are_applied(
+    tmp_path: Path, pre_deploy: object
+) -> None:
+    """Railway komutu dizi olarak verir (§3.6); düz metin ya da parçalı dizi de aynı komuttur."""
+    code, out, args = _check_settings(tmp_path, _deployments(pre_deploy=pre_deploy))
 
     assert code == 0, out
     assert args == ["deployment", "list", "--service", "api", "--limit", "1", "--json"]
