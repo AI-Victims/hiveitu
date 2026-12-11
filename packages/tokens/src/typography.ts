@@ -1,5 +1,8 @@
 export const typography = {
-  fontFamily: '"Inter", "Roboto", "Helvetica", "Arial", sans-serif',
+  fontFamily: {
+    web: '"Inter", "Roboto", "Helvetica", "Arial", sans-serif',
+    native: "System",
+  },
   fontWeight: {
     regular: 400,
     medium: 500,
@@ -15,7 +18,7 @@ export const typography = {
     xxl: 32,
     display: 40,
   },
-  lineHeight: {
+  lineHeightMultiplier: {
     tight: 1.2,
     normal: 1.5,
     relaxed: 1.7,
@@ -23,3 +26,5 @@ export const typography = {
 } as const;
 
 export type TypographyToken = keyof typeof typography;
+export type FontSizeToken = keyof typeof typography.fontSize;
+export type FontWeightToken = keyof typeof typography.fontWeight;
