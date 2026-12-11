@@ -72,7 +72,8 @@ Every write path that another request can race picks one of these patterns, and 
 ### 3. Rules for every write path
 
 1. **Lock order: parent first.** If a transaction both writes a parent row and inserts a child that references it, the parent is locked (updated or `FOR UPDATE`) **before** the child insert (#133).
-2. **Short locks.** Locks are not held during slow work: PDF parsing and indexing, AI calls, e-mail. Slow work runs before the lock is taken or after the commit (#147 review; ADR-0006 for the MySQL and Chroma order).
+2. **Short locks.** A row that other user-facing requests wait on (reads, cache hits, writes from other students) is not kept locked during slow work: PDF parsing and indexing, AI calls, e-mail. Such work runs before the lock is taken or after the commit (#147 review; ADR-0006 for the MySQL and Chroma order).
+   - A lock may be held during slow work only when it queues a second copy of **the same** slow operation and nothing else waits on it. Example: `slides.replace_document` keeps the document row locked during indexing, so two replacements of one document get version numbers one after the other; questions and lists do not lock that row.
 3. **Side effects after commit.**
    - Notifications are written only after the caller's commit (ADR-0009 §2.2). `notify` raises an error if the session still has uncommitted work.
    - E-mails are sent after the commit.
@@ -102,7 +103,7 @@ Every write path that another request can race picks one of these patterns, and 
 | `courses` | — | current term | CSV import (`409 CATALOG_IMPORT_CONFLICT`) | demand (#98, #152) | `test_courses_demand.py` |
 | `communities` | thread update before a comment (#136) | winner's community after a lost insert (`FOR SHARE`) | community per course, membership | — | `test_communities.py`, `test_communities_comment_races.py` |
 | `study_groups` | invitations (#135), join requests, member removal | group row: transfer `FOR UPDATE`, leave/remove `FOR SHARE` (#108) | membership, removals | — | `test_study_groups.py`, `test_study_groups_invitation_race.py`, `test_study_groups_owner.py`, `test_study_groups_notifications.py` |
-| `slides` | — | document row on replace and remove | — | — | `test_slides_replace_race.py` |
+| `slides` | — | document row on replace (held during indexing; only queues other replacements) and remove | — | — | `test_slides_replace_race.py` |
 | `petitions` | signature withdrawal | petition row on sign and withdraw (#157) | signatures, unoffered-course code | — | `test_petitions_concurrency.py` |
 | `notifications` | — | — | inserts inside a savepoint, after the caller's commit | — | through the modules' tests |
 
