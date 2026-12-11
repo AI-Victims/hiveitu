@@ -62,6 +62,8 @@ def test_creator_downloads_the_petition_as_pdf(as_creator) -> None:
     assert response.headers["content-disposition"] == (
         f'attachment; filename="dilekce-{petition["id"]}.pdf"'
     )
+    # İmza sayısı değişince tarayıcı eski PDF'i önbellekten göstermesin.
+    assert response.headers["cache-control"] == "no-store"
     assert response.content.startswith(b"%PDF-")
     text = _text(response.content)
     assert f"BLG 999E açılsın — {TURKISH}" in text
