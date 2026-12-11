@@ -205,13 +205,13 @@ def test_settings_step_expects_the_panel_values_in_section_3_6() -> None:
 @needs_jq
 @pytest.mark.parametrize(
     "pre_deploy",
-    [(PRE_DEPLOY,), PRE_DEPLOY, tuple(PRE_DEPLOY.split())],
-    ids=["array", "string", "split-array"],
+    [(PRE_DEPLOY,), PRE_DEPLOY],
+    ids=["array", "string"],
 )
 def test_settings_check_passes_when_both_settings_are_applied(
     tmp_path: Path, pre_deploy: object
 ) -> None:
-    """Railway komutu dizi olarak verir (§3.6); düz metin ya da parçalı dizi de aynı komuttur."""
+    """Railway komutu tek elemanlı dizi olarak verir (§3.6); düz metin de aynı komuttur."""
     code, out, args = _check_settings(tmp_path, _deployments(pre_deploy=pre_deploy))
 
     assert code == 0, out
@@ -225,11 +225,24 @@ def test_settings_check_passes_when_both_settings_are_applied(
         (_deployments(pre_deploy=None), "preDeployCommand"),
         (_deployments(pre_deploy=[]), "preDeployCommand"),
         (_deployments(pre_deploy=("alembic current",)), "preDeployCommand"),
+        # Railway'in belgeleri dizi elemanlarının ayrı komut mu, tek komutun parçaları mı
+        # olduğunu söylemiyor; bu yüzden yalnızca §3.6'daki biçim kabul edilir (M-05, #158).
+        (_deployments(pre_deploy=tuple(PRE_DEPLOY.split())), "preDeployCommand"),
+        (_deployments(pre_deploy=(PRE_DEPLOY, "echo bitti")), "preDeployCommand"),
         (_deployments(healthcheck=None), "healthcheckPath"),
         (_deployments(healthcheck="/health"), "healthcheckPath"),
         ([{"id": "d1", "meta": {}}], "preDeployCommand"),
     ],
-    ids=["pre-null", "pre-empty", "pre-wrong", "health-null", "health-wrong", "no-manifest"],
+    ids=[
+        "pre-null",
+        "pre-empty",
+        "pre-wrong",
+        "pre-split-array",
+        "pre-two-commands",
+        "health-null",
+        "health-wrong",
+        "no-manifest",
+    ],
 )
 def test_settings_check_fails_when_a_setting_is_missing_or_wrong(
     tmp_path: Path, deployments: list, missing: str
@@ -246,8 +259,15 @@ def test_settings_check_fails_when_a_setting_is_missing_or_wrong(
 @needs_jq
 @pytest.mark.parametrize(
     ("output", "cli_fails"),
-    [([], False), ("Unauthorized", False), ("", True)],
-    ids=["empty-list", "not-json", "cli-error"],
+    [
+        ([], False),
+        ("Unauthorized", False),
+        ("", True),
+        # `meta` nesne değil metin gelirse jq hata verir; adım mesajsız kesilmesin (M-05, #158).
+        ([{"id": "d1", "meta": json.dumps(_deployments()[0]["meta"])}], False),
+        ([{"id": "d1", "meta": {"serviceManifest": {"deploy": []}}}], False),
+    ],
+    ids=["empty-list", "not-json", "cli-error", "meta-as-text", "deploy-not-object"],
 )
 def test_settings_check_fails_when_the_deployment_cannot_be_read(
     tmp_path: Path, output: object, cli_fails: bool
@@ -257,3 +277,27 @@ def test_settings_check_fails_when_the_deployment_cannot_be_read(
 
     assert code != 0, out
     assert "::error::" in out and "§3.6" in out, out
+
+
+def _job_lines(job: str) -> list[str]:
+    """Job'un satırları: `  <job>:` satırından bir sonraki job'a kadar."""
+    lines = WORKFLOW.read_text(encoding="utf-8").splitlines()
+    start = lines.index(f"  {job}:")
+    end = next(
+        (
+            i
+            for i in range(start + 1, len(lines))
+            if lines[i].strip() and len(lines[i]) - len(lines[i].lstrip()) <= 2
+        ),
+        len(lines),
+    )
+    return lines[start:end]
+
+
+def test_railway_token_is_given_only_to_the_settings_check_step() -> None:
+    """Token job'un tamamına değil, yalnızca Railway'i çağıran adıma verilir (M-05, #158)."""
+    step = _step_lines(SETTINGS_STEP)
+    rest = [line for line in _job_lines("settings") if line not in step]
+
+    assert any(line.strip() == "RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}" for line in step), step
+    assert not any("RAILWAY_TOKEN" in line for line in rest), rest
