@@ -86,11 +86,17 @@ Every write path that another request can race picks one of these patterns, and 
 1. **Every pattern in Section 2 has a race test on real MySQL.**
    - The test uses two `Session`s on separate connections, each in its own thread (`db_engine`).
    - Tests that use the database fixtures get the `db` marker automatically. They run in CI's backend job (MySQL 8.4 service) and locally with `python scripts/verify.py --db`.
-2. **Shape of a race test:**
-   1. The first transaction does its write and stops before commit. It is held by a `threading.Event`, a patched function or a statement barrier.
-   2. The second transaction starts. After a short wait the test asserts that it is **still running** (`thread.is_alive()`). This proves that it waits on the lock rather than running later by luck (#137, #151).
-   3. The first transaction commits. The test joins both threads with a timeout and asserts that they **finished** (`assert not thread.is_alive(), outcomes`), so a stuck thread fails with a clear message instead of a `KeyError` (#138).
-   4. The test checks the outcome: one winner, counters equal to row counts, and the loser's error code.
+2. **Shape of a race test.** The shape depends on the pattern.
+   - **(a) Lock wait** (`FOR UPDATE` / `FOR SHARE`, unique key, upsert):
+     1. The first transaction does its write and stops before commit. It is held by a `threading.Event`, a patched function or a `threading.Barrier`.
+     2. The second transaction starts. After a short wait the test asserts that it is **still running** (`thread.is_alive()`). This proves that it waits on the lock rather than running later by luck (#137, #151).
+     3. The first transaction commits.
+   - **(b) Interleaving** (conditional update with `rowcount`, Section 2.1):
+     1. The first transaction reads and is stopped before its `UPDATE`, for example by patching a function it calls in between (`new_token` in the refresh and handoff tests).
+     2. The second transaction runs to the end and wins.
+     3. The first continues; its `UPDATE` matches no row, and it must lose.
+   - **In both shapes**, the test then joins the threads with a timeout and asserts that they **finished** (`assert not thread.is_alive(), outcomes`). A stuck thread then fails with a clear message instead of a `KeyError` (#138).
+   - Last, the test checks the outcome: one winner, counters equal to row counts, and the loser's error code.
 3. **Tests come first** (Test Strategy §4): the race test is committed red before the fix.
 4. **Reviewers run a mutation:** remove the lock or the condition and check that the race test turns red.
 5. Race tests write to the real database, so they delete their own rows at the end.
@@ -131,4 +137,5 @@ Every write path that another request can race picks one of these patterns, and 
 
   Today `services/api/AGENTS.md` has one line on this topic. Pointing it to this ADR is a separate small change: `AGENTS.md` files are hot files.
 - **Race tests are slower than unit tests** (real database, threads, waits) and need MySQL. They run only where MySQL runs: in CI and with `verify.py --db`.
+- **Two existing race tests miss the "finished" check of Section 4.2:** `tests/modules/auth/test_auth_refresh_reuse.py` and `tests/modules/study_groups/test_study_groups_invitation_race.py`. Adding it is a separate small test change (outside #51's scope).
 - **REPEATABLE READ pitfalls stay.** A plain `SELECT` after a lost race does not see the winner's row. This ADR documents the locking read to use instead.
