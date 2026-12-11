@@ -546,10 +546,15 @@ def test_many_concurrent_adds_on_separate_connections_leave_one_row(
         return service.set_demand(db, user_id, course_id, "99001").course_id
 
     outcomes: dict[int, object] = {}
+    # Her thread servisi çağırmadan hemen önce işaret verir; ana thread hepsini bekledikten
+    # sonra uyur. Böylece aşağıdaki `is_alive` "henüz başlamadı" değil "en az 1 sn'dir
+    # bekliyor" der (#151).
+    started = [threading.Event() for _ in range(waiting)]
 
     def in_own_connection(i: int) -> None:
         with Session(db_engine) as own:
             try:
+                started[i].set()
                 outcomes[i] = add(own)
             except Exception as exc:  # noqa: BLE001 — sonucu karşılaştırmak için saklanır
                 own.rollback()
@@ -566,10 +571,15 @@ def test_many_concurrent_adds_on_separate_connections_leave_one_row(
             ]
             for thread in threads:
                 thread.start()
+            assert all(event.wait(30) for event in started), outcomes
             time.sleep(1.0)  # hepsi ilkinin kilidinde beklesin (kilit tablosunu okuma yetkisi yok)
+            # Hâlâ bekliyor olmalılar; yoksa commit'ten önce bitmişler, yarış sınanmamıştır (#151).
+            assert all(thread.is_alive() for thread in threads), outcomes
             first.commit()
         for thread in threads:
             thread.join(30)
+        # Takılan thread KeyError yerine burada görünsün.
+        assert not any(thread.is_alive() for thread in threads), outcomes
 
         assert outcomes == dict.fromkeys(range(waiting), course_id)
         with Session(db_engine) as check:
