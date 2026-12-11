@@ -4,6 +4,7 @@ Her oturum sonunda ve PR açmadan önce çalıştırılır:
 - Backend: ruff format --check, ruff check, OpenAPI sözleşme kontrolü, pytest --cov
   (`db` marker'lı, MySQL gerektiren testler hariç)
 - Opsiyonel (`--db`): Alembic tek head + upgrade -> downgrade -> upgrade + `db` testleri
+  (yalnızca adı `_test` ile biten DB'de; değilse hiçbir adım çalışmaz, #167)
 - Frontend/Shared (kurulduğunda): pnpm generate drift, lint, typecheck, test
 """
 
@@ -39,8 +40,45 @@ def _run(cmd: list[str], cwd: Path, title: str) -> None:
         raise SystemExit(res.returncode)
 
 
+# Alembic'in kullanacağı DB adını uygulamanın kendi ayarlarından çözer (`DATABASE_URL` ortam
+# değişkeni, yoksa `.env`). Bağlantı açılmaz.
+_DB_NAME_PROBE = (
+    "from sqlalchemy import make_url; from app.core.config import get_settings; "
+    "print(make_url(get_settings().database_url).database or '')"
+)
+
+
+def _target_database(py: str) -> str | None:
+    res = subprocess.run(
+        [py, "-c", _DB_NAME_PROBE], cwd=str(API_DIR), capture_output=True, text=True, check=False
+    )
+    return res.stdout.strip() if res.returncode == 0 else None
+
+
+def ensure_test_database(py: str) -> None:
+    """`--db` yalnızca adı `_test` ile biten bir DB'de çalışır (#167).
+
+    Alembic döngüsü `downgrade base` içerir: dev DB'de çalışırsa tüm tabloları siler. pytest'in
+    `conftest.py` koruması alembic adımlarından sonra geldiği için kontrol burada, en başta.
+    """
+    name = _target_database(py)
+    if name and name.endswith("_test"):
+        return
+    shown = "çözülemedi" if name is None else (f"'{name}'" if name else "URL'de DB adı yok")
+    print(
+        f"\n[HATA] --db yalnızca adı '_test' ile biten bir veritabanında çalışır "
+        f"(hedef: {shown}). Alembic 'downgrade base' veriyi siler; hiçbir adım çalıştırılmadı.\n"
+        "  Örnek: DATABASE_URL=mysql+pymysql://hive:hive@localhost:3306/hiveitu_verify_test "
+        "python scripts/verify.py --db",
+        file=sys.stderr,
+    )
+    raise SystemExit(1)
+
+
 def verify_backend(run_db: bool) -> None:
     py = _find_api_python()
+    if run_db:
+        ensure_test_database(py)
     _run([py, "-m", "ruff", "format", "--check", "."], API_DIR, "Backend: ruff format --check")
     _run([py, "-m", "ruff", "check", "."], API_DIR, "Backend: ruff check")
     _run(
