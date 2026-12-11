@@ -60,3 +60,23 @@ class EmailVerification(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AuthHandoffCode(Base):
+    """Mobil oturumu gömülü WebView'a aktaran tek kullanımlık kısa ömürlü kod (ADR-0003, #10).
+
+    Kodun kendisi saklanmaz; yalnızca SHA-256 hash'i tutulur. Kaynak oturum veya kullanıcı
+    silinince satırlar CASCADE ile silinir.
+    """
+
+    __tablename__ = "auth_handoff_codes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    session_id: Mapped[int] = mapped_column(
+        ForeignKey("auth_sessions.id", ondelete="CASCADE"), index=True
+    )
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

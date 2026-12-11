@@ -46,7 +46,13 @@ from app.modules.users.public import (
 
 from . import clock, schemas
 from .email import EmailDeliveryError, EmailSender
-from .models import AuthSession, ClientType, EmailVerification, UsedRefreshToken
+from .models import (
+    AuthHandoffCode,
+    AuthSession,
+    ClientType,
+    EmailVerification,
+    UsedRefreshToken,
+)
 from .security import (
     ACCESS_TOKEN_TTL,
     create_access_token,
@@ -70,6 +76,8 @@ SESSION_TTL: dict[ClientType, timedelta] = {
 REFRESH_REUSE_GRACE = timedelta(seconds=30)
 # Bitişi veya kapatılışı bu süreden eski oturumlar `delete_finished_sessions` ile silinir.
 FINISHED_SESSION_RETENTION = timedelta(days=30)
+# Gömülü WebView oturum aktarım kodunun geçerlilik süresi (ADR-0003, #10).
+HANDOFF_CODE_TTL = timedelta(seconds=60)
 
 _BEARER = {"WWW-Authenticate": "Bearer"}
 # Bilinmeyen e-postayla girişte de bir hash hesaplanır; yanıt süresi hesabın varlığını sızdırmaz.
@@ -88,6 +96,14 @@ def _refresh_token_rotated() -> UnauthorizedError:
     return UnauthorizedError(
         "REFRESH_TOKEN_ROTATED",
         "Oturumunuz az önce yenilendi. Lütfen tekrar deneyin.",
+        headers=_BEARER,
+    )
+
+
+def _invalid_handoff_code() -> UnauthorizedError:
+    return UnauthorizedError(
+        "INVALID_HANDOFF_CODE",
+        "Oturum aktarım kodu geçersiz veya süresi dolmuş.",
         headers=_BEARER,
     )
 
@@ -437,3 +453,71 @@ def logout(db: Session, session_id: int) -> None:
     if session is not None and session.revoked_at is None:
         session.revoked_at = clock.utcnow()
         db.commit()
+
+
+# --- Mobil-Web Auth Handoff (ADR-0003, #10) ---------------------------------------
+def create_handoff_code(db: Session, *, user_id: int, session_id: int) -> schemas.HandoffOut:
+    """Gömülü WebView için 60 saniye geçerli tek kullanımlık handoff kodu üretir."""
+    now = clock.utcnow()
+    expires_at = now + HANDOFF_CODE_TTL
+    code = new_token()
+    db.add(
+        AuthHandoffCode(
+            user_id=user_id,
+            session_id=session_id,
+            code_hash=hash_token(code),
+            created_at=now,
+            expires_at=expires_at,
+        )
+    )
+    db.commit()
+    return schemas.HandoffOut(
+        handoff_code=code,
+        expires_in=int(HANDOFF_CODE_TTL.total_seconds()),
+        expires_at=expires_at.replace(tzinfo=UTC),
+    )
+
+
+def exchange_handoff_code(db: Session, code: str) -> schemas.TokenOut:
+    """Tek kullanımlık handoff kodunu yeni bir `web` oturumu token çiftiyle takas eder."""
+    now = clock.utcnow()
+    code_hash = hash_token(code)
+    row = db.scalar(select(AuthHandoffCode).where(AuthHandoffCode.code_hash == code_hash))
+    if row is None or row.used_at is not None or now >= row.expires_at:
+        raise _invalid_handoff_code()
+
+    source_session = db.get(AuthSession, row.session_id)
+    user = check_session(db, source_session, now)
+
+    refresh_token = new_token()
+    # Koşullu güncelleme: aynı kod eşzamanlı iki istekte gelirse yalnızca biri kullanır.
+    claimed = db.execute(
+        update(AuthHandoffCode)
+        .where(
+            AuthHandoffCode.id == row.id,
+            AuthHandoffCode.used_at.is_(None),
+            AuthHandoffCode.expires_at > now,
+        )
+        .values(used_at=now)
+    )
+    if claimed.rowcount != 1:
+        raise _invalid_handoff_code()
+
+    web_expires_at = min(now + SESSION_TTL[ClientType.WEB], source_session.expires_at)
+    session = AuthSession(
+        user_id=user.id,
+        client=ClientType.WEB.value,
+        refresh_token_hash=hash_token(refresh_token),
+        session_version=user.session_version,
+        created_at=now,
+        expires_at=web_expires_at,
+    )
+    db.add(session)
+    db.flush()
+    issued = _IssuedTokens(
+        create_access_token(user_id=user.id, session_id=session.id, now=now),
+        refresh_token,
+        session,
+    )
+    db.commit()
+    return _token_out(issued)
