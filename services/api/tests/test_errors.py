@@ -250,3 +250,51 @@ def test_main_app_registers_handlers() -> None:
     response = client.get("/api/v1/does-not-exist")
     assert response.status_code == 404
     assert _assert_envelope(response.json())["code"] == "NOT_FOUND"
+
+
+# ---------------------------------------------------------------------------
+# OpenAPI: 422 de ortak zarfı belgeler (#161, ADR-0008)
+# ---------------------------------------------------------------------------
+_ERROR_REF = "#/components/schemas/ErrorResponse"
+
+
+def _validation_responses(spec: dict) -> list[tuple[str, str, dict]]:
+    return [
+        (path, method, operation["responses"]["422"])
+        for path, item in spec["paths"].items()
+        for method, operation in item.items()
+        if "422" in operation.get("responses", {})
+    ]
+
+
+def test_openapi_documents_validation_error_as_envelope() -> None:
+    spec = create_app().openapi()
+    responses = _validation_responses(spec)
+    assert responses, "Sözleşmede 422 yanıtı olan operasyon kalmadı; test anlamını yitirdi."
+    for path, method, response in responses:
+        schema = response["content"]["application/json"]["schema"]
+        assert schema == {"$ref": _ERROR_REF}, f"{method.upper()} {path}"
+        assert response["description"] == "Gönderilen veriler geçersiz."
+    schemas = spec["components"]["schemas"]
+    assert "HTTPValidationError" not in schemas
+    assert "ValidationError" not in schemas
+    assert {"ErrorResponse", "ErrorBody"} <= set(schemas)
+
+
+def test_openapi_envelope_without_error_responses_helper() -> None:
+    # Hiçbir rota `error_responses()` kullanmasa da ErrorResponse şeması bileşenlere eklenir.
+    spec = _build_app().openapi()
+    responses = _validation_responses(spec)
+    assert responses
+    assert all(
+        r["content"]["application/json"]["schema"] == {"$ref": _ERROR_REF} for _, _, r in responses
+    )
+    schemas = spec["components"]["schemas"]
+    assert {"ErrorResponse", "ErrorBody"} <= set(schemas)
+    assert "HTTPValidationError" not in schemas
+    assert "ValidationError" not in schemas
+
+
+def test_openapi_is_stable_across_calls() -> None:
+    app = create_app()
+    assert app.openapi() == app.openapi()
