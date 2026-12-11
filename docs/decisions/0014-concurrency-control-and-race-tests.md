@@ -27,12 +27,12 @@
   - A transaction's first plain `SELECT` fixes its snapshot: a row another transaction commits later is invisible to plain reads. A locking read (`FOR SHARE` / `FOR UPDATE`) reads the latest committed row.
   - An `INSERT` that fails on a unique key still leaves a shared lock on the existing row, even after its savepoint is rolled back.
   - An `INSERT` with a foreign key takes a shared lock on the parent row.
-- **Real bugs found in reviews (all fixed):**
+- **Problems found in reviews and follow-ups** (oldest first; all fixed except the last):
+  - **#66 / PR #79 (refresh), found when planning #66:** two concurrent refreshes with one token could both get new tokens.
   - **#98 (course demand), M-01 review; same lock problem in #101 (communities):** concurrent "add" requests returned 500. A plain read after a lost insert found no row (`NoResultFound`). A locking read had to upgrade the shared lock left by the failed insert, and two such requests deadlocked (`1213`).
+  - **#108 (study group owner):** while ownership was being transferred, a "leave" could read the old owner and leave the group with an owner who was not a member.
   - **#133 (comments):** two comments on one thread deadlocked: each insert held a shared lock on the thread through the foreign key, and each then tried to update the thread. A comment could also be written to a thread being removed.
   - **#134 (study group invitations):** a concurrent accept and decline could both apply, so a declined invitation could still add the student to a private group.
-  - **#108 (study group owner):** while ownership was being transferred, a "leave" could read the old owner and leave the group with an owner who was not a member.
-  - **#66 / PR #79 (refresh):** two concurrent refreshes with one token could both get new tokens.
   - **#41 / PR #147 (question cache), M-01 review, not merged yet:** a row lock taken before the slow re-indexing of a replaced document made concurrent cache hits wait for the whole indexing.
 - **Race tests caught some bugs and missed others.**
   - A race test that only checks the result can pass by timing luck: the second request may simply have started after the first one committed.
