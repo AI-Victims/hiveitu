@@ -189,5 +189,6 @@ flowchart LR
 | [0011](decisions/0011-course-data-csv-import.md) | Ders verisinin yönetici CSV'siyle yüklenmesi | Önerildi; CSV işleme `courses`'ta yazıldı, yönetici ucu #34'te | 2 |
 | [0012](decisions/0012-deployment-and-environments.md) | Dağıtım ve ortamlar | Önerildi; API Railway'de çalışıyor (PR #87, #100, #158) | belirlenmedi |
 | [0013](decisions/0013-ai-moderation-and-reporting.md) | AI moderasyon ve içerik bildirme | Önerildi; kodu yok | 2 |
+| [0014](decisions/0014-concurrency-control-and-race-tests.md) | MySQL'de eşzamanlılık kontrolü ve yarış testleri | Önerildi (PR #168); yazılmış koddan çıkarıldı | belirlenmedi |
 
 Önerilen ADR'ler tasarım inceleme oturumlarında (WBS-17.4) karara bağlanır; "İnceleme" sütunu ADR dosyalarındaki oturum planıdır, oturumların tarihini asistan belirler. Kabul edilen ADR'lerin durumu hem dosyasında hem bu tabloda güncellenir.
