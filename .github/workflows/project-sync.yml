@@ -1,0 +1,90 @@
+name: Project Board Sync
+
+# Issue, PR ve review olaylarını AI-Victims Project #1 (HiveITU) Status sütunlarıyla senkronlar.
+# Gereken depo ayarları:
+#   secrets.PROJECT_SYNC_TOKEN   Org/Repo Projects (Read & Write) + Repo Read yetkili token
+#   vars.ENABLE_PROJECT_SYNC     "true" olduğunda olay bazlı senkron çalışır
+#   vars.PROJECT_OWNER           Opsiyonel (varsayılan: repository owner)
+#   vars.PROJECT_NUMBER          Opsiyonel (varsayılan: 1)
+
+on:
+  issues:
+    types: [opened, edited, labeled, unlabeled, assigned, unassigned, closed, reopened]
+  pull_request:
+    types: [opened, reopened, ready_for_review, converted_to_draft, edited, closed]
+  pull_request_review:
+    types: [submitted, dismissed]
+  schedule:
+    # Güvenlik ağı: ardışık olaylarda kaçan kartları her sabah (04:00 UTC / 07:00 TRT) düzeltir.
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Değişiklik yapmadan yalnızca önizle (dry-run)"
+        required: false
+        type: boolean
+        default: false
+      include_closed:
+        description: "Kapalı issue ve merge edilmiş PR'ları da Done sütununa ekle"
+        required: false
+        type: boolean
+        default: false
+      closed_since:
+        description: "Kapalı öğeler için alt tarih sınırı (YYYY-MM-DD, boş = tümü)"
+        required: false
+        type: string
+        default: ""
+
+# Aynı issue veya PR üzerindeki ardışık olaylar sırayla çalışsın; farklı öğeler birbirini
+# iptal etmesin. `workflow_dispatch` ve `schedule` her koşuda kendi grubunu alır.
+concurrency:
+  group: project-sync-${{ github.event.issue.number || github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    name: "Project Board Senkronizasyonu"
+    if: ${{ vars.ENABLE_PROJECT_SYNC == 'true' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    steps:
+      # `scripts/project_sync.py` her zaman default branch (`main`) üzerinden okunur.
+      # Not: `pull_request` olaylarında workflow dosyasının kendisi PR branch'inden okunur;
+      # bu nedenle `PROJECT_SYNC_TOKEN` yalnızca `AI-Victims` Projects (Read & write) ve
+      # `hiveitu` reposunda Issues/Pull requests/Contents (Read-only) kapsamlı, süreli bir
+      # fine-grained PAT olmalıdır.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch || 'main' }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Board durumlarını senkronize et
+        env:
+          PROJECT_SYNC_TOKEN: ${{ secrets.PROJECT_SYNC_TOKEN }}
+          PROJECT_OWNER: ${{ vars.PROJECT_OWNER || github.repository_owner }}
+          PROJECT_NUMBER: ${{ vars.PROJECT_NUMBER || '1' }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+          INCLUDE_CLOSED: ${{ inputs.include_closed || 'false' }}
+          CLOSED_SINCE: ${{ inputs.closed_since || '' }}
+        run: |
+          if [ ! -f scripts/project_sync.py ]; then
+            echo "::notice::scripts/project_sync.py henüz default branch'te yok; merge sonrası çalışacak."
+            exit 0
+          fi
+          set -- --event "$GITHUB_EVENT_NAME" --event-path "$GITHUB_EVENT_PATH"
+          if [ "$DRY_RUN" = "true" ]; then
+            set -- "$@" --dry-run
+          fi
+          if [ "$INCLUDE_CLOSED" = "true" ]; then
+            set -- "$@" --include-closed
+          fi
+          if [ -n "$CLOSED_SINCE" ]; then
+            set -- "$@" --closed-since "$CLOSED_SINCE"
+          fi
+          python3 scripts/project_sync.py "$@"
