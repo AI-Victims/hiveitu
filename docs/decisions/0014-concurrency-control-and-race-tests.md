@@ -1,0 +1,133 @@
+# ADR-0014: Concurrency Control on MySQL and Race Tests
+
+- **Status:** Proposed (written from merged code on 2026-12-11; to be reviewed in a WBS-17.4 design review: `TBD` which one)
+- **Related:**
+  - **Work items:** WBS-17.2 (#51); the issues and PRs named in *Context*.
+  - **ADRs:**
+    - ADR-0001 (modular monolith, MySQL 8).
+    - ADR-0006 (MySQL and Chroma order).
+    - ADR-0007 (refresh token rotation).
+    - ADR-0009 (notifications after commit).
+    - ADR-0012 (one API instance on Railway).
+    - ADR-0013 (claiming work with a conditional update).
+- **Requirements:** FR-12 (comments), FR-14 (one signature per student), FR-17 (community when a petition reaches the threshold), FR-44 (course CSV), NFR-03 (500 ms p95 at 50 concurrent users) (Requirements Specification v1.1)
+
+## Context
+
+- **Many write paths are "read, check, write":**
+  - counters (petition signatures);
+  - single-use values (refresh tokens, handoff codes, invitations, join requests);
+  - "create if missing" rows (a course's community, a student's course demand);
+  - state changes that other requests depend on (study group ownership transfer, thread removal, the current term).
+- **Two requests for the same row are normal, not rare.**
+  - NFR-03 assumes 50 concurrent users.
+  - Students double-click, and mobile clients retry.
+  - During a Railway deploy the old and the new container run at the same time for a short while (ADR-0013 §3.5). This is why locks kept in Python memory are not enough.
+- **MySQL 8.4 (InnoDB) runs transactions in REPEATABLE READ.**
+  - A transaction's first plain `SELECT` fixes its snapshot: a row another transaction commits later is invisible to plain reads. A locking read (`FOR SHARE` / `FOR UPDATE`) reads the latest committed row.
+  - An `INSERT` that fails on a unique key still leaves a shared lock on the existing row, even after its savepoint is rolled back.
+  - An `INSERT` with a foreign key takes a shared lock on the parent row.
+- **Real bugs found in reviews (all fixed):**
+  - **#98 (course demand), M-01 review; same lock problem in #101 (communities):** concurrent "add" requests returned 500. A plain read after a lost insert found no row (`NoResultFound`). A locking read had to upgrade the shared lock left by the failed insert, and two such requests deadlocked (`1213`).
+  - **#133 (comments):** two comments on one thread deadlocked: each insert held a shared lock on the thread through the foreign key, and each then tried to update the thread. A comment could also be written to a thread being removed.
+  - **#134 (study group invitations):** a concurrent accept and decline could both apply, so a declined invitation could still add the student to a private group.
+  - **#108 (study group owner):** while ownership was being transferred, a "leave" could read the old owner and leave the group with an owner who was not a member.
+  - **#66 / PR #79 (refresh):** two concurrent refreshes with one token could both get new tokens.
+  - **#41 / PR #147 (question cache), M-01 review, not merged yet:** a row lock taken before the slow re-indexing of a replaced document made concurrent cache hits wait for the whole indexing.
+- **Race tests caught some bugs and missed others.**
+  - A race test that only checks the result can pass by timing luck: the second request may simply have started after the first one committed.
+  - #137 and #151 added a check that the second transaction **is actually waiting on the lock**.
+  - #136, #138, #149 and #152 added a check that the threads **finished** before their results are read.
+
+## Decision
+
+### 1. Isolation and tools
+
+1. **Isolation stays REPEATABLE READ** (MySQL's default). No transaction runs as `SERIALIZABLE`.
+2. **No application-level locks.** There is no Redis, no `GET_LOCK` and no Python lock. Everything is done inside the MySQL transaction with the patterns below.
+3. **No version columns as the general rule.** The exception is ADR-0013's `content_version`: there the AI check runs for seconds without holding a lock.
+
+### 2. Patterns
+
+Every write path that another request can race picks one of these patterns, and its race test (Section 4) proves that it works.
+
+1. **Conditional `UPDATE` or `DELETE` with a `rowcount` check**, for single use and for state changes.
+   - The `WHERE` clause contains the condition that a sequential request would check first (`used_at IS NULL`, the old token hash, `removed_at IS NULL`, the invitation still exists).
+   - `rowcount == 0` means another request won. The service then returns the same error a later sequential request would get.
+   - `rowcount` counts **matched** rows (SQLAlchemy's MySQL driver enables `FOUND_ROWS`). An update that leaves the value unchanged (for example `GREATEST`) still counts as 1.
+   - Used by: refresh token rotation and handoff claim (`auth`), invitation answers and join requests (`study_groups`), the thread update before a comment (`communities`), signature withdrawal (`petitions`). ADR-0013 uses the same pattern for claiming moderation work.
+2. **Lock the parent row first** with `SELECT … FOR UPDATE`, then check and write.
+   - Use this when the check needs more than one row, or when a counter on the parent changes.
+   - Read with `execution_options(populate_existing=True)` so that an object already in the session is refreshed.
+   - Used by: petition signatures and their counter (`petitions`), document replacement and removal (`slides`), switching the current term (`courses`), study group ownership transfer (`study_groups`).
+   - Readers that must not run during the change lock the same row with `FOR SHARE`. For example, `leave` and `remove_member` take `FOR SHARE` while an ownership transfer takes `FOR UPDATE`.
+3. **A unique key as the last guard.** The row is inserted inside a savepoint (`begin_nested()`), and only a duplicate-key error (`1062`) is caught.
+   - Used by: memberships, signatures (FR-14), a course's community, the unoffered-course petition code.
+   - Registration (`auth`) relies on the unique e-mail key in the same way, but rolls back the whole transaction instead of a savepoint: nothing else was written before the insert.
+   - After a lost insert, the winner's row is read with **`FOR SHARE`, never `FOR UPDATE`**. Upgrading the shared lock left by the failed insert to an exclusive lock deadlocks when two requests do it at the same time.
+4. **One atomic upsert** (`INSERT … ON DUPLICATE KEY UPDATE`) when "add, or change if it exists" must give the same result every time (course demand, #98).
+   - This replaces the "insert → duplicate → read → update" path, which failed in both of the ways described for #98 above.
+   - MySQL applies the assignments left to right; when one assignment depends on the old value, the order matters.
+
+### 3. Rules for every write path
+
+1. **Lock order: parent first.** If a transaction both writes a parent row and inserts a child that references it, the parent is locked (updated or `FOR UPDATE`) **before** the child insert (#133).
+2. **Short locks.** Locks are not held during slow work: PDF parsing and indexing, AI calls, e-mail. Slow work runs before the lock is taken or after the commit (#147 review; ADR-0006 for the MySQL and Chroma order).
+3. **Side effects after commit.**
+   - Notifications are written only after the caller's commit (ADR-0009 §2.2). `notify` raises an error if the session still has uncommitted work.
+   - E-mails are sent after the commit.
+   - Chroma vectors are deleted after the MySQL commit (ADR-0006).
+4. **A lost race is a normal answer, never a 500.** The loser gets the error a sequential request would get: `409 PETITION_ALREADY_SIGNED`, `404 INVITATION_NOT_FOUND`, `401 INVALID_HANDOFF_CODE`, `409 THREAD_REMOVED`, `409 CATALOG_IMPORT_CONFLICT`.
+5. **No automatic retry on deadlock (`1213`) or lock wait timeout (`1205`).** Either one means the lock order or the lock length is wrong. The code is fixed instead.
+
+### 4. Race tests
+
+1. **Every pattern in Section 2 has a race test on real MySQL.**
+   - The test uses two `Session`s on separate connections, each in its own thread (`db_engine`).
+   - Tests that use the database fixtures get the `db` marker automatically. They run in CI's backend job (MySQL 8.4 service) and locally with `python scripts/verify.py --db`.
+2. **Shape of a race test:**
+   1. The first transaction does its write and stops before commit. It is held by a `threading.Event`, a patched function or a statement barrier.
+   2. The second transaction starts. After a short wait the test asserts that it is **still running** (`thread.is_alive()`). This proves that it waits on the lock rather than running later by luck (#137, #151).
+   3. The first transaction commits. The test joins both threads with a timeout and asserts that they **finished** (`assert not thread.is_alive(), outcomes`), so a stuck thread fails with a clear message instead of a `KeyError` (#138).
+   4. The test checks the outcome: one winner, counters equal to row counts, and the loser's error code.
+3. **Tests come first** (Test Strategy §4): the race test is committed red before the fix.
+4. **Reviewers run a mutation:** remove the lock or the condition and check that the race test turns red.
+5. Race tests write to the real database, so they delete their own rows at the end.
+
+### 5. Where the patterns are used (2026-12-11)
+
+| Module | Conditional update + `rowcount` | `FOR UPDATE` / `FOR SHARE` | Unique key + savepoint | Upsert | Race tests |
+|---|---|---|---|---|---|
+| `auth` | refresh rotation (#79), handoff claim (#149) | — | registration (unique e-mail; full rollback) | — | `test_auth_refresh_reuse.py`, `test_auth_handoff.py` |
+| `courses` | — | current term | CSV import (`409 CATALOG_IMPORT_CONFLICT`) | demand (#98, #152) | `test_courses_demand.py` |
+| `communities` | thread update before a comment (#136) | winner's community after a lost insert (`FOR SHARE`) | community per course, membership | — | `test_communities.py`, `test_communities_comment_races.py` |
+| `study_groups` | invitations (#135), join requests, member removal | group row: transfer `FOR UPDATE`, leave/remove `FOR SHARE` (#108) | membership, removals | — | `test_study_groups.py`, `test_study_groups_invitation_race.py`, `test_study_groups_owner.py`, `test_study_groups_notifications.py` |
+| `slides` | — | document row on replace and remove | — | — | `test_slides_replace_race.py` |
+| `petitions` | signature withdrawal | petition row on sign and withdraw (#157) | signatures, unoffered-course code | — | `test_petitions_concurrency.py` |
+| `notifications` | — | — | inserts inside a savepoint, after the caller's commit | — | through the modules' tests |
+
+## Options considered
+
+| Option | Advantages | Disadvantages | Decision |
+|---|---|---|---|
+| `SERIALIZABLE` for every transaction | One rule, no per-case thinking | Every plain `SELECT` takes shared locks, so reads wait and deadlocks become more frequent (NFR-03). Lost races still need handling. | Rejected |
+| Version columns and retries (optimistic) | No locks held | A version column and a retry loop on every table. Users see more "try again" errors. Single-use values still need a conditional update. | Rejected as the general rule; used only where slow work runs without a lock (ADR-0013 `content_version`) |
+| Application-level locks (Python locks, Redis, `GET_LOCK`) | Easy to read in code | Python locks do not cross processes, and two containers run during a deploy. Redis is new infrastructure (ADR-0012 cost limits). `GET_LOCK` is easy to leak and is not tied to the transaction. | Rejected |
+| Automatic retry on `1213` / `1205` | Hides rare failures from users | Hides lock-order bugs; repeats side effects that cannot safely run twice | Rejected |
+| **Per-case row locks, conditional updates, unique keys and upserts, each proved by a race test on MySQL** | Exact behaviour for each operation; nothing outside MySQL; matches how the code is already written | Each new write path needs a decision and a careful review; race tests are slower | **Chosen** |
+
+## Consequences
+
+- **Correct results under concurrency:**
+  - Counters equal their rows.
+  - Single-use values are used once.
+  - A lost race returns a defined 4xx, not a 500 or a duplicate.
+- **The rules stay inside each module** (ADR-0001), and no new service is added.
+- **Every new write path needs a decision**, and reviewers check:
+  - the chosen pattern;
+  - the lock order and the lock length;
+  - the race test's waiting proof.
+
+  Today `services/api/AGENTS.md` has one line on this topic. Pointing it to this ADR is a separate small change: `AGENTS.md` files are hot files.
+- **Race tests are slower than unit tests** (real database, threads, waits) and need MySQL. They run only where MySQL runs: in CI and with `verify.py --db`.
+- **REPEATABLE READ pitfalls stay.** A plain `SELECT` after a lost race does not see the winner's row. This ADR documents the locking read to use instead.
