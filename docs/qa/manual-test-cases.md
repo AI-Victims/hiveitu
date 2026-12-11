@@ -1065,7 +1065,8 @@
 |---|---|---|---|
 | b | Çalışma grubu daveti | MT-US07-01 | Davet edilen (`ogrenci-b`, `moderator-x`) |
 | b | Özel gruba katılma isteği | MT-US07-03 | Grup sahibi (`ogrenci-a`) |
-| b | İsteğe karar | MT-US07-03 | İstek sahipleri (`ogrenci-b`, `moderator-x`) |
+| b | İsteğe onay (`group_request_accepted`, #129) | MT-US07-03 | İsteği onaylanan (`ogrenci-b`) |
+| b | İsteğe ret (`group_request_rejected`, #129) | MT-US07-03 | İsteği reddedilen (`moderator-x`) |
 | c | Gruptan çıkarılma | MT-US07-04 | Çıkarılan (`ogrenci-b`) |
 | d | Açılmayan ders dilekçesinin topluluğu açıldı | MT-US05-04 | İmzalayanlar (`ogrenci-a`, `ogrenci-b`) |
 | e | Moderatör içeriği kaldırdı | MT-US16-01 | Yorumun sahibi (`ogrenci-a`) |
