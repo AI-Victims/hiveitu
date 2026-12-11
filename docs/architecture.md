@@ -67,8 +67,8 @@ flowchart LR
 ```
 
 **Durum (2026-12-11).** "planned" yazan kutuların kodu henüz yok.
-- **Yazılmış backend modülleri:** `auth` (handoff kodları dahil, #149), `users`, `courses`, `communities`, `study_groups`, `slides` (doküman yükleme ve soru önbelleği; #147 ve #148 incelemede), `notifications`, `health`. `petitions` #157'de incelemede.
-- **Ortak paketler:** `@hiveitu/tokens` (#139) var. `@hiveitu/shared` için istemci üretimi henüz yok (#4).
+- **Yazılmış backend modülleri:** `auth` (handoff kodları dahil, #149), `users`, `courses`, `communities`, `study_groups`, `slides` (doküman yükleme, indeksleme ve slayttan yanıt; soru önbelleği #147 ve #148'de incelemede), `notifications`, `petitions` (#157), `health`.
+- **Ortak paketler:** `@hiveitu/tokens` (#139) var. `@hiveitu/shared` için istemci üretimi henüz yok (#4; PR #160 incelemede).
 - **İstemciler:** `apps/web` ve `apps/mobile` henüz yalnızca kurallar dosyasından (`AGENTS.md`) ibaret (web iskeleti #5, mobil iskelet #6).
 
 Modüller birbirini yalnızca `app.modules.<modül>.public` üzerinden çağırır (ADR-0001). Örneğin bildirim üretmek için `notifications.public.notify()`, kimlik için `auth.public.get_current_user` kullanılır. Diyagramdaki modül kutuları bu kuralla gruplanmış iş alanlarıdır.
