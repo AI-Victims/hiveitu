@@ -15,6 +15,7 @@ import time
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import Engine, delete, func, select
@@ -24,6 +25,8 @@ from app.core.errors import ConflictError
 from app.modules.communities.models import Community, CommunityMember
 from app.modules.notifications.models import Notification
 from app.modules.users.public import User
+
+_NOW = datetime(2026, 12, 11, 12, 0, tzinfo=UTC)
 
 
 def _cleanup(engine: Engine, code: str, tag: str) -> None:
@@ -64,6 +67,7 @@ def _race_fixture(
                 course_name="Yarış Dersi",
                 title="Yarış",
                 body="Eşzamanlılık testi",
+                created_at=_NOW,
             )
             setup.add(row)
             setup.commit()
@@ -140,7 +144,7 @@ def _sign_in(first: Session, petition_id: int, user_id: int) -> None:
     from app.modules.petitions.models import Petition, PetitionSignature
 
     _lock(petition_id)(first)
-    first.add(PetitionSignature(petition_id=petition_id, user_id=user_id))
+    first.add(PetitionSignature(petition_id=petition_id, user_id=user_id, signed_at=_NOW))
     first.get(Petition, petition_id).signature_count += 1
 
 
@@ -260,6 +264,7 @@ def test_concurrent_proposals_for_the_same_code_create_one_petition(db_engine: E
                     course_name="Yarış Dersi",
                     title="İlk",
                     body="İlk",
+                    created_at=_NOW,
                 )
             )
 
