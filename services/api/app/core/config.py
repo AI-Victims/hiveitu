@@ -10,7 +10,7 @@ from functools import lru_cache
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Yalnızca geliştirme/test varsayılanı; prod'da reddedilir. PyJWT kısa anahtarda uyarı verdiği için
@@ -67,6 +67,12 @@ class Settings(BaseSettings):
     # Benzer isabette yeni sorunun sayfalarıyla adayın `page_refs`'i arasındaki en az ortak sayfa.
     qcache_min_page_overlap: int = Field(1, ge=1)
 
+    # --- Dilekçeler (#153; FR-17, FR-46) ---
+    # Açılmayan ders dilekçesinin topluluk açması için gereken imza sayısı. Boş ya da tanımsız:
+    # eşik belirlenmemiş, topluluk açılmaz (UC-06 E1). `petitions.public.get_signature_threshold`
+    # okur; #34 yönetici ayarına bağlar. 0 ya da negatif bir değerde uygulama açılmaz.
+    petition_signature_threshold: int | None = Field(None, ge=1)
+
     # --- Build bilgisi (#88) ---
     # Çalışan imajın commit SHA'sı; `/api/v1/health` döndürür, `deploy.yml` deploy sonrası bekler.
     # Sıra: `BUILD_GIT_SHA` (Dockerfile `GIT_SHA` build argümanından imaja gömer; Railway'de bu
@@ -75,6 +81,12 @@ class Settings(BaseSettings):
     build_git_sha: str | None = None
     git_sha: str | None = None
     railway_git_commit_sha: str | None = None
+
+    @field_validator("petition_signature_threshold", mode="before")
+    @classmethod
+    def _empty_threshold_is_unset(cls, value: object) -> object:
+        # `.env.example`'daki `PETITION_SIGNATURE_THRESHOLD=` boş metin olarak gelir.
+        return None if isinstance(value, str) and not value.strip() else value
 
     @model_validator(mode="after")
     def _resolve_git_sha(self) -> "Settings":
