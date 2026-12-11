@@ -1,0 +1,191 @@
+"""T-04.1 (#155): dilekçenin PDF'i (FR-16, UC-05 A3, MT-US06-01).
+
+Yalnızca dilekçeyi oluşturan kişi indirir; diğer herkes (yönetici dahil) `403
+PETITION_NOT_CREATOR` alır. PDF metni ve güncel imza sayısını içerir; imzalayanların adları yer
+almaz. Metin `pypdf` ile okunur: Türkçe harflerin doğru çıkması, fontun gömüldüğünü ve harflerin
+metin olarak eşlendiğini gösterir.
+"""
+
+import io
+import re
+
+import pytest
+from fastapi.testclient import TestClient
+from petitions_testdata import (
+    API,
+    ClientFor,
+    catalog,
+    create,
+    error_code,
+    sign,
+    unoffered,
+    withdraw,
+)
+from pypdf import PdfReader
+
+from app.main import create_app
+from app.modules.petitions.models import BODY_MAX
+from app.modules.users.public import Role
+
+TURKISH = "Çığır açan ŞİŞLİ dersi: ğüşıöç İĞÜŞÖÇ"
+
+
+def _pdf(client: TestClient, petition_id: int) -> bytes:
+    response = client.get(f"{API}/{petition_id}/pdf")
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "application/pdf"
+    return response.content
+
+
+def _pages(content: bytes) -> list[str]:
+    return [page.extract_text() for page in PdfReader(io.BytesIO(content)).pages]
+
+
+def _flat(text: str) -> str:
+    """Satır sonlarını ve fazla boşlukları tek boşluğa indirir (PDF satırlara böler)."""
+    return " ".join(text.split())
+
+
+def _text(content: bytes) -> str:
+    return _flat(" ".join(_pages(content)))
+
+
+# --- Oluşturan kişi indirir --------------------------------------------------------------------
+def test_creator_downloads_the_petition_as_pdf(as_creator) -> None:
+    petition = create(as_creator, unoffered(title=f"BLG 999E açılsın — {TURKISH}"))
+
+    response = as_creator.get(f"{API}/{petition['id']}/pdf")
+
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["content-disposition"] == (
+        f'attachment; filename="dilekce-{petition["id"]}.pdf"'
+    )
+    assert response.content.startswith(b"%PDF-")
+    text = _text(response.content)
+    assert f"BLG 999E açılsın — {TURKISH}" in text
+    assert _flat(petition["body"]) in text
+    assert "İmza sayısı: 0" in text
+
+
+def test_pdf_shows_type_course_and_creator(as_creator, courses) -> None:
+    unoffered_pdf = _text(_pdf(as_creator, create(as_creator, unoffered())["id"]))
+    catalog_pdf = _text(_pdf(as_creator, create(as_creator, catalog(courses["BLG 101E"]))["id"]))
+
+    assert "Açılmayan ders" in unoffered_pdf
+    assert "BLG 999E Kuantum Hesaplama" in unoffered_pdf
+    assert "Ayşe Açan" in unoffered_pdf
+    assert "Kontenjan artırma" in catalog_pdf
+    # Katalog dilekçesinde ders kodu ve adı katalogdan gelir.
+    assert "BLG 101E Bilgisayar Mühendisliğine Giriş" in catalog_pdf
+
+
+def test_new_section_petition_has_its_own_type_label(as_creator, courses) -> None:
+    petition = create(as_creator, catalog(courses["MAT 103E"], kind="new_section"))
+
+    assert "Yeni şube" in _text(_pdf(as_creator, petition["id"]))
+
+
+def test_pdf_has_the_current_signature_count(as_creator, signers) -> None:
+    petition = create(as_creator, unoffered())
+    (_, first), (_, second) = signers[:2]
+    sign(first, petition["id"])
+    sign(second, petition["id"])
+
+    assert "İmza sayısı: 2" in _text(_pdf(as_creator, petition["id"]))
+
+    withdraw(second, petition["id"])
+
+    assert "İmza sayısı: 1" in _text(_pdf(as_creator, petition["id"]))
+
+
+def test_pdf_does_not_list_the_signers(as_creator, signers) -> None:
+    petition = create(as_creator, unoffered())
+    for _, client in signers:
+        sign(client, petition["id"])
+
+    text = _text(_pdf(as_creator, petition["id"]))
+
+    assert "İmza sayısı: 4" in text
+    for user, _ in signers:
+        assert user.full_name not in text
+        assert user.email not in text
+
+
+def test_petition_text_is_printed_as_plain_text(as_creator) -> None:
+    body = "Koşul: 40 < kontenjan & <b>kalın değil</b> **yıldız** __alt__ çizgi."
+    petition = create(as_creator, unoffered(body=body))
+
+    assert body in _text(_pdf(as_creator, petition["id"]))
+
+
+def test_long_petition_flows_onto_more_pages_without_losing_text(as_creator) -> None:
+    words = [f"k{i:04d}" for i in range(BODY_MAX // 6)]  # "k0001 " = 6 karakter
+    body = " ".join(words)
+    assert len(body) <= BODY_MAX
+    petition = create(as_creator, unoffered(body=body))
+
+    pages = _pages(_pdf(as_creator, petition["id"]))
+
+    assert len(pages) >= 2
+    text = _flat(" ".join(pages))
+    # Her kelime bir kez ve sırasıyla var: sayfa geçişinde metin kaybolmadı, tekrarlanmadı.
+    assert re.findall(r"\bk\d{4}\b", text) == words
+    for number, page in enumerate(pages, start=1):
+        assert f"Sayfa {number} / {len(pages)}" in _flat(page)
+
+
+# --- Yetki ve hatalar --------------------------------------------------------------------------
+def test_other_student_cannot_download(as_creator, signers) -> None:
+    petition = create(as_creator, unoffered())
+    (_, signer), *_ = signers
+    sign(signer, petition["id"])
+
+    response = signer.get(f"{API}/{petition['id']}/pdf")
+
+    assert response.status_code == 403, response.text
+    assert error_code(response) == "PETITION_NOT_CREATOR"
+
+
+def test_admin_cannot_download_someone_elses_petition(
+    as_creator, client_for: ClientFor, make_user
+) -> None:
+    petition = create(as_creator, unoffered())
+    admin = client_for(make_user(Role.ADMIN))
+
+    response = admin.get(f"{API}/{petition['id']}/pdf")
+
+    assert response.status_code == 403, response.text
+    assert error_code(response) == "PETITION_NOT_CREATOR"
+
+
+def test_pdf_needs_a_login(client: TestClient) -> None:
+    response = client.get(f"{API}/1/pdf")
+
+    assert response.status_code == 401
+    assert error_code(response) == "UNAUTHORIZED"
+
+
+def test_unknown_petition_is_404(as_creator) -> None:
+    response = as_creator.get(f"{API}/999999/pdf")
+
+    assert response.status_code == 404, response.text
+    assert error_code(response) == "PETITION_NOT_FOUND"
+
+
+def test_invalid_petition_id_is_422(as_creator) -> None:
+    response = as_creator.get(f"{API}/abc/pdf")
+
+    assert response.status_code == 422, response.text
+    assert error_code(response) == "VALIDATION_ERROR"
+
+
+# --- Sözleşme ----------------------------------------------------------------------------------
+@pytest.mark.parametrize("code", ["401", "403", "404", "422"])
+def test_openapi_documents_the_pdf_endpoint(code: str) -> None:
+    operation = create_app().openapi()["paths"][f"{API}/{{petition_id}}/pdf"]["get"]
+
+    ok = operation["responses"]["200"]["content"]
+    assert set(ok) == {"application/pdf"}
+    assert ok["application/pdf"]["schema"] == {"type": "string", "format": "binary"}
+    assert code in operation["responses"]
