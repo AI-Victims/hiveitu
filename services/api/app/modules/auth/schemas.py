@@ -64,3 +64,15 @@ class TokenOut(BaseModel):
     session_expires_at: datetime = Field(
         description="Oturumun kesin bitiş zamanı (UTC); sonrasında yeniden giriş gerekir."
     )
+
+
+class HandoffOut(BaseModel):
+    handoff_code: str
+    expires_in: int = Field(description="Handoff kodunun geçerlilik süresi (saniye).")
+    expires_at: datetime = Field(
+        description="Handoff kodunun kesin bitiş zamanı (UTC); tek kullanımlıktır."
+    )
+
+
+class HandoffExchangeIn(BaseModel):
+    code: str = Field(min_length=1, max_length=200)

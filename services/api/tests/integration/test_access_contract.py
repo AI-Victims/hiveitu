@@ -39,6 +39,7 @@ PUBLIC = {
     ("POST", f"{A}/auth/resend-verification"),
     ("POST", f"{A}/auth/login"),
     ("POST", f"{A}/auth/refresh"),
+    ("POST", f"{A}/auth/handoff/exchange"),
     ("GET", f"{A}/health"),
 }
 

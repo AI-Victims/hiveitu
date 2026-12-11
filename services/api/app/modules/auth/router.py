@@ -1,7 +1,7 @@
 """Kimlik doğrulama uç noktaları.
 
-Kayıt, doğrulama, giriş ve yenileme doğası gereği kimliksiz (public) uç noktalardır;
-`logout` giriş ister.
+Kayıt, doğrulama, giriş, yenileme ve `handoff/exchange` doğası gereği kimliksiz (public)
+uç noktalardır; `logout` ve `handoff` giriş ister.
 """
 
 from fastapi import APIRouter, Depends, Response, status
@@ -81,3 +81,28 @@ def logout(
 ) -> Response:
     service.logout(db, current.session_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/handoff",
+    response_model=schemas.HandoffOut,
+    status_code=status.HTTP_201_CREATED,
+    responses=error_responses(401, 403),
+)
+def create_handoff(
+    current: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> schemas.HandoffOut:
+    return service.create_handoff_code(db, user_id=current.id, session_id=current.session_id)
+
+
+@router.post(
+    "/handoff/exchange",
+    response_model=schemas.TokenOut,
+    responses=error_responses(401, 403),
+)
+def exchange_handoff(
+    payload: schemas.HandoffExchangeIn,
+    db: Session = Depends(get_db),
+) -> schemas.TokenOut:
+    return service.exchange_handoff_code(db, payload.code)
