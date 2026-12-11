@@ -1,9 +1,9 @@
 """`.github/workflows/deploy.yml` adımlarının testleri: deploy sonrası bekleme döngüsü (#112) ve
 deploy ayarları kontrolü (#115).
 
-Bekleme döngüsü: adımın betiği dosyadan okunur ve gerçek `bash` ile, ulaşılamayan bir adrese karşı çalıştırılır.
-İlk "Deneme" satırı okununca süreç durdurulur; testin 10 dakikalık bekleme süresini beklemesi
-gerekmez.
+Bekleme döngüsü: adımın betiği dosyadan okunur ve gerçek `bash` ile, ulaşılamayan bir adrese
+karşı çalıştırılır. İlk "Deneme" satırı okununca süreç durdurulur; testin 10 dakikalık bekleme
+süresini beklemesi gerekmez.
 """
 
 import json
