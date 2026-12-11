@@ -1,0 +1,95 @@
+"""T-04.1 uçları: dilekçe (FR-13), imza ve geri çekme (FR-14)."""
+
+from fastapi import APIRouter, Depends, Query, Response, status
+from sqlalchemy.orm import Session
+
+from app.core.errors import error_responses
+from app.core.pagination import CursorParams, Page
+from app.db.session import get_db
+from app.modules.auth.public import CurrentUser, get_current_user, require_roles
+from app.modules.users.public import Role
+
+from . import service
+from .schemas import PetitionCreate, PetitionOut, PetitionTypeValue
+
+router = APIRouter(prefix="/petitions", tags=["petitions"])
+
+_students = require_roles(Role.STUDENT)
+
+
+@router.get(
+    "",
+    response_model=Page[PetitionOut],
+    responses=error_responses(400, 401, 422),
+    summary="Dilekçeler (en yeni üstte)",
+    description="`course_id` ile dersin topluluk görünümü (FR-13); `type` ile türe göre.",
+)
+def list_petitions(
+    course_id: int | None = Query(default=None, description="Ders"),
+    petition_type: PetitionTypeValue | None = Query(default=None, alias="type"),
+    params: CursorParams = Depends(),
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Page[PetitionOut]:
+    page = service.list_petitions(
+        db, user.id, params, course_id=course_id, petition_type=petition_type
+    )
+    return Page[PetitionOut](items=page.items, next_cursor=page.next_cursor)
+
+
+@router.post(
+    "",
+    response_model=PetitionOut,
+    status_code=status.HTTP_201_CREATED,
+    responses=error_responses(401, 403, 404, 409, 422),
+    summary="Dilekçe aç",
+    description="Katalog dersi için kontenjan artırma ya da yeni şube, veya açılmayan ders "
+    "(FR-13). Aynı kodla ikinci açılmayan ders dilekçesi 409 `PETITION_DUPLICATE_COURSE`.",
+)
+def create_petition(
+    payload: PetitionCreate, user: CurrentUser = Depends(_students), db: Session = Depends(get_db)
+) -> PetitionOut:
+    return service.create_petition(db, user.id, payload)
+
+
+@router.get(
+    "/{petition_id}",
+    response_model=PetitionOut,
+    responses=error_responses(401, 404, 422),
+    summary="Dilekçe",
+)
+def get_petition(
+    petition_id: int,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> PetitionOut:
+    return service.get_petition(db, user.id, petition_id)
+
+
+@router.put(
+    "/{petition_id}/signature",
+    response_model=PetitionOut,
+    responses=error_responses(401, 403, 404, 409, 422),
+    summary="Dilekçeyi imzala",
+    description="Bir kez (FR-14); tekrar 409 `PETITION_ALREADY_SIGNED`. Açılmayan ders "
+    "dilekçesi eşiğe ulaşınca topluluk açılır, imzalayanlar üye olur (FR-17).",
+)
+def sign(
+    petition_id: int, user: CurrentUser = Depends(_students), db: Session = Depends(get_db)
+) -> PetitionOut:
+    return service.sign(db, user.id, petition_id)
+
+
+@router.delete(
+    "/{petition_id}/signature",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses=error_responses(401, 403, 404, 422),
+    summary="İmzayı geri çek",
+    description="İmza yoksa bir şey değişmez (204). Açılmış topluluk kalır.",
+)
+def withdraw(
+    petition_id: int, user: CurrentUser = Depends(_students), db: Session = Depends(get_db)
+) -> Response:
+    service.withdraw(db, user.id, petition_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

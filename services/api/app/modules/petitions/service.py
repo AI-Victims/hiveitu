@@ -1,0 +1,276 @@
+"""T-04.1 servisi: dilekçe (FR-13), imza (FR-14) ve eşik topluluğu (FR-17, FR-46, FR-36 d).
+
+Eşzamanlılık:
+- İmza ve geri çekme dilekçe satırını `FOR UPDATE` ile kilitler; sayı, kilit altında okunan
+  güncel değerden değişir (kayıp güncelleme yok). Tekrar imza unique anahtara takılır (409).
+- Geri çekme yalnızca gerçekten silinen satır için sayıyı düşürür (`rowcount`).
+- Topluluk yalnızca `community_id` boşken açılır ve aynı işlemde yazılır: eşiği aynı anda
+  aşan imzalar kilitte sıraya girer, tek topluluk ve tek bildirim turu üretir.
+- Aynı kodla eşzamanlı iki öneri `course_code` unique anahtarına takılır (409).
+Bildirimler commit'ten sonra yazılır (ADR-0009).
+"""
+
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.errors import ConflictError, NotFoundError
+from app.core.pagination import CursorPage, CursorParams, paginate
+from app.modules.communities.public import ensure_community_for_course
+from app.modules.courses.public import get_course
+from app.modules.notifications.public import NotificationEvent, NotificationTarget, notify_many
+
+from .models import Petition, PetitionSignature, PetitionType
+from .schemas import PetitionCreate, PetitionOut, PetitionUserOut
+
+_MYSQL_DUPLICATE_ENTRY = 1062  # ER_DUP_ENTRY: unique ihlali
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _insert_once(db: Session, row: object) -> bool:
+    """Satırı SAVEPOINT içinde ekler; unique ihlalinde `False` döner (transaction bozulmaz)."""
+    try:
+        with db.begin_nested():
+            db.add(row)
+        return True
+    except IntegrityError as exc:
+        if getattr(exc.orig, "args", (None,))[0] == _MYSQL_DUPLICATE_ENTRY:
+            return False
+        raise
+
+
+def _not_found() -> NotFoundError:
+    return NotFoundError("PETITION_NOT_FOUND", "Dilekçe bulunamadı.")
+
+
+# ---------------------------------------------------------------------------
+# Eşik (FR-46; #153, #34)
+# ---------------------------------------------------------------------------
+def get_signature_threshold(db: Session) -> int | None:  # noqa: ARG001 — #34 DB'den okuyacak
+    """Açılmayan ders dilekçesinin topluluk açması için gereken imza sayısı; `None`: yok.
+
+    Şimdilik `PETITION_SIGNATURE_THRESHOLD` ayarı (#153). #34 yönetici ayarına bağlar.
+    """
+    return get_settings().petition_signature_threshold
+
+
+@dataclass(frozen=True)
+class _Opened:
+    """Commit'ten sonra gönderilecek eşik bildirimi."""
+
+    community_id: int
+    community_name: str
+    signer_ids: list[int]
+
+
+def _open_community_if_reached(db: Session, petition: Petition) -> _Opened | None:
+    """Kilitli dilekçe eşiğe ulaştıysa topluluğu açar ve imzalayanları üye yapar (FR-17)."""
+    if petition.type != PetitionType.UNOFFERED_COURSE or petition.community_id is not None:
+        return None
+    threshold = get_signature_threshold(db)
+    if threshold is None or petition.signature_count < threshold:
+        return None
+    signer_ids = list(
+        db.scalars(
+            select(PetitionSignature.user_id)
+            .where(PetitionSignature.petition_id == petition.id)
+            .order_by(PetitionSignature.id)
+        )
+    )
+    community = ensure_community_for_course(
+        db, code=petition.course_code, name=petition.course_name, member_ids=signer_ids
+    )
+    petition.community_id = community.id
+    return _Opened(community.id, community.name, signer_ids)
+
+
+def _notify_opened(db: Session, opened: _Opened | None) -> None:
+    """FR-36 d: imzalayanların hepsine, eşiği aşan dahil (`actor_id` yok; #17 karar 5)."""
+    if opened is None:
+        return
+    notify_many(
+        db,
+        user_ids=opened.signer_ids,
+        event=NotificationEvent.PETITION_COMMUNITY_CREATED,
+        target_type=NotificationTarget.COMMUNITY,
+        target_id=opened.community_id,
+        target_title=opened.community_name,
+    )
+
+
+def open_communities_reaching_threshold(db: Session) -> int:
+    """Eşiği zaten geçmiş ama topluluğu açılmamış dilekçelerin topluluğunu açar (#34: eşik
+    düşünce çağrılır). Her dilekçeyi ayrı commit eder ve sonra bildirir; açılan sayıyı döner."""
+    threshold = get_signature_threshold(db)
+    if threshold is None:
+        return 0
+    candidates = list(
+        db.scalars(
+            select(Petition.id).where(
+                Petition.type == PetitionType.UNOFFERED_COURSE,
+                Petition.community_id.is_(None),
+                Petition.signature_count >= threshold,
+            )
+        )
+    )
+    opened_count = 0
+    for petition_id in candidates:
+        petition = _locked(db, petition_id)
+        opened = _open_community_if_reached(db, petition)
+        db.commit()
+        _notify_opened(db, opened)
+        opened_count += opened is not None
+    return opened_count
+
+
+# ---------------------------------------------------------------------------
+# Yanıt
+# ---------------------------------------------------------------------------
+def _outs(db: Session, petitions: list[Petition], user_id: int) -> list[PetitionOut]:
+    ids = [p.id for p in petitions]
+    signed = (
+        set(
+            db.scalars(
+                select(PetitionSignature.petition_id).where(
+                    PetitionSignature.user_id == user_id, PetitionSignature.petition_id.in_(ids)
+                )
+            )
+        )
+        if ids
+        else set()
+    )
+    courses = {cid: get_course(db, cid) for cid in {p.course_id for p in petitions} - {None}}
+    outs = []
+    for p in petitions:
+        course = courses.get(p.course_id) if p.course_id is not None else None
+        outs.append(
+            PetitionOut(
+                id=p.id,
+                type=p.type,
+                course_id=p.course_id,
+                course_code=course.code if course else p.course_code,
+                course_name=course.name if course else p.course_name,
+                title=p.title,
+                body=p.body,
+                creator=PetitionUserOut(id=p.creator.id, full_name=p.creator.full_name),
+                signature_count=p.signature_count,
+                my_signature=p.id in signed,
+                community_id=p.community_id,
+                created_at=p.created_at,
+            )
+        )
+    return outs
+
+
+def _out(db: Session, petition: Petition, user_id: int) -> PetitionOut:
+    return _outs(db, [petition], user_id)[0]
+
+
+def _locked(db: Session, petition_id: int) -> Petition:
+    petition = db.scalars(
+        select(Petition)
+        .where(Petition.id == petition_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).first()
+    if petition is None:
+        raise _not_found()
+    return petition
+
+
+# ---------------------------------------------------------------------------
+# Dilekçe (FR-13)
+# ---------------------------------------------------------------------------
+def create_petition(db: Session, user_id: int, payload: PetitionCreate) -> PetitionOut:
+    """Dilekçeyi açar. Oluşturan otomatik imzalamaz (#17 karar 1)."""
+    petition = Petition(
+        type=payload.type,
+        creator_id=user_id,
+        title=payload.title,
+        body=payload.body,
+        signature_count=0,
+        created_at=_now(),
+    )
+    if payload.type == PetitionType.UNOFFERED_COURSE:
+        petition.course_code = payload.course_code
+        petition.course_name = payload.course_name
+        if not _insert_once(db, petition):
+            raise ConflictError(
+                "PETITION_DUPLICATE_COURSE", "Bu ders için zaten bir dilekçe açılmış."
+            )
+    else:
+        course = get_course(db, payload.course_id)
+        if course is None or not course.is_active:
+            raise NotFoundError("COURSE_NOT_FOUND", "Ders bulunamadı.")
+        petition.course_id = course.id
+        db.add(petition)
+    db.commit()
+    return _out(db, petition, user_id)
+
+
+def list_petitions(
+    db: Session,
+    user_id: int,
+    params: CursorParams,
+    *,
+    course_id: int | None = None,
+    petition_type: str | None = None,
+) -> CursorPage[PetitionOut]:
+    """Dilekçeler, en yeni üstte; `course_id` dersin topluluk görünümü içindir (FR-13)."""
+    stmt = select(Petition)
+    if course_id is not None:
+        stmt = stmt.where(Petition.course_id == course_id)
+    if petition_type is not None:
+        stmt = stmt.where(Petition.type == petition_type)
+    page = paginate(db, stmt, params, order_by=(Petition.id,))
+    return CursorPage(items=_outs(db, page.items, user_id), next_cursor=page.next_cursor)
+
+
+def get_petition(db: Session, user_id: int, petition_id: int) -> PetitionOut:
+    petition = db.get(Petition, petition_id)
+    if petition is None:
+        raise _not_found()
+    return _out(db, petition, user_id)
+
+
+# ---------------------------------------------------------------------------
+# İmza (FR-14)
+# ---------------------------------------------------------------------------
+def sign(db: Session, user_id: int, petition_id: int) -> PetitionOut:
+    """İmzalar. Tekrar imza 409 (UC-05 E2). Eşiğe ulaşılırsa topluluk açılır; eşikten sonra
+    imzalayan topluluğa üye olur ve bildirim almaz (#17 karar 3)."""
+    petition = _locked(db, petition_id)
+    if not _insert_once(
+        db, PetitionSignature(petition_id=petition.id, user_id=user_id, signed_at=_now())
+    ):
+        raise ConflictError("PETITION_ALREADY_SIGNED", "Bu dilekçeyi zaten imzaladınız.")
+    petition.signature_count += 1
+    opened = _open_community_if_reached(db, petition)
+    if opened is None and petition.community_id is not None:
+        ensure_community_for_course(
+            db, code=petition.course_code, name=petition.course_name, member_ids=[user_id]
+        )
+    db.commit()
+    _notify_opened(db, opened)
+    return _out(db, petition, user_id)
+
+
+def withdraw(db: Session, user_id: int, petition_id: int) -> None:
+    """İmzayı geri çeker (UC-05 A2). İmza yoksa bir şey değişmez (#17 karar 2). Açılmış
+    topluluk ve üyelik kalır."""
+    petition = _locked(db, petition_id)
+    removed = db.execute(
+        delete(PetitionSignature).where(
+            PetitionSignature.petition_id == petition.id, PetitionSignature.user_id == user_id
+        )
+    ).rowcount
+    if removed:
+        petition.signature_count -= 1
+    db.commit()
