@@ -184,7 +184,7 @@ flowchart LR
 | [0008](decisions/0008-api-conventions.md) | API kuralları: `/api/v1`, hata zarfı, cursor sayfalama | Önerildi; kodu yazıldı (PR #55, #82) |
 | [0009](decisions/0009-polling-and-in-app-notifications.md) | Polling ile canlı güncellemeler, yalnızca uygulama içi bildirimler | Önerildi; bildirimler ve topluluk yorumlarının `since` polling'i yazıldı |
 | [0010](decisions/0010-location-privacy-and-check-in.md) | Konum gizliliği ve check-in | Önerildi; kodu yok |
-| [0011](decisions/0011-course-data-csv-import.md) | Ders verisinin yönetici CSV'siyle yüklenmesi | Önerildi; kodu yok |
+| [0011](decisions/0011-course-data-csv-import.md) | Ders verisinin yönetici CSV'siyle yüklenmesi | Önerildi; CSV işleme `courses`'ta yazıldı, yönetici ucu #34'te |
 | [0012](decisions/0012-deployment-and-environments.md) | Dağıtım ve ortamlar | Önerildi; API Railway'de çalışıyor (PR #87, #100) |
 | [0013](decisions/0013-ai-moderation-and-reporting.md) | AI moderasyon ve içerik bildirme | Önerildi; kodu yok |
 
