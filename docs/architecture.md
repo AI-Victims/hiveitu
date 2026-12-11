@@ -174,20 +174,20 @@ flowchart LR
 
 ## 9. Mimari Karar Kayıtları (ADR) Dizini
 
-| ADR | Konu | Durum |
-|---|---|---|
-| [0001](decisions/0001-modular-monolith-and-db.md) | Otomatik keşifli modüler monolit, geri alınabilir MySQL migration'ları | Kabul edildi |
-| [0002](decisions/0002-openapi-first-shared-client.md) | OpenAPI'den üretilen paylaşılan TypeScript istemcisi | Kabul edildi |
-| [0003](decisions/0003-hybrid-mobile-webview-auth-handoff.md) | Hibrit mobil, gömülü WebView ve tek kullanımlık auth handoff | Kabul edildi; handoff uçları yazıldı (#149) |
-| [0004](decisions/0004-llm-abstraction-claude-gemini-fallback.md) | LLM katmanı: Claude Haiku 5.5 birincil, Gemini yedek, fake sağlayıcı | Kabul edildi |
-| [0005](decisions/0005-slide-rag-chroma-isolation.md) | Slayt asistanı: ders bazlı Chroma koleksiyonu, yalnızca slayttan yanıt | Kabul edildi |
-| [0006](decisions/0006-question-cache.md) | Doküman sohbeti kaynağı ve soru önbelleği | Önerildi; kodu yazılıyor (#145, #147, #148) |
-| [0007](decisions/0007-authentication-and-sessions.md) | Kimlik doğrulama ve oturumlar | Önerildi; kodu yazıldı (PR #65, #79) |
-| [0008](decisions/0008-api-conventions.md) | API kuralları: `/api/v1`, hata zarfı, cursor sayfalama | Önerildi; kodu yazıldı (PR #55, #82) |
-| [0009](decisions/0009-polling-and-in-app-notifications.md) | Polling ile canlı güncellemeler, yalnızca uygulama içi bildirimler | Önerildi; bildirimler ve topluluk yorumlarının `since` polling'i yazıldı |
-| [0010](decisions/0010-location-privacy-and-check-in.md) | Konum gizliliği ve check-in | Önerildi; kodu yok |
-| [0011](decisions/0011-course-data-csv-import.md) | Ders verisinin yönetici CSV'siyle yüklenmesi | Önerildi; CSV işleme `courses`'ta yazıldı, yönetici ucu #34'te |
-| [0012](decisions/0012-deployment-and-environments.md) | Dağıtım ve ortamlar | Önerildi; API Railway'de çalışıyor (PR #87, #100) |
-| [0013](decisions/0013-ai-moderation-and-reporting.md) | AI moderasyon ve içerik bildirme | Önerildi; kodu yok |
+| ADR | Konu | Durum | İnceleme |
+|---|---|---|---|
+| [0001](decisions/0001-modular-monolith-and-db.md) | Otomatik keşifli modüler monolit, geri alınabilir MySQL migration'ları | Kabul edildi | — |
+| [0002](decisions/0002-openapi-first-shared-client.md) | OpenAPI'den üretilen paylaşılan TypeScript istemcisi | Kabul edildi | — |
+| [0003](decisions/0003-hybrid-mobile-webview-auth-handoff.md) | Hibrit mobil, gömülü WebView ve tek kullanımlık auth handoff | Kabul edildi; handoff uçları yazıldı (#149) | — |
+| [0004](decisions/0004-llm-abstraction-claude-gemini-fallback.md) | LLM katmanı: Claude Haiku 5.5 birincil, Gemini yedek, fake sağlayıcı | Kabul edildi | — |
+| [0005](decisions/0005-slide-rag-chroma-isolation.md) | Slayt asistanı: ders bazlı Chroma koleksiyonu, yalnızca slayttan yanıt | Kabul edildi | — |
+| [0006](decisions/0006-question-cache.md) | Doküman sohbeti kaynağı ve soru önbelleği | Önerildi; kodu yazılıyor: ayarlar #145'te, önbellek #147 ve #148'de incelemede | belirlenmedi |
+| [0007](decisions/0007-authentication-and-sessions.md) | Kimlik doğrulama ve oturumlar | Önerildi; kodu yazıldı (PR #65, #79) | 1 |
+| [0008](decisions/0008-api-conventions.md) | API kuralları: `/api/v1`, hata zarfı, cursor sayfalama | Önerildi; kodu yazıldı (PR #55, #82) | 1 |
+| [0009](decisions/0009-polling-and-in-app-notifications.md) | Polling ile canlı güncellemeler, yalnızca uygulama içi bildirimler | Önerildi; bildirimler ve topluluk yorumlarının `since` polling'i yazıldı | 2 |
+| [0010](decisions/0010-location-privacy-and-check-in.md) | Konum gizliliği ve check-in | Önerildi; kodu yok | 2 |
+| [0011](decisions/0011-course-data-csv-import.md) | Ders verisinin yönetici CSV'siyle yüklenmesi | Önerildi; CSV işleme `courses`'ta yazıldı, yönetici ucu #34'te | 2 |
+| [0012](decisions/0012-deployment-and-environments.md) | Dağıtım ve ortamlar | Önerildi; API Railway'de çalışıyor (PR #87, #100, #158) | belirlenmedi |
+| [0013](decisions/0013-ai-moderation-and-reporting.md) | AI moderasyon ve içerik bildirme | Önerildi; kodu yok | 2 |
 
-Önerilen ADR'ler tasarım inceleme oturumlarında (WBS-17.4) karara bağlanır; oturumların tarihini asistan belirler. Kabul edilen ADR'lerin durumu hem dosyasında hem bu tabloda güncellenir.
+Önerilen ADR'ler tasarım inceleme oturumlarında (WBS-17.4) karara bağlanır; "İnceleme" sütunu ADR dosyalarındaki oturum planıdır, oturumların tarihini asistan belirler. Kabul edilen ADR'lerin durumu hem dosyasında hem bu tabloda güncellenir.
