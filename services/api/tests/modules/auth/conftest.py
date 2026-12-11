@@ -158,6 +158,12 @@ class AuthFlow:
     def logout(self, access_token: str) -> Response:
         return self.api.post(f"{API}/auth/logout", headers=bearer(access_token))
 
+    def handoff(self, access_token: str) -> Response:
+        return self.api.post(f"{API}/auth/handoff", headers=bearer(access_token))
+
+    def exchange_handoff(self, code: str) -> Response:
+        return self.api.post(f"{API}/auth/handoff/exchange", json={"code": code})
+
     def whoami(self, access_token: str) -> Response:
         return self.api.get("/_test/whoami", headers=bearer(access_token))
 
