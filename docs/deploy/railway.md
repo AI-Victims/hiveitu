@@ -84,10 +84,18 @@ API servisinin deploy ayarları **yalnızca Railway panelinde** durur; repoda bu
 
 Builder ayrıca girilmez: Railway `services/api/Dockerfile`'ı kendisi algılar ("Automatically Detected"). Değişiklikten sonra proje sayfasında **Apply changes** (§3.2).
 
-**Neden dosya değil:** Railway'in Config as Code'u (`railway.json` / `railway.toml`) kullanımdan kalkıyor: *"Config as Code is deprecated"*, onu zaten kullanan servislerde 2027-01-01'e kadar çalışıyor ve *"New services cannot opt into Config as Code"* ([Railway: Config as Code](https://docs.railway.com/guides/config-as-code)). `api` servisi 2026-12-06'da kuruldu; Railway `services/api/railway.json`'ı okudu ama uygulamadı (deployment `1f88f4b4`: `preDeployCommand` ve `healthcheckPath` `null`). Bu yüzden ilk deploy'larda migration hiç çalışmadı (§5). Dosya #103'te kaldırıldı. Yerine geçen Infrastructure as Code (`.railway/railway.ts`) #115'te değerlendirilir; panel ayarı unutulursa diye container açılırken migration #114'te.
+**Neden dosya değil:** Railway'in Config as Code'u (`railway.json` / `railway.toml`) kullanımdan kalkıyor: *"Config as Code is deprecated"*, onu zaten kullanan servislerde 2027-01-01'e kadar çalışıyor ve *"New services cannot opt into Config as Code"* ([Railway: Config as Code](https://docs.railway.com/guides/config-as-code)). `api` servisi 2026-12-06'da kuruldu; Railway `services/api/railway.json`'ı okudu ama uygulamadı (deployment `1f88f4b4`: `preDeployCommand` ve `healthcheckPath` `null`). Bu yüzden ilk deploy'larda migration hiç çalışmadı (§5). Dosya #103'te kaldırıldı. Panel ayarı unutulursa diye migration container açılırken de çalışıyor (#114).
+
+**Karar: panel kalır, CI kontrol eder (#115, seçenek A; M-05 ve M-01, 2026-12-11).** Railway'in Config as Code'un yerine önerdiği Infrastructure as Code (`.railway/railway.ts`, `railway config pull|plan|apply`) şimdilik kullanılmıyor:
+- Yeni bir npm paketi (`railway`) ve Action (`railwayapp/config`) gerektiriyor (AGENTS.md §1.9).
+- Dosya bütün projeyi tanımlıyor: MySQL ve Chroma volume'u da. Dosyadan çıkarılan kaynak `apply`'da siliniyor; yanlış bir düzenleme prod verisini silebilir.
+- Restart policy IaC belgelerinde geçmiyor.
+- Tek servis ve beş kişilik ekip için kazanç küçük. 2027-01-01 tarihi bizi bağlamıyor: `api` Config as Code'u hiç kullanmadı.
+
+Bunun yerine `deploy.yml` her deploy'dan sonra aşağıdaki 1. kontrolü otomatik yapıyor. **B denemesi** 25 Aralık sürümünden sonra yapılacak: biri yerelde `railway config pull` ve `railway config plan` çalıştırır, dosyayı **repoya yazmadan** panelle farkı, restart policy'nin ve MySQL ile volume'un dosyada nasıl göründüğünü inceler. IaC'ye geçip geçmemeye o çıktıya bakarak karar verilir (#115).
 
 **Kontrol** (bir ayar değiştiğinde ya da servis yeniden kurulduğunda):
-1. `railway deployment list --service api --json` → ilk kaydın `meta.serviceManifest.deploy` alanında `preDeployCommand` = `["alembic upgrade head"]` ve `healthcheckPath` = `/api/v1/health` olmalı (`null` değil).
+1. `railway deployment list --service api --json` → ilk kaydın `meta.serviceManifest.deploy` alanında `preDeployCommand` = `["alembic upgrade head"]` ve `healthcheckPath` = `/api/v1/health` olmalı (`null` değil). **Her deploy'da otomatik** (#115): `deploy.yml`'deki "Deploy ayarlarını kontrol et" adımı biri eksikse ya da farklıysa kırmızı olur. Beklenen değerler o adımın `env`'inde; yukarıdaki tabloda bir değer değişirse orası da değişir.
 2. Son deploy'un logunda pre-deploy adımı görünmeli (alembic başlıyor). Adım hiç yoksa ayar uygulanmamıştır.
 3. Migration içeren bir deploy'dan sonra: `railway ssh --service api -- alembic current` repodaki head'i göstermeli (`alembic heads`). Health kontrolü DB'ye dokunmadığı için bunu yakalamaz (§7).
 
@@ -145,7 +153,7 @@ Repo → Settings → Secrets and variables → Actions.
 1. §3–§6 tamamlandı mı kontrol et: özellikle `WEB_BASE_URL` (§4; yoksa `main`'in deploy'u sessizce başarısız olur) ve en son `ENABLE_RAILWAY_DEPLOY=true`.
 2. **İlk deploy (CLI):** `railway login` → `cd services/api && railway link` (proje `hiveitu`, ortam `production`, servis `api`) → `railway up . --path-as-root --service api --ci`. `railway link`'i `services/api` içinde yap: repo kökünde bağlanırsa kök yüklenir ve Railpack onu Node projesi sanıp build'i düşürür (2026-12-07). 2026-12-06'daki ilk deploy, `deploy.yml` henüz `main`'de olmadığı için böyle yapıldı (#87).
    Sonraki elle deploy'lar: GitHub → Actions → **Deploy API to Railway → Run workflow** (`main`). `workflow_dispatch` yalnızca `main`'deki workflow ile çalışır.
-3. Workflow'un üç job'u: **API değişti mi?** (prod'daki commit health'ten okunur, `<prod>..<hedef>` aralığına bakılır; aşağıya bak) → **Railway Deploy** (önce `GIT_SHA` servis değişkenine deploy edilen commit yazılır, sonra `railway up . --path-as-root --ci`, build logları) → **Deploy sonrası kontrol** (`/api/v1/health` 10 dk boyunca yoklanır; `"env":"prod"` ve `commit` = deploy edilen SHA beklenir, #88).
+3. Workflow'un üç job'u: **API değişti mi?** (prod'daki commit health'ten okunur, `<prod>..<hedef>` aralığına bakılır; aşağıya bak) → **Railway Deploy** (önce `GIT_SHA` servis değişkenine deploy edilen commit yazılır, sonra `railway up . --path-as-root --ci`, build logları, en son yeni deploy'un pre-deploy ve healthcheck ayarları kontrol edilir: §3.6, #115) → **Deploy sonrası kontrol** (`/api/v1/health` 10 dk boyunca yoklanır; `"env":"prod"` ve `commit` = deploy edilen SHA beklenir, #88).
 4. Railway → api → **Deployments:** son deploy `Active` mi, pre-deploy (migration) logu temiz mi? Logda pre-deploy adımı hiç yoksa panel ayarı eksiktir (§3.6).
 5. Volume yazma izni (§3.3), yalnızca ilk deploy'da.
 6. `https://<api>/docs` açılıyor mu?
