@@ -75,7 +75,7 @@ Bu planla eklenen kurallar:
   önce, ayrı bir commit'te gelir ve o commit'te kırmızıdır ("önce kırmızı"). Ardından kodu getiren commit
   testleri yeşile çevirir. Kaynak: Project Plan v1.2 §2, "Unit tests are part of each implementation
   activity (test-first)". İnceleyen kişi bunu commit sırasından ve PR şablonundaki "Nasıl Test Edildi?"
-  bölümünden kontrol eder. Backend PR'ları (#65, #78, #83, #98, #117) bu sırayla geliyor.
+  bölümünden kontrol eder. Backend PR'ları (#65, #78, #98, #102, #107, #117, #121) bu sırayla geliyor.
 - **Web ve mobilde test-first önerilir:** Testi koddan önce yazmak önerilir, zorunlu değildir; testin
   kodla aynı PR'da gelmesi zorunludur. Bu, Plan'daki test-first kuralından bilinçli bir sapmadır:
   ekran ve bileşen davranışı çoğu zaman tasarımla birlikte netleşir ve web ve mobil testleri #1 (F-01)
