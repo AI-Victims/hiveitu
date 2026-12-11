@@ -142,7 +142,8 @@ API 2026-12-06'dan beri Railway'de çalışıyor (#43, PR #87). Kurulum ve işle
 ```mermaid
 flowchart LR
     Dev["Developer PR"] --> CI["GitHub Actions CI<br/>backend: ruff, pytest ≥70%, OpenAPI drift,<br/>Alembic up/down/up on MySQL 8.4<br/>frontend: lint, typecheck, test"]
-    CI -->|"merge to main,<br/>CI green on main"| Deploy["deploy.yml: deploy<br/>railway up (services/api)"]
+    CI -->|"merge to main,<br/>CI green on main"| Changes["deploy.yml: changes<br/>services/api changed since<br/>the commit running in prod?"]
+    Changes -->|"yes (or manual run)"| Deploy["deploy.yml: deploy<br/>railway up (services/api)"]
     subgraph Railway["Railway (production)"]
         APIC["API container (Dockerfile)<br/>pre-deploy: alembic upgrade head<br/>health: /api/v1/health"]
         DBR[("MySQL")]
@@ -160,6 +161,7 @@ flowchart LR
 ```
 
 - **Deploy CI'ı bekler:** `deploy.yml`, `main`'deki CI yeşil olunca çalışır (`workflow_run`) ve o commit'i deploy eder.
+  - Yalnızca prod'da çalışan commit'ten bu yana `services/api` değiştiyse deploy eder (`changes` job'u, #88). Prod'daki commit health'ten okunur; böylece art arda merge'lerde aradaki değişiklik kaybolmaz. Elle tetikleme (`workflow_dispatch`) her zaman deploy eder.
 - **Migration yeni sürümden önce çalışır:** Railway'in pre-deploy komutu `alembic upgrade head`'dir. Başarısız olursa yeni sürüm açılmaz, eski sürüm çalışmaya devam eder.
   - Yedek olarak, `MIGRATE_ON_START=true` iken container açılırken de migration çalışır (#114). Prod'da şimdilik kapalıdır.
 - **Her deploy'dan sonra iki kontrol yapılır.** İkisi paralel çalışır:
