@@ -65,6 +65,10 @@ jobs:
           INCLUDE_CLOSED: ${{ inputs.include_closed || 'false' }}
           CLOSED_SINCE: ${{ inputs.closed_since || '' }}
         run: |
+          if [ ! -f scripts/project_sync.py ]; then
+            echo "::notice::scripts/project_sync.py henüz default branch'te yok; merge sonrası çalışacak."
+            exit 0
+          fi
           set -- --event "$GITHUB_EVENT_NAME" --event-path "$GITHUB_EVENT_PATH"
           if [ "$DRY_RUN" = "true" ]; then
             set -- "$@" --dry-run

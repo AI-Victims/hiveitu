@@ -647,4 +647,5 @@ def test_project_sync_workflow_security_and_configuration() -> None:
     # Kullanıcı/olay girdileri doğrudan `run:` içine yerleştirilmemeli; `env:` üzerinden okunmalı.
     run_section = text.split("run: |", 1)[1]
     assert "${{" not in run_section
+    assert "[ ! -f scripts/project_sync.py ]" in run_section
     assert re.search(r"python3 scripts/project_sync\.py", run_section)
