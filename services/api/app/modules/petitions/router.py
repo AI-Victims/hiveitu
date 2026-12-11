@@ -91,7 +91,11 @@ def export_pdf(
     return Response(
         content,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        # İmza sayısı değişir: tarayıcı eski PDF'i önbellekten göstermesin.
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
     )
 
 
