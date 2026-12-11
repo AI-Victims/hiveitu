@@ -1,7 +1,7 @@
 """add petitions tables (#17)
 
 Revision ID: d8e9386a61f6
-Revises: 00c26c754011
+Revises: f41c78bdd526
 Create Date: 2026-12-11 11:30:20.625497
 
 Kural: Her migration geri alınabilir olmalı (downgrade dolu). CI upgrade → downgrade → upgrade çalıştırır.
@@ -14,7 +14,7 @@ from alembic import op
 
 
 revision: str = 'd8e9386a61f6'
-down_revision: str | None = '00c26c754011'
+down_revision: str | None = 'f41c78bdd526'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
