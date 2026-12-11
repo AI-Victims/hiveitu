@@ -1,0 +1,319 @@
+/**
+ * `createApiClient` testleri (#4; ADR-0007 Consequences, ADR-0008).
+ *
+ * Gerçek ağ yok: `fetch` seçeneğiyle sahte bir sunucu verilir. Sahte sunucu gelen istekleri
+ * kaydeder ve her istek için sıradaki yanıtı (ya da yol için tanımlı işleyiciyi) döner.
+ * Token'ları uygulama saklar; istemci onlara callback'lerle erişir (#4 kararı 2).
+ */
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
+
+import { createApiClient, type ApiClientOptions, type ApiErrorResponse } from "../src/index";
+
+const BASE = "https://api.test";
+const REFRESH = "/api/v1/auth/refresh";
+
+type Seen = { method: string; path: string; authorization: string | null; body: string };
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function apiError(status: number, code: string, message = "Hata"): Response {
+  return json(status, { error: { code, message, details: {} } });
+}
+
+function tokensOut(access: string, refresh: string): Response {
+  return json(200, {
+    access_token: access,
+    refresh_token: refresh,
+    token_type: "bearer",
+    expires_in: 900,
+    session_expires_at: "2026-12-12T10:00:00Z",
+  });
+}
+
+/** Yol → yanıt üreticileri; her çağrıda listedeki sıradaki kullanılır. */
+function fakeServer(routes: Record<string, Array<(seen: Seen) => Response | Promise<Response>>>) {
+  const seen: Seen[] = [];
+  const fetch = vi.fn(async (input: Request) => {
+    const url = new URL(input.url);
+    const entry: Seen = {
+      method: input.method,
+      path: url.pathname,
+      authorization: input.headers.get("Authorization"),
+      body: await input.text(),
+    };
+    seen.push(entry);
+    const queue = routes[url.pathname];
+    const next = queue?.shift();
+    if (!next) throw new Error(`Beklenmeyen istek: ${input.method} ${url.pathname}`);
+    return next(entry);
+  });
+  return { fetch, seen, calls: (path: string) => seen.filter((s) => s.path === path) };
+}
+
+/** Uygulamanın token deposu gibi davranan callback'ler. */
+function store(access: string | null = "access-1", refresh: string | null = "refresh-1") {
+  const state = { access, refresh };
+  const options = {
+    getAccessToken: vi.fn(() => state.access),
+    getRefreshToken: vi.fn(() => state.refresh),
+    setTokens: vi.fn((tokens: { accessToken: string; refreshToken: string }) => {
+      state.access = tokens.accessToken;
+      state.refresh = tokens.refreshToken;
+    }),
+    clearTokens: vi.fn(() => {
+      state.access = null;
+      state.refresh = null;
+    }),
+    onUnauthorized: vi.fn(),
+  } satisfies Omit<ApiClientOptions, "baseUrl" | "fetch">;
+  return { state, options };
+}
+
+function client(server: ReturnType<typeof fakeServer>, tokens: ReturnType<typeof store>) {
+  return createApiClient({ baseUrl: BASE, fetch: server.fetch, ...tokens.options });
+}
+
+describe("Authorization başlığı", () => {
+  it("saklanan access token'ı Bearer olarak ekler", async () => {
+    const server = fakeServer({ "/api/v1/notifications": [() => json(200, { items: [] })] });
+    const api = client(server, store("access-1"));
+
+    const { response } = await api.GET("/api/v1/notifications");
+
+    expect(response.status).toBe(200);
+    expect(server.seen[0]?.authorization).toBe("Bearer access-1");
+  });
+
+  it("token yoksa başlık eklemez", async () => {
+    const server = fakeServer({ "/api/v1/notifications": [() => apiError(401, "UNAUTHORIZED")] });
+    const api = client(server, store(null, null));
+
+    await api.GET("/api/v1/notifications");
+
+    expect(server.seen[0]?.authorization).toBeNull();
+  });
+});
+
+describe("401 TOKEN_EXPIRED → tek refresh ve tekrar", () => {
+  it("refresh'i saklanan refresh token'la yapar, yeni token'ları yazar ve isteği tekrarlar", async () => {
+    const server = fakeServer({
+      "/api/v1/notifications": [
+        () => apiError(401, "TOKEN_EXPIRED"),
+        () => json(200, { items: [] }),
+      ],
+      [REFRESH]: [() => tokensOut("access-2", "refresh-2")],
+    });
+    const tokens = store();
+    const api = client(server, tokens);
+
+    const { response } = await api.GET("/api/v1/notifications");
+
+    expect(response.status).toBe(200);
+    expect(server.calls(REFRESH)).toHaveLength(1);
+    expect(JSON.parse(server.calls(REFRESH)[0]!.body)).toEqual({ refresh_token: "refresh-1" });
+    expect(tokens.options.setTokens).toHaveBeenCalledWith({
+      accessToken: "access-2",
+      refreshToken: "refresh-2",
+    });
+    expect(server.calls("/api/v1/notifications").map((s) => s.authorization)).toEqual([
+      "Bearer access-1",
+      "Bearer access-2",
+    ]);
+    expect(tokens.options.onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it("tekrarlanan istek gövdesini yeniden gönderir", async () => {
+    const payload = { type: "unoffered_course", course_code: "BLG 999E", course_name: "Ders", title: "T", body: "B" };
+    const server = fakeServer({
+      "/api/v1/petitions": [() => apiError(401, "TOKEN_EXPIRED"), () => json(201, {})],
+      [REFRESH]: [() => tokensOut("access-2", "refresh-2")],
+    });
+    const api = client(server, store());
+
+    await api.POST("/api/v1/petitions", { body: payload as never });
+
+    const sent = server.calls("/api/v1/petitions").map((s) => JSON.parse(s.body));
+    expect(sent).toEqual([payload, payload]);
+  });
+
+  it("tekrar da 401 dönerse bir daha refresh yapmaz (döngü yok)", async () => {
+    const server = fakeServer({
+      "/api/v1/notifications": [
+        () => apiError(401, "TOKEN_EXPIRED"),
+        () => apiError(401, "TOKEN_EXPIRED"),
+      ],
+      [REFRESH]: [() => tokensOut("access-2", "refresh-2")],
+    });
+    const api = client(server, store());
+
+    const { response } = await api.GET("/api/v1/notifications");
+
+    expect(response.status).toBe(401);
+    expect(server.calls(REFRESH)).toHaveLength(1);
+  });
+
+  it("girişteki 401 (INVALID_CREDENTIALS) refresh ya da çıkış tetiklemez", async () => {
+    const server = fakeServer({
+      "/api/v1/auth/login": [() => apiError(401, "INVALID_CREDENTIALS", "E-posta adresi veya şifre hatalı.")],
+    });
+    const tokens = store(null, null);
+    const api = client(server, tokens);
+
+    const { error } = await api.POST("/api/v1/auth/login", {
+      body: { email: "a@itu.edu.tr", password: "x", client_type: "web" } as never,
+    });
+
+    expect(error?.error.code).toBe("INVALID_CREDENTIALS");
+    expect(server.calls(REFRESH)).toHaveLength(0);
+    expect(tokens.options.onUnauthorized).not.toHaveBeenCalled();
+  });
+});
+
+describe("eşzamanlı 401'ler", () => {
+  it("aynı anda süresi dolan istekler tek bir refresh'i bekler", async () => {
+    let releaseRefresh!: () => void;
+    const refreshGate = new Promise<void>((resolve) => {
+      releaseRefresh = resolve;
+    });
+    const server = fakeServer({
+      "/api/v1/notifications": [
+        () => apiError(401, "TOKEN_EXPIRED"),
+        () => apiError(401, "TOKEN_EXPIRED"),
+        () => apiError(401, "TOKEN_EXPIRED"),
+        () => json(200, { items: [] }),
+        () => json(200, { items: [] }),
+        () => json(200, { items: [] }),
+      ],
+      [REFRESH]: [
+        async () => {
+          await refreshGate;
+          return tokensOut("access-2", "refresh-2");
+        },
+      ],
+    });
+    const api = client(server, store());
+
+    const pending = [1, 2, 3].map(() => api.GET("/api/v1/notifications"));
+    await vi.waitFor(() => expect(server.calls(REFRESH)).toHaveLength(1));
+    releaseRefresh();
+    const results = await Promise.all(pending);
+
+    expect(results.map((r) => r.response.status)).toEqual([200, 200, 200]);
+    expect(server.calls(REFRESH)).toHaveLength(1);
+    expect(server.calls("/api/v1/notifications").slice(3).map((s) => s.authorization)).toEqual([
+      "Bearer access-2",
+      "Bearer access-2",
+      "Bearer access-2",
+    ]);
+  });
+});
+
+describe("401 REFRESH_TOKEN_ROTATED (ADR-0007)", () => {
+  it("saklanan refresh token değiştiyse (başka sekme yeniledi) onunla bir kez daha dener", async () => {
+    const tokens = store();
+    const server = fakeServer({
+      "/api/v1/notifications": [
+        () => apiError(401, "TOKEN_EXPIRED"),
+        () => json(200, { items: [] }),
+      ],
+      [REFRESH]: [
+        () => {
+          // Başka sekme bu arada yeniledi ve depoya yeni token'ları yazdı.
+          tokens.state.access = "access-other";
+          tokens.state.refresh = "refresh-other";
+          return apiError(401, "REFRESH_TOKEN_ROTATED");
+        },
+        () => tokensOut("access-3", "refresh-3"),
+      ],
+    });
+    const api = client(server, tokens);
+
+    const { response } = await api.GET("/api/v1/notifications");
+
+    expect(response.status).toBe(200);
+    expect(server.calls(REFRESH).map((s) => JSON.parse(s.body).refresh_token)).toEqual([
+      "refresh-1",
+      "refresh-other",
+    ]);
+    expect(server.calls("/api/v1/notifications")[1]?.authorization).toBe("Bearer access-3");
+    expect(tokens.options.onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it("saklanan refresh token aynıysa çıkış yapar", async () => {
+    const server = fakeServer({
+      "/api/v1/notifications": [() => apiError(401, "TOKEN_EXPIRED")],
+      [REFRESH]: [() => apiError(401, "REFRESH_TOKEN_ROTATED")],
+    });
+    const tokens = store();
+    const api = client(server, tokens);
+
+    const { response } = await api.GET("/api/v1/notifications");
+
+    expect(response.status).toBe(401);
+    expect(server.calls(REFRESH)).toHaveLength(1);
+    expect(tokens.options.clearTokens).toHaveBeenCalledTimes(1);
+    expect(tokens.options.onUnauthorized).toHaveBeenCalledTimes(1);
+    expect(tokens.options.onUnauthorized).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 401, code: "REFRESH_TOKEN_ROTATED" }),
+    );
+  });
+});
+
+describe("oturum bitti ya da hesap askıda → onUnauthorized", () => {
+  type Case = [string, { request: Response; refresh?: Response }, number, string];
+  it.each<Case>([
+    ["istekte 401 SESSION_EXPIRED", { request: apiError(401, "SESSION_EXPIRED") }, 401, "SESSION_EXPIRED"],
+    ["refresh'te 401 SESSION_EXPIRED", { request: apiError(401, "TOKEN_EXPIRED"), refresh: apiError(401, "SESSION_EXPIRED") }, 401, "SESSION_EXPIRED"],
+    ["istekte 403 ACCOUNT_SUSPENDED", { request: apiError(403, "ACCOUNT_SUSPENDED") }, 403, "ACCOUNT_SUSPENDED"],
+    ["refresh'te 403 ACCOUNT_SUSPENDED", { request: apiError(401, "TOKEN_EXPIRED"), refresh: apiError(403, "ACCOUNT_SUSPENDED") }, 403, "ACCOUNT_SUSPENDED"],
+  ])("%s", async (_, responses, status, code) => {
+    const server = fakeServer({
+      "/api/v1/notifications": [() => responses.request],
+      [REFRESH]: responses.refresh ? [() => responses.refresh!] : [],
+    });
+    const tokens = store();
+    const api = client(server, tokens);
+
+    await api.GET("/api/v1/notifications");
+
+    expect(tokens.options.clearTokens).toHaveBeenCalledTimes(1);
+    expect(tokens.options.onUnauthorized).toHaveBeenCalledTimes(1);
+    expect(tokens.options.onUnauthorized).toHaveBeenCalledWith(expect.objectContaining({ status, code }));
+    expect(server.calls(REFRESH)).toHaveLength(responses.refresh ? 1 : 0);
+  });
+
+  it("yetkisi olmayan bir rolün 403 FORBIDDEN'ı çıkış yaptırmaz", async () => {
+    const server = fakeServer({ "/api/v1/petitions": [() => apiError(403, "FORBIDDEN")] });
+    const tokens = store();
+    const api = client(server, tokens);
+
+    await api.POST("/api/v1/petitions", { body: {} as never });
+
+    expect(tokens.options.onUnauthorized).not.toHaveBeenCalled();
+    expect(tokens.options.clearTokens).not.toHaveBeenCalled();
+  });
+});
+
+describe("tipli hata zarfı (ADR-0008)", () => {
+  it("hata yanıtı `{ error: { code, message, details } }` olarak döner", async () => {
+    const server = fakeServer({
+      "/api/v1/petitions/42": [() => apiError(404, "PETITION_NOT_FOUND", "Dilekçe bulunamadı.")],
+    });
+    const api = client(server, store());
+
+    const { data, error } = await api.GET("/api/v1/petitions/{petition_id}", {
+      params: { path: { petition_id: 42 } },
+    });
+
+    expect(data).toBeUndefined();
+    expect(error).toEqual({
+      error: { code: "PETITION_NOT_FOUND", message: "Dilekçe bulunamadı.", details: {} },
+    });
+    expectTypeOf(error).toEqualTypeOf<ApiErrorResponse | undefined>();
+  });
+});
