@@ -247,6 +247,9 @@ def test_concurrent_handoff_exchange_on_separate_connections_only_one_wins(
         second.join(10)
         second_is_done.set()
         first.join(10)
+        # Takılan thread KeyError yerine burada görünsün.
+        assert not second.is_alive(), outcomes
+        assert not first.is_alive(), outcomes
 
         assert isinstance(outcomes["second"], schemas.TokenOut)
         assert isinstance(outcomes["first"], AppError)
