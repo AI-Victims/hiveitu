@@ -146,6 +146,9 @@ def test_long_petition_flows_onto_more_pages_without_losing_text(as_creator) -> 
     assert re.findall(r"\bk\d{4}\b", text) == words
     for number, page in enumerate(pages, start=1):
         assert f"Sayfa {number} / {len(pages)}" in _flat(page)
+    # Dilekçenin ana bilgisi: okuyan sayıyı ilk sayfada görür, sonda da tekrar eder.
+    assert "İmza sayısı: 0" in _flat(pages[0])
+    assert "İmza sayısı: 0" in _flat(pages[-1])
 
 
 # --- Yetki ve hatalar --------------------------------------------------------------------------
