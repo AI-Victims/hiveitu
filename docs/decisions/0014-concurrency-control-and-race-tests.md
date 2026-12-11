@@ -137,5 +137,5 @@ Every write path that another request can race picks one of these patterns, and 
 
   Today `services/api/AGENTS.md` has one line on this topic. Pointing it to this ADR is a separate small change: `AGENTS.md` files are hot files.
 - **Race tests are slower than unit tests** (real database, threads, waits) and need MySQL. They run only where MySQL runs: in CI and with `verify.py --db`.
-- **Two existing race tests miss the "finished" check of Section 4.2:** `tests/modules/auth/test_auth_refresh_reuse.py` and `tests/modules/study_groups/test_study_groups_invitation_race.py`. Adding it is a separate small test change (outside #51's scope).
+- **Two existing race tests miss the "finished" check of Section 4.2:** `tests/modules/auth/test_auth_refresh_reuse.py` and `tests/modules/study_groups/test_study_groups_invitation_race.py`. Adding it is a separate small test change (#171, outside #51's scope).
 - **REPEATABLE READ pitfalls stay.** A plain `SELECT` after a lost race does not see the winner's row. This ADR documents the locking read to use instead.
