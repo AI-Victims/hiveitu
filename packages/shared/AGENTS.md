@@ -6,7 +6,7 @@ Kök `AGENTS.md` geçerlidir. İskelet **F-04** görevinde kurulur.
 ```
 packages/shared/
   src/generated/api.d.ts   # ÜRETİLİR (openapi-typescript ← contracts/openapi.json). ELLE DÜZENLEME.
-  src/client/              # HOT: createApiClient({ baseUrl, getToken, onUnauthorized }) (openapi-fetch tabanlı)
+  src/client/              # HOT: createApiClient({ baseUrl, getAccessToken, onUnauthorized, ... }) (openapi-fetch tabanlı)
   src/index.ts             # dışa açılan tipler + istemci
 ```
 
