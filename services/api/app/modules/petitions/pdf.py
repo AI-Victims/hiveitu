@@ -90,6 +90,8 @@ def render_petition_pdf(doc: PetitionDocument) -> bytes:
         ("Ders", course),
         ("Açan", doc.creator_name),
         ("Açılış", _tsi(doc.created_at)),
+        # Sayı sonda da yazar; uzun dilekçede okuyan onu ilk sayfada görsün.
+        ("İmza sayısı", str(doc.signature_count)),
     ):
         if value:
             paragraph(f"{label}: {value}", size=10)
