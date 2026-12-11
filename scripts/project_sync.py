@@ -1,12 +1,14 @@
 """GitHub Issues / PR / Review durumlarını GitHub Project V2 panosuyla senkronlar.
 
-`project-sync.yml` tarafından olay bazlı (`issues`, `pull_request`, `pull_request_review`)
-veya tek seferlik toplu senkronizasyon (`workflow_dispatch`) için çalıştırılır.
+`project-sync.yml` tarafından olay bazlı (`issues`, `pull_request`, `pull_request_review`),
+gecelik güvenlik taraması (`schedule`) veya tek seferlik toplu senkronizasyon
+(`workflow_dispatch`) için çalıştırılır.
 
 Kurallar:
 - `closed` issue veya `MERGED` / `CLOSED` PR → `Done`
-- Bir issue kapandığında ona `Depends-On:` ile bağlı açık ve atanmamış issue'lar tüm
-  bağımlılıkları tamamlandıysa `Backlog` → `Ready` terfi ettirilir.
+- Bir issue `COMPLETED` olarak kapandığında ona `Depends-On` ile bağlı açık ve atanmamış
+  issue'lar tüm bağımlılıkları tamamlandıysa `Backlog` → `Ready` terfi ettirilir
+  (`NOT_PLANNED` kapanışları bağımlılığı tamamlamaz).
 - `status:blocked` → `Blocked` (`Backlog` fallback)
 - `status:review`, açık non-draft PR → `In review`
 - Review `CHANGES_REQUESTED` veya draft PR veya `status:in-progress` veya atanmış+hazır
@@ -40,6 +42,8 @@ GRAPHQL_ENDPOINT = "https://api.github.com/graphql"
 TIMEOUT_SECONDS = 30
 
 DEPENDS_LINE_RE = re.compile(r"Depends-On:(.*)")
+DEPENDS_HEADING_RE = re.compile(r"(?im)^#{2,6}\s*[^\n]*\bDepends-On\b[^\n]*$")
+MD_HEADING_RE = re.compile(r"^#{1,6}\s")
 TASK_CODE_RE = re.compile(r"\b([FTQP]-\d+(?:\.\d+)?)\b")
 TITLE_CODE_RE = re.compile(r"^\s*\[([FTQP]-\d+(?:\.\d+)?)\]")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -121,6 +125,7 @@ query($owner: String!, $name: String!, $cursor: String) {
         number
         title
         state
+        stateReason
         body
         closedAt
         labels(first: 30) {
@@ -221,6 +226,7 @@ class IssueSnapshot:
     closed_at: str | None
     labels: frozenset[str]
     assignees: tuple[str, ...]
+    state_reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -320,12 +326,27 @@ class GraphQLClient:
         return data
 
 
+def _extract_depends_on_line(body: str) -> str:
+    """`Depends-On:` satırını ya da form başlığı altındaki ilk değer satırını döndürür."""
+    text = body or ""
+    if match := DEPENDS_LINE_RE.search(text):
+        return match.group(1)
+    if heading := DEPENDS_HEADING_RE.search(text):
+        for raw_line in text[heading.end() :].splitlines():
+            stripped = raw_line.strip()
+            if not stripped:
+                continue
+            if MD_HEADING_RE.match(stripped):
+                return ""
+            return stripped
+    return ""
+
+
 def parse_depends_on(body: str) -> tuple[list[int], list[str]]:
-    """Issue gövdesindeki `Depends-On:` satırından numara ve görev kodlarını ayıklar."""
-    match = DEPENDS_LINE_RE.search(body or "")
-    line = match.group(1) if match else ""
-    nums = [int(n) for n in re.findall(r"#(\d+)", line)]
-    codes = TASK_CODE_RE.findall(line)
+    """`Depends-On:` satırından veya `### ... (Depends-On)` bölümünden bağımlılıkları ayıklar."""
+    line = _extract_depends_on_line(body)
+    nums = list(dict.fromkeys(int(n) for n in re.findall(r"#(\d+)", line)))
+    codes = list(dict.fromkeys(TASK_CODE_RE.findall(line)))
     return nums, codes
 
 
@@ -335,12 +356,17 @@ def extract_task_code(title: str) -> str | None:
     return match.group(1) if match else None
 
 
+def issue_counts_as_completed(issue: IssueSnapshot) -> bool:
+    """Bağımlılık hesabında yalnızca tamamlanarak kapanan issue'lar bitti sayılır."""
+    return issue.state == "CLOSED" and issue.state_reason in (None, "COMPLETED")
+
+
 def dependencies_satisfied(
     body: str,
     closed_nums: AbstractSet[int],
     closed_codes: AbstractSet[str],
 ) -> bool:
-    """Issue üzerindeki tüm `Depends-On:` bağımlılıkları kapanmış/merge edilmiş mi?"""
+    """Issue üzerindeki tüm `Depends-On` bağımlılıkları kapanmış/merge edilmiş mi?"""
     nums, codes = parse_depends_on(body)
     return all(n in closed_nums for n in nums) and all(c in closed_codes for c in codes)
 
@@ -453,7 +479,7 @@ def select_targets(
     issues_by_num = {issue.number: issue for issue in issues}
     prs_by_num = {pr.number: pr for pr in prs}
 
-    if event == "workflow_dispatch":
+    if event in ("workflow_dispatch", "schedule"):
         selected_issues: list[IssueSnapshot] = []
         for issue in issues:
             if issue.state == "OPEN":
@@ -607,6 +633,7 @@ def fetch_repo_snapshot(
                     closed_at=raw.get("closedAt"),
                     labels=labels,
                     assignees=assignees,
+                    state_reason=raw.get("stateReason"),
                 )
             )
         page = conn.get("pageInfo") or {}
@@ -780,13 +807,13 @@ def sync_targets(
     dry_run: bool = False,
 ) -> list[SyncAction]:
     """Seçilen issue ve PR'ların board `Status` alanlarını hesaplar ve uygular."""
-    closed_nums = {i.number for i in all_issues if i.state == "CLOSED"} | {
+    closed_nums = {i.number for i in all_issues if issue_counts_as_completed(i)} | {
         p.number for p in all_prs if p.state == "MERGED"
     }
     closed_codes = {
         code
         for i in all_issues
-        if i.state == "CLOSED" and (code := extract_task_code(i.title)) is not None
+        if issue_counts_as_completed(i) and (code := extract_task_code(i.title)) is not None
     }
     open_prs_by_issue: dict[int, list[PullRequestSnapshot]] = {}
     for pr in all_prs:

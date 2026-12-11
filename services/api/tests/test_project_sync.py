@@ -39,6 +39,7 @@ def _issue(
     closed_at: str | None = None,
     labels: tuple[str, ...] = (),
     assignees: tuple[str, ...] = (),
+    state_reason: str | None = None,
 ):
     return ps.IssueSnapshot(
         node_id=f"I_{number}",
@@ -49,6 +50,7 @@ def _issue(
         closed_at=closed_at,
         labels=frozenset(labels),
         assignees=assignees,
+        state_reason=state_reason,
     )
 
 
@@ -126,6 +128,16 @@ class FakeGraphQLClient:
         self.mutations: list[tuple[str, dict[str, Any]]] = []
         self._next_item = 1
 
+    @staticmethod
+    def _paginate(
+        nodes: list[dict[str, Any]], cursor: str | None
+    ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        if cursor is None and len(nodes) > 1:
+            return nodes[:1], {"hasNextPage": True, "endCursor": "page2"}
+        if cursor == "page2":
+            return nodes[1:], {"hasNextPage": False, "endCursor": None}
+        return nodes, {"hasNextPage": False, "endCursor": None}
+
     def query(self, query: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
         vars_dict = dict(variables or {})
         if "projectV2(number:" in query:
@@ -145,35 +157,14 @@ class FakeGraphQLClient:
                 }
             }
         if "items(first: 100" in query:
-            cursor = vars_dict.get("cursor")
-            if cursor is None and len(self.items) > 1:
-                page_nodes = self.items[:1]
-                page_info = {"hasNextPage": True, "endCursor": "page2"}
-            elif cursor == "page2":
-                page_nodes = self.items[1:]
-                page_info = {"hasNextPage": False, "endCursor": None}
-            else:
-                page_nodes = self.items
-                page_info = {"hasNextPage": False, "endCursor": None}
+            page_nodes, page_info = self._paginate(self.items, vars_dict.get("cursor"))
             return {"node": {"items": {"pageInfo": page_info, "nodes": page_nodes}}}
         if "issues(first: 100" in query:
-            return {
-                "repository": {
-                    "issues": {
-                        "pageInfo": {"hasNextPage": False, "endCursor": None},
-                        "nodes": self.issues,
-                    }
-                }
-            }
+            page_nodes, page_info = self._paginate(self.issues, vars_dict.get("cursor"))
+            return {"repository": {"issues": {"pageInfo": page_info, "nodes": page_nodes}}}
         if "pullRequests(first: 100" in query:
-            return {
-                "repository": {
-                    "pullRequests": {
-                        "pageInfo": {"hasNextPage": False, "endCursor": None},
-                        "nodes": self.prs,
-                    }
-                }
-            }
+            page_nodes, page_info = self._paginate(self.prs, vars_dict.get("cursor"))
+            return {"repository": {"pullRequests": {"pageInfo": page_info, "nodes": page_nodes}}}
         if "addProjectV2ItemById" in query:
             self.mutations.append(("addProjectV2ItemById", vars_dict))
             item_id = f"PVTI_new_{self._next_item}"
@@ -197,9 +188,39 @@ class FakeGraphQLClient:
         ("- **Depends-On:** #3 (F-03), #13 (T-02.1)", [3, 13], ["F-03", "T-02.1"]),
         ("- **Depends-On:** WBS-4.1, FR-36, #7 (T-01.1)", [7], ["T-01.1"]),
         ("- **Depends-On:** None\n- **Related:** #21, T-06.1", [], []),
+        (
+            "### Bağımlılıklar (Depends-On)\n#17 (T-04.1, dilekçe modeli ve uçları)\n\n"
+            "### Kabul Kriterleri\n- [ ] #99",
+            [17],
+            ["T-04.1"],
+        ),
+        (
+            "### Bağımlılıklar (Depends-On)\n\n#17 (PR #157). "
+            "**#157 merge olduktan sonra** başlanır.",
+            [17, 157],
+            [],
+        ),
+        ("### Bağımlılıklar (Depends-On)\n\nYok\n\n### Kabul Kriterleri\n- [ ] #12", [], []),
+        ("### Bağımlılıklar (Depends-On)\n\nNone", [], []),
+        ("### Bağımlılıklar (Depends-On)\n\n_No response_", [], []),
+        ("### Bağımlılıklar (Depends-On)\n\n### Kabul Kriterleri\n- [ ] #12", [], []),
         ("No dependency line", [], []),
     ],
-    ids=["none", "nums", "all-prefixes", "mixed", "ignores-wbs-fr", "ignores-related", "missing"],
+    ids=[
+        "none",
+        "nums",
+        "all-prefixes",
+        "mixed",
+        "ignores-wbs-fr",
+        "ignores-related",
+        "form-heading-with-next-section",
+        "form-heading-pr-number",
+        "form-heading-yok",
+        "form-heading-none",
+        "form-heading-no-response",
+        "form-heading-empty-before-next-heading",
+        "missing",
+    ],
 )
 def test_parse_depends_on(ps: ModuleType, body: str, nums: list[int], codes: list[str]) -> None:
     assert ps.parse_depends_on(body) == (nums, codes)
@@ -483,6 +504,22 @@ def test_select_targets_workflow_dispatch_filters_closed_since(ps: ModuleType) -
     assert [p.number for p in p_since] == [157, 158]
 
 
+def test_select_targets_schedule_selects_open_items_only(ps: ModuleType) -> None:
+    open_i = _issue(ps, 23)
+    closed_i = _issue(ps, 1, state="CLOSED", closed_at="2026-12-11T09:00:00Z")
+    open_p = _pr(ps, 157)
+    merged_p = _pr(ps, 158, state="MERGED", merged_at="2026-12-11T10:00:00Z")
+
+    t_issues, t_prs = ps.select_targets(
+        "schedule",
+        {"schedule": "0 4 * * *"},
+        [open_i, closed_i],
+        [open_p, merged_p],
+    )
+    assert [i.number for i in t_issues] == [23]
+    assert [p.number for p in t_prs] == [157]
+
+
 # --- sync_targets, GraphQLClient & main ---------------------------------------------------------
 
 
@@ -534,6 +571,145 @@ def test_sync_targets_add_noop_and_dry_run(ps: ModuleType) -> None:
     assert live_client.mutations[1][1]["optionId"] == config.status_options["blocked"][1]
 
 
+def test_sync_targets_counts_merged_pr_as_satisfied_dependency(ps: ModuleType) -> None:
+    config = _config(ps)
+    i85 = _issue(ps, 85, labels=("status:ready",), body="- **Depends-On:** #83 (merged PR)")
+
+    open_pr_actions = ps.sync_targets(
+        None,
+        config,
+        {},
+        [i85],
+        [],
+        all_issues=[i85],
+        all_prs=[_pr(ps, 83, state="OPEN")],
+        dry_run=True,
+    )
+    assert open_pr_actions[0].target_status == "Backlog"
+
+    closed_unmerged_actions = ps.sync_targets(
+        None,
+        config,
+        {},
+        [i85],
+        [],
+        all_issues=[i85],
+        all_prs=[_pr(ps, 83, state="CLOSED")],
+        dry_run=True,
+    )
+    assert closed_unmerged_actions[0].target_status == "Backlog"
+
+    merged_pr_actions = ps.sync_targets(
+        None,
+        config,
+        {},
+        [i85],
+        [],
+        all_issues=[i85],
+        all_prs=[_pr(ps, 83, state="MERGED")],
+        dry_run=True,
+    )
+    assert merged_pr_actions[0].target_status == "Ready"
+
+
+def test_sync_targets_does_not_count_not_planned_issue_as_completed_dependency(
+    ps: ModuleType,
+) -> None:
+    config = _config(ps)
+    not_planned_4 = _issue(ps, 4, title="[F-04] Shared", state="CLOSED", state_reason="NOT_PLANNED")
+    completed_4 = _issue(ps, 4, title="[F-04] Shared", state="CLOSED", state_reason="COMPLETED")
+    i5 = _issue(ps, 5, title="[F-05] Web", labels=("status:ready",), body="- **Depends-On:** #4")
+
+    blocked_actions = ps.sync_targets(
+        None,
+        config,
+        {},
+        [not_planned_4, i5],
+        [],
+        all_issues=[not_planned_4, i5],
+        all_prs=[],
+        dry_run=True,
+    )
+    assert [(a.number, a.target_status) for a in blocked_actions] == [
+        (4, "Done"),
+        (5, "Backlog"),
+    ]
+
+    ready_actions = ps.sync_targets(
+        None,
+        config,
+        {},
+        [completed_4, i5],
+        [],
+        all_issues=[completed_4, i5],
+        all_prs=[],
+        dry_run=True,
+    )
+    assert [(a.number, a.target_status) for a in ready_actions] == [
+        (4, "Done"),
+        (5, "Ready"),
+    ]
+
+
+def test_fetch_repo_snapshot_paginates_issues_and_prs(ps: ModuleType) -> None:
+    fake = FakeGraphQLClient(
+        issues=[
+            {
+                "id": "I_1",
+                "number": 1,
+                "title": "[F-01] Tokens",
+                "state": "CLOSED",
+                "stateReason": "COMPLETED",
+                "body": "- **Depends-On:** None",
+                "closedAt": "2026-12-10T10:00:00Z",
+                "labels": {"nodes": []},
+                "assignees": {"nodes": []},
+            },
+            {
+                "id": "I_2",
+                "number": 2,
+                "title": "[F-02] Core",
+                "state": "CLOSED",
+                "stateReason": "NOT_PLANNED",
+                "body": "- **Depends-On:** None",
+                "closedAt": "2026-12-11T10:00:00Z",
+                "labels": {"nodes": []},
+                "assignees": {"nodes": []},
+            },
+        ],
+        prs=[
+            {
+                "id": "PR_10",
+                "number": 10,
+                "title": "feat: first",
+                "state": "MERGED",
+                "isDraft": False,
+                "reviewDecision": "APPROVED",
+                "closedAt": "2026-12-10T11:00:00Z",
+                "mergedAt": "2026-12-10T11:00:00Z",
+                "closingIssuesReferences": {"nodes": [{"number": 1}]},
+                "latestOpinionatedReviews": {"nodes": [{"state": "APPROVED"}]},
+            },
+            {
+                "id": "PR_11",
+                "number": 11,
+                "title": "feat: second",
+                "state": "OPEN",
+                "isDraft": False,
+                "reviewDecision": None,
+                "closedAt": None,
+                "mergedAt": None,
+                "closingIssuesReferences": {"nodes": []},
+                "latestOpinionatedReviews": {"nodes": []},
+            },
+        ],
+    )
+
+    issues, prs = ps.fetch_repo_snapshot(fake, "AI-Victims", "hiveitu")
+    assert [(i.number, i.state_reason) for i in issues] == [(1, "COMPLETED"), (2, "NOT_PLANNED")]
+    assert [p.number for p in prs] == [10, 11]
+
+
 def test_main_skips_cleanly_without_token(
     ps: ModuleType, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -575,6 +751,7 @@ def test_main_end_to_end_with_fake_graphql_and_pagination(ps: ModuleType, tmp_pa
                 "number": 4,
                 "title": "[F-04] Shared",
                 "state": "CLOSED",
+                "stateReason": "COMPLETED",
                 "body": "- **Depends-On:** None",
                 "closedAt": "2026-12-11T12:00:00Z",
                 "labels": {"nodes": [{"name": "status:blocked"}]},
@@ -585,6 +762,7 @@ def test_main_end_to_end_with_fake_graphql_and_pagination(ps: ModuleType, tmp_pa
                 "number": 5,
                 "title": "[F-05] Web",
                 "state": "OPEN",
+                "stateReason": None,
                 "body": "- **Depends-On:** #4 (F-04)",
                 "closedAt": None,
                 "labels": {"nodes": [{"name": "status:ready"}]},
@@ -638,11 +816,21 @@ def test_graphql_client_rejects_non_https_and_graphql_errors(ps: ModuleType) -> 
 def test_project_sync_workflow_security_and_configuration() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
 
+    assert "schedule:" in text
+    assert 'cron: "0 4 * * *"' in text
+    expected_group = (
+        "group: project-sync-${{ github.event.issue.number "
+        "|| github.event.pull_request.number || github.run_id }}"
+    )
+    assert expected_group in text
     assert "permissions:\n  contents: read" in text
-    assert "ref: ${{ github.event.repository.default_branch }}" in text
+    assert "ref: ${{ github.event.repository.default_branch || 'main' }}" in text
     assert "persist-credentials: false" in text
     assert "vars.ENABLE_PROJECT_SYNC == 'true' || github.event_name == 'workflow_dispatch'" in text
     assert "PROJECT_SYNC_TOKEN: ${{ secrets.PROJECT_SYNC_TOKEN }}" in text
+    assert "fine-grained PAT" in text
+    assert "pull_request" in text
+    assert "değiştirilmiş betik secret'a erişemesin" not in text
 
     # Kullanıcı/olay girdileri doğrudan `run:` içine yerleştirilmemeli; `env:` üzerinden okunmalı.
     run_section = text.split("run: |", 1)[1]
