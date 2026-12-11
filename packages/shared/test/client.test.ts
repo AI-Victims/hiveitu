@@ -271,6 +271,9 @@ describe("oturum bitti ya da hesap askıda → onUnauthorized", () => {
     ["refresh'te 401 SESSION_EXPIRED", { request: apiError(401, "TOKEN_EXPIRED"), refresh: apiError(401, "SESSION_EXPIRED") }, 401, "SESSION_EXPIRED"],
     ["istekte 403 ACCOUNT_SUSPENDED", { request: apiError(403, "ACCOUNT_SUSPENDED") }, 403, "ACCOUNT_SUSPENDED"],
     ["refresh'te 403 ACCOUNT_SUSPENDED", { request: apiError(401, "TOKEN_EXPIRED"), refresh: apiError(403, "ACCOUNT_SUSPENDED") }, 403, "ACCOUNT_SUSPENDED"],
+    // Token bozuk ya da yok: yenileme düzeltmez, doğrudan çıkış.
+    ["istekte 401 INVALID_TOKEN", { request: apiError(401, "INVALID_TOKEN") }, 401, "INVALID_TOKEN"],
+    ["istekte 401 UNAUTHORIZED", { request: apiError(401, "UNAUTHORIZED") }, 401, "UNAUTHORIZED"],
   ])("%s", async (_, responses, status, code) => {
     const server = fakeServer({
       "/api/v1/notifications": [() => responses.request],
@@ -315,5 +318,98 @@ describe("tipli hata zarfı (ADR-0008)", () => {
       error: { code: "PETITION_NOT_FOUND", message: "Dilekçe bulunamadı.", details: {} },
     });
     expectTypeOf(error).toEqualTypeOf<ApiErrorResponse | undefined>();
+  });
+});
+
+describe("logout()", () => {
+  const LOGOUT = "/api/v1/auth/logout";
+
+  it("/auth/logout'u access token'la çağırır ve token'ları siler", async () => {
+    const server = fakeServer({ [LOGOUT]: [() => new Response(null, { status: 204 })] });
+    const tokens = store();
+    const api = client(server, tokens);
+
+    await api.logout();
+
+    expect(server.calls(LOGOUT)).toHaveLength(1);
+    expect(server.calls(LOGOUT)[0]?.method).toBe("POST");
+    expect(server.calls(LOGOUT)[0]?.authorization).toBe("Bearer access-1");
+    expect(tokens.options.clearTokens).toHaveBeenCalledTimes(1);
+    expect(tokens.state).toEqual({ access: null, refresh: null });
+    expect(tokens.options.onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["401 TOKEN_EXPIRED", () => apiError(401, "TOKEN_EXPIRED")],
+    ["401 SESSION_EXPIRED", () => apiError(401, "SESSION_EXPIRED")],
+    ["500", () => apiError(500, "INTERNAL_ERROR")],
+  ])("sunucu %s dönse de token'ları siler; refresh yapmaz, hata fırlatmaz", async (_, reply) => {
+    const server = fakeServer({ [LOGOUT]: [reply] });
+    const tokens = store();
+    const api = client(server, tokens);
+
+    await expect(api.logout()).resolves.toBeUndefined();
+
+    expect(server.calls(REFRESH)).toHaveLength(0);
+    expect(tokens.options.clearTokens).toHaveBeenCalledTimes(1);
+    expect(tokens.options.onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it("ağ hatasında da token'ları siler ve hata fırlatmaz", async () => {
+    const server = fakeServer({
+      [LOGOUT]: [
+        () => {
+          throw new TypeError("Network request failed");
+        },
+      ],
+    });
+    const tokens = store();
+    const api = client(server, tokens);
+
+    await expect(api.logout()).resolves.toBeUndefined();
+
+    expect(tokens.options.clearTokens).toHaveBeenCalledTimes(1);
+  });
+
+  it("token yoksa istek atmadan yalnızca siler", async () => {
+    const server = fakeServer({});
+    const tokens = store(null, null);
+    const api = client(server, tokens);
+
+    await api.logout();
+
+    expect(server.seen).toHaveLength(0);
+    expect(tokens.options.clearTokens).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("async callback'ler (SecureStore)", () => {
+  it("Promise dönen callback'lerle de çalışır", async () => {
+    const server = fakeServer({
+      "/api/v1/notifications": [
+        () => apiError(401, "TOKEN_EXPIRED"),
+        () => json(200, { items: [] }),
+      ],
+      [REFRESH]: [() => tokensOut("access-2", "refresh-2")],
+    });
+    const state = { access: "access-1", refresh: "refresh-1" };
+    const api = createApiClient({
+      baseUrl: BASE,
+      fetch: server.fetch,
+      getAccessToken: async () => state.access,
+      getRefreshToken: async () => state.refresh,
+      setTokens: async (t) => {
+        await Promise.resolve();
+        state.access = t.accessToken;
+        state.refresh = t.refreshToken;
+      },
+      clearTokens: async () => {},
+      onUnauthorized: () => {},
+    });
+
+    const { response } = await api.GET("/api/v1/notifications");
+
+    expect(response.status).toBe(200);
+    expect(server.calls("/api/v1/notifications")[1]?.authorization).toBe("Bearer access-2");
   });
 });
