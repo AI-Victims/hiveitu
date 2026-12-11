@@ -1559,6 +1559,33 @@
         "title": "Page[NotificationOut]",
         "type": "object"
       },
+      "Page_PetitionOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PetitionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[PetitionOut]",
+        "type": "object"
+      },
       "Page_ThreadOut_": {
         "properties": {
           "items": {
@@ -1584,6 +1611,193 @@
           "items"
         ],
         "title": "Page[ThreadOut]",
+        "type": "object"
+      },
+      "PetitionCreate": {
+        "properties": {
+          "body": {
+            "description": "Gerekçe ve dilekçe metni.",
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "course_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Yalnızca açılmayan ders dilekçesinde; normalize edilir (`blg999e` → `BLG 999E`).",
+            "examples": [
+              "BLG 999E"
+            ],
+            "title": "Course Code"
+          },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Yalnızca katalog dilekçelerinde.",
+            "title": "Course Id"
+          },
+          "course_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Yalnızca açılmayan ders dilekçesinde.",
+            "title": "Course Name"
+          },
+          "title": {
+            "examples": [
+              "BLG 999E açılsın"
+            ],
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "description": "`quota_increase` ve `new_section`: katalog dersi (`course_id`). `unoffered_course`: katalogda olmayan ders (`course_code` ve `course_name`).",
+            "enum": [
+              "quota_increase",
+              "new_section",
+              "unoffered_course"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "body"
+        ],
+        "title": "PetitionCreate",
+        "type": "object"
+      },
+      "PetitionOut": {
+        "description": "Dilekçe ve isteği yapan kullanıcının imzası.",
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "community_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Açılmayan ders dilekçesi eşiğe ulaşınca açılan topluluk (FR-17).",
+            "title": "Community Id"
+          },
+          "course_code": {
+            "description": "Katalog dilekçesinde dersin kodu.",
+            "title": "Course Code",
+            "type": "string"
+          },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
+          "course_name": {
+            "description": "Katalog dilekçesinde dersin adı.",
+            "title": "Course Name",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "creator": {
+            "$ref": "#/components/schemas/PetitionUserOut"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "my_signature": {
+            "description": "İsteği yapan kullanıcı imzalamış mı.",
+            "title": "My Signature",
+            "type": "boolean"
+          },
+          "signature_count": {
+            "title": "Signature Count",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "quota_increase",
+              "new_section",
+              "unoffered_course"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "course_id",
+          "course_code",
+          "course_name",
+          "title",
+          "body",
+          "creator",
+          "signature_count",
+          "my_signature",
+          "community_id",
+          "created_at"
+        ],
+        "title": "PetitionOut",
+        "type": "object"
+      },
+      "PetitionUserOut": {
+        "properties": {
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "full_name"
+        ],
+        "title": "PetitionUserOut",
         "type": "object"
       },
       "QuestionIn": {
@@ -4377,6 +4591,445 @@
         "summary": "Mark Notification Read",
         "tags": [
           "notifications"
+        ]
+      }
+    },
+    "/api/v1/petitions": {
+      "get": {
+        "description": "`course_id` ile dersin topluluk görünümü (FR-13); `type` ile türe göre.",
+        "operationId": "petitions_list_petitions",
+        "parameters": [
+          {
+            "description": "Ders",
+            "in": "query",
+            "name": "course_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ders",
+              "title": "Course Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "quota_increase",
+                    "new_section",
+                    "unoffered_course"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
+          },
+          {
+            "description": "Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Sayfa başına öğe sayısı (en fazla 100).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Sayfa başına öğe sayısı (en fazla 100).",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_PetitionOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "İstek geçersiz."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dilekçeler (en yeni üstte)",
+        "tags": [
+          "petitions"
+        ]
+      },
+      "post": {
+        "description": "Katalog dersi için kontenjan artırma ya da yeni şube, veya açılmayan ders (FR-13). Aynı kodla ikinci açılmayan ders dilekçesi 409 `PETITION_DUPLICATE_COURSE`.",
+        "operationId": "petitions_create_petition",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PetitionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetitionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "İstek mevcut durumla çakışıyor."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dilekçe aç",
+        "tags": [
+          "petitions"
+        ]
+      }
+    },
+    "/api/v1/petitions/{petition_id}": {
+      "get": {
+        "operationId": "petitions_get_petition",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "petition_id",
+            "required": true,
+            "schema": {
+              "title": "Petition Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetitionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dilekçe",
+        "tags": [
+          "petitions"
+        ]
+      }
+    },
+    "/api/v1/petitions/{petition_id}/signature": {
+      "delete": {
+        "description": "İmza yoksa bir şey değişmez (204). Açılmış topluluk kalır.",
+        "operationId": "petitions_withdraw",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "petition_id",
+            "required": true,
+            "schema": {
+              "title": "Petition Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "İmzayı geri çek",
+        "tags": [
+          "petitions"
+        ]
+      },
+      "put": {
+        "description": "Bir kez (FR-14); tekrar 409 `PETITION_ALREADY_SIGNED`. Açılmayan ders dilekçesi eşiğe ulaşınca topluluk açılır, imzalayanlar üye olur (FR-17).",
+        "operationId": "petitions_sign",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "petition_id",
+            "required": true,
+            "schema": {
+              "title": "Petition Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetitionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "İstek mevcut durumla çakışıyor."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dilekçeyi imzala",
+        "tags": [
+          "petitions"
         ]
       }
     },
