@@ -84,7 +84,7 @@
 | US-04 | Must · P1 | MT-US04-01 … MT-US04-07 (P1), MT-US04-08 (P2) |
 | US-05 | Must · P1 | MT-US05-01 … MT-US05-05 |
 | US-06 | Should · P2 | MT-US06-01 |
-| US-07 | Must · P1 | MT-US07-01 … MT-US07-05 |
+| US-07 | Must · P1 | MT-US07-01 … MT-US07-06 |
 | US-08 | Must · P1 | MT-US08-01 … MT-US08-04 |
 | US-09 | Must · P1 | MT-US09-01 … MT-US09-04 |
 | US-10 | Must · P1 | MT-US10-01, MT-US10-02 |
@@ -133,6 +133,7 @@
 | MT-US07-03 | Özel gruba katılma isteği kabul ve reddedilir | — | FR-19; UC-07 A2 | P1 | ✓ | ✓ | ✓ |
 | MT-US07-04 | Gruptan çıkarılan üye grup başlığına erişemez | — | FR-20, FR-21; UC-07 A4 | P1 | ✓ | ✓ | ✓ |
 | MT-US07-05 | Grup üyesi olmayan başlığı göremez; topluluk dışından kişi davet edilemez | — | FR-20, FR-21; UC-07 E1 | P1 | ✓ | ✓ | ✓ |
+| MT-US07-06 | Sahip sahipliği bir üyeye devreder; eski sahip ayrılabilir, yeni sahip ayrılamaz | — | FR-20 (#108) | P1 | ✓ | ✓ | ✓ |
 | MT-US08-01 | Moderatör paylaşım onayıyla PDF doküman ekler | — | FR-22; UC-09 | P1 | ✓ | — | — |
 | MT-US08-02 | Onaysız, PDF olmayan ve 20 MB'tan büyük dosya eklenemez | — | FR-22; UC-09 E1 | P1 | ✓ | — | — |
 | MT-US08-03 | Doküman değiştirilince eski cevaplar kullanılmaz ve işaretlenir | US-09, US-10 | FR-26; UC-09 A1 | P1 | ✓ | — | — |
@@ -630,6 +631,27 @@
 - **Beklenen sonuç:**
   - 1. adımda iki grubun da başlığı görünmez; açık grupta yalnızca katılma seçeneği vardır.
   - 2. adımda davet gönderilmez ve neden açıklanır.
+
+#### MT-US07-06 — Sahip sahipliği bir üyeye devreder; eski sahip ayrılabilir, yeni sahip ayrılamaz (#121)
+
+- **Ön koşul:** X'te `ogrenci-a`'nın bir grubu var; `ogrenci-b` grubun üyesi. `moderator-x` X'e üye ama gruba değil.
+- **Adımlar:**
+  1. `ogrenci-a` ile sahipliği `moderator-x`'e devretmeyi dene.
+  2. `ogrenci-a` ile sahipliği `ogrenci-b`'ye devret.
+  3. `ogrenci-a` ile `moderator-x`'i gruba davet etmeyi dene.
+  4. `ogrenci-b` ile gruptan ayrılmayı dene.
+  5. `ogrenci-a` ile gruptan ayrıl.
+- **Beklenen sonuç:**
+  - 1. adımda devir yapılmaz ve neden açıklanır (yeni sahip grubun üyesi olmalı); sahip `ogrenci-a` kalır.
+  - 2. adımdan sonra grup sayfasında sahip `ogrenci-b` görünür; `ogrenci-a` üye olarak kalır.
+  - 3. adımda davet gönderilmez; artık yalnızca `ogrenci-b` davet edebilir.
+  - 4. adımda `ogrenci-b` ayrılamaz (sahip ayrılamaz).
+  - 5. adımda `ogrenci-a` gruptan ayrılır.
+- **API karşılığı:** `PUT /api/v1/study-groups/{id}/owner` gövdesi `{"user_id": …}`. 1. adım → **422** `TARGET_NOT_GROUP_MEMBER`;
+  2. adım → **200**, `owner.id` = `ogrenci-b`. 3. adım (`POST /{id}/invitations`) → **403** `NOT_GROUP_OWNER`.
+  4. adım (`DELETE /{id}/membership`) → **409** `OWNER_CANNOT_LEAVE`; 5. adım → **204**.
+- **Not:** Sahiplik devri FR-18–FR-21'de yoktur; #108'de sahibin topluluktan ayrılması sorununa çözüm olarak eklendi
+  (seçenek 1, M-01, 2026-12-09). Sahip devretmeden topluluktan ayrılırsa grup donar; topluluğa dönünce devredebilir.
 
 ### US-08 — Ders dokümanı ekleme
 
