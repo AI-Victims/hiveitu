@@ -54,8 +54,36 @@ def test_db_mode_stops_before_alembic_on_non_test_database(
     with pytest.raises(SystemExit) as exc:
         verify.verify_backend(run_db=True)
     assert exc.value.code == 1
-    assert _alembic(commands) == []
-    assert "_test" in capsys.readouterr().err
+    # Hiçbir adım (ruff, OpenAPI, alembic) koşmadan durmalı: kontrol en başta.
+    assert commands == []
+    err = capsys.readouterr().err
+    assert "_test" in err
+    # Örnek, README'deki kurulumla aynı DB adını verir; PowerShell satırı da vardır.
+    assert "/hiveitu_test" in err
+    assert "hiveitu_verify_test" not in err
+    assert '$env:DATABASE_URL="mysql+pymysql://hive:hive@127.0.0.1:3306/hiveitu_test"' in err
+
+
+def test_db_mode_stops_when_database_name_cannot_be_resolved(
+    verify: ModuleType,
+    commands: list[list[str]],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Probe hata verirse (bozuk .env, eksik paket...) ad bilinmez: şüphede dur ve nedeni göster.
+    monkeypatch.setattr(
+        verify,
+        "_DB_NAME_PROBE",
+        "import sys; sys.stderr.write('ilk satir\\nProbeBozuk: ayar okunamadi\\n'); "
+        "raise SystemExit(3)",
+    )
+    with pytest.raises(SystemExit) as exc:
+        verify.verify_backend(run_db=True)
+    assert exc.value.code == 1
+    assert commands == []
+    err = capsys.readouterr().err
+    assert "çözülemedi" in err
+    assert "ProbeBozuk: ayar okunamadi" in err
 
 
 def test_db_mode_runs_alembic_cycle_on_test_database(
