@@ -2638,7 +2638,7 @@
         ]
       },
       "put": {
-        "description": "Eşik düşerse ya da ilk kez belirlenirse, eşiği zaten geçmiş açılmayan ders dilekçelerinin toplulukları hemen açılır. Yükselen eşik açılmış toplulukları kapatmaz.",
+        "description": "Eşik düşerse ya da ilk kez belirlenirse, eşiği zaten geçmiş açılmayan ders dilekçelerinin toplulukları hemen açılır. Yükselen eşik açılmış toplulukları kapatmaz. Yöneticinin değeri silinip sunucu ayarına dönülemez; gerekirse #34'ün sonraki PR'larında DELETE ucu eklenir.",
         "operationId": "admin_set_petition_threshold",
         "requestBody": {
           "content": {

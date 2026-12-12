@@ -200,7 +200,9 @@ def get_petition_threshold(db: Session = Depends(get_db)) -> PetitionThresholdOu
     summary="Dilekçe imza eşiğini belirle",
     description=(
         "Eşik düşerse ya da ilk kez belirlenirse, eşiği zaten geçmiş açılmayan ders "
-        "dilekçelerinin toplulukları hemen açılır. Yükselen eşik açılmış toplulukları kapatmaz."
+        "dilekçelerinin toplulukları hemen açılır. Yükselen eşik açılmış toplulukları kapatmaz. "
+        "Yöneticinin değeri silinip sunucu ayarına dönülemez; gerekirse #34'ün sonraki "
+        "PR'larında DELETE ucu eklenir."
     ),
 )
 def set_petition_threshold(
