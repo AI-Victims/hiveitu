@@ -6,6 +6,7 @@ unique: aynı kod için ikinci açılmayan ders dilekçesi açılamaz (#17 karar
 dilekçelerinde boştur (MySQL'de birden çok NULL unique'i bozmaz).
 `signature_count` imza satırlarının sayısıdır; servis onu yalnızca dilekçe satırı kilitliyken
 değiştirir.
+`petitions_settings` yöneticinin belirlediği imza eşiğini tutar (FR-46, #34): en fazla tek satır.
 `community_id` eşiğe ulaşılınca dolar ve bir daha boşalmaz (topluluk silinirse NULL olur).
 """
 
@@ -23,6 +24,7 @@ CODE_MAX = 16
 COURSE_NAME_MAX = 200
 TITLE_MAX = 200
 BODY_MAX = 5000
+SETTINGS_ID = 1
 
 
 class PetitionType(StrEnum):
@@ -65,3 +67,12 @@ class PetitionSignature(Base):
     )
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     signed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class PetitionSettings(Base):
+    """Tek satır (`id = SETTINGS_ID`). Satır yoksa `PETITION_SIGNATURE_THRESHOLD` geçerlidir."""
+
+    __tablename__ = "petitions_settings"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    signature_threshold: Mapped[int]

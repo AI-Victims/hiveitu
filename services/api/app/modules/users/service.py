@@ -9,13 +9,16 @@ eder.
 from collections.abc import Iterable
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError
+from app.core.pagination import CursorPage, CursorParams, paginate
 
 from .models import Role, User, UserRole, UserStatus
 from .schemas import UserOut
+
+_LIKE_ESCAPE = "!"
 
 
 def get_user(db: Session, user_id: int) -> User | None:
@@ -25,6 +28,23 @@ def get_user(db: Session, user_id: int) -> User | None:
 def get_user_by_email(db: Session, email: str) -> User | None:
     """`email` normalize edilmiş (küçük harf, boşluksuz) olmalı."""
     return db.scalar(select(User).where(User.email == email))
+
+
+def list_users(db: Session, params: CursorParams, q: str | None = None) -> CursorPage[User]:
+    """Kullanıcılar, en yeni kayıt önce. `q` e-postada veya adda geçen metni arar (FR-43)."""
+    stmt = select(User)
+    query = " ".join((q or "").split())
+    if query:
+        for char in (_LIKE_ESCAPE, "%", "_"):
+            query = query.replace(char, _LIKE_ESCAPE + char)
+        pattern = f"%{query}%"
+        stmt = stmt.where(
+            or_(
+                User.email.ilike(pattern, escape=_LIKE_ESCAPE),
+                User.full_name.ilike(pattern, escape=_LIKE_ESCAPE),
+            )
+        )
+    return paginate(db, stmt, params, order_by=(User.id,))
 
 
 def create_user(db: Session, *, email: str, full_name: str, password_hash: str) -> User:
@@ -63,6 +83,32 @@ def _require_user(db: Session, user_id: int) -> User:
     if user is None:
         raise NotFoundError("USER_NOT_FOUND", "Kullanıcı bulunamadı.")
     return user
+
+
+def lock_active_admin(db: Session, admin_id: int, *, target_id: int) -> bool:
+    """İki hesabın satırını kilitler; `admin_id` hâlâ etkin bir yönetici mi?
+
+    Aynı anda birbirinin yetkisini kaldıran iki yönetici burada sıraya girer ve ikincisi `False`
+    alır: en az bir yönetici kalır (ADR-0007). Kilitli okuma en güncel satırı verir; normal
+    sorgu, istek başındaki görüntüyü okurdu. Kilitler çağıranın commit'ine kadar sürer.
+    """
+    db.execute(
+        select(User.id)
+        .where(User.id.in_({admin_id, target_id}))
+        .order_by(User.id)
+        .with_for_update()
+    ).all()
+    admin = db.execute(
+        select(User.id)
+        .join(UserRole, UserRole.user_id == User.id)
+        .where(
+            User.id == admin_id,
+            User.status == UserStatus.ACTIVE.value,
+            UserRole.role == Role.ADMIN.value,
+        )
+        .with_for_update()
+    ).first()
+    return admin is not None
 
 
 def set_user_roles(db: Session, user_id: int, roles: Iterable[Role]) -> User:
