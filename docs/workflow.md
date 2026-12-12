@@ -44,3 +44,66 @@ Agent:
 2. `python scripts/verify.py` çalıştırır (Ruff + Pytest ≥%70 + Mimari Sınır + OpenAPI kontrolü).
 3. PR açıklamasındaki **AI Kullanım Raporu** tablosunu (token kullanımı + senin inceleme süren) doldurur.
 4. Issue'ya standart **🔁 Devir Notu** yorumunu yazar. Böylece 3 saat sonra başka bir arkadaşın (veya senin yeni bir agent oturumun) aynı issue'yu açtığında "Sonraki adım" satırından sıfır kayıpla devam eder.
+
+## 3. GitHub Project Board Otomatik Senkronizasyonu
+
+Issue, PR ve review hareketleri [`.github/workflows/project-sync.yml`](../.github/workflows/project-sync.yml) ve [`scripts/project_sync.py`](../scripts/project_sync.py) tarafından **AI-Victims Project #1 (`HiveITU`)** panosundaki `Status` sütunuyla otomatik senkronize edilir (#166, PR #170).
+
+### 3.1. Kurulum ve Repo Ayarları
+
+Ayarlar GitHub üzerinde **Settings → Secrets and variables → Actions** altından yapılır:
+
+| Tür | Ad | Değer / Kapsam | Açıklama |
+|---|---|---|---|
+| **Secret** | `PROJECT_SYNC_TOKEN` | **60 gün süreli** fine-grained PAT (`Resource owner: AI-Victims`) | Mevcut sahip: `@itu-itis22-saglamc22` (M-02). Süresi dolmadan önce aynı kapsamla yenilenmelidir. Token tanımlı değilse iş akışı hata vermeden uyarı yazıp senkronu atlar. |
+| **Variable** | `ENABLE_PROJECT_SYNC` | `true` | Olay bazlı ve gecelik senkronizasyonu etkinleştirir (`true` değilse yalnızca elle `workflow_dispatch` ile çalışır). |
+| **Variable** *(opsiyonel)* | `PROJECT_OWNER` | `AI-Victims` | Varsayılan: repository owner. |
+| **Variable** *(opsiyonel)* | `PROJECT_NUMBER` | `1` | Varsayılan: `1`. |
+
+**`PROJECT_SYNC_TOKEN` minimum izin kapsamı:**
+- **Repository permissions** *(yalnızca `AI-Victims/hiveitu`)*: `Issues` (`Read-only`), `Pull requests` (`Read-only`), `Contents` (`Read-only`).
+- **Organization permissions** *(`AI-Victims`)*: `Projects` (`Read and write`).
+
+**Güvenlik notu:** İş akışı `scripts/project_sync.py` betiğini her zaman `default_branch` (`main`) üzerinden okur, `permissions: contents: read` kullanır ve secret/girdi değerlerini yalnızca `env:` ile aktarır. `pull_request` olaylarında workflow dosyasının kendisi PR branch'inden okunduğu için token yetkileri yukarıdaki minimum kapsam ve 60 günlük süreyle sınırlandırılır.
+
+### 3.2. İlk / Manuel Tam Senkron (`workflow_dispatch`) ve Gecelik Tarama
+
+Kurulum sonrası ilk toplu hizalama veya onarım için GitHub arayüzünden **Actions → Project Board Sync → Run workflow** (`Branch: main`) kullanılır:
+
+1. `PROJECT_SYNC_TOKEN` secret'ını ve `ENABLE_PROJECT_SYNC=true` değişkenini ekle.
+2. Önizleme için **`dry_run: true`**, **`include_closed: true`** seçerek çalıştır ve `Job Summary` tablosunu kontrol et.
+3. Gerçek ilk tam senkronizasyon için **`dry_run: false`**, **`include_closed: true`** seçerek tekrar çalıştır.
+
+Parametreler:
+- `dry_run` *(varsayılan: `false`)*: Board'a yazmadan yalnızca `Job Summary` önizlemesi üretir.
+- `include_closed` *(varsayılan: `false`)*: Kapalı issue ve merge edilmiş PR'ları da `Done` sütununa ekler.
+- `closed_since` *(opsiyonel, `YYYY-MM-DD`)*: Kapalı öğeler için alt tarih sınırı (boş bırakılırsa tümü dahil edilir).
+
+Normal çalışma sırasında iş akışı iki biçimde tetiklenir:
+- **Olay bazlı:** `issues`, `pull_request` ve `pull_request_review` olaylarında öğe bazlı concurrency grubu (`project-sync-<no>`, `cancel-in-progress: false`) ile ilgili kartları ve bağlı issue'ları anlık günceller.
+- **Gecelik güvenlik taraması (`schedule`):** Her gün `04:00 UTC` (`07:00 TRT`, `0 4 * * *`) tüm açık issue ve PR'ları yeniden değerlendirip ardışık olaylarda kaçan kartları düzeltir.
+
+### 3.3. Durum (`Status`) Eşleme Kuralları ve Elle Taşıma Uyarısı
+
+Betik, kartların `Status` değerini aşağıdaki öncelik sırasıyla hesaplar:
+
+| Durum (Issue / PR) | Hedef Sütun | Fallback |
+|---|---|---|
+| Kapalı issue veya `MERGED` / `CLOSED` PR | `Done` | — |
+| `status:blocked` etiketi | `Blocked` | `Backlog` |
+| `status:review` etiketi | `In review` | — |
+| Açık non-draft PR (veya `Closes #no` ile bağlı açık non-draft PR): `CHANGES_REQUESTED` | `In progress` | — |
+| Açık non-draft PR (veya bağlı açık non-draft PR): `APPROVED` | `Ready to merge` | `In review` |
+| Açık non-draft PR (veya bağlı açık non-draft PR): inceleme bekliyor | `In review` | — |
+| Draft PR (veya bağlı draft PR) | `In progress` | — |
+| `status:in-progress` etiketi veya atanmış + tüm bağımlılıkları tamam açık issue | `In progress` | — |
+| Atanmamış + tüm `Depends-On` bağımlılıkları tamam açık issue | `Ready` | `Backlog` |
+| Açık bağımlılığı kalan issue (atanmış olsa bile) | `Backlog` | — |
+
+- **Bağımlılık notu:** Hem satır içi `Depends-On:` hem de issue formundaki `### Bağımlılıklar (Depends-On)` başlığı okunur. Yalnızca `COMPLETED` kapanan issue'lar ve `MERGED` PR'lar bağımlılığı tamamlar; `NOT_PLANNED` kapanışları kendi kartını `Done` yapar ancak bağlı issue'ları `Ready`'ye terfi ettirmez.
+
+> **⚠️ Önemli — Board'da kartları elle taşımayın:** `Status` sütununun doğruluk kaynağı issue/PR durumu, etiketler, review kararları ve `Depends-On` bağımlılıklarıdır. Bir kart Project Board üzerinde elle başka bir sütuna taşınırsa, ilgili issue/PR üzerindeki **bir sonraki olayda** veya en geç **gecelik taramada (`04:00 UTC`)** betik tarafından etiket/PR/bağımlılık durumuna göre otomatik olarak geri alınır. Kalıcı durum değişikliği için kartı sürüklemek yerine ilgili issue etiketini (`status:blocked`, `status:in-progress`, `status:review`), atamasını veya PR durumunu güncelleyin.
+
+### 3.4. `Sprint` (`Iteration`) Alanı
+
+`project-sync.yml` ve `scripts/project_sync.py` yalnızca `Status` alanını yönetir; **`Sprint` (`Iteration`) alanını otomatik olarak değiştirmez**. Sprint planlama, kartların sprint'e atanması ve sprint kapanışları `#63` (`[P-01]`) kapsamında ekip ve PM / Scrum Master (`@itu-itis23-bastugy22`, `@itu-itis23-canha22`) tarafından elle yönetilir.
