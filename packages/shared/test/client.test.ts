@@ -11,7 +11,6 @@ import {
   createApiClient,
   type ApiClientOptions,
   type ApiErrorResponse,
-  type components,
 } from "../src/index";
 
 const BASE = "https://api.test";
@@ -408,13 +407,9 @@ describe("tipli hata zarfı (ADR-0008)", () => {
     expect(error).toEqual({
       error: { code: "GROUP_NOT_FOUND", message: "Grup bulunamadı.", details: {} },
     });
-    // Sözleşme 422'yi FastAPI'nin varsayılan şemasıyla tanımlıyor; backend ise 422'yi de zarfla
-    // döner (`VALIDATION_ERROR`). Bu yüzden hata tipi şimdilik iki şemanın birleşimi; zarf
-    // `"error" in error` ile daraltılınca `code` ve `message` tiplidir.
-    expectTypeOf(error).toMatchTypeOf<
-      ApiErrorResponse | components["schemas"]["HTTPValidationError"] | undefined
-    >();
-    if (error && "error" in error) {
+    // Sözleşme 422 dahil bütün hataları ortak zarfla tanımlıyor (#161), hata tipi tek şema.
+    expectTypeOf(error).toEqualTypeOf<ApiErrorResponse | undefined>();
+    if (error) {
       expectTypeOf(error.error.code).toEqualTypeOf<string>();
       expectTypeOf(error.error.message).toEqualTypeOf<string>();
     }
