@@ -1,6 +1,6 @@
 """Soru ucu (#21): FR-23, FR-27, ADR-0005 §3, NFR-09, NFR-12.
 
-Soru-cevap saklanmaz (#41); her soru güncel sürümde getirme + cevaplama yapar.
+Saklanan cevaplar (#41) `test_question_cache.py` ve `test_question_cache_race.py`'de sınanır.
 """
 
 import logging

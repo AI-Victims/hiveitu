@@ -7,10 +7,12 @@ def test_public_api_exports() -> None:
     assert set(public.__all__) == {
         "AnswerResult",
         "NOT_COVERED_ANSWER",
+        "RemovedAnswer",
         "Retrieval",
         "answer",
         "delete_document_vectors",
         "index_document",
+        "remove_answer",
         "retrieve",
     }
 

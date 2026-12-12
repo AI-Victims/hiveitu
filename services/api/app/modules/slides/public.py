@@ -8,8 +8,15 @@ Soru önbelleği (#41) bu fonksiyonları kullanır. Üyelik kontrolü (FR-27) ç
     delete_document_vectors(course_id=..., document_id=...)
 
 `retrieval.slide_numbers` ADR-0006 §4.3'teki sayfa kontrolü için LLM çağırmadan kullanılabilir.
+
+Moderasyon (ADR-0013 §6.4) bir asistan cevabını kendi transaction'ında kaldırır:
+
+    removed = remove_answer(db, qa_id=..., answer_version=...)  # commit etmez
+    # None: eski sürüm, zaten kaldırılmış ya da yok; yeniden üretilen cevaba dokunulmaz.
+    # removed.question_text / answer_text: moderasyon kaydına yazılacak kopya.
 """
 
+from .qcache import RemovedAnswer, remove_answer
 from .service import (
     NOT_COVERED_ANSWER,
     AnswerResult,
@@ -23,9 +30,11 @@ from .service import (
 __all__ = [
     "NOT_COVERED_ANSWER",
     "AnswerResult",
+    "RemovedAnswer",
     "Retrieval",
     "answer",
     "delete_document_vectors",
     "index_document",
+    "remove_answer",
     "retrieve",
 ]
