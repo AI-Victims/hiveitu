@@ -423,10 +423,9 @@ def test_simultaneous_hits_do_not_deadlock(env: Env) -> None:
 
 
 # --- (4) değiştirme kilidi tutarken gelen miss ---------------------------------------------------
-def test_miss_during_replace_waits_and_is_stored_stale(env: Env) -> None:
-    gated_embedder = GatedEmbedder()
-    replace_index = Index(embedder=gated_embedder, store=env.store, reader_factory=fake_pdf_reader)
-    outcome: dict[str, object] = {}
+def _replace_in_thread(env: Env, embedder: FakeEmbedder, outcome: dict) -> threading.Thread:
+    """Dokümanı sürüm 2 ile değiştirir; indeksleme `embedder` ile yapılır."""
+    replace_index = Index(embedder=embedder, store=env.store, reader_factory=fake_pdf_reader)
 
     def replace() -> None:
         with Session(env.engine) as own:
@@ -445,8 +444,15 @@ def test_miss_during_replace_waits_and_is_stored_stale(env: Env) -> None:
                 own.rollback()
                 outcome["replace"] = exc
 
+    return threading.Thread(target=replace, name="replace")
+
+
+def test_miss_during_replace_waits_and_is_stored_stale(env: Env) -> None:
+    gated_embedder = GatedEmbedder()
+    outcome: dict[str, object] = {}
+
     llm = ReplyLLM("Sürüm 1'den cevap [Slayt #2].")
-    replacer = threading.Thread(target=replace, name="replace")
+    replacer = _replace_in_thread(env, gated_embedder, outcome)
     try:
         replacer.start()
         # Değiştirme dokümanı FOR UPDATE ile kilitledi ve indekslemede bekliyor.
@@ -468,3 +474,45 @@ def test_miss_during_replace_waits_and_is_stored_stale(env: Env) -> None:
     assert row.is_stale is True
     with Session(env.engine) as check:
         assert check.get(CourseDocument, env.document_id).document_version == 2
+
+
+# --- (5) değiştirme indekslerken gelen exact isabet ----------------------------------------------
+def test_exact_hit_during_replace_does_not_wait(env: Env) -> None:
+    """Eski sürüm commit'e kadar güncel sürümdür: isabet beklemeden eski cevabı döner.
+
+    Eski satırlar değiştirmenin commit'inden hemen önce eskimiş işaretlenir. Daha erken
+    işaretlenirse satır kilidi indeksleme boyunca tutulur ve isabet bekler (#147 incelemesi,
+    madde 1).
+    """
+    stored = _ask_now(env, ReplyLLM("Sürüm 1 cevabı [Slayt #2]."))
+    gated_embedder = GatedEmbedder()
+    no_llm = ReplyLLM("çağrılmamalı")
+    outcome: dict[str, object] = {}
+
+    replacer = _replace_in_thread(env, gated_embedder, outcome)
+    try:
+        replacer.start()
+        # Değiştirme dokümanı FOR UPDATE ile kilitledi ve indekslemede bekliyor.
+        assert gated_embedder.entered.wait(30), outcome
+        asker = _ask_in_thread(env, "ask", no_llm, outcome)
+        asker.start()
+        time.sleep(WAIT)
+        # İsabet değiştirmenin bitmesini beklememeli.
+        assert not asker.is_alive(), outcome
+        assert outcome["ask"].answer_text == stored.answer_text, outcome
+        assert outcome["ask"].document_version == 1
+        assert no_llm.calls == 0
+    finally:
+        gated_embedder.release.set()
+    _join(replacer, asker, outcome=outcome)
+    assert outcome["replace"] == "ok", outcome
+
+    (old,) = _rows(env)
+    assert old.document_version == 1
+    assert old.is_stale is True
+    # Aynı soru yeni sürümde miss olur.
+    new_llm = ReplyLLM("Sürüm 2 cevabı [Slayt #2].")
+    fresh = _ask_now(env, new_llm)
+    assert new_llm.calls == 1
+    assert fresh.answer_text == new_llm.reply
+    assert fresh.document_version == 2
