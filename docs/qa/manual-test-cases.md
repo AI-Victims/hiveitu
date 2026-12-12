@@ -1,7 +1,7 @@
 # HiveITU Manuel Test Senaryoları
 
-> **Issue:** #47 (Q-07) · **WBS:** WBS-14.5 · **Sahip:** M-05, M-02 · **Durum:** Taslak
-> **Son güncelleme:** 2026-12-09
+> **Issue:** #47 (Q-07) · **WBS:** WBS-14.5 · **Sahip:** M-05, M-02 · **Durum:** İncelemede (PR #60)
+> **Son güncelleme:** 2026-12-12
 >
 > **Kaynaklar:** Requirements Specification v1.1 (§2.1 FR doğrulama koşulları, §2.2 NFR'ler, §3.4 use case'ler);
 > test stratejisi `docs/qa/test-strategy.md` (#45, PR #58); auth API (#7, PR #65); ders talebi (#91, PR #98);
@@ -25,16 +25,19 @@
   - Ders özellikleri mobilde WebView ile açılır.
 - **Sonuçlar:** Senaryolar burada yazılır; her turun sonuçları test stratejisinin §9 bölümündeki kayıt şablonuna yazılır.
 - **Turlar** (test stratejisi §9 ve §12):
-  - **Tur 1 (6 Aralık):** Yalnızca auth API (#65). Hangi senaryoların nasıl çalıştırılacağı §7'dedir.
-    #65 merge edilmezse Tur 1, #65 merge edilene kadar kaydırılır.
+  - **Tur 1 (7 Aralık, tamamlandı):** Yalnızca auth API (#65). 54/54 + 11/11 = 65/65 kontrol geçti (kayıt: PR #99).
+    Hangi senaryoların nasıl çalıştırıldığı §7'dedir.
   - **Regresyon penceresi (14–18 Aralık):** Tur 2'nin yerine geçer. Tüm P1 ve P2 senaryoları Railway ortamında
     çalıştırılır. Çıkış kriteri: tüm P1 ve P2 senaryoları geçmiş, açık Kritik veya Yüksek hata yok.
   - **Ekran yoksa API düzeyinde:** Regresyon penceresinde bir özelliğin web veya mobil ekranı yoksa senaryo, Tur 1'deki
     gibi API üzerinden (Swagger veya `curl`) çalıştırılır (§7.1). Platform sütunları o zaman uygulanmaz; kayıt şablonunda
     Platform sütununa `API` yazılır. Ekrana ait beklenen sonuçlar (görünüm, yönlendirme) "ekran yok" notuyla kaydedilir.
-  - **⏳ işareti:** Senaryo, henüz `main`'e merge edilmemiş bir PR'ın özelliğine bağlıdır (PR numarası başlıkta).
-    PR regresyondan önce merge edilmezse senaryo kayıtta "çalıştırılamaz (merge edilmedi)" olarak işaretlenir ve
-    çıkış kriterine sayılmaz.
+    P1 senaryolarının beklenen API yanıtları (durum ve hata kodu) §8'dedir.
+  - **⏳ işareti:** Senaryo, henüz `main`'de olmayan bir işe bağlıdır: merge edilmemiş bir PR'a **veya** henüz
+    başlanmamış (PR'ı olmayan) bir issue'ya. İşaret, PR ya da issue numarasıyla başlıkta yazar (ör. `⏳ #42`).
+    Senaryonun yalnızca bir adımı ya da beklenen sonucu bağlıysa işaret o satırdadır; senaryonun geri kalanı çalıştırılır.
+    Bağlı iş regresyondan önce merge edilmezse senaryo (ya da o adım) kayıtta "çalıştırılamaz (merge edilmedi)" olarak
+    işaretlenir ve çıkış kriterine sayılmaz. İş merge edilince işaret kaldırılır.
   - **Code freeze (25 Aralık) sonrası:** Her Kritik hata düzeltmesinden sonra tüm P1 senaryoları yeniden çalıştırılır.
 
 ## 2. Test Hesapları ve Ortam
@@ -189,12 +192,12 @@
 - **Ön koşul:** Test eden kişinin daha önce kaydolmamış bir `@itu.edu.tr` adresi var.
 - **Adımlar:**
   1. Kayıt ekranında ad, `@itu.edu.tr` adresi ve şifre girip kaydol.
-  2. Gelen doğrulama bağlantısını aç.
+  2. Gelen doğrulama bağlantısını aç ve istenen şifreyi (1. adımdaki şifre) gir (§7.5, madde 3).
   3. Aynı adres ve şifreyle giriş yap.
   4. Çıkış yap.
 - **Beklenen sonuç:**
   - 1. adımdan sonra doğrulama bağlantısının gönderildiği söylenir.
-  - 2. adımdan sonra hesap doğrulanır ve giriş ekranı açılır.
+  - 2. adımda bağlantı şifre sorar; doğru şifre girilince hesap doğrulanır ve giriş ekranı açılır.
   - 3. adımdan sonra ana sayfa açılır ve yalnızca öğrenci özellikleri görünür.
   - 4. adımdan sonra giriş ekranına dönülür ve korumalı sayfalar açılmaz.
 
@@ -520,7 +523,7 @@
   - 3. adımda iki dilekçe de listede, türleri ve imza sayıları (0) ile görünür.
   - 3. adımda iki dilekçe de Z topluluğunda görünür.
 
-#### MT-US05-02 — AI taslağı düzenlenerek yayımlanır
+#### MT-US05-02 — AI taslağı düzenlenerek yayımlanır (⏳ #154)
 
 - **Ön koşul:** `ogrenci-a` giriş yapmış. Yerel ortamda AI sağlayıcısı `fake`, Railway'de gerçek sağlayıcıdır (test stratejisi §7).
 - **Adımlar:**
@@ -547,12 +550,19 @@
 #### MT-US05-04 — Açılmayan ders dilekçesi eşiğe ulaşınca topluluk açılır
 
 - **Ön koşul:** `admin` web'de giriş yapmış. Açılmayan ders dilekçeleri için mevcut imza eşiği not edilmiş ve eşik 2 yapılmış (FR-46). `ogrenci-a` ve `ogrenci-b` giriş yapmış.
+  - **Eşik ekranı yoksa (⏳ #34):** Eşik şimdilik `PETITION_SIGNATURE_THRESHOLD` ayarından okunur (#153). Mevcut değer
+    not edilir, Railway'de API servisinin değişkeni `PETITION_SIGNATURE_THRESHOLD=2` yapılır ve servis yeniden
+    başlatılır (yerelde `.env` + API yeniden başlatma). 5. adımda değişken eski değerine (boşsa silinerek) döndürülüp
+    servis yeniden başlatılır.
+  - **Her çalıştırmada yeni ders kodu:** Açılmayan ders dilekçesinde ders kodu tekildir (#17 karar 4); aynı kodla ikinci
+    dilekçe 409 `PETITION_DUPLICATE_COURSE` alır. Katalogda olmayan ve daha önceki hiçbir turda kullanılmamış bir kod
+    seçilir (ör. `TST 1<gün><sıra>`, 2–4 harf + 3 rakam). Kullanılan kod kayıt şablonuna yazılır.
 - **Adımlar:**
-  1. `ogrenci-a` ile katalogda olmayan bir ders için "açılmayan ders" dilekçesi oluştur; ders adını ve gerekçeyi yaz, yayımla.
+  1. `ogrenci-a` ile ön koşuldaki yeni ders koduyla "açılmayan ders" dilekçesi oluştur; ders adını ve gerekçeyi yaz, yayımla.
   2. `ogrenci-a` ile dilekçeyi imzala.
   3. `ogrenci-b` ile dilekçeyi imzala.
   4. `ogrenci-a` ve `ogrenci-b` ile topluluk listesini aç.
-  5. `admin` ile imza eşiğini ön koşulda not edilen değere geri döndür.
+  5. `admin` ile imza eşiğini ön koşulda not edilen değere geri döndür (ekran yoksa ön koşuldaki gibi ayarla).
 - **Beklenen sonuç:**
   - 1. adımda dilekçe listede imza sayısıyla görünür.
   - 3. adımdan sonra imza sayısı 2'ye ulaşır ve ders için bir topluluk oluşur.
@@ -561,12 +571,14 @@
 
 #### MT-US05-05 — Eşiğe ulaşmayan dilekçe açık kalır; geri çekilen imza sayılmaz
 
-- **Ön koşul:** `admin` mevcut imza eşiğini not etmiş ve eşiği 2 yapmış. Yeni bir açılmayan ders dilekçesi yayımlanmış.
+- **Ön koşul:** `admin` mevcut imza eşiğini not etmiş ve eşiği 2 yapmış (eşik ekranı yoksa MT-US05-04'teki gibi
+  `PETITION_SIGNATURE_THRESHOLD=2`, ⏳ #34). Daha önce hiç kullanılmamış bir ders koduyla (MT-US05-04'teki kural; MT-US05-04'ün
+  kodu da kullanılamaz) yeni bir açılmayan ders dilekçesi yayımlanmış.
 - **Adımlar:**
   1. `ogrenci-a` ile dilekçeyi imzala, sonra imzayı geri çek.
   2. `ogrenci-b` ile dilekçeyi imzala.
   3. Dilekçe listesini ve topluluk listesini aç.
-  4. `admin` ile imza eşiğini ön koşulda not edilen değere geri döndür.
+  4. `admin` ile imza eşiğini ön koşulda not edilen değere geri döndür (ekran yoksa MT-US05-04'teki gibi).
 - **Beklenen sonuç:**
   - 3. adımda imza sayısı 1'dir.
   - 3. adımda dilekçe listede açık durur ve bu ders için topluluk oluşmamıştır.
@@ -682,11 +694,11 @@
 - **Ön koşul:** X'te bir doküman var ve bu dokümanda `ogrenci-a`'nın sorduğu, cevaplanmış bir S sorusu var. `moderator-x` web'de giriş yapmış.
 - **Adımlar:**
   1. `moderator-x` ile dokümanın yeni sürümünü yükle.
-  2. `ogrenci-b` ile dokümanı aç ve soru listesine bak.
+  2. `ogrenci-b` ile dokümanı aç ve soru listesine bak (⏳ #42: soru listesi).
   3. `ogrenci-b` ile S sorusunu aynen sor.
 - **Beklenen sonuç:**
-  - 2. adımda S'nin eski cevabı "önceki sürüme dayalı" olarak işaretlidir.
-  - 3. adımda saklanan cevap dönmez; yeni sürümden yeni bir cevap üretilir.
+  - 2. adımda S'nin eski cevabı "önceki sürüme dayalı" olarak işaretlidir (⏳ #42).
+  - 3. adımda saklanan cevap dönmez; yeni sürümden yeni bir cevap üretilir (⏳ #147: saklanan cevap).
 
 #### MT-US08-04 — Kaldırılan doküman soru ve cevaplarıyla birlikte kaybolur
 
@@ -708,27 +720,31 @@
 - **Beklenen sonuç:**
   - Cevap, yalnızca açılan dokümana ve en az bir sayfa ya da slayt referansına dayanır.
   - Referans verilen sayfa gerçekten cevabı içerir.
-  - Soru, dokümanın soru listesine eklenir.
+  - Soru, dokümanın soru listesine eklenir (⏳ #42).
 
 #### MT-US09-02 — Dokümanda olmayan soru "kapsanmıyor" cevabı alır
 
 - **Ön koşul:** MT-US09-01'deki doküman açık.
 - **Adımlar:**
   1. Dokümanla ilgisi olmayan bir soru sor (ör. dersle ilgisiz bir tarih sorusu).
-  2. Aynı soruyu `ogrenci-b` ile sor.
+  2. Aynı soruyu `ogrenci-b` ile sor (⏳ #147).
 - **Beklenen sonuç:**
   - 1. adımda sorunun dokümanda bulunmadığını söyleyen mesaj gelir; uydurulmuş bir cevap gelmez.
-  - 2. adımda aynı mesaj, saklanan cevap olarak anında gelir.
+  - 2. adımda aynı mesaj, saklanan cevap olarak anında gelir (⏳ #147).
 
-#### MT-US09-03 — Aynı soru tekrar sorulunca saklanan cevap anında döner
+#### MT-US09-03 — Aynı soru tekrar sorulunca saklanan cevap anında döner (⏳ #147)
 
 - **Ön koşul:** MT-US09-01'deki soru cevaplanmış.
 - **Adımlar:**
   1. `ogrenci-b` ile aynı dokümanda aynı soruyu aynen sor.
   2. AI kullanım kaydına erişimi olan bir üye, 1. adımdan önceki ve sonraki kayıt sayısını karşılaştırsın (NFR-12).
+     Kayıt şimdilik yalnızca log satırıdır: **Railway'de API servisinin logları** (yerelde backend konsolu). Yeni cevap
+     üretilince `AI kullanımı: module=slides operation=answer …`, saklanan cevap dönünce `qcache hit kind=exact qa_id=…`
+     satırı yazılır.
 - **Beklenen sonuç:**
   - 1. adımda MT-US09-01'deki cevap 1 saniye içinde gelir (NFR-04).
-  - 2. adımda yeni bir AI isteği kaydı yoktur (FR-24).
+  - 2. adımda 1. adım için yeni bir `AI kullanımı: module=slides operation=answer` satırı yoktur; bunun yerine bir
+    `qcache hit kind=exact` satırı vardır (FR-24).
 
 #### MT-US09-04 — Topluluk üyesi olmayan dokümanları ve asistanı açamaz
 
@@ -742,7 +758,7 @@
 
 ### US-10 — Paylaşılan sorular
 
-#### MT-US10-01 — Başkasının sorusu listede görünür; tekrar sorulan soru yukarı çıkar
+#### MT-US10-01 — Başkasının sorusu listede görünür; tekrar sorulan soru yukarı çıkar (⏳ #42)
 
 - **Ön koşul:** X'teki bir dokümanda en az iki farklı soru var. S2, listede S1'in altında.
 - **Adımlar:**
@@ -753,7 +769,7 @@
   - 1. adımda `ogrenci-a`'nın sorduğu sorular cevaplarıyla birlikte görünür.
   - 3. adımda S2'nin sorulma sayısı artmıştır ve S2, S1'in üstüne çıkmıştır.
 
-#### MT-US10-02 — Bildirilen cevap moderatörce kaldırılınca aynı soru yeni cevap alır
+#### MT-US10-02 — Bildirilen cevap moderatörce kaldırılınca aynı soru yeni cevap alır (⏳ #34, #147)
 
 - **Ön koşul:** X'teki bir dokümanda cevaplanmış bir S sorusu var. `moderator-x` web'de giriş yapmış.
 - **Adımlar:**
@@ -767,7 +783,7 @@
 
 ### US-11 — İlanlar (P1 akış: kapasite)
 
-#### MT-US11-01 — Kapasitesi dolan ilana katılım reddedilir; ayrılan kişinin yeri açılır
+#### MT-US11-01 — Kapasitesi dolan ilana katılım reddedilir; ayrılan kişinin yeri açılır (⏳ #23)
 
 - **Ön koşul:** `ogrenci-a`, `ogrenci-b` ve `ogrenci-c` giriş yapmış.
 - **Adımlar:**
@@ -784,7 +800,7 @@
 
 ### US-13 — Check-in (P1 akışlar: check-in ve konum gizliliği)
 
-#### MT-US13-01 — Yarıçap içinde check-in yapılır
+#### MT-US13-01 — Yarıçap içinde check-in yapılır (⏳ #29)
 
 - **Ön koşul:** Test eden kişi, check-in yarıçapı bilinen bir kampüs lokasyonunun yarıçapı içinde. `ogrenci-a` mobil uygulamada giriş yapmış ve konum izni vermiş.
 - **Adımlar:**
@@ -793,7 +809,7 @@
   - Check-in kabul edilir ve onaylanır.
   - Check-in, özelliğin ana ekranından en fazla 3 adımda yapılır (NFR-07).
 
-#### MT-US13-02 — Yarıçap dışında check-in reddedilir ve mesafe gösterilir
+#### MT-US13-02 — Yarıçap dışında check-in reddedilir ve mesafe gösterilir (⏳ #29)
 
 - **Ön koşul:** Test eden kişi, lokasyonun yarıçapının belirgin biçimde dışında. `ogrenci-a` mobil uygulamada giriş yapmış ve konum izni vermiş.
 - **Adımlar:**
@@ -802,7 +818,7 @@
   - Check-in reddedilir ve lokasyona olan mesafe gösterilir.
   - Rozet koleksiyonunda değişiklik olmaz.
 
-#### MT-US13-03 — Konum izni yokken izin istenir; konum yalnızca check-in anında okunur
+#### MT-US13-03 — Konum izni yokken izin istenir; konum yalnızca check-in anında okunur (⏳ #29, #30)
 
 - **Ön koşul:** `ogrenci-a` mobil uygulamada giriş yapmış. Uygulamanın konum izni işletim sistemi ayarlarından kapatılmış.
 - **Adımlar:**
@@ -817,7 +833,7 @@
 
 ### US-15 — Mobilde ders özellikleri
 
-#### MT-US15-01 — Ders özellikleri uygulamada aynı hesap ve verilerle açılır
+#### MT-US15-01 — Ders özellikleri uygulamada aynı hesap ve verilerle açılır (⏳ #12)
 
 - **Ön koşul:** `ogrenci-a` mobil uygulamada ve web'de giriş yapmış. X topluluğuna üye.
 - **Adımlar:**
@@ -830,7 +846,7 @@
   - 1. adımda ekranlar yatay kaydırma gerektirmez (NFR-08).
   - 3. adımda web'de açılan başlık görünür.
 
-#### MT-US15-02 — Bağlantı yokken ders özelliği yeniden denemeyi önerir
+#### MT-US15-02 — Bağlantı yokken ders özelliği yeniden denemeyi önerir (⏳ #12)
 
 - **Ön koşul:** `ogrenci-a` mobil uygulamada giriş yapmış.
 - **Adımlar:**
@@ -843,7 +859,7 @@
 
 ### US-16 — Moderasyon
 
-#### MT-US16-01 — Bildirilen başlık ve yorum moderatörün kuyruğuna düşer ve kaldırılır
+#### MT-US16-01 — Bildirilen başlık ve yorum moderatörün kuyruğuna düşer ve kaldırılır (⏳ #34)
 
 - **Ön koşul:** X'te `ogrenci-a`'nın bir başlığı ve bu başlıkta bir yorumu var. `moderator-x` web'de giriş yapmış.
 - **Adımlar:**
@@ -855,7 +871,7 @@
   - 2. adımda iki öğe de gerekçeleriyle kuyrukta görünür.
   - 4. adımda yorumun yerinde "moderatör tarafından kaldırıldı" yazar ve yorum metni görünmez.
 
-#### MT-US16-02 — Bildirilen ilan yalnızca admin kuyruğuna düşer
+#### MT-US16-02 — Bildirilen ilan yalnızca admin kuyruğuna düşer (⏳ #34)
 
 - **Ön koşul:** `ogrenci-a`'nın yayımlanmış bir ilanı var. `moderator-x` ve `admin` web'de giriş yapmış.
 - **Adımlar:**
@@ -866,7 +882,7 @@
   - 2. adımda ilan `moderator-x`'in kuyruğunda görünmez.
   - 3. adımda ilan admin kuyruğunda görünür. Kaldırıldıktan sonra ilanlar listesinde "moderatör tarafından kaldırıldı" olarak görünür.
 
-#### MT-US16-03 — Moderatörün reddettiği bildirim kuyruktan çıkar; içerik görünür kalır
+#### MT-US16-03 — Moderatörün reddettiği bildirim kuyruktan çıkar; içerik görünür kalır (⏳ #34)
 
 - **Ön koşul:** X'te bildirilmiş bir başlık `moderator-x`'in kuyruğunda.
 - **Adımlar:**
@@ -877,7 +893,7 @@
   - 2. adımda öğe artık kuyrukta değildir.
   - 3. adımda başlık değişmeden görünür.
 
-#### MT-US16-04 — Otomatik kontrol uygunsuz yorumu işaretler; yorum görünür kalır
+#### MT-US16-04 — Otomatik kontrol uygunsuz yorumu işaretler; yorum görünür kalır (⏳ #34)
 
 - **Ön koşul:** Railway ortamı (gerçek AI sağlayıcısı). `ogrenci-a` X'e üye. `moderator-x` web'de giriş yapmış.
 - **Adımlar:**
@@ -890,7 +906,7 @@
 
 ### US-17 — Yönetim (Must kısmı)
 
-#### MT-US17-01 — Ders listesi CSV'si yüklenir; hatalı satırlar nedenleriyle listelenir
+#### MT-US17-01 — Ders listesi CSV'si yüklenir; hatalı satırlar nedenleriyle listelenir (⏳ #34)
 
 - **Ön koşul:** `admin` web'de giriş yapmış. Beklenen sütunlarla hazırlanmış bir CSV var: çoğu satır geçerli, iki satır hatalı (ör. ders kodu boş, şube numarası metin).
 - **Adımlar:**
@@ -900,7 +916,7 @@
   - 1. adımda geçerli satırların yüklendiği söylenir; iki hatalı satır nedenleriyle listelenir.
   - 2. adımda geçerli satırlardaki dersler katalogda görünür, hatalı satırlardakiler görünmez.
 
-#### MT-US17-02 — Sütunları yanlış CSV tamamen reddedilir
+#### MT-US17-02 — Sütunları yanlış CSV tamamen reddedilir (⏳ #34)
 
 - **Ön koşul:** `admin` web'de giriş yapmış. Bir sütunu eksik ya da adı farklı bir CSV var.
 - **Adımlar:**
@@ -1297,3 +1313,53 @@ içermeyen bir uyarı (oturum ve kullanıcı id'siyle) düşer; Tur 1'de isteğe
    şifresiyle birlikte gönderilmelidir (ADR-0007 §3.4). Web (#8) ve mobil (#9) doğrulama ekranı şifre alanı içermeli
    ve `VERIFICATION_LINK_EXPIRED` yanıtında `details.new_link_sent`'e göre "yeni bağlantı gönderildi" ya da "yeni
    bağlantı iste" göstermelidir. Ekranların ayrıntısı #8 ve #9'un işidir.
+
+## 8. P1 senaryolarının API karşılığı (regresyon)
+
+Ekran yoksa (§1) P1 senaryoları bu tabloya göre API'den çalıştırılır. Tüm uçlar `/api/v1` altındadır; hata yanıtı
+`{"error": {"code", "message", "details"}}` biçimindedir ve tabloda `durum KOD` olarak yazılır. Tablo `main`'in
+2026-12-12 hâline göre yazıldı (`contracts/openapi.json`); bir uç değişirse bu tablo da güncellenir. ⏳ olan satırlar
+bağlı iş merge edilene kadar "çalıştırılamaz (merge edilmedi)" olarak kaydedilir (§1).
+
+| Senaryo | İstek → beklenen yanıt |
+|---|---|
+| MT-US01-01 … 05 | §7.3'teki Tur 1 tablosu. MT-US01-01 2. adım: `POST /auth/verify-email` token **ve şifreyle** → 200; yanlış şifre → 401 `INVALID_CREDENTIALS`. |
+| MT-US01-06 | Mobil ekran adımı; API karşılığı: `client: mobile` girişinde `session_expires_at` yaklaşık 30 gün sonra (§7.3). |
+| MT-US02-01 | Admin ve moderasyon uçları yok (⏳ #34). Öğrenci rolüyle korumalı uca istek → 403 `FORBIDDEN` (#65'in otomatik testleri). |
+| MT-US02-02 | Kendi topluluğunda `POST /communities/{id}/announcements` → 201; moderatör olmadığı toplulukta → 403 `FORBIDDEN`. `GET /communities/{id}/announcements` → 200, yeni duyuru ilk sırada. |
+| MT-US02-03 | `PUT /communities/{id}/moderators/{user_id}` → 204; aynı access token ile duyuru → 201. `DELETE …/moderators/{user_id}` → 204; aynı token ile duyuru → 403 `FORBIDDEN`. |
+| MT-US02-04 | §7.3. |
+| MT-US03-01 | `GET /courses?q=<kod ya da ad parçası>` → 200, ders `items` içinde. `GET /courses/{id}` → 200, şubeler, eğitmenler, talep ve eğitmen tercih sayıları. |
+| MT-US03-02, 03 | `PUT /courses/{id}/demand` (`crn`) → 200. `GET /courses/demands/me` → 200. `DELETE /courses/{id}/demand` → 204. Sayılar `GET /courses/{id}` ile okunur. |
+| MT-US03-04 | Yalnızca yerelde, ders listesi yokken `GET /courses` → 404 `COURSE_LIST_NOT_AVAILABLE`, "Bu dönemin ders listesi henüz yüklenmedi." |
+| MT-US03-05 | Aynı `crn` ile ikinci `PUT /courses/{id}/demand` → 200; `GET /courses/demands/me`'de ders bir kez. |
+| MT-US03-06 | Başka dersin ya da var olmayan CRN → 422 `SECTION_INVALID`. |
+| MT-US04-01 | Üye değilken `GET /communities/{id}` ve `…/announcements` → 200 (`is_member: false`); `…/threads` → 403 `COMMUNITY_MEMBERS_ONLY`. `PUT /communities/{id}/membership` → 200; sonra `…/threads` → 200. |
+| MT-US04-02 | `POST /communities/{id}/threads` → 201; `POST /communities/threads/{thread_id}/comments` → 201; `GET …/comments` → 200, yorum listede. |
+| MT-US04-03 | `GET /communities/threads/{thread_id}/comments` (yanıttaki `next_since` ile `?since=`) her 5 saniyede bir; yeni yorum en geç 10 saniye içinde döner (FR-12, ADR-0009). |
+| MT-US04-04 | Boş ya da yalnızca boşluk başlık/yorum → 422 `VALIDATION_ERROR`; kayıt oluşmaz. |
+| MT-US04-05 | `DELETE /communities/{id}/membership` → 204; sonra `…/threads` ve `GET /communities/threads/{thread_id}` → 403 `COMMUNITY_MEMBERS_ONLY`. |
+| MT-US04-06 | `admin` ile `POST /communities/{id}/announcements` → 201. |
+| MT-US04-07 | 1. ve 3. adım → 204; 2. adım → 201; 4. adım → 403 `FORBIDDEN`; 5. adım → 422 `USER_NOT_MODERATOR`. |
+| MT-US05-01 | `POST /petitions` (`type`, `course_id`, `title`, `body`) → 201, `signature_count: 0`. `GET /petitions?course_id=<Z>` → 200, iki dilekçe listede. |
+| MT-US05-02 | Taslak ucu `main`'de yok (⏳ #154). |
+| MT-US05-03 | `PUT /petitions/{id}/signature` → 200, `signature_count` +1, `my_signature: true`. Tekrar → 409 `PETITION_ALREADY_SIGNED`, "Bu dilekçeyi zaten imzaladınız."; sayı değişmez. `DELETE /petitions/{id}/signature` → 204; `GET /petitions/{id}` → `signature_count` −1, `my_signature: false`. |
+| MT-US05-04 | Ön koşul: `PETITION_SIGNATURE_THRESHOLD=2` (eşik ucu ⏳ #34). `POST /petitions` (`type: unoffered_course`, yeni `course_code`, `course_name`) → 201; kullanılmış kod → 409 `PETITION_DUPLICATE_COURSE`. İkinci imzadan sonra `GET /petitions/{id}` → `signature_count: 2`, `community_id` dolu; `GET /communities/mine` (iki öğrenci) → yeni topluluk listede. |
+| MT-US05-05 | İmza + geri çekme + ikinci öğrencinin imzası sonrası `GET /petitions/{id}` → `signature_count: 1`, `community_id: null`. |
+| MT-US07-01 … 05 | `POST /study-groups` → 201; davet `POST /study-groups/{id}/invitations` → 204; kabul/ret `…/invitation/accept` ya da `decline` → 204. Açık gruba `PUT /study-groups/{id}/membership` → 200; özel gruba → 403 `GROUP_PRIVATE`. Özel gruba istek `POST …/join-requests` → 204; açık gruba → 409 `GROUP_PUBLIC`; karar `…/join-requests/{user_id}/accept` ya da `reject` → 204. Çıkarma `DELETE …/members/{user_id}` → 204; çıkarılanın `GET …/messages` isteği → 403 `NOT_GROUP_MEMBER`, yeniden katılma → 403 `REMOVED_FROM_GROUP`. Üye olmayanın `GET …/messages` → 403 `NOT_GROUP_MEMBER`; topluluk dışından davet → 422 `NOT_COMMUNITY_MEMBER`. |
+| MT-US07-06 | `PUT /study-groups/{id}/owner` → 200; üye olmayana devir → 422 `TARGET_NOT_GROUP_MEMBER`. Eski sahip `DELETE /study-groups/{id}/membership` → 204; yeni sahip → 409 `OWNER_CANNOT_LEAVE`. |
+| MT-US08-01 | `POST /slides/courses/{course_id}/documents` (multipart: `file`, `title`, `share_consent=true`) moderatörle → 201; öğrenciyle → 403 `NOT_COMMUNITY_MODERATOR`. `GET /slides/courses/{course_id}/documents` → 200, doküman listede. |
+| MT-US08-02 | Onaysız → 422 `SHARE_CONSENT_REQUIRED`; `.docx` → 422 `DOCUMENT_NOT_PDF`; 20 MB üstü → 413 `DOCUMENT_TOO_LARGE`. |
+| MT-US08-03 | `PUT /slides/documents/{id}/file` → 200, `document_version` +1. Aynı soru → 200, `document_version` yeni sürüm (saklanan cevap ve "önceki sürüm" işareti ⏳ #147, #42). |
+| MT-US08-04 | `DELETE /slides/documents/{id}` → 204; sonra `GET /slides/courses/{course_id}/documents`'ta doküman yok, `POST /slides/documents/{id}/questions` → 404 `DOCUMENT_NOT_FOUND`. |
+| MT-US09-01 | `POST /slides/documents/{id}/questions` → 200, `is_not_covered: false`, `page_refs` en az bir sayfa. Soru listesi ⏳ #42. |
+| MT-US09-02 | → 200, `is_not_covered: true`, `page_refs: []`, `answer_text` "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı." (2. adım ⏳ #147). |
+| MT-US09-03 | ⏳ #147. Aynı soru → 200, aynı `answer_text`, 1 saniye içinde; API logunda `qcache hit kind=exact`, yeni `AI kullanımı` satırı yok. |
+| MT-US09-04 | Üye olmayan: `GET /slides/courses/{course_id}/documents` ve `POST /slides/documents/{id}/questions` → 403 `NOT_COMMUNITY_MEMBER`. |
+| MT-US10-01, 02 | ⏳ #42 (soru listesi), #34 (bildirme ve moderasyon kuyruğu), #147 (saklanan cevap). |
+| MT-US11-01 | ⏳ #23 (ilan API'si). |
+| MT-US13-01 … 03 | ⏳ #29 (check-in API'si), #30 (mobil). |
+| MT-US14-06 | `POST /notifications/{id}/read` başkasının bildirimi → 404 `NOTIFICATION_NOT_FOUND`, "Bildirim bulunamadı."; `GET /notifications/unread-count` (`ogrenci-a`) değişmez. |
+| MT-US15-01, 02 | ⏳ #12 (mobil WebView). |
+| MT-US16-01 … 04 | ⏳ #34. |
+| MT-US17-01, 02 | ⏳ #34 (CSV ucu PR #177'de). |
