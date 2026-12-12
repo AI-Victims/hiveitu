@@ -78,8 +78,9 @@ def test_two_registrations_with_the_same_new_email_leave_one_user(
         assert len(sender.sent_to(email)) == 1
     finally:
         release.set()  # bir kontrol düşerse ilk istek beklemede kalmasın
-        first.join(30)
-        second.join(30)
+        for thread in (first, second):
+            if thread.ident is not None:  # başlamamış thread join edilemez; temizlik atlanmasın
+                thread.join(30)
         with Session(db_engine) as cleanup:
             cleanup.execute(delete(User).where(User.email == email))
             cleanup.commit()

@@ -43,6 +43,13 @@ def _drop_terms(db_engine: Engine, codes: list[str]) -> None:
         cleanup.commit()
 
 
+def _join_started(*threads: threading.Thread) -> None:
+    """Başlamış thread'leri bekler; başlamamış thread join edilemez ve temizlik atlanmasın."""
+    for thread in threads:
+        if thread.ident is not None:
+            thread.join(30)
+
+
 def _after_first_lock(session: Session, callback: Callable[[], None]) -> None:
     """Bu oturumun bağlantısında ilk `FOR UPDATE` sorgusu bitince `callback` çalışır."""
     fired = False
@@ -150,6 +157,5 @@ def test_second_switch_waits_for_the_first_and_the_last_one_wins(db_engine: Engi
         assert _current(db_engine, codes) == [codes[1]]
     finally:
         release.set()  # bir kontrol düşerse ilk istek beklemede kalmasın
-        first.join(30)
-        second.join(30)
+        _join_started(first, second)
         _drop_terms(db_engine, codes)
