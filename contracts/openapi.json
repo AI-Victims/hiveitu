@@ -19,6 +19,56 @@
         "title": "ActorOut",
         "type": "object"
       },
+      "AdminUserOut": {
+        "description": "Yönetici listesindeki kullanıcı (FR-43).",
+        "properties": {
+          "email": {
+            "examples": [
+              "ayse@itu.edu.tr"
+            ],
+            "title": "Email",
+            "type": "string"
+          },
+          "email_verified": {
+            "title": "Email Verified",
+            "type": "boolean"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "roles": {
+            "examples": [
+              [
+                "community_moderator",
+                "student"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/UserStatus"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "full_name",
+          "roles",
+          "status",
+          "email_verified"
+        ],
+        "title": "AdminUserOut",
+        "type": "object"
+      },
       "AnnouncementCreate": {
         "properties": {
           "body": {
@@ -140,6 +190,44 @@
           "full_name"
         ],
         "title": "AuthorOut",
+        "type": "object"
+      },
+      "Body_admin_import_courses": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "CSV (UTF-8), en fazla 2 MB.",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          },
+          "make_current": {
+            "default": false,
+            "description": "Yüklenen dönemi güncel yap.",
+            "title": "Make Current",
+            "type": "boolean"
+          },
+          "term_code": {
+            "examples": [
+              "2026-2027-bahar"
+            ],
+            "title": "Term Code",
+            "type": "string"
+          },
+          "term_name": {
+            "examples": [
+              "2026–2027 Bahar"
+            ],
+            "title": "Term Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "term_code",
+          "term_name"
+        ],
+        "title": "Body_admin_import_courses",
         "type": "object"
       },
       "Body_slides_add_course_document": {
@@ -446,6 +534,51 @@
         "title": "CourseDetailOut",
         "type": "object"
       },
+      "CourseImportReport": {
+        "description": "CSV yükleme raporu (FR-44). #34'teki yönetici ucu bunu olduğu gibi döner.",
+        "properties": {
+          "courses_deactivated": {
+            "description": "Bu yüklemede dosyada olmadığı için pasifleşen ders.",
+            "title": "Courses Deactivated",
+            "type": "integer"
+          },
+          "courses_loaded": {
+            "description": "Dosyadaki geçerli satırlardaki farklı ders sayısı.",
+            "title": "Courses Loaded",
+            "type": "integer"
+          },
+          "sections_deactivated": {
+            "title": "Sections Deactivated",
+            "type": "integer"
+          },
+          "sections_loaded": {
+            "description": "Yüklenen (eklenen veya güncellenen) şube sayısı.",
+            "title": "Sections Loaded",
+            "type": "integer"
+          },
+          "skipped_rows": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedRow"
+            },
+            "title": "Skipped Rows",
+            "type": "array"
+          },
+          "term_code": {
+            "title": "Term Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "term_code",
+          "courses_loaded",
+          "sections_loaded",
+          "courses_deactivated",
+          "sections_deactivated",
+          "skipped_rows"
+        ],
+        "title": "CourseImportReport",
+        "type": "object"
+      },
       "CourseSummaryOut": {
         "description": "Katalog listesindeki ders (FR-06).",
         "properties": {
@@ -489,6 +622,40 @@
           "demand_count"
         ],
         "title": "CourseSummaryOut",
+        "type": "object"
+      },
+      "CurrentTermIn": {
+        "additionalProperties": false,
+        "properties": {
+          "term_code": {
+            "examples": [
+              "2026-2027-bahar"
+            ],
+            "minLength": 1,
+            "title": "Term Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "term_code"
+        ],
+        "title": "CurrentTermIn",
+        "type": "object"
+      },
+      "CurrentTermOut": {
+        "properties": {
+          "term_code": {
+            "examples": [
+              "2026-2027-bahar"
+            ],
+            "title": "Term Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "term_code"
+        ],
+        "title": "CurrentTermOut",
         "type": "object"
       },
       "DemandChoiceOut": {
@@ -1276,6 +1443,33 @@
         "title": "NotificationTarget",
         "type": "string"
       },
+      "Page_AdminUserOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminUserOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[AdminUserOut]",
+        "type": "object"
+      },
       "Page_AnnouncementOut_": {
         "properties": {
           "items": {
@@ -1769,6 +1963,80 @@
         "title": "PetitionOut",
         "type": "object"
       },
+      "PetitionThresholdIn": {
+        "additionalProperties": false,
+        "properties": {
+          "threshold": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Threshold",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "threshold"
+        ],
+        "title": "PetitionThresholdIn",
+        "type": "object"
+      },
+      "PetitionThresholdOut": {
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/ThresholdSource",
+            "description": "`admin`: yönetici belirledi, `config`: sunucu ayarı, `unset`: yok."
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Topluluğun açılması için gereken imza; `null`: belirlenmemiş.",
+            "title": "Threshold"
+          }
+        },
+        "required": [
+          "threshold",
+          "source"
+        ],
+        "title": "PetitionThresholdOut",
+        "type": "object"
+      },
+      "PetitionThresholdUpdateOut": {
+        "properties": {
+          "opened_communities": {
+            "description": "Yeni eşiği zaten geçmiş olduğu için topluluğu şimdi açılan dilekçe sayısı.",
+            "title": "Opened Communities",
+            "type": "integer"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ThresholdSource",
+            "description": "`admin`: yönetici belirledi, `config`: sunucu ayarı, `unset`: yok."
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Topluluğun açılması için gereken imza; `null`: belirlenmemiş.",
+            "title": "Threshold"
+          }
+        },
+        "required": [
+          "threshold",
+          "source",
+          "opened_communities"
+        ],
+        "title": "PetitionThresholdUpdateOut",
+        "type": "object"
+      },
       "PetitionUserOut": {
         "properties": {
           "full_name": {
@@ -1883,6 +2151,17 @@
         "title": "ResendVerificationIn",
         "type": "object"
       },
+      "Role": {
+        "description": "FR-04'teki dört rol. Bir kullanıcının birden fazla rolü olabilir.",
+        "enum": [
+          "student",
+          "community_moderator",
+          "club_representative",
+          "admin"
+        ],
+        "title": "Role",
+        "type": "string"
+      },
       "SectionOut": {
         "properties": {
           "crn": {
@@ -1905,6 +2184,28 @@
           "instructor"
         ],
         "title": "SectionOut",
+        "type": "object"
+      },
+      "SkippedRow": {
+        "properties": {
+          "line": {
+            "description": "Dosyadaki satır numarası (başlık 1. satırdır).",
+            "title": "Line",
+            "type": "integer"
+          },
+          "reason": {
+            "examples": [
+              "Geçersiz ders kodu: 'XYZ'."
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "reason"
+        ],
+        "title": "SkippedRow",
         "type": "object"
       },
       "TermOut": {
@@ -2030,6 +2331,15 @@
         "title": "ThreadOut",
         "type": "object"
       },
+      "ThresholdSource": {
+        "enum": [
+          "admin",
+          "config",
+          "unset"
+        ],
+        "title": "ThresholdSource",
+        "type": "string"
+      },
       "TokenOut": {
         "properties": {
           "access_token": {
@@ -2117,6 +2427,46 @@
         "title": "UserOut",
         "type": "object"
       },
+      "UserRolesIn": {
+        "additionalProperties": false,
+        "properties": {
+          "roles": {
+            "description": "Kullanıcının yeni rol kümesi; öncekilerin yerine geçer.",
+            "items": {
+              "$ref": "#/components/schemas/Role"
+            },
+            "minItems": 1,
+            "title": "Roles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "roles"
+        ],
+        "title": "UserRolesIn",
+        "type": "object"
+      },
+      "UserStatus": {
+        "enum": [
+          "active",
+          "suspended"
+        ],
+        "title": "UserStatus",
+        "type": "string"
+      },
+      "UserStatusIn": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/UserStatus"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "UserStatusIn",
+        "type": "object"
+      },
       "VerifyEmailIn": {
         "properties": {
           "password": {
@@ -2165,6 +2515,662 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/admin/courses/import": {
+      "post": {
+        "description": "UTF-8 CSV, en fazla 2 MB; sütunlar: course_code, course_name, crn, instructor. Geçersiz satırlar atlanır ve gerekçesiyle raporda listelenir. Sütunları yanlış dosya bütünüyle reddedilir: `422 CSV_INVALID`, `details.expected_columns`. `make_current`, en az bir ders yüklendiyse dönemi güncel yapar.",
+        "operationId": "admin_import_courses",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_admin_import_courses"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseImportReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "İstek mevcut durumla çakışıyor."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dönemin ders listesini CSV'den yükle",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/petition-threshold": {
+      "get": {
+        "operationId": "admin_get_petition_threshold",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetitionThresholdOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dilekçe imza eşiği",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "description": "Eşik düşerse ya da ilk kez belirlenirse, eşiği zaten geçmiş açılmayan ders dilekçelerinin toplulukları hemen açılır. Yükselen eşik açılmış toplulukları kapatmaz.",
+        "operationId": "admin_set_petition_threshold",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PetitionThresholdIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetitionThresholdUpdateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dilekçe imza eşiğini belirle",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/terms/current": {
+      "put": {
+        "operationId": "admin_set_current_term",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CurrentTermIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentTermOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Güncel dönemi değiştir",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users": {
+      "get": {
+        "operationId": "admin_list_users",
+        "parameters": [
+          {
+            "description": "E-posta veya adda arama.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "E-posta veya adda arama.",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Sayfa başına öğe sayısı (en fazla 100).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Sayfa başına öğe sayısı (en fazla 100).",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_AdminUserOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "İstek geçersiz."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Kullanıcı listesi",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{user_id}": {
+      "get": {
+        "operationId": "admin_get_user",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Kullanıcı",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{user_id}/roles": {
+      "put": {
+        "description": "Roller verilen kümeyle değişir ve kullanıcının bir sonraki isteğinde geçerli olur. Yönetici kendi `admin` rolünü kaldıramaz (`409 ADMIN_SELF_DEMOTION`); e-postası doğrulanmamış hesaba rol verilmez (`409 USER_NOT_VERIFIED`).",
+        "operationId": "admin_set_user_roles",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserRolesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "İstek mevcut durumla çakışıyor."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Kullanıcının rollerini değiştir",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{user_id}/status": {
+      "put": {
+        "description": "Askıya almak açık oturumları hemen ve kalıcı olarak kapatır; etkinleştirilen kullanıcı yeniden giriş yapar. Yönetici kendini askıya alamaz (`409 ADMIN_SELF_SUSPENSION`).",
+        "operationId": "admin_set_user_status",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserStatusIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "İstek mevcut durumla çakışıyor."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Hesabı askıya al veya etkinleştir",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/auth/handoff": {
       "post": {
         "operationId": "auth_create_handoff",
