@@ -37,7 +37,9 @@ export interface ApiClientOptions {
   clearTokens: () => MaybePromise<void>;
   /**
    * Oturum kapandı: token'lar `clearTokens` ile zaten silindi; uygulama giriş ekranına döner.
-   * Aynı oturum için bir kez çağrılır (eşzamanlı çıkış yanıtları tek çağrıya iner).
+   * Aynı oturum için bir kez çağrılır (eşzamanlı çıkış yanıtları tek çağrıya iner). Oturum
+   * yokken (ör. girişte `403 ACCOUNT_SUSPENDED`) ve `logout()`'tan sonra çağrılmaz: hata
+   * yalnızca isteği yapana döner.
    */
   onUnauthorized: (reason: UnauthorizedReason) => void;
   /** Testler ve özel durumlar için; varsayılan global `fetch`. */
@@ -134,7 +136,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
           continue;
         }
       }
-      await signOut({ status: response.status, code });
+      // Bu arada logout() ya da yeniden giriş olduysa kapanacak oturum bu değil.
+      if ((await options.getRefreshToken()) === token) {
+        await signOut({ status: response.status, code });
+      }
       return { ok: false };
     }
     return { ok: false };
@@ -156,7 +161,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     const ended =
       (response.status === 401 && code !== null && SIGN_OUT_ON_401.has(code)) ||
       (response.status === 403 && code === "ACCOUNT_SUSPENDED");
-    if (!ended) return;
+    // Oturum yoksa (giriş, handoff) kapanacak bir şey de yok: hata yalnızca çağırana döner.
+    if (!ended || usedToken === null) return;
     // Bu token'ın oturumu zaten kapatıldıysa (eşzamanlı bir istek ya da yeniden giriş) tekrar çıkış yok.
     if ((await options.getAccessToken()) !== usedToken) return;
     await signOut({ status: response.status, code: code as string });
