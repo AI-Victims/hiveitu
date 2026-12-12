@@ -6,14 +6,18 @@ Eşzamanlılık:
 - Geri çekme yalnızca gerçekten silinen satır için sayıyı düşürür (`rowcount`).
 - Topluluk yalnızca `community_id` boşken açılır ve aynı işlemde yazılır: eşiği aynı anda
   aşan imzalar kilitte sıraya girer, tek topluluk ve tek bildirim turu üretir.
+- Eşik, imzada paylaşımlı kilitle okunur: aynı anda düşürülen eşik imzayı bekler ya da imza yeni
+  değeri görür; eşiğe ulaşan dilekçe arada kalmaz (#34).
 - Aynı kodla eşzamanlı iki öneri `course_code` unique anahtarına takılır (409).
 Bildirimler commit'ten sonra yazılır (ADR-0009).
 """
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from enum import StrEnum
 
 from sqlalchemy import delete, select
+from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -24,7 +28,7 @@ from app.modules.communities.public import ensure_community_for_course
 from app.modules.courses.public import get_course
 from app.modules.notifications.public import NotificationEvent, NotificationTarget, notify_many
 
-from .models import Petition, PetitionSignature, PetitionType
+from .models import SETTINGS_ID, Petition, PetitionSettings, PetitionSignature, PetitionType
 from .pdf import PetitionDocument, render_petition_pdf
 from .schemas import PetitionCreate, PetitionOut, PetitionUserOut
 
@@ -54,12 +58,46 @@ def _not_found() -> NotFoundError:
 # ---------------------------------------------------------------------------
 # Eşik (FR-46; #153, #34)
 # ---------------------------------------------------------------------------
-def get_signature_threshold(db: Session) -> int | None:  # noqa: ARG001 — #34 DB'den okuyacak
-    """Açılmayan ders dilekçesinin topluluk açması için gereken imza sayısı; `None`: yok.
+class ThresholdSource(StrEnum):
+    ADMIN = "admin"
+    CONFIG = "config"
+    UNSET = "unset"
 
-    Şimdilik `PETITION_SIGNATURE_THRESHOLD` ayarı (#153). #34 yönetici ayarına bağlar.
+
+@dataclass(frozen=True)
+class SignatureThreshold:
+    value: int | None
+    source: ThresholdSource
+
+
+def describe_signature_threshold(db: Session, *, lock: bool = False) -> SignatureThreshold:
+    """Geçerli eşik ve kaynağı: yöneticinin değeri, yoksa `PETITION_SIGNATURE_THRESHOLD`.
+
+    `lock`: en güncel değeri paylaşımlı kilitle okur. İmza bunu kullanır; aksi halde istek
+    başındaki görüntüden eski eşiği okuyabilir ve eşiğe ulaşıldığını kaçırırdı.
     """
-    return get_settings().petition_signature_threshold
+    stmt = select(PetitionSettings.signature_threshold).where(PetitionSettings.id == SETTINGS_ID)
+    saved = db.scalar(stmt.with_for_update(read=True) if lock else stmt)
+    if saved is not None:
+        return SignatureThreshold(saved, ThresholdSource.ADMIN)
+    configured = get_settings().petition_signature_threshold
+    if configured is not None:
+        return SignatureThreshold(configured, ThresholdSource.CONFIG)
+    return SignatureThreshold(None, ThresholdSource.UNSET)
+
+
+def get_signature_threshold(db: Session) -> int | None:
+    """Açılmayan ders dilekçesinin topluluk açması için gereken imza sayısı; `None`: yok."""
+    return describe_signature_threshold(db).value
+
+
+def set_signature_threshold(db: Session, value: int) -> None:
+    """Yöneticinin eşiğini kaydeder ve commit eder (FR-46). Toplulukları açmaz."""
+    if value < 1:
+        raise ValueError("İmza eşiği en az 1 olmalı.")
+    stmt = mysql_insert(PetitionSettings).values(id=SETTINGS_ID, signature_threshold=value)
+    db.execute(stmt.on_duplicate_key_update(signature_threshold=value))
+    db.commit()
 
 
 @dataclass(frozen=True)
@@ -75,7 +113,7 @@ def _open_community_if_reached(db: Session, petition: Petition) -> _Opened | Non
     """Kilitli dilekçe eşiğe ulaştıysa topluluğu açar ve imzalayanları üye yapar (FR-17)."""
     if petition.type != PetitionType.UNOFFERED_COURSE or petition.community_id is not None:
         return None
-    threshold = get_signature_threshold(db)
+    threshold = describe_signature_threshold(db, lock=True).value
     if threshold is None or petition.signature_count < threshold:
         return None
     signer_ids = list(
@@ -107,8 +145,9 @@ def _notify_opened(db: Session, opened: _Opened | None) -> None:
 
 
 def open_communities_reaching_threshold(db: Session) -> int:
-    """Eşiği zaten geçmiş ama topluluğu açılmamış dilekçelerin topluluğunu açar (#34: eşik
-    düşünce çağrılır). Her dilekçeyi ayrı commit eder ve sonra bildirir; açılan sayıyı döner."""
+    """Eşiği zaten geçmiş ama topluluğu açılmamış dilekçelerin topluluğunu açar (#34: eşik her
+    kaydedildiğinde çağrılır). Her dilekçeyi ayrı commit eder ve sonra bildirir; açılan sayıyı
+    döner."""
     threshold = get_signature_threshold(db)
     if threshold is None:
         return 0
