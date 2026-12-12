@@ -1,7 +1,7 @@
 """add petitions settings table (#34)
 
 Revision ID: ffee904941e3
-Revises: d8e9386a61f6
+Revises: b8e98199ad97
 Create Date: 2026-12-12 06:23:14.504300
 
 Kural: Her migration geri alınabilir olmalı (downgrade dolu). CI upgrade → downgrade → upgrade çalıştırır.
@@ -14,7 +14,7 @@ from alembic import op
 
 
 revision: str = 'ffee904941e3'
-down_revision: str | None = 'd8e9386a61f6'
+down_revision: str | None = 'b8e98199ad97'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
