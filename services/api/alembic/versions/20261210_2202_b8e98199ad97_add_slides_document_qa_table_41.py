@@ -1,7 +1,7 @@
 """add slides document qa table (41)
 
 Revision ID: b8e98199ad97
-Revises: 00c26c754011
+Revises: d8e9386a61f6
 Create Date: 2026-12-10 22:02:33.756350
 
 Kural: Her migration geri alınabilir olmalı (downgrade dolu). CI upgrade → downgrade → upgrade çalıştırır.
@@ -14,7 +14,7 @@ from alembic import op
 from sqlalchemy.dialects import mysql
 
 revision: str = 'b8e98199ad97'
-down_revision: str | None = '00c26c754011'
+down_revision: str | None = 'd8e9386a61f6'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
