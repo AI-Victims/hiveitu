@@ -18,13 +18,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.errors import ConflictError, NotFoundError
+from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.core.pagination import CursorPage, CursorParams, paginate
 from app.modules.communities.public import ensure_community_for_course
 from app.modules.courses.public import get_course
 from app.modules.notifications.public import NotificationEvent, NotificationTarget, notify_many
 
 from .models import Petition, PetitionSignature, PetitionType
+from .pdf import PetitionDocument, render_petition_pdf
 from .schemas import PetitionCreate, PetitionOut, PetitionUserOut
 
 _MYSQL_DUPLICATE_ENTRY = 1062  # ER_DUP_ENTRY: unique ihlali
@@ -238,6 +239,35 @@ def get_petition(db: Session, user_id: int, petition_id: int) -> PetitionOut:
     if petition is None:
         raise _not_found()
     return _out(db, petition, user_id)
+
+
+def export_pdf(db: Session, user_id: int, petition_id: int) -> tuple[str, bytes]:
+    """Dilekçenin PDF'i: `(dosya adı, içerik)` (FR-16, #155).
+
+    Yalnızca dilekçeyi açan kişi indirir; yönetici dahil diğerleri 403. Dilekçeler herkese açık
+    okunduğu için önce 404, sonra 403 gelir. İmza sayısı istek anındaki değerdir (kilit gerekmez).
+    """
+    petition = db.get(Petition, petition_id)
+    if petition is None:
+        raise _not_found()
+    if petition.creator_id != user_id:
+        raise ForbiddenError(
+            "PETITION_NOT_CREATOR", "Dilekçenin PDF'ini yalnızca dilekçeyi açan kişi indirebilir."
+        )
+    out = _out(db, petition, user_id)
+    document = PetitionDocument(
+        id=out.id,
+        type=out.type,
+        course_code=out.course_code,
+        course_name=out.course_name,
+        title=out.title,
+        body=out.body,
+        creator_name=out.creator.full_name,
+        signature_count=out.signature_count,
+        created_at=out.created_at,
+        generated_at=_now(),
+    )
+    return f"dilekce-{petition.id}.pdf", render_petition_pdf(document)
 
 
 # ---------------------------------------------------------------------------
