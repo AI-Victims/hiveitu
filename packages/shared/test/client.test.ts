@@ -162,6 +162,27 @@ describe("401 TOKEN_EXPIRED → tek refresh ve tekrar", () => {
     expect(server.calls(REFRESH)).toHaveLength(1);
   });
 
+  // Oturum, yenileme ile tekrar arasında kapatılmış olabilir: tekrarın yanıtı da çıkış kontrolünden geçer.
+  it.each([
+    [401, "SESSION_EXPIRED"],
+    [403, "ACCOUNT_SUSPENDED"],
+  ] as const)("tekrar %i %s dönerse çıkış yapar", async (status, code) => {
+    const server = fakeServer({
+      "/api/v1/notifications": [() => apiError(401, "TOKEN_EXPIRED"), () => apiError(status, code)],
+      [REFRESH]: [() => tokensOut("access-2", "refresh-2")],
+    });
+    const tokens = store();
+    const api = client(server, tokens);
+
+    const { response } = await api.GET("/api/v1/notifications");
+
+    expect(response.status).toBe(status);
+    expect(server.calls(REFRESH)).toHaveLength(1);
+    expect(tokens.options.clearTokens).toHaveBeenCalledTimes(1);
+    expect(tokens.options.onUnauthorized).toHaveBeenCalledTimes(1);
+    expect(tokens.options.onUnauthorized).toHaveBeenCalledWith({ status, code });
+  });
+
   it("girişteki 401 (INVALID_CREDENTIALS) refresh ya da çıkış tetiklemez", async () => {
     const server = fakeServer({
       "/api/v1/auth/login": [() => apiError(401, "INVALID_CREDENTIALS", "E-posta adresi veya şifre hatalı.")],
@@ -293,6 +314,47 @@ describe("oturum bitti ya da hesap askıda → onUnauthorized", () => {
     expect(tokens.options.onUnauthorized).toHaveBeenCalledTimes(1);
     expect(tokens.options.onUnauthorized).toHaveBeenCalledWith(expect.objectContaining({ status, code }));
     expect(server.calls(REFRESH)).toHaveLength(responses.refresh ? 1 : 0);
+  });
+
+  // Aynı anda giden istekler aynı çıkış yanıtını alırsa uygulama giriş ekranına bir kez döner.
+  it.each([
+    [401, "SESSION_EXPIRED"],
+    [403, "ACCOUNT_SUSPENDED"],
+  ] as const)("eşzamanlı %i %s'ler onUnauthorized'ı bir kez çağırır", async (status, code) => {
+    const server = fakeServer({
+      "/api/v1/notifications": [1, 2, 3].map(() => () => apiError(status, code)),
+    });
+    const tokens = store();
+    // Gerçek depolar (SecureStore) async: silme sürerken diğer yanıtlar da gelir.
+    tokens.options.clearTokens.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      tokens.state.access = null;
+      tokens.state.refresh = null;
+    });
+    const api = client(server, tokens);
+
+    await Promise.all([1, 2, 3].map(() => api.GET("/api/v1/notifications")));
+
+    expect(tokens.options.onUnauthorized).toHaveBeenCalledTimes(1);
+    expect(tokens.options.clearTokens).toHaveBeenCalledTimes(1);
+  });
+
+  it("yeniden girişten sonra gelen yeni çıkış yanıtı yine onUnauthorized'ı çağırır", async () => {
+    const server = fakeServer({
+      "/api/v1/notifications": [
+        () => apiError(401, "SESSION_EXPIRED"),
+        () => apiError(401, "SESSION_EXPIRED"),
+      ],
+    });
+    const tokens = store();
+    const api = client(server, tokens);
+
+    await api.GET("/api/v1/notifications");
+    tokens.state.access = "access-new"; // Uygulama yeniden giriş yaptı.
+    tokens.state.refresh = "refresh-new";
+    await api.GET("/api/v1/notifications");
+
+    expect(tokens.options.onUnauthorized).toHaveBeenCalledTimes(2);
   });
 
   it("yetkisi olmayan bir rolün 403 FORBIDDEN'ı çıkış yaptırmaz", async () => {
