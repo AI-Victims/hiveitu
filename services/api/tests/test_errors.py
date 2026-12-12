@@ -250,3 +250,76 @@ def test_main_app_registers_handlers() -> None:
     response = client.get("/api/v1/does-not-exist")
     assert response.status_code == 404
     assert _assert_envelope(response.json())["code"] == "NOT_FOUND"
+
+
+# ---------------------------------------------------------------------------
+# OpenAPI: 422 de ortak zarfı belgeler (#161, ADR-0008)
+# ---------------------------------------------------------------------------
+_ERROR_REF = "#/components/schemas/ErrorResponse"
+
+
+def _validation_responses(spec: dict) -> list[tuple[str, str, dict]]:
+    return [
+        (path, method, operation["responses"]["422"])
+        for path, item in spec["paths"].items()
+        for method, operation in item.items()
+        if "422" in operation.get("responses", {})
+    ]
+
+
+def test_openapi_documents_validation_error_as_envelope() -> None:
+    spec = create_app().openapi()
+    responses = _validation_responses(spec)
+    assert responses, "Sözleşmede 422 yanıtı olan operasyon kalmadı; test anlamını yitirdi."
+    for path, method, response in responses:
+        schema = response["content"]["application/json"]["schema"]
+        assert schema == {"$ref": _ERROR_REF}, f"{method.upper()} {path}"
+        assert response["description"] == "Gönderilen veriler geçersiz."
+    schemas = spec["components"]["schemas"]
+    assert "HTTPValidationError" not in schemas
+    assert "ValidationError" not in schemas
+    assert {"ErrorResponse", "ErrorBody"} <= set(schemas)
+
+
+def test_openapi_envelope_without_error_responses_helper() -> None:
+    # Hiçbir rota `error_responses()` kullanmasa da ErrorResponse şeması bileşenlere eklenir.
+    spec = _build_app().openapi()
+    responses = _validation_responses(spec)
+    assert responses
+    for path, method, response in responses:
+        schema = response["content"]["application/json"]["schema"]
+        assert schema == {"$ref": _ERROR_REF}, f"{method.upper()} {path}"
+        assert response["description"] == "Gönderilen veriler geçersiz."
+    schemas = spec["components"]["schemas"]
+    assert {"ErrorResponse", "ErrorBody"} <= set(schemas)
+    assert "HTTPValidationError" not in schemas
+    assert "ValidationError" not in schemas
+
+
+class _CsvDetails(BaseModel):
+    missing_columns: list[str]
+
+
+def test_openapi_keeps_hand_written_422_responses() -> None:
+    # Yalnızca FastAPI'nin varsayılan 422'si (HTTPValidationError) zarfa çevrilir. Bir modülün
+    # iş kuralı 422'sini (ör. CSV_INVALID) belgelemek için yazdığı tanım olduğu gibi kalmalı.
+    app = FastAPI()
+    register_error_handlers(app)
+    custom = {"model": _CsvDetails, "description": "CSV_INVALID: sütunlar eksik."}
+
+    @app.post("/csv", responses={422: custom})
+    def upload_csv(payload: LoginIn) -> None:
+        return None
+
+    spec = app.openapi()
+    response = spec["paths"]["/csv"]["post"]["responses"]["422"]
+    assert response["description"] == "CSV_INVALID: sütunlar eksik."
+    assert response["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/_CsvDetails"
+    }
+    assert "_CsvDetails" in spec["components"]["schemas"]
+
+
+def test_openapi_is_stable_across_calls() -> None:
+    app = create_app()
+    assert app.openapi() == app.openapi()

@@ -250,9 +250,69 @@ class InternalErrorMiddleware:
             raise
 
 
+# ---------------------------------------------------------------------------
+# OpenAPI: 422 de zarfı belgeler
+# ---------------------------------------------------------------------------
+_SCHEMA_REF = "#/components/schemas/{model}"
+_FASTAPI_VALIDATION_SCHEMAS = ("HTTPValidationError", "ValidationError")
+
+
+def _is_fastapi_validation_response(response: Any) -> bool:
+    if not isinstance(response, dict):
+        return False
+    schema = response.get("content", {}).get("application/json", {}).get("schema", {})
+    return schema == {"$ref": _SCHEMA_REF.format(model="HTTPValidationError")}
+
+
+def _use_error_envelope_for_validation(schema: dict[str, Any]) -> dict[str, Any]:
+    """FastAPI'nin varsayılan 422 şemasını (`HTTPValidationError`) `ErrorResponse` ile değiştirir.
+
+    `validation_exception_handler` 422'yi zarfla döndürür; sözleşme de aynısını söylemeli.
+    Router'lara dokunmadan tüm operasyonlara uygulanır. Yalnızca şeması `HTTPValidationError`
+    olan (FastAPI'nin ürettiği) 422'ler değişir; bir modülün elle yazdığı 422 tanımı (ör. iş
+    kuralı hatası `CSV_INVALID`) olduğu gibi kalır. Tekrar çağrılması zararsızdır.
+    """
+    components = schema.setdefault("components", {}).setdefault("schemas", {})
+    if "ErrorResponse" not in components:
+        envelope = ErrorResponse.model_json_schema(ref_template=_SCHEMA_REF)
+        components.update(envelope.pop("$defs", {}))
+        components["ErrorResponse"] = envelope
+
+    _, message = _HTTP_DEFAULTS[422]
+    for item in schema.get("paths", {}).values():
+        for operation in item.values():
+            responses = operation.get("responses") if isinstance(operation, dict) else None
+            if responses and _is_fastapi_validation_response(responses.get("422")):
+                responses["422"] = {
+                    "description": message,
+                    "content": {
+                        "application/json": {
+                            "schema": {"$ref": _SCHEMA_REF.format(model="ErrorResponse")}
+                        }
+                    },
+                }
+
+    for name in _FASTAPI_VALIDATION_SCHEMAS:
+        components.pop(name, None)
+    return schema
+
+
+def _install_openapi_envelope(app: FastAPI) -> None:
+    default_openapi = app.openapi  # FastAPI şemayı `app.openapi_schema`'da önbelleğe alır.
+
+    def openapi() -> dict[str, Any]:
+        return _use_error_envelope_for_validation(default_openapi())
+
+    app.openapi = openapi  # type: ignore[method-assign]
+
+
 def register_error_handlers(app: FastAPI) -> None:
-    """Standart hata zarfı handler'larını uygulamaya kaydeder (`main.create_app`)."""
+    """Standart hata zarfı handler'larını uygulamaya kaydeder (`main.create_app`).
+
+    OpenAPI'de 422 yanıtlarını da `ErrorResponse` olarak belgeler (#161).
+    """
     app.add_exception_handler(AppError, app_error_handler)
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)
     app.add_exception_handler(RequestValidationError, validation_exception_handler)
     app.add_exception_handler(Exception, unhandled_exception_handler)
+    _install_openapi_envelope(app)
