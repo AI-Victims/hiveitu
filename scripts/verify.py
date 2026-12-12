@@ -48,11 +48,15 @@ _DB_NAME_PROBE = (
 )
 
 
-def _target_database(py: str) -> str | None:
+def _target_database(py: str) -> tuple[str | None, str]:
+    """(DB adı, hata nedeni). Probe hata verirse ad `None`, neden stderr'in son satırıdır."""
     res = subprocess.run(
         [py, "-c", _DB_NAME_PROBE], cwd=str(API_DIR), capture_output=True, text=True, check=False
     )
-    return res.stdout.strip() if res.returncode == 0 else None
+    if res.returncode == 0:
+        return res.stdout.strip(), ""
+    lines = res.stderr.strip().splitlines()
+    return None, (lines[-1] if lines else f"çıkış kodu {res.returncode}")
 
 
 def ensure_test_database(py: str) -> None:
@@ -61,15 +65,20 @@ def ensure_test_database(py: str) -> None:
     Alembic döngüsü `downgrade base` içerir: dev DB'de çalışırsa tüm tabloları siler. pytest'in
     `conftest.py` koruması alembic adımlarından sonra geldiği için kontrol burada, en başta.
     """
-    name = _target_database(py)
+    name, reason = _target_database(py)
     if name and name.endswith("_test"):
         return
-    shown = "çözülemedi" if name is None else (f"'{name}'" if name else "URL'de DB adı yok")
+    if name is None:
+        shown = f"çözülemedi: {reason}"
+    else:
+        shown = f"'{name}'" if name else "URL'de DB adı yok"
+    url = "mysql+pymysql://hive:hive@127.0.0.1:3306/hiveitu_test"  # README'deki test DB'si
     print(
         f"\n[HATA] --db yalnızca adı '_test' ile biten bir veritabanında çalışır "
         f"(hedef: {shown}). Alembic 'downgrade base' veriyi siler; hiçbir adım çalıştırılmadı.\n"
-        "  Örnek: DATABASE_URL=mysql+pymysql://hive:hive@localhost:3306/hiveitu_verify_test "
-        "python scripts/verify.py --db",
+        f"  bash/zsh:   DATABASE_URL={url} python scripts/verify.py --db\n"
+        f'  PowerShell: $env:DATABASE_URL="{url}"; python scripts/verify.py --db; '
+        "Remove-Item Env:DATABASE_URL",
         file=sys.stderr,
     )
     raise SystemExit(1)
