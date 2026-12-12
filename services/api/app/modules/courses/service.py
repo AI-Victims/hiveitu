@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from sqlalchemy import delete, exists, func, or_, select, update
+from sqlalchemy import delete, exists, func, or_, select
 from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -22,6 +22,8 @@ from .schemas import (
     SectionOut,
     TermOut,
 )
+
+_MYSQL_DUPLICATE_ENTRY = 1062  # ER_DUP_ENTRY: unique ihlali
 
 COURSE_LIST_NOT_AVAILABLE = "COURSE_LIST_NOT_AVAILABLE"
 _LIKE_ESCAPE = "!"
@@ -156,6 +158,10 @@ def import_course_csv(
         db.commit()
     except IntegrityError as exc:
         db.rollback()
+        # Yalnızca yinelenen anahtar eşzamanlı yüklemedir; diğer bütünlük hataları bir hatadır
+        # ve 500 olarak görünmeli (ADR-0014 §2.3, #178).
+        if getattr(exc.orig, "args", (None,))[0] != _MYSQL_DUPLICATE_ENTRY:
+            raise
         raise ConflictError(
             "CATALOG_IMPORT_CONFLICT",
             "Bu dönem için aynı anda başka bir yükleme yapıldı. Lütfen tekrar deneyin.",
@@ -170,12 +176,21 @@ def import_course_csv(
 # Güncel dönem
 # ---------------------------------------------------------------------------
 def set_current_term(db: Session, term_code: str) -> None:
-    """Dönemi güncel yapar; diğer dönemler güncel olmaktan çıkar (ADR-0011 §3.3)."""
-    term = db.scalars(select(Term).where(Term.code == term_code).with_for_update()).first()
-    if term is None:
+    """Dönemi güncel yapar; diğer dönemler güncel olmaktan çıkar (ADR-0011 §3.3).
+
+    Dönemlerin hepsi id sırasıyla kilitlenir: aynı anda iki farklı döneme geçiş yapan istekler
+    sırayla çalışır ve son gelen kazanır. Yalnızca hedef dönemi kilitleyip ardından diğerlerini
+    güncellemek, iki isteğin birbirinin satırını beklemesine ve `1213 Deadlock`'a yol açıyordu
+    (#178, ADR-0014). Dönem tablosu yarıyıl başına bir satır olduğu için kilit küçüktür.
+    """
+    terms = db.scalars(
+        select(Term).order_by(Term.id).with_for_update().execution_options(populate_existing=True)
+    ).all()
+    target = next((term for term in terms if term.code == term_code), None)
+    if target is None:
         raise NotFoundError("TERM_NOT_FOUND", "Dönem bulunamadı.")
-    db.execute(update(Term).where(Term.id != term.id).values(is_current=False))
-    term.is_current = True
+    for term in terms:
+        term.is_current = term.id == target.id
     db.commit()
 
 

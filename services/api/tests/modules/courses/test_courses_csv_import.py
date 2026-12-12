@@ -5,9 +5,11 @@ Yönetici ucu #34'te; burada `courses.public.import_course_csv` doğrudan test e
 
 from datetime import UTC, datetime
 
+import pymysql
 import pytest
 from courses_testdata import CATALOG_ROWS, EXPECTED_COLUMNS, TERM_CODE, TERM_NAME, make_csv
 from sqlalchemy import Engine, delete, func, insert, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
@@ -373,6 +375,35 @@ def test_failure_midway_keeps_the_previous_catalog(db, monkeypatch: pytest.Monke
 
     assert _active_courses(db)["BLG 101E"] == "Bilgisayar Mühendisliğine Giriş"
     assert _active_sections(db)["21345"] == ("BLG 101E", "Ayşe Yılmaz")
+
+
+def test_integrity_error_other_than_a_duplicate_is_not_a_409(
+    db, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Yalnızca yinelenen anahtar (`1062`) eşzamanlı yüklemedir (ADR-0014 §2.3, #178).
+
+    Başka bir bütünlük hatası (ör. `1452`, yabancı anahtar) bir hatadır: 409 "tekrar deneyin"
+    ile gizlenmemeli, 500 olarak görünmeli. Önceki katalog yine korunur.
+    """
+    _import(db, make_csv(CATALOG_ROWS))
+
+    def broken_upsert(*args, **kwargs):
+        raise IntegrityError(
+            "INSERT INTO courses_sections ...",
+            {},
+            pymysql.err.IntegrityError(1452, "Cannot add or update a child row (test)"),
+        )
+
+    monkeypatch.setattr(service, "_upsert_section", broken_upsert)
+    rows = [(code, f"{name} (Yeni)", crn, "Yeni Eğitmen") for code, name, crn, _ in CATALOG_ROWS]
+
+    with pytest.raises(IntegrityError) as exc:
+        _import(db, make_csv(rows))
+
+    assert exc.value.orig.args[0] == 1452
+    monkeypatch.undo()
+    db.commit()
+    assert _active_courses(db)["BLG 101E"] == "Bilgisayar Mühendisliğine Giriş"
 
 
 # --- Güncel dönem ve diğer modüllere açık fonksiyonlar ----------------------------------
