@@ -18,5 +18,6 @@ packages/shared/
 
 ## Kurallar
 - Buraya uygulama mantığı, React bileşeni veya platforma özel kod (DOM, React Native) koyma. Hem web hem mobilde çalışmalı.
+- Paket derlenmeden, TypeScript kaynağı olarak tüketilir (`main`/`exports` → `src/index.ts`): web (Vite) ve mobil (Metro) kendi derleyicisiyle derler. Mobilde bu #6'da doğrulanır.
 - `src/generated/` altında conflict olursa: herhangi bir tarafı kabul et → `pnpm contract:generate`.
 - İstemci API'sini (`src/client`) değiştirmek web ve mobili birlikte etkiler. Ayrı PR aç, iki tarafın sahibi de onaylasın.
