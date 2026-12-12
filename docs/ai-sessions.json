@@ -95,41 +95,28 @@
     {
       "date": "2026-12-09",
       "member": "M-05 (@itu-itis23-halisc23)",
-      "task": "PR'sız iş: #117/#116/#119 artıkları, SDR araştırması ve §9/§10 taslakları, #80 rebase/§3.4, #60 ⏳ temizliği, branch silme, #54 yanıtı, durum kontrolleri",
+      "task": "PR'sız iş: SDR araştırması ve §9/§10 taslakları, branch silme, durum kontrolleri; #116/#119 artıkları, #80 rebase/§3.4, #54 yanıtı (merge edilmiş PR'ların artık işi: PR merge edildikten sonra ölçüldüğü için PR tablosuna yazılamadı). #60 payı #60'ın tablosunda",
       "tool": "Claude Code (AI-01)",
       "model": "claude-opus-5-5",
       "source": "ccusage",
       "ratio": "50/50",
-      "input_tokens": 16198714,
-      "output_tokens": 42907,
-      "total_tokens": 16241621,
-      "review_minutes": 10
+      "input_tokens": 15269723,
+      "output_tokens": 39844,
+      "total_tokens": 15309567,
+      "review_minutes": 9
     },
     {
       "date": "2026-12-10",
       "member": "M-05 (@itu-itis23-halisc23)",
-      "task": "PR'sız iş: prod deploy/health kontrolleri, #117 artıkları, #60 commit'leri, onay kontrolleri, Yusuf'a yanıt taslakları, durum kontrolleri, token hesabı",
+      "task": "PR'sız iş: prod deploy/health kontrolleri, onay kontrolleri, Yusuf'a yanıt taslakları, durum kontrolleri, token hesabı; #117 artıkları (merge edilmiş PR'ların artık işi: PR merge edildikten sonra ölçüldüğü için PR tablosuna yazılamadı). #60 commit'leri #60'ın tablosunda",
       "tool": "Claude Code (AI-01)",
       "model": "claude-opus-5-5",
       "source": "ccusage",
       "ratio": "50/50",
-      "input_tokens": 21092897,
-      "output_tokens": 68432,
-      "total_tokens": 21161329,
-      "review_minutes": 15
-    },
-    {
-      "date": "2026-12-11",
-      "member": "M-05 (@itu-itis23-halisc23)",
-      "task": "PR'sız iş: durum özeti, #150/#159 issue'ları, egg-info geri alma, #58/#60/#99 rapor payları, #152/#138 artıkları, #157 süre ve açıklama",
-      "tool": "Claude Code (AI-01)",
-      "model": "claude-opus-5-5",
-      "source": "ccusage",
-      "ratio": "50/50",
-      "input_tokens": 14391157,
-      "output_tokens": 44814,
-      "total_tokens": 14435971,
-      "review_minutes": 10
+      "input_tokens": 18201204,
+      "output_tokens": 60217,
+      "total_tokens": 18261421,
+      "review_minutes": 13
     },
     {
       "date": "2026-12-10",
@@ -208,6 +195,19 @@
       "output_tokens": 9765,
       "total_tokens": 1721136,
       "review_minutes": 12
+    },
+    {
+      "date": "2026-12-11",
+      "member": "M-05 (@itu-itis23-halisc23)",
+      "task": "PR'sız iş: durum özeti, #150/#159 issue'ları, egg-info geri alma, #58/#60/#99 rapor payları; #152/#138 artıkları, #157 süre ve açıklama (merge edilmiş PR'ların artık işi: PR merge edildikten sonra ölçüldüğü için PR tablosuna yazılamadı)",
+      "tool": "Claude Code (AI-01)",
+      "model": "claude-opus-5-5",
+      "source": "ccusage",
+      "ratio": "50/50",
+      "input_tokens": 14391157,
+      "output_tokens": 44814,
+      "total_tokens": 14435971,
+      "review_minutes": 10
     },
     {
       "date": "2026-12-11",
