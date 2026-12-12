@@ -499,6 +499,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/petitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dilekçeler (en yeni üstte)
+         * @description `course_id` ile dersin topluluk görünümü (FR-13); `type` ile türe göre.
+         */
+        get: operations["petitions_list_petitions"];
+        put?: never;
+        /**
+         * Dilekçe aç
+         * @description Katalog dersi için kontenjan artırma ya da yeni şube, veya açılmayan ders (FR-13). Aynı kodla ikinci açılmayan ders dilekçesi 409 `PETITION_DUPLICATE_COURSE`.
+         */
+        post: operations["petitions_create_petition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/petitions/{petition_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dilekçe */
+        get: operations["petitions_get_petition"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/petitions/{petition_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dilekçenin PDF'i
+         * @description Metin ve güncel imza sayısı; imzalayanların adları yok (FR-16, UC-05 A3). Yalnızca dilekçeyi açan kişi indirir; diğerleri 403 `PETITION_NOT_CREATOR`.
+         */
+        get: operations["petitions_export_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/petitions/{petition_id}/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Dilekçeyi imzala
+         * @description Bir kez (FR-14); tekrar 409 `PETITION_ALREADY_SIGNED`. Açılmayan ders dilekçesi eşiğe ulaşınca topluluk açılır, imzalayanlar üye olur (FR-17).
+         */
+        put: operations["petitions_sign"];
+        post?: never;
+        /**
+         * İmzayı geri çek
+         * @description İmza yoksa bir şey değişmez (204). Açılmış topluluk kalır.
+         */
+        delete: operations["petitions_withdraw"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/slides/courses/{course_id}/documents": {
         parameters: {
             query?: never;
@@ -1586,12 +1671,108 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /** Page[PetitionOut] */
+        Page_PetitionOut_: {
+            /** Items */
+            items: components["schemas"]["PetitionOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
         /** Page[ThreadOut] */
         Page_ThreadOut_: {
             /** Items */
             items: components["schemas"]["ThreadOut"][];
             /** Next Cursor */
             next_cursor?: string | null;
+        };
+        /** PetitionCreate */
+        PetitionCreate: {
+            /**
+             * Body
+             * @description Gerekçe ve dilekçe metni.
+             */
+            body: string;
+            /**
+             * Course Code
+             * @description Yalnızca açılmayan ders dilekçesinde; normalize edilir (`blg999e` → `BLG 999E`).
+             * @example BLG 999E
+             */
+            course_code?: string | null;
+            /**
+             * Course Id
+             * @description Yalnızca katalog dilekçelerinde.
+             */
+            course_id?: number | null;
+            /**
+             * Course Name
+             * @description Yalnızca açılmayan ders dilekçesinde.
+             */
+            course_name?: string | null;
+            /**
+             * Title
+             * @example BLG 999E açılsın
+             */
+            title: string;
+            /**
+             * Type
+             * @description `quota_increase` ve `new_section`: katalog dersi (`course_id`). `unoffered_course`: katalogda olmayan ders (`course_code` ve `course_name`).
+             * @enum {string}
+             */
+            type: "quota_increase" | "new_section" | "unoffered_course";
+        };
+        /**
+         * PetitionOut
+         * @description Dilekçe ve isteği yapan kullanıcının imzası.
+         */
+        PetitionOut: {
+            /** Body */
+            body: string;
+            /**
+             * Community Id
+             * @description Açılmayan ders dilekçesi eşiğe ulaşınca açılan topluluk (FR-17).
+             */
+            community_id: number | null;
+            /**
+             * Course Code
+             * @description Katalog dilekçesinde dersin kodu.
+             */
+            course_code: string;
+            /** Course Id */
+            course_id: number | null;
+            /**
+             * Course Name
+             * @description Katalog dilekçesinde dersin adı.
+             */
+            course_name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            creator: components["schemas"]["PetitionUserOut"];
+            /** Id */
+            id: number;
+            /**
+             * My Signature
+             * @description İsteği yapan kullanıcı imzalamış mı.
+             */
+            my_signature: boolean;
+            /** Signature Count */
+            signature_count: number;
+            /** Title */
+            title: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "quota_increase" | "new_section" | "unoffered_course";
+        };
+        /** PetitionUserOut */
+        PetitionUserOut: {
+            /** Full Name */
+            full_name: string;
+            /** Id */
+            id: number;
         };
         /** QuestionIn */
         QuestionIn: {
@@ -3440,6 +3621,360 @@ export interface operations {
             };
             /** @description Bu işlem için giriş yapmalısınız. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    petitions_list_petitions: {
+        parameters: {
+            query?: {
+                /** @description Ders */
+                course_id?: number | null;
+                type?: ("quota_increase" | "new_section" | "unoffered_course") | null;
+                /** @description Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın. */
+                cursor?: string | null;
+                /** @description Sayfa başına öğe sayısı (en fazla 100). */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_PetitionOut_"];
+                };
+            };
+            /** @description İstek geçersiz. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    petitions_create_petition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PetitionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PetitionOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description İstek mevcut durumla çakışıyor. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    petitions_get_petition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                petition_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PetitionOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    petitions_export_pdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                petition_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dilekçenin PDF'i (`Content-Disposition: attachment`). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    petitions_sign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                petition_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PetitionOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description İstek mevcut durumla çakışıyor. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    petitions_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                petition_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
