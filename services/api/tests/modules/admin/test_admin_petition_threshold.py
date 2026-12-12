@@ -1,12 +1,17 @@
 """T-12.1 (#34): dilekçe imza eşiği (FR-46, FR-17, FR-36 d; UC-06)."""
 
+import uuid
+from datetime import UTC, datetime
+
 import pytest
 from admin_testdata import ADMIN_API, API, ROWS, TERM_CODE, TERM_NAME, error, make_csv
-from sqlalchemy import select
+from sqlalchemy import Engine, delete, select
 from sqlalchemy.orm import Session
 
+from app.modules.communities.models import Community
 from app.modules.courses.models import Course
 from app.modules.courses.public import import_course_csv
+from app.modules.users.public import User
 
 THRESHOLD = f"{ADMIN_API}/petition-threshold"
 
@@ -148,3 +153,57 @@ def test_raising_keeps_open_communities_and_applies_to_new_petitions(api, admin,
     later = _unoffered(api, admin, code="BLG 998E")
     _sign(api, later, *signers)
     assert _community(api, admin, later) is None
+
+
+def test_a_save_based_on_an_old_threshold_still_opens_petitions(db_engine: Engine) -> None:
+    """İki yönetici: eşik 5 iken biri 10 yapar; isteği daha önce başlamış öbürü 8 kaydeder.
+
+    İkincinin görüntüsünde eşik hâlâ 5'tir, yani 8 ona yükselme gibi görünür. Gerçekte eşik
+    10'dan 8'e düşer ve 8 imzalı dilekçenin topluluğu açılmalıdır. Gerçekten yazar ve temizler.
+    """
+    from app.modules.admin import service
+    from app.modules.petitions.models import Petition, PetitionSettings, PetitionType
+    from app.modules.petitions.service import sign
+
+    code, tag = "YRS 920E", f"yaris-esik-{uuid.uuid4().hex[:8]}"
+
+    def cleanup() -> None:
+        with Session(db_engine) as s:
+            s.execute(delete(Petition).where(Petition.course_code == code))
+            s.execute(delete(Community).where(Community.code == code))
+            s.execute(delete(User).where(User.email.like(f"{tag}-%")))
+            s.execute(delete(PetitionSettings))
+            s.commit()
+
+    cleanup()
+    try:
+        with Session(db_engine, expire_on_commit=False) as first, Session(db_engine) as second:
+            people = [
+                User(email=f"{tag}-{i}@itu.edu.tr", full_name="Yarış", password_hash="x")
+                for i in range(8)
+            ]
+            first.add_all(people)
+            first.flush()
+            petition = Petition(
+                type=PetitionType.UNOFFERED_COURSE,
+                creator_id=people[0].id,
+                course_code=code,
+                course_name="Yarış Dersi",
+                title="Yarış",
+                body="Eşzamanlılık testi",
+                created_at=datetime.now(UTC),
+            )
+            first.add(petition)
+            first.commit()
+            service.set_petition_threshold(first, 5)
+
+            assert service.get_petition_threshold(second).threshold == 5  # görüntü burada alınır
+            service.set_petition_threshold(first, 10)
+            for person in people:
+                assert sign(first, person.id, petition.id).community_id is None
+
+            assert service.set_petition_threshold(second, 8).opened_communities == 1
+        with Session(db_engine) as check:
+            assert check.get(Petition, petition.id).community_id is not None
+    finally:
+        cleanup()
