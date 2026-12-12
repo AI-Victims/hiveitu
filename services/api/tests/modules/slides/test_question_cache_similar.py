@@ -33,6 +33,7 @@ DIS = "TCP'nin dezavantajları nelerdir?"
 NC = "Fotosentez hangi organelde olur?"
 NC_REPHRASED = "Bitkilerde fotosentez nerede gerçekleşir?"
 NC_COVERED = "Fotosentez ile TCP avantajları arasında ilişki var mı?"
+PUNCT = "?"  # normalize hâli boş
 
 VECTORS: dict[str, list[float]] = {
     INTRO: [0, 1, 0, 0, 0, 0],
@@ -51,6 +52,8 @@ VECTORS: dict[str, list[float]] = {
     NC_REPHRASED: [0.3, 0, 0, 0, 0.954, 0],
     # NC ile ≈ 0.917 ama slayt 2'yi getirir (kapsam içi).
     NC_COVERED: [0, 0, 0.40, 0, 0.9165, 0],
+    # ADV ile aynı vektör: önbellek atlanmasa benzer isabet olurdu.
+    PUNCT: [0.866, 0, 0.40, 0.30, 0, 0],
 }
 REPLY = "TCP güvenilir ve sıralı teslim sağlar [Slayt #2]."
 
@@ -463,6 +466,25 @@ def test_exact_hit_does_not_touch_question_vectors(as_member, document, spy) -> 
 
     assert response.status_code == 200, response.text
     assert spy.calls == calls
+
+
+def test_punctuation_only_question_skips_question_vectors(
+    db, as_member, document, spy, fake_llm, caplog
+) -> None:
+    """Normalize hâli boş soru benzer adıma girmez, vektörü yazılmaz (#147 incelemesi, madde 2)."""
+    caplog.set_level(logging.INFO, logger="app.modules.slides")
+    _ask(as_member, document["id"], ADV)
+    spy.calls.clear()
+    fake_llm.reply = "Noktalama cevabı [Slayt #2]."
+
+    response = _ask(as_member, document["id"], PUNCT)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["answer_text"] == "Noktalama cevabı [Slayt #2]."
+    assert spy.calls == []
+    assert fake_llm.calls == 2
+    assert [r.question_text for r in _rows(db, document["id"])] == [ADV]
+    assert _similar_hits(caplog) == []
 
 
 # --- Vektör silme: değiştirme, kaldırma, moderasyon (ADR-0006 §5) -------------------------------
