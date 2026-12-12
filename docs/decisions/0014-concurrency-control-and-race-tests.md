@@ -33,8 +33,8 @@
   - **#108 (study group owner):** while ownership was being transferred, a "leave" could read the old owner and leave the group with an owner who was not a member.
   - **#133 (comments):** two comments on one thread deadlocked: each insert held a shared lock on the thread through the foreign key, and each then tried to update the thread. A comment could also be written to a thread being removed.
   - **#134 (study group invitations):** a concurrent accept and decline could both apply, so a declined invitation could still add the student to a private group.
-  - **#41 / PR #147 (question cache), M-01 review:** a row lock taken before the slow re-indexing of a replaced document made concurrent cache hits wait for the whole indexing. Fixed in the PR, which is not merged yet.
-  - **Current term (`courses`), M-05 review of this ADR (PR #168):** two admins who switch to different terms at the same time deadlock (`1213`, a 500 for one of them). Each request locks its target term with `FOR UPDATE`, then its `UPDATE … WHERE id != target` waits for the other request's target row. Reproduced on MySQL 8.4 in 3 of 3 runs. **Not fixed yet:** #178.
+  - **#41 / PR #147 (question cache), M-01 review:** a row lock taken before the slow re-indexing of a replaced document made concurrent cache hits wait for the whole indexing. Fixed in the PR.
+  - **Current term (`courses`), M-05 review of this ADR (PR #168):** two admins who switch to different terms at the same time deadlock (`1213`, a 500 for one of them). Each request locks its target term with `FOR UPDATE`, then its `UPDATE … WHERE id != target` waits for the other request's target row. Reproduced on MySQL 8.4 in 3 of 3 runs. Fixed in #178 (PR #180): every term row is locked in id order, so the second switch waits and the last one wins.
 - **Race tests caught some bugs and missed others.**
   - A race test that only checks the result can pass by timing luck: the second request may simply have started after the first one committed.
   - #137 and #151 added a check that the second transaction **is actually waiting on the lock**.
@@ -56,19 +56,19 @@ Every write path that another request can race picks one of these patterns, and 
    - The `WHERE` clause contains the condition that a sequential request would check first (`used_at IS NULL`, the old token hash, `removed_at IS NULL`, the invitation still exists).
    - `rowcount == 0` means another request won. The service then returns the same error a later sequential request would get.
    - `rowcount` counts **matched** rows (SQLAlchemy's MySQL driver enables `FOUND_ROWS`). An update that leaves the value unchanged (for example `GREATEST`) still counts as 1.
-   - Used by: refresh token rotation and handoff claim (`auth`), invitation answers and join requests (`study_groups`), the thread update before a comment (`communities`), signature withdrawal (`petitions`; there the petition lock of Section 2.2 already orders the two requests, and `rowcount` only decides whether the counter goes down). ADR-0013 uses the same pattern for claiming moderation work.
+   - Used by: refresh token rotation and handoff claim (`auth`), invitation answers and join requests (`study_groups`), the thread update before a comment (`communities`), signature withdrawal (`petitions`; there the petition lock of Section 2.2 already orders the two requests, and `rowcount` only decides whether the counter goes down), question cache hits and a moderator's answer removal (`slides`, #147). ADR-0013 uses the same pattern for claiming moderation work.
 2. **Lock the parent row first** with `SELECT … FOR UPDATE`, then check and write.
    - Use this when the check needs more than one row, or when a counter on the parent changes.
    - Read with `execution_options(populate_existing=True)` so that an object already in the session is refreshed.
-   - Used by: petition signatures, withdrawals and the threshold scan (`petitions`), document replacement (`slides`), switching the current term (`courses`; deadlocks today, see *Context*), study group ownership transfer (`study_groups`).
+   - Used by: petition signatures, withdrawals and the threshold scan (`petitions`), document replacement (`slides`), switching the current term (`courses`; every term row, in id order, #178), study group ownership transfer (`study_groups`).
    - Removing a document (`slides`) takes no lock first. Its `UPDATE` of the document row still waits for a running replacement, so the two do not overlap.
-   - Readers that must not run during the change lock the same row with `FOR SHARE`. For example, `leave` and `remove_member` take `FOR SHARE` while an ownership transfer takes `FOR UPDATE`.
+   - Readers that must not run during the change lock the same row with `FOR SHARE`. For example, `leave` and `remove_member` take `FOR SHARE` while an ownership transfer takes `FOR UPDATE`. A question cache miss (`slides`) reads the document row with `FOR SHARE` before it stores the answer, so it is ordered with a replacement (#147).
 3. **A unique key as the last guard.** The row is inserted inside a savepoint (`begin_nested()`), and only a duplicate-key error (`1062`) is caught.
    - Used by: memberships, signatures (FR-14), a course's community, the unoffered-course petition code.
    - Registration (`auth`) relies on the unique e-mail key in the same way, but rolls back the whole transaction instead of a savepoint: nothing else was written before the insert.
-   - The course CSV import (`courses`) also rolls back the whole import, and it turns **every** `IntegrityError` into `409 CATALOG_IMPORT_CONFLICT`, not only `1062`. This differs from the rule above: a non-duplicate integrity error is a bug and should stay a 500. Narrowing the catch is part of #178.
+   - The course CSV import (`courses`) also rolls back the whole import. Only `1062` becomes `409 CATALOG_IMPORT_CONFLICT`; any other integrity error is a bug, so it is re-raised and stays a 500 (#178).
    - After a lost insert, the winner's row is read with **`FOR SHARE`, never `FOR UPDATE`**. Upgrading the shared lock left by the failed insert to an exclusive lock deadlocks when two requests do it at the same time.
-4. **One atomic upsert** (`INSERT … ON DUPLICATE KEY UPDATE`) when "add, or change if it exists" must give the same result every time (course demand, #98).
+4. **One atomic upsert** (`INSERT … ON DUPLICATE KEY UPDATE`) when "add, or change if it exists" must give the same result every time (course demand, #98; storing a question cache answer, #147).
    - This replaces the "insert → duplicate → read → update" path, which failed in both of the ways described for #98 above.
    - MySQL applies the assignments left to right; when one assignment depends on the old value, the order matters.
    - The upsert leaves the row locked exclusively by this transaction. Reading it afterwards with `FOR UPDATE` (as `set_demand` does) therefore upgrades no lock and does not contradict the "never `FOR UPDATE`" rule of Section 2.3.
@@ -109,11 +109,11 @@ Every write path that another request can race picks one of these patterns, and 
 
 | Module | Conditional update + `rowcount` | `FOR UPDATE` / `FOR SHARE` | Unique key + savepoint | Upsert | Race tests |
 |---|---|---|---|---|---|
-| `auth` | refresh rotation (#79), handoff claim (#149) | — | registration (unique e-mail; full rollback) | — | `test_auth_refresh_reuse.py`, `test_auth_handoff.py`; registration: none yet (#178) |
-| `courses` | — | current term (deadlocks today, #178) | CSV import (full rollback; every `IntegrityError` becomes `409 CATALOG_IMPORT_CONFLICT`) | demand (#98, #152) | `test_courses_demand.py`; CSV import: `test_courses_csv_import.py` (no threads: another connection commits the same term after the import's snapshot); current term: none yet (#178) |
+| `auth` | refresh rotation (#79), handoff claim (#149) | — | registration (unique e-mail; full rollback) | — | `test_auth_refresh_reuse.py`, `test_auth_handoff.py`, `test_auth_register_race.py` (#178) |
+| `courses` | — | current term: every term row in id order (#178) | CSV import (full rollback; only `1062` becomes `409 CATALOG_IMPORT_CONFLICT`) | demand (#98, #152) | `test_courses_demand.py`; CSV import: `test_courses_csv_import.py` (no threads: another connection commits the same term after the import's snapshot); current term: `test_courses_term_race.py` (#178) |
 | `communities` | thread update before a comment (#136) | winner's community after a lost insert (`FOR SHARE`) | community per course, membership | — | `test_communities.py`, `test_communities_comment_races.py` |
 | `study_groups` | invitations (#135), join requests, member removal | group row: transfer `FOR UPDATE`, leave/remove `FOR SHARE` (#108) | membership, removals | — | `test_study_groups.py`, `test_study_groups_invitation_race.py`, `test_study_groups_owner.py`, `test_study_groups_notifications.py` |
-| `slides` | — | document row on replace (held during indexing; only queues other replacements); remove takes no lock, its `UPDATE` waits for a running replace | — | — | `test_slides_replace_race.py` |
+| `slides` | question cache hits and answer removal (#147) | document row on replace (held during indexing; only queues other replacements); remove takes no lock, its `UPDATE` waits for a running replace; a cache miss reads it `FOR SHARE` before storing (#147) | — | question cache answer (#147) | `test_slides_replace_race.py`, `test_question_cache_race.py` |
 | `petitions` | signature withdrawal (`rowcount` under the petition lock) | petition row on sign and withdraw (#157) and in the threshold scan (#153) | signatures, unoffered-course code | — | `test_petitions_concurrency.py` |
 | `notifications` | — | — | inserts inside a savepoint, after the caller's commit | — | through the modules' tests |
 
@@ -142,5 +142,4 @@ Every write path that another request can race picks one of these patterns, and 
   Today `services/api/AGENTS.md` has one line on this topic. Pointing it to this ADR is a separate small change: `AGENTS.md` files are hot files.
 - **Race tests are slower than unit tests** (real database, threads, waits) and need MySQL. They run only where MySQL runs: in CI and with `verify.py --db`.
 - **Two existing race tests miss the "finished" check of Section 4.2:** `tests/modules/auth/test_auth_refresh_reuse.py` and `tests/modules/study_groups/test_study_groups_invitation_race.py`. Adding it is a separate small test change (#171, outside #51's scope).
-- **Two race tests are still missing:** registration (`auth`) and switching the current term (`courses`), which deadlocks today. Both are in #178; the current-term fix comes with its red test.
 - **REPEATABLE READ pitfalls stay.** A plain `SELECT` after a lost race does not see the winner's row. This ADR documents the locking read to use instead.
