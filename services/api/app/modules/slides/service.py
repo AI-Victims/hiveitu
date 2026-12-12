@@ -130,6 +130,25 @@ def delete_document_vectors(
     (store or get_vector_store()).delete(course_id, document_id=document_id)
 
 
+def delete_answer_vector(course_id: int, qa_id: int, *, store: VectorStore | None = None) -> None:
+    """Moderatörün kaldırdığı cevabın soru vektörünü siler (ADR-0006 §5, ADR-0013 §6.4).
+
+    `store` verilmezse varsayılan parça deposunun (`get_vector_store`) soru vektörleri kullanılır.
+
+    Çağıran MySQL commit'inden sonra çağırır. Hata yükseltmez, loglanır: kalan vektör sorgulara
+    girse bile satır `is_removed` olduğu için kullanılmaz (#144 tekrar deneme).
+    """
+    try:
+        (store or get_vector_store()).question_vectors().delete(course_id, qa_id=qa_id)
+    except Exception as exc:
+        logger.error(
+            "Kaldırılan cevabın qcache vektörü silinemedi: course_id=%s qa_id=%s",
+            course_id,
+            qa_id,
+            exc_info=exc,
+        )
+
+
 def retrieve(
     question: str,
     *,
@@ -140,11 +159,15 @@ def retrieve(
     store: VectorStore | None = None,
     top_k: int = TOP_K,
     threshold: float = SIMILARITY_THRESHOLD,
+    vector: list[float] | None = None,
 ) -> Retrieval:
-    """Yalnızca açılan dokümanın verilen sürümünde arar (FR-23); LLM çağırmaz."""
-    embedder = embedder or get_embedder()
+    """Yalnızca açılan dokümanın verilen sürümünde arar (FR-23); LLM çağırmaz.
+
+    `vector` verilirse soru yeniden embed edilmez (soru önbelleği aynı vektörü kullanır).
+    """
     store = store or get_vector_store()
-    (vector,) = embedder.embed([question])
+    if vector is None:
+        (vector,) = (embedder or get_embedder()).embed([question])
     hits = store.query(
         course_id, vector, document_id=document_id, document_version=document_version, k=top_k
     )

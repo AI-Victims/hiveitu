@@ -7,6 +7,9 @@ modül) belirler. Kilit kuralları (#98, #101'deki MySQL sorunları yüzünden):
   `UPDATE` edilir (`is_removed = 0 AND is_stale = 0` koşuluyla). Etkilenen satır yoksa cevap o
   arada kaldırılmıştır ve miss sayılır. `FOR SHARE` + `UPDATE` kullanılmaz (S→X yükseltmesi
   eşzamanlı iki isabette deadlock verir). Satır yokken anahtarla `UPDATE` yapılmaz (gap lock).
+- **Benzer isabet:** qcache vektör deposunun döndüğü adaylar MySQL'de kilitsiz doğrulanır (aynı
+  doküman ve sürüm, kaldırılmamış, eskimemiş); depoda kalmış ("sızan") vektör böylece kullanılmaz.
+  Sayfa kontrolünü geçen ilk aday exact ile aynı atomik `UPDATE` ile sayılır.
 - **Miss yazımı:** önce doküman satırı `FOR SHARE` ile okunur (eşzamanlı değiştirmeyle sıra
   kurulur), sonra tek `INSERT … ON DUPLICATE KEY UPDATE`, sonra satır `FOR UPDATE` ile okunur.
 """
@@ -84,6 +87,19 @@ def find_exact(
     )
 
 
+def _count_hit(db: Session, qa_id: int) -> CachedAnswer | None:
+    """Satırı atomik olarak sayar ve cevabı döner; o arada kaldırıldı ya da eskidiyse `None`."""
+    counted = db.execute(
+        update(DocumentQA)
+        .where(DocumentQA.qa_id == qa_id, *_reusable())
+        .values(ask_count=DocumentQA.ask_count + 1, last_asked_at=utcnow())
+        .execution_options(synchronize_session=False)
+    )
+    if counted.rowcount != 1:
+        return None
+    return _copy(_locked_row(db, DocumentQA.qa_id == qa_id))
+
+
 def reuse_exact(
     db: Session, *, document_id: int, document_version: int, question_hash: str
 ) -> CachedAnswer | None:
@@ -93,15 +109,68 @@ def reuse_exact(
     )
     if qa_id is None:
         return None
-    counted = db.execute(
-        update(DocumentQA)
-        .where(DocumentQA.qa_id == qa_id, *_reusable())
-        .values(ask_count=DocumentQA.ask_count + 1, last_asked_at=utcnow())
-        .execution_options(synchronize_session=False)
-    )
-    if counted.rowcount != 1:
-        return None  # okuma ile UPDATE arasında kaldırıldı ya da eskidi
-    return _copy(_locked_row(db, DocumentQA.qa_id == qa_id))
+    return _count_hit(db, qa_id)
+
+
+@dataclass(frozen=True)
+class SimilarHit:
+    answer: CachedAnswer
+    similarity: float
+
+
+def _pages_match(
+    *, page_refs: list[int], is_not_covered: bool, slide_numbers: list[int], min_overlap: int
+) -> bool:
+    """ADR-0006 §4.3 sayfa kontrolü."""
+    if is_not_covered:
+        return not slide_numbers  # yeni soru da kapsam dışı olmalı
+    return len(set(page_refs) & set(slide_numbers)) >= min_overlap
+
+
+def reuse_similar(
+    db: Session,
+    *,
+    document_id: int,
+    document_version: int,
+    candidates: list[tuple[int, float]],
+    threshold: float,
+    slide_numbers: list[int],
+    min_overlap: int,
+) -> SimilarHit | None:
+    """Benzer isabet (FR-24, ADR-0006 §4.3): eşiği (≥) ve sayfa kontrolünü geçen ilk aday.
+
+    `candidates` vektör deposundan `(qa_id, benzerlik)`; `slide_numbers` yeni sorunun getirdiği
+    slaytlar (boşsa soru kapsam dışı). Adaylar benzerliğe göre (yüksekten) denenir.
+    """
+    passing = sorted((c for c in candidates if c[1] >= threshold), key=lambda c: c[1], reverse=True)
+    if not passing:
+        return None
+    rows = {
+        row.qa_id: row
+        for row in db.execute(
+            select(DocumentQA.qa_id, DocumentQA.page_refs, DocumentQA.is_not_covered).where(
+                DocumentQA.qa_id.in_([qa_id for qa_id, _ in passing]),
+                DocumentQA.document_id == document_id,
+                DocumentQA.document_version == document_version,
+                *_reusable(),
+            )
+        )
+    }
+    for qa_id, similarity in passing:
+        row = rows.get(qa_id)
+        if row is None:
+            continue  # sızan vektör: satır yok, başka doküman/sürüm, kaldırılmış ya da eskimiş
+        if not _pages_match(
+            page_refs=list(row.page_refs),
+            is_not_covered=row.is_not_covered,
+            slide_numbers=slide_numbers,
+            min_overlap=min_overlap,
+        ):
+            continue
+        counted = _count_hit(db, qa_id)
+        if counted is not None:
+            return SimilarHit(counted, similarity)
+    return None
 
 
 def store_answer(

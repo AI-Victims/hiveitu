@@ -14,6 +14,9 @@ Moderasyon (ADR-0013 §6.4) bir asistan cevabını kendi transaction'ında kald�
     removed = remove_answer(db, qa_id=..., answer_version=...)  # commit etmez
     # None: eski sürüm, zaten kaldırılmış ya da yok; yeniden üretilen cevaba dokunulmaz.
     # removed.question_text / answer_text: moderasyon kaydına yazılacak kopya.
+    db.commit()  # moderasyon kaydıyla birlikte
+    if removed is not None:
+        delete_answer_vector(removed.course_id, removed.qa_id)  # commit'ten sonra; hata loglanır
 """
 
 from .qcache import RemovedAnswer, remove_answer
@@ -22,6 +25,7 @@ from .service import (
     AnswerResult,
     Retrieval,
     answer,
+    delete_answer_vector,
     delete_document_vectors,
     index_document,
     retrieve,
@@ -33,6 +37,7 @@ __all__ = [
     "RemovedAnswer",
     "Retrieval",
     "answer",
+    "delete_answer_vector",
     "delete_document_vectors",
     "index_document",
     "remove_answer",
