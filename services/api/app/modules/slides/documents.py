@@ -410,7 +410,7 @@ def ask(
     vektörle benzer sorular (qcache) ve slayt parçaları aranır. Sayfa kontrolünü geçen benzer
     soru varsa onun cevabı döner (LLM yok). Miss'te LLM açık transaction ve kilit olmadan
     çalışır; cevap ardından saklanır, soru vektörü commit'ten sonra yazılır. Normalize hâli boş
-    soruda (yalnızca noktalama) exact adım atlanır ve cevap saklanmaz.
+    soru (yalnızca noktalama) önbelleğe bakmadan cevaplanır; cevabı ve vektörü saklanmaz.
     """
     document = _active_document(db, document_id)
     course_id = document.course_id
@@ -436,16 +436,18 @@ def ask(
     db.rollback()
     settings = get_settings()
     question_vectors = store.question_vectors()
+    candidates: list[tuple[int, float]] = []
     try:
         (vector,) = embedder.embed([question])
-        candidates = _similar_candidates(
-            question_vectors,
-            vector,
-            course_id=course_id,
-            document_id=document_id,
-            document_version=version,
-            k=settings.qcache_top_k,
-        )
+        if use_cache:
+            candidates = _similar_candidates(
+                question_vectors,
+                vector,
+                course_id=course_id,
+                document_id=document_id,
+                document_version=version,
+                k=settings.qcache_top_k,
+            )
         retrieval = retrieve(
             question,
             course_id=course_id,
@@ -458,24 +460,25 @@ def ask(
         logger.error("Slayt araması yapılamadı: document_id=%s", document_id, exc_info=exc)
         raise SlidesIndexUnavailableError() from None
 
-    similar = qcache.reuse_similar(
-        db,
-        document_id=document_id,
-        document_version=version,
-        candidates=candidates,
-        threshold=settings.qcache_similarity_threshold,
-        slide_numbers=retrieval.slide_numbers,
-        min_overlap=settings.qcache_min_page_overlap,
-    )
-    if similar is not None:
-        db.commit()
-        logger.info(
-            "qcache hit kind=similar qa_id=%s similarity=%.4f",
-            similar.answer.qa_id,
-            similar.similarity,
+    if use_cache:
+        similar = qcache.reuse_similar(
+            db,
+            document_id=document_id,
+            document_version=version,
+            candidates=candidates,
+            threshold=settings.qcache_similarity_threshold,
+            slide_numbers=retrieval.slide_numbers,
+            min_overlap=settings.qcache_min_page_overlap,
         )
-        return _answer_result(similar.answer)
-    db.rollback()  # LLM çağrısı sırasında transaction açık kalmasın
+        if similar is not None:
+            db.commit()
+            logger.info(
+                "qcache hit kind=similar qa_id=%s similarity=%.4f",
+                similar.answer.qa_id,
+                similar.similarity,
+            )
+            return _answer_result(similar.answer)
+        db.rollback()  # LLM çağrısı sırasında transaction açık kalmasın
 
     result = answer(question, retrieval, llm=llm)  # LLMUnavailableError → 503 (NFR-09)
     if result.provider is not None:
@@ -491,7 +494,7 @@ def ask(
             result.output_tokens,
         )
     if not use_cache:
-        return result
+        return result  # cevap ve soru vektörü saklanmaz
     stored = qcache.store_answer(
         db,
         document_id=document_id,
