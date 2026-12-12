@@ -286,13 +286,38 @@ def test_openapi_envelope_without_error_responses_helper() -> None:
     spec = _build_app().openapi()
     responses = _validation_responses(spec)
     assert responses
-    assert all(
-        r["content"]["application/json"]["schema"] == {"$ref": _ERROR_REF} for _, _, r in responses
-    )
+    for path, method, response in responses:
+        schema = response["content"]["application/json"]["schema"]
+        assert schema == {"$ref": _ERROR_REF}, f"{method.upper()} {path}"
+        assert response["description"] == "Gönderilen veriler geçersiz."
     schemas = spec["components"]["schemas"]
     assert {"ErrorResponse", "ErrorBody"} <= set(schemas)
     assert "HTTPValidationError" not in schemas
     assert "ValidationError" not in schemas
+
+
+class _CsvDetails(BaseModel):
+    missing_columns: list[str]
+
+
+def test_openapi_keeps_hand_written_422_responses() -> None:
+    # Yalnızca FastAPI'nin varsayılan 422'si (HTTPValidationError) zarfa çevrilir. Bir modülün
+    # iş kuralı 422'sini (ör. CSV_INVALID) belgelemek için yazdığı tanım olduğu gibi kalmalı.
+    app = FastAPI()
+    register_error_handlers(app)
+    custom = {"model": _CsvDetails, "description": "CSV_INVALID: sütunlar eksik."}
+
+    @app.post("/csv", responses={422: custom})
+    def upload_csv(payload: LoginIn) -> None:
+        return None
+
+    spec = app.openapi()
+    response = spec["paths"]["/csv"]["post"]["responses"]["422"]
+    assert response["description"] == "CSV_INVALID: sütunlar eksik."
+    assert response["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/_CsvDetails"
+    }
+    assert "_CsvDetails" in spec["components"]["schemas"]
 
 
 def test_openapi_is_stable_across_calls() -> None:
