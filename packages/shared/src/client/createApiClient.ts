@@ -35,7 +35,10 @@ export interface ApiClientOptions {
   /** Yenilemeden sonra yeni token'lar (ikisi birden; refresh token her yenilemede değişir). */
   setTokens: (tokens: AuthTokens) => MaybePromise<void>;
   clearTokens: () => MaybePromise<void>;
-  /** Oturum kapandı: token'lar `clearTokens` ile zaten silindi; uygulama giriş ekranına döner. */
+  /**
+   * Oturum kapandı: token'lar `clearTokens` ile zaten silindi; uygulama giriş ekranına döner.
+   * Aynı oturum için bir kez çağrılır (eşzamanlı çıkış yanıtları tek çağrıya iner).
+   */
   onUnauthorized: (reason: UnauthorizedReason) => void;
   /** Testler ve özel durumlar için; varsayılan global `fetch`. */
   fetch?: (request: Request) => Promise<Response>;
@@ -77,9 +80,16 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   const baseFetch = options.fetch ?? ((request: Request) => globalThis.fetch(request));
   const baseUrl = options.baseUrl.replace(/\/+$/, "");
 
-  async function signOut(reason: UnauthorizedReason): Promise<void> {
-    await options.clearTokens();
-    options.onUnauthorized(reason);
+  // Aynı anda gelen çıkış yanıtları tek çıkışı bekler: `onUnauthorized` bir kez çağrılır.
+  let signingOut: Promise<void> | null = null;
+  function signOut(reason: UnauthorizedReason): Promise<void> {
+    signingOut ??= (async () => {
+      await options.clearTokens();
+      options.onUnauthorized(reason);
+    })().finally(() => {
+      signingOut = null;
+    });
+    return signingOut;
   }
 
   async function postRefresh(refreshToken: string): Promise<Response> {
@@ -139,6 +149,19 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     return inFlight;
   }
 
+  /** Yanıt oturumun bittiğini söylüyorsa çıkış yapar (ADR-0007). */
+  async function signOutIfEnded(response: Response, usedToken: string | null): Promise<void> {
+    if (response.status !== 401 && response.status !== 403) return;
+    const code = await errorCode(response);
+    const ended =
+      (response.status === 401 && code !== null && SIGN_OUT_ON_401.has(code)) ||
+      (response.status === 403 && code === "ACCOUNT_SUSPENDED");
+    if (!ended) return;
+    // Bu token'ın oturumu zaten kapatıldıysa (eşzamanlı bir istek ya da yeniden giriş) tekrar çıkış yok.
+    if ((await options.getAccessToken()) !== usedToken) return;
+    await signOut({ status: response.status, code: code as string });
+  }
+
   async function authFetch(request: Request): Promise<Response> {
     const retry = request.clone();
     const usedToken = await options.getAccessToken();
@@ -151,14 +174,13 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       const current = inFlight ? null : await options.getAccessToken();
       const result: RefreshResult =
         current && current !== usedToken ? { ok: true, accessToken: current } : await refreshOnce();
-      return result.ok ? baseFetch(withAuth(retry, result.accessToken)) : response;
+      if (!result.ok) return response;
+      // Tekrar yenileme yapmaz (döngü yok), ama oturum bu arada kapandıysa çıkış yapar.
+      const retried = await baseFetch(withAuth(retry, result.accessToken));
+      await signOutIfEnded(retried, result.accessToken);
+      return retried;
     }
-    if (
-      (response.status === 401 && code !== null && SIGN_OUT_ON_401.has(code)) ||
-      (response.status === 403 && code === "ACCOUNT_SUSPENDED")
-    ) {
-      await signOut({ status: response.status, code });
-    }
+    await signOutIfEnded(response, usedToken);
     return response;
   }
 
