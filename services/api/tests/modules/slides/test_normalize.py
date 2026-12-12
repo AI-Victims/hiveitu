@@ -65,6 +65,11 @@ def test_punctuation_removed_and_whitespace_collapsed(question: str, expected: s
     assert normalize_question(question) == expected
 
 
+def test_punctuation_only_question_normalizes_to_empty() -> None:
+    # Böyle sorular önbelleğe alınmaz (`documents.ask`); hepsi aynı hash'e inerdi.
+    assert normalize_question("¿?!...—") == ""
+
+
 def test_equivalent_wordings_share_one_norm() -> None:
     assert normalize_question("TCP EL SIKIŞMASI nasıl yapılır?") == normalize_question(
         "  tcp el sıkışması   nasıl yapılır "

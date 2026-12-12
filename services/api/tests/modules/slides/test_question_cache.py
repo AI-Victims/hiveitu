@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.modules.slides import documents
 from app.modules.slides.models import DocumentQA
 from app.modules.slides.normalize import normalize_question, question_hash
 from app.modules.slides.public import RemovedAnswer, remove_answer
@@ -116,6 +117,33 @@ def test_different_question_is_a_miss(db, as_member, document, fake_llm) -> None
 
     assert fake_llm.calls == 2
     assert len(_rows(db, document["id"])) == 2
+
+
+def test_punctuation_only_questions_skip_the_cache(
+    db, as_member, document, fake_llm, monkeypatch, caplog
+) -> None:
+    """Normalize hâli boş sorular aynı hash'e iner; önbelleğe alınmaz (#147 incelemesi, madde 2).
+
+    Sahte embedder "?" için sıfır vektör üretir ve getirme kapsam dışı çıkar. LLM'e gidildiğini
+    görmek için getirme kapsanan bir soruyla çalıştırılır.
+    """
+    caplog.set_level(logging.INFO, logger="app.modules.slides")
+    real_retrieve = documents.retrieve
+    monkeypatch.setattr(
+        documents, "retrieve", lambda question, **kwargs: real_retrieve(QUESTION, **kwargs)
+    )
+    fake_llm.reply = "Birinci cevap [Slayt #2]."
+    first = _ask(as_member, document["id"], "?")
+    fake_llm.reply = "İkinci cevap [Slayt #2]."
+
+    second = _ask(as_member, document["id"], "!!!")
+
+    assert first.status_code == second.status_code == 200, (first.text, second.text)
+    assert first.json()["answer_text"] == "Birinci cevap [Slayt #2]."
+    assert second.json()["answer_text"] == "İkinci cevap [Slayt #2]."
+    assert fake_llm.calls == 2
+    assert _rows(db, document["id"]) == []
+    assert not [r for r in caplog.records if r.getMessage().startswith("qcache hit")]
 
 
 def test_hit_counts_every_asker(db, as_member, as_admin, as_moderator, document, fake_llm):
