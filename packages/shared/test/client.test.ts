@@ -357,6 +357,30 @@ describe("oturum bitti ya da hesap askıda → onUnauthorized", () => {
     expect(tokens.options.onUnauthorized).toHaveBeenCalledTimes(2);
   });
 
+  // Oturum yokken (giriş ekranı, WebView handoff) kapanacak bir oturum da yoktur: hata yalnızca
+  // çağırana döner, form onu satır içinde gösterir (#160 Cemalcan incelemesi).
+  type NoSession = [string, string, number, string, (api: ReturnType<typeof client>) => Promise<{ error?: unknown }>];
+  it.each<NoSession>([
+    ["girişte 403 ACCOUNT_SUSPENDED", "/api/v1/auth/login", 403, "ACCOUNT_SUSPENDED", (api) =>
+      api.POST("/api/v1/auth/login", { body: { email: "a@itu.edu.tr", password: "x", client_type: "web" } as never })],
+    ["handoff değişiminde 403 ACCOUNT_SUSPENDED", "/api/v1/auth/handoff/exchange", 403, "ACCOUNT_SUSPENDED", (api) =>
+      api.POST("/api/v1/auth/handoff/exchange", { body: { code: "x" } as never })],
+    ["korumalı uçta 401 UNAUTHORIZED", "/api/v1/notifications", 401, "UNAUTHORIZED", (api) =>
+      api.GET("/api/v1/notifications")],
+  ])("oturum yokken %s çıkış yaptırmaz (ardışık iki istekte de)", async (_, path, status, code, call) => {
+    const server = fakeServer({ [path]: [() => apiError(status, code), () => apiError(status, code)] });
+    const tokens = store(null, null);
+    const api = client(server, tokens);
+
+    const first = await call(api);
+    await call(api);
+
+    expect((first.error as ApiErrorResponse | undefined)?.error.code).toBe(code);
+    expect(tokens.options.clearTokens).not.toHaveBeenCalled();
+    expect(tokens.options.onUnauthorized).not.toHaveBeenCalled();
+    expect(server.calls(REFRESH)).toHaveLength(0);
+  });
+
   it("yetkisi olmayan bir rolün 403 FORBIDDEN'ı çıkış yaptırmaz", async () => {
     const server = fakeServer({ "/api/v1/study-groups": [() => apiError(403, "FORBIDDEN")] });
     const tokens = store();
@@ -445,6 +469,29 @@ describe("logout()", () => {
     await expect(api.logout()).resolves.toBeUndefined();
 
     expect(tokens.options.clearTokens).toHaveBeenCalledTimes(1);
+  });
+
+  // Sürmekte olan bir yenileme logout'tan sonra 401 dönerse kullanıcı zaten çıkmıştır:
+  // onUnauthorized ikinci kez "oturum kapandı" demez (#160 Cemalcan incelemesi).
+  it("logout sırasında biten yenilemenin 401'i onUnauthorized'ı çağırmaz", async () => {
+    let finishRefresh: (response: Response) => void = () => undefined;
+    const server = fakeServer({
+      "/api/v1/notifications": [() => apiError(401, "TOKEN_EXPIRED")],
+      [REFRESH]: [() => new Promise<Response>((resolve) => (finishRefresh = resolve))],
+      [LOGOUT]: [() => new Response(null, { status: 204 })],
+    });
+    const tokens = store();
+    const api = client(server, tokens);
+
+    const pending = api.GET("/api/v1/notifications");
+    await vi.waitFor(() => expect(server.calls(REFRESH)).toHaveLength(1));
+    await api.logout();
+    finishRefresh(apiError(401, "SESSION_EXPIRED"));
+    const { response } = await pending;
+
+    expect(response.status).toBe(401);
+    expect(tokens.options.clearTokens).toHaveBeenCalledTimes(1);
+    expect(tokens.options.onUnauthorized).not.toHaveBeenCalled();
   });
 
   it("token yoksa istek atmadan yalnızca siler", async () => {
