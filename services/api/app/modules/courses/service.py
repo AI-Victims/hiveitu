@@ -23,6 +23,8 @@ from .schemas import (
     TermOut,
 )
 
+_MYSQL_DUPLICATE_ENTRY = 1062  # ER_DUP_ENTRY: unique ihlali
+
 COURSE_LIST_NOT_AVAILABLE = "COURSE_LIST_NOT_AVAILABLE"
 _LIKE_ESCAPE = "!"
 
@@ -156,6 +158,10 @@ def import_course_csv(
         db.commit()
     except IntegrityError as exc:
         db.rollback()
+        # Yalnızca yinelenen anahtar eşzamanlı yüklemedir; diğer bütünlük hataları bir hatadır
+        # ve 500 olarak görünmeli (ADR-0014 §2.3, #178).
+        if getattr(exc.orig, "args", (None,))[0] != _MYSQL_DUPLICATE_ENTRY:
+            raise
         raise ConflictError(
             "CATALOG_IMPORT_CONFLICT",
             "Bu dönem için aynı anda başka bir yükleme yapıldı. Lütfen tekrar deneyin.",
