@@ -10,7 +10,6 @@ import pytest
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.modules.slides import documents
 from app.modules.slides.models import DocumentQA
 from app.modules.slides.normalize import normalize_question, question_hash
 from app.modules.slides.public import RemovedAnswer, remove_answer
@@ -120,17 +119,19 @@ def test_different_question_is_a_miss(db, as_member, document, fake_llm) -> None
 
 
 def test_punctuation_only_questions_skip_the_cache(
-    db, as_member, document, fake_llm, monkeypatch, caplog
+    db, as_member, document, embedder, fake_llm, monkeypatch, caplog
 ) -> None:
     """Normalize hâli boş sorular aynı hash'e iner; önbelleğe alınmaz (#147 incelemesi, madde 2).
 
     Sahte embedder "?" için sıfır vektör üretir ve getirme kapsam dışı çıkar. LLM'e gidildiğini
-    görmek için getirme kapsanan bir soruyla çalıştırılır.
+    görmek için yalnızca noktalamadan oluşan metin kapsanan sorunun vektörüne çevrilir.
     """
     caplog.set_level(logging.INFO, logger="app.modules.slides")
-    real_retrieve = documents.retrieve
+    real_embed = embedder.embed
     monkeypatch.setattr(
-        documents, "retrieve", lambda question, **kwargs: real_retrieve(QUESTION, **kwargs)
+        embedder,
+        "embed",
+        lambda texts: real_embed([t if normalize_question(t) else QUESTION for t in texts]),
     )
     fake_llm.reply = "Birinci cevap [Slayt #2]."
     first = _ask(as_member, document["id"], "?")
