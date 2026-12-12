@@ -13,7 +13,6 @@ from app.core.pagination import CursorPage, CursorParams
 from app.modules.courses.public import CourseImportReport, import_course_csv, set_current_term
 from app.modules.petitions.public import (
     describe_signature_threshold,
-    get_signature_threshold,
     open_communities_reaching_threshold,
     set_signature_threshold,
 )
@@ -89,16 +88,14 @@ def get_petition_threshold(db: Session) -> PetitionThresholdOut:
 
 
 def set_petition_threshold(db: Session, value: int) -> PetitionThresholdUpdateOut:
-    """Eşiği kaydeder; yükselmediyse eşiği geçmiş dilekçelerin topluluklarını açar.
+    """Eşiği kaydeder ve eşiği geçmiş dilekçelerin topluluklarını açar.
 
-    Aynı değer de tarama yapar: önceki istek kayıttan sonra yarıda kaldıysa tekrar denemek
-    eksik toplulukları tamamlar. Açılmış topluluk yükselen eşikte kapanmaz.
+    Tarama idempotent; yarışta eski önceki değere göre karar verilmesin diye her kayıtta yapılır.
+    Yarıda kalan bir isteği tekrarlamak da eksik toplulukları tamamlar. Açılmış topluluk yükselen
+    eşikte kapanmaz.
     """
-    previous = get_signature_threshold(db)
     set_signature_threshold(db, value)
-    opened = 0
-    if previous is None or value <= previous:
-        opened = open_communities_reaching_threshold(db)
+    opened = open_communities_reaching_threshold(db)
     return PetitionThresholdUpdateOut(
         **get_petition_threshold(db).model_dump(), opened_communities=opened
     )

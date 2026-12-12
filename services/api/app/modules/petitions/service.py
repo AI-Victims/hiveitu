@@ -145,8 +145,9 @@ def _notify_opened(db: Session, opened: _Opened | None) -> None:
 
 
 def open_communities_reaching_threshold(db: Session) -> int:
-    """Eşiği zaten geçmiş ama topluluğu açılmamış dilekçelerin topluluğunu açar (#34: eşik
-    düşünce çağrılır). Her dilekçeyi ayrı commit eder ve sonra bildirir; açılan sayıyı döner."""
+    """Eşiği zaten geçmiş ama topluluğu açılmamış dilekçelerin topluluğunu açar (#34: eşik her
+    kaydedildiğinde çağrılır). Her dilekçeyi ayrı commit eder ve sonra bildirir; açılan sayıyı
+    döner."""
     threshold = get_signature_threshold(db)
     if threshold is None:
         return 0

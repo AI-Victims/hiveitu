@@ -2,7 +2,7 @@
 
 Diğer modüller YALNIZCA bu dosyayı import edebilir (`tests/test_architecture.py`).
 - #34 (admin, FR-46): `describe_signature_threshold` eşiği kaynağıyla döner,
-  `set_signature_threshold` kaydeder. Eşik yükselmediyse çağıran ardından
+  `set_signature_threshold` kaydeder. Çağıran her kayıttan sonra
   `open_communities_reaching_threshold`'u çağırır. Yöneticinin değeri yoksa
   `PETITION_SIGNATURE_THRESHOLD` ayarı geçerlidir (#153).
 """
