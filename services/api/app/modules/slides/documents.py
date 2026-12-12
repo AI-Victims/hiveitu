@@ -385,7 +385,8 @@ def ask(
 
     Aynı sürümde aynı (normalize) soru daha önce cevaplandıysa saklanan cevap döner: LLM,
     embedding ve vektör deposu kullanılmaz (NFR-09). Miss'te getirme ve LLM açık transaction ve
-    kilit olmadan çalışır; cevap ardından saklanır ve satırdaki cevap döner.
+    kilit olmadan çalışır; cevap ardından saklanır ve satırdaki cevap döner. Normalize hâli
+    boş soru (yalnızca noktalama) önbelleğe bakmadan ve saklanmadan cevaplanır.
     """
     document = _active_document(db, document_id)
     course_id = document.course_id
@@ -394,15 +395,18 @@ def ask(
         raise _not_member()
     norm = normalize_question(question)
     key = question_hash(norm)
+    # Yalnızca noktalama: hepsi aynı hash'e iner, önbelleğe alınmaz.
+    use_cache = norm != ""
 
-    cached = qcache.reuse_exact(
-        db, document_id=document_id, document_version=version, question_hash=key
-    )
-    if cached is not None:
-        db.commit()
-        # #36 isabet sayımı için. Soru metni loglanmaz; AI kullanımı yok.
-        logger.info("qcache hit kind=exact qa_id=%s", cached.qa_id)
-        return _answer_result(cached)
+    if use_cache:
+        cached = qcache.reuse_exact(
+            db, document_id=document_id, document_version=version, question_hash=key
+        )
+        if cached is not None:
+            db.commit()
+            # #36 isabet sayımı için. Soru metni loglanmaz; AI kullanımı yok.
+            logger.info("qcache hit kind=exact qa_id=%s", cached.qa_id)
+            return _answer_result(cached)
 
     # Miss: yavaş adımlar (getirme, LLM) açık transaction ve kilit tutmadan çalışır.
     db.rollback()
@@ -432,6 +436,8 @@ def ask(
             result.input_tokens,
             result.output_tokens,
         )
+    if not use_cache:
+        return result
     stored = qcache.store_answer(
         db,
         document_id=document_id,
