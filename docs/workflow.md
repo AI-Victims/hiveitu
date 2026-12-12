@@ -55,7 +55,7 @@ Ayarlar GitHub üzerinde **Settings → Secrets and variables → Actions** alt�
 
 | Tür | Ad | Değer / Kapsam | Açıklama |
 |---|---|---|---|
-| **Secret** | `PROJECT_SYNC_TOKEN` | **60 gün süreli** fine-grained PAT (`Resource owner: AI-Victims`) | Mevcut sahip: `@itu-itis22-saglamc22` (M-02). Süresi dolmadan önce aynı kapsamla yenilenmelidir. Token tanımlı değilse iş akışı hata vermeden uyarı yazıp senkronu atlar. |
+| **Secret** | `PROJECT_SYNC_TOKEN` | **60 gün süreli** fine-grained PAT (`Resource owner: AI-Victims`, bitiş: `2027-02-09`) | Sahibi ve yenileme sorumlusu: `@itu-itis22-saglamc22` (M-02). Token tanımlı değilse iş akışı hata vermeden uyarı yazıp senkronu atlar. |
 | **Variable** | `ENABLE_PROJECT_SYNC` | `true` | Olay bazlı ve gecelik senkronizasyonu etkinleştirir (`true` değilse yalnızca elle `workflow_dispatch` ile çalışır). |
 | **Variable** *(opsiyonel)* | `PROJECT_OWNER` | `AI-Victims` | Varsayılan: repository owner. |
 | **Variable** *(opsiyonel)* | `PROJECT_NUMBER` | `1` | Varsayılan: `1`. |
@@ -63,6 +63,8 @@ Ayarlar GitHub üzerinde **Settings → Secrets and variables → Actions** alt�
 **`PROJECT_SYNC_TOKEN` minimum izin kapsamı:**
 - **Repository permissions** *(yalnızca `AI-Victims/hiveitu`)*: `Issues` (`Read-only`), `Pull requests` (`Read-only`), `Contents` (`Read-only`).
 - **Organization permissions** *(`AI-Victims`)*: `Projects` (`Read and write`).
+
+**Süresi dolarsa:** Süresi dolmuş bir token secret olarak tanımlı kalmaya devam ettiği için güvenli atlama devreye girmez; ilk GraphQL isteği `HTTP 401` (`GraphQLError`) ile kırmızı biter ve bütün açık PR'larda başarısız kontrol olarak görünür. Çözüm, `@itu-itis22-saglamc22` (M-02) tarafından token'ın aynı minimum kapsamla yenilenip `PROJECT_SYNC_TOKEN` secret'ının güncellenmesidir.
 
 **Güvenlik notu:** İş akışı `scripts/project_sync.py` betiğini her zaman `default_branch` (`main`) üzerinden okur, `permissions: contents: read` kullanır ve secret/girdi değerlerini yalnızca `env:` ile aktarır. `pull_request` olaylarında workflow dosyasının kendisi PR branch'inden okunduğu için token yetkileri yukarıdaki minimum kapsam ve 60 günlük süreyle sınırlandırılır.
 
@@ -90,19 +92,19 @@ Betik, kartların `Status` değerini aşağıdaki öncelik sırasıyla hesaplar:
 | Durum (Issue / PR) | Hedef Sütun | Fallback |
 |---|---|---|
 | Kapalı issue veya `MERGED` / `CLOSED` PR | `Done` | — |
-| `status:blocked` etiketi | `Blocked` | `Backlog` |
-| `status:review` etiketi | `In review` | — |
+| `status:blocked` etiketi *(yalnızca issue)* | `Blocked` | `Backlog` |
+| `status:review` etiketi *(yalnızca issue)* | `In review` | — |
 | Açık non-draft PR (veya `Closes #no` ile bağlı açık non-draft PR): `CHANGES_REQUESTED` | `In progress` | — |
 | Açık non-draft PR (veya bağlı açık non-draft PR): `APPROVED` | `Ready to merge` | `In review` |
 | Açık non-draft PR (veya bağlı açık non-draft PR): inceleme bekliyor | `In review` | — |
 | Draft PR (veya bağlı draft PR) | `In progress` | — |
-| `status:in-progress` etiketi veya atanmış + tüm bağımlılıkları tamam açık issue | `In progress` | — |
+| `status:in-progress` etiketi *(yalnızca issue)* veya atanmış + tüm bağımlılıkları tamam açık issue | `In progress` | — |
 | Atanmamış + tüm `Depends-On` bağımlılıkları tamam açık issue | `Ready` | `Backlog` |
 | Açık bağımlılığı kalan issue (atanmış olsa bile) | `Backlog` | — |
 
 - **Bağımlılık notu:** Hem satır içi `Depends-On:` hem de issue formundaki `### Bağımlılıklar (Depends-On)` başlığı okunur. Yalnızca `COMPLETED` kapanan issue'lar ve `MERGED` PR'lar bağımlılığı tamamlar; `NOT_PLANNED` kapanışları kendi kartını `Done` yapar ancak bağlı issue'ları `Ready`'ye terfi ettirmez.
 
-> **⚠️ Önemli — Board'da kartları elle taşımayın:** `Status` sütununun doğruluk kaynağı issue/PR durumu, etiketler, review kararları ve `Depends-On` bağımlılıklarıdır. Bir kart Project Board üzerinde elle başka bir sütuna taşınırsa, ilgili issue/PR üzerindeki **bir sonraki olayda** veya en geç **gecelik taramada (`04:00 UTC`)** betik tarafından etiket/PR/bağımlılık durumuna göre otomatik olarak geri alınır. Kalıcı durum değişikliği için kartı sürüklemek yerine ilgili issue etiketini (`status:blocked`, `status:in-progress`, `status:review`), atamasını veya PR durumunu güncelleyin.
+> **⚠️ Önemli — Board'da kartları elle taşımayın:** `Status` sütununun doğruluk kaynağı issue/PR durumu, etiketler, review kararları ve `Depends-On` bağımlılıklarıdır. Bir kart Project Board üzerinde elle başka bir sütuna taşınırsa, ilgili issue/PR üzerindeki **bir sonraki olayda** veya en geç **gecelik taramada (`04:00 UTC`)** betik tarafından etiket/PR/bağımlılık durumuna göre otomatik olarak geri alınır. Kalıcı durum değişikliği için kartı sürüklemek yerine ilgili issue etiketini (`status:blocked`, `status:in-progress`, `status:review`), atamasını veya PR durumunu güncelleyin. PR kartları için durum yalnızca draft/ready, merge/kapanma ve review kararıyla değişir.
 
 ### 3.4. `Sprint` (`Iteration`) Alanı
 
