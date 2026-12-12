@@ -257,11 +257,20 @@ _SCHEMA_REF = "#/components/schemas/{model}"
 _FASTAPI_VALIDATION_SCHEMAS = ("HTTPValidationError", "ValidationError")
 
 
+def _is_fastapi_validation_response(response: Any) -> bool:
+    if not isinstance(response, dict):
+        return False
+    schema = response.get("content", {}).get("application/json", {}).get("schema", {})
+    return schema == {"$ref": _SCHEMA_REF.format(model="HTTPValidationError")}
+
+
 def _use_error_envelope_for_validation(schema: dict[str, Any]) -> dict[str, Any]:
     """FastAPI'nin varsayılan 422 şemasını (`HTTPValidationError`) `ErrorResponse` ile değiştirir.
 
     `validation_exception_handler` 422'yi zarfla döndürür; sözleşme de aynısını söylemeli.
-    Router'lara dokunmadan tüm operasyonlara uygulanır. Tekrar çağrılması zararsızdır.
+    Router'lara dokunmadan tüm operasyonlara uygulanır. Yalnızca şeması `HTTPValidationError`
+    olan (FastAPI'nin ürettiği) 422'ler değişir; bir modülün elle yazdığı 422 tanımı (ör. iş
+    kuralı hatası `CSV_INVALID`) olduğu gibi kalır. Tekrar çağrılması zararsızdır.
     """
     components = schema.setdefault("components", {}).setdefault("schemas", {})
     if "ErrorResponse" not in components:
@@ -273,7 +282,7 @@ def _use_error_envelope_for_validation(schema: dict[str, Any]) -> dict[str, Any]
     for item in schema.get("paths", {}).values():
         for operation in item.values():
             responses = operation.get("responses") if isinstance(operation, dict) else None
-            if responses and "422" in responses:
+            if responses and _is_fastapi_validation_response(responses.get("422")):
                 responses["422"] = {
                     "description": message,
                     "content": {
