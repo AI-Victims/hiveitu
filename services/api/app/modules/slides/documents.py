@@ -291,8 +291,6 @@ def replace_document(
     # Eşzamanlı iki değiştirme sırayla sürüm alır; okumalar (soru, liste) kilitlenmez.
     document = _active_document(db, document_id, lock=True)
     version = document.document_version + 1
-    # Eski sürümün cevapları bir daha kullanılmaz (FR-26); indeksleme çökerse geri alınır.
-    qcache.mark_stale(db, document_id=document_id, current_version=version)
     chunks = chunk_pages(
         parsed.pages,
         course_id=course_id,
@@ -332,6 +330,10 @@ def replace_document(
     document.updated_at = now
     if title is not None:
         document.title = title
+    # Eski sürümün cevapları bir daha kullanılmaz (FR-26). Commit'in hemen önünde: indeksleme
+    # çökerse hiç çalışmaz, indeksleme sürerken de eski satırlar kilitlenmez (isabet beklemez).
+    # Doküman FOR UPDATE ile tutulduğu için sürüm artışı ve is_stale aynı commit'te görünür.
+    qcache.mark_stale(db, document_id=document_id, current_version=version)
     db.commit()
 
     try:
