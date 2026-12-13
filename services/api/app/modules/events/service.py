@@ -6,14 +6,19 @@ için giriş yeterlidir. "Şu an" sunucunun saatine göre hesaplanır (`clock.ut
 
 from datetime import datetime
 
-from sqlalchemy import exists, select
+from sqlalchemy import Select, exists, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ConflictError, ForbiddenError, NotFoundError
 from app.core.pagination import CursorPage, CursorParams, paginate
 from app.modules.auth.public import CurrentUser
-from app.modules.locations.public import LOCATION_NOT_FOUND, get_location
+from app.modules.locations.public import (
+    LOCATION_NOT_FOUND,
+    get_location,
+    lock_location,
+    remove_location,
+)
 from app.modules.users.public import Role, get_user
 
 from . import clock
@@ -111,7 +116,8 @@ def _to_out(event: Event, *, can_manage: bool) -> EventOut:
 
 
 def _check_location(db: Session, location_id: int) -> None:
-    if get_location(db, location_id) is None:
+    # FOR SHARE: commit edene kadar nokta kaldırılamaz (remove_location_unless_upcoming).
+    if get_location(db, location_id, for_share=True) is None:
         raise _location_unavailable()
 
 
@@ -242,20 +248,37 @@ def list_events(
     )
 
 
+def _upcoming_at(location_id: int, now: datetime) -> Select[tuple[int]]:
+    return (
+        select(Event.id)
+        .where(Event.location_id == location_id, Event.status == _ACTIVE, Event.ends_at > now)
+        .limit(1)
+    )
+
+
 def location_has_upcoming_events(db: Session, location_id: int) -> bool:
     """Lokasyonda süren veya başlayacak, iptal edilmemiş etkinlik var mı (FR-45)."""
-    now = clock.utcnow()
-    return bool(
-        db.scalar(
-            select(
-                exists().where(
-                    Event.location_id == location_id,
-                    Event.status == _ACTIVE,
-                    Event.ends_at > now,
-                )
-            )
+    return db.scalar(_upcoming_at(location_id, clock.utcnow())) is not None
+
+
+def remove_location_unless_upcoming(db: Session, location_id: int) -> None:
+    """Yaklaşan etkinliği yoksa lokasyonu kaldırır (FR-45, MT-US12-08). Flush; commit çağıranın.
+
+    1. Lokasyon `FOR UPDATE` ile kilitlenir: bu noktada etkinlik açan/taşıyan istekler
+       (`FOR SHARE`) önce biter, kilit tutulurken yenisi açılamaz.
+    2. Etkinlikler kilitli okumayla (`FOR SHARE`) kontrol edilir. Düz okuma REPEATABLE READ'de
+       isteğin ilk okumasındaki anlık görüntüyü kullanır ve beklerken commit edilen etkinliği
+       görmez (ADR-0014).
+    """
+    lock_location(db, location_id)
+    upcoming = db.scalar(_upcoming_at(location_id, clock.utcnow()).with_for_update(read=True))
+    if upcoming is not None:
+        raise ConflictError(
+            "LOCATION_HAS_UPCOMING_EVENTS",
+            "Bu lokasyonda süren veya yaklaşan etkinlik var; önce etkinlikler taşınmalı ya da "
+            "iptal edilmeli.",
         )
-    )
+    remove_location(db, location_id)
 
 
 # ---------------------------------------------------------------------------

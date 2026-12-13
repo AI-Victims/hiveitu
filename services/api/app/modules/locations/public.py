@@ -2,8 +2,9 @@
 
 - `events`: etkinliğin lokasyonu (`CampusLocation` ilişkisi, `get_location`).
 - `badges` (#29): check-in noktaları ve yarıçap (`get_location`).
-- `admin` (#34, FR-45): `create_location`, `update_location`, `remove_location`. Yaklaşan
-  etkinliği olan noktayı kaldırmadan önce `events.public.location_has_upcoming_events` sorulur.
+- `admin` (#34, FR-45): `create_location`, `update_location`. Kaldırma için
+  `events.public.remove_location_unless_upcoming` (kilitli; yaklaşan etkinliği olanı reddeder).
+- `events`: `get_location(for_share=True)` ve `lock_location` (kaldırma ile etkinlik açma sırayla).
 - Dev/test: `seed_campus_locations` (idempotent; migration aynı listeyi prod'a ekler).
 """
 
@@ -13,6 +14,7 @@ from .service import (
     LOCATION_NOT_FOUND,
     create_location,
     get_location,
+    lock_location,
     remove_location,
     seed_campus_locations,
     update_location,
@@ -25,6 +27,7 @@ __all__ = [
     "LocationOut",
     "create_location",
     "get_location",
+    "lock_location",
     "remove_location",
     "seed_campus_locations",
     "update_location",

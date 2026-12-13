@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from sqlalchemy import ColumnElement, exists, select
+from sqlalchemy import ColumnElement, Select, exists, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -51,10 +51,35 @@ def list_locations(db: Session, params: CursorParams) -> CursorPage[LocationOut]
     )
 
 
-def get_location(db: Session, location_id: int) -> LocationOut | None:
-    """Kaldırılmamış lokasyon; yoksa veya kaldırılmışsa `None`."""
-    row = db.scalar(select(CampusLocation).where(CampusLocation.id == location_id, _active()))
+def _select_active(location_id: int) -> Select[tuple[CampusLocation]]:
+    return select(CampusLocation).where(CampusLocation.id == location_id, _active())
+
+
+def get_location(db: Session, location_id: int, *, for_share: bool = False) -> LocationOut | None:
+    """Kaldırılmamış lokasyon; yoksa veya kaldırılmışsa `None`.
+
+    `for_share=True`: satır `FOR SHARE` ile okunur ve transaction sonuna kadar kaldırılamaz.
+    Etkinlik açarken kullanılır; aynı anda kaldırılan noktada etkinlik kalmaz (FR-45).
+    """
+    stmt = _select_active(location_id)
+    if for_share:
+        stmt = stmt.with_for_update(read=True).execution_options(populate_existing=True)
+    row = db.scalar(stmt)
     return None if row is None else LocationOut.model_validate(row)
+
+
+def lock_location(db: Session, location_id: int) -> LocationOut:
+    """Kaldırılmamış lokasyonu `FOR UPDATE` ile kilitler; yoksa `LOCATION_NOT_FOUND`.
+
+    Kaldırmadan önce alınır: bu noktada etkinlik açan istekler (`for_share`) commit edene kadar
+    beklenir, kilit tutulurken de yeni etkinlik açılamaz.
+    """
+    row = db.scalar(
+        _select_active(location_id).with_for_update().execution_options(populate_existing=True)
+    )
+    if row is None:
+        raise not_found()
+    return LocationOut.model_validate(row)
 
 
 def require_location(db: Session, location_id: int) -> LocationOut:
@@ -150,9 +175,11 @@ def update_location(
 
 
 def remove_location(db: Session, location_id: int) -> None:
-    """Lokasyonu kaldırıldı olarak işaretler. Yaklaşan etkinlik kontrolü çağıranın işidir
-    (`events.public.location_has_upcoming_events`, FR-45)."""
-    row = db.scalar(select(CampusLocation).where(CampusLocation.id == location_id, _active()))
+    """Lokasyonu kaldırıldı olarak işaretler. Yaklaşan etkinliği olan nokta kaldırılmamalı:
+    #34 bunun yerine `events.public.remove_location_unless_upcoming` kullanır (FR-45)."""
+    row = db.scalar(
+        _select_active(location_id).with_for_update().execution_options(populate_existing=True)
+    )
     if row is None:
         raise not_found()
     row.removed_at = _utcnow()
