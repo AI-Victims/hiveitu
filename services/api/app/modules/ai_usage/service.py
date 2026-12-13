@@ -46,7 +46,11 @@ def record_usage(
     subject_type: str | None = None,
     subject_id: int | None = None,
 ) -> None:
-    """Bir LLM çağrısının kullanımını ekler; commit etmez (modül açıklamasına bakın)."""
+    """Bir LLM çağrısının kullanımını ekler; commit etmez (modül açıklamasına bakın).
+
+    Çağıranın bekleyen işi önce flush edilir: onun hatası çağırana fırlar, burada yutulmaz.
+    """
+    db.flush()
     try:
         with db.begin_nested():
             db.add(
