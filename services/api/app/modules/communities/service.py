@@ -5,7 +5,7 @@ Bildirim (FR-36 a, #130): başlığa yazılan yorum, başlık sahibine bir `thre
 başlık sahibi alır; kendi başlığına yazana `notify` bildirim üretmez. Başlık kaldırılınca
 bildirimlerdeki başlık adı silinir."""
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -73,6 +73,18 @@ class CommunityRef:
     course_id: int | None
     code: str
     name: str
+
+
+@dataclass(frozen=True)
+class ReportableContent:
+    """Bildirilebilen başlık ya da yorum (#34). Kaldırılmış olsa da `text` doludur: yalnızca
+    moderasyon kaydı için, kullanıcıya gösterilmeden önce `is_removed` kontrol edilmeli."""
+
+    id: int
+    community_id: int
+    author_id: int
+    text: str
+    is_removed: bool
 
 
 def _ref(community: Community) -> CommunityRef:
@@ -428,11 +440,13 @@ def get_thread(db: Session, user: CurrentUser, thread_id: int) -> ThreadOut:
     return _thread_outs(db, [_accessible_thread(db, user, thread_id)])[0]
 
 
-def _comment_out(comment: ThreadComment) -> CommentOut:
+def _comment_out(comment: ThreadComment, *, thread_removed: bool = False) -> CommentOut:
+    """`thread_removed`: başlık kaldırıldıysa gövde de boş döner (#34). `is_removed` yorumun kendi
+    durumudur ve değişmez."""
     return CommentOut(
         id=comment.id,
         thread_id=comment.thread_id,
-        body=None if comment.removed_at else comment.body,
+        body=None if thread_removed or comment.removed_at else comment.body,
         author=_author(comment.author),
         created_at=_utc(comment.created_at),
         updated_at=_utc(comment.updated_at),
@@ -517,6 +531,7 @@ def list_comments(
         raise BadRequestError("SINCE_WITH_CURSOR", "`since` ve `cursor` birlikte gönderilemez.")
     cutoff = _now() - timedelta(seconds=SETTLE_SECONDS)
     by_thread = ThreadComment.thread_id == thread.id
+    thread_removed = thread.removed_at is not None
 
     if since is not None:
         key = _decode_since(since)
@@ -531,13 +546,16 @@ def list_comments(
         # Sıralama updated_at'e göre olduğu için oturmuş satırlar listenin başındadır.
         settled = [c for c in changed if c.updated_at <= cutoff]
         next_since = _since_token(settled[-1].updated_at, settled[-1].id) if settled else since
-        return CommentPage(items=[_comment_out(c) for c in changed], next_since=next_since)
+        return CommentPage(
+            items=[_comment_out(c, thread_removed=thread_removed) for c in changed],
+            next_since=next_since,
+        )
 
     page = paginate(
         db, select(ThreadComment).where(by_thread), params, order_by=(ThreadComment.id,)
     )
     return CommentPage(
-        items=[_comment_out(c) for c in reversed(page.items)],
+        items=[_comment_out(c, thread_removed=thread_removed) for c in reversed(page.items)],
         next_cursor=page.next_cursor,
         next_since=None if params.cursor else _settled_watermark(db, thread.id, cutoff),
     )
@@ -598,6 +616,77 @@ def can_moderate(db: Session, user_id: int, course_id: int) -> bool:
         return True
     community = _community_of_course(db, course_id)
     return community is not None and _can_moderate(db, roles, user_id, community.id)
+
+
+def moderated_community_ids(db: Session, user_id: int) -> set[int]:
+    """Moderatör olarak atandığı topluluklar (#34 kuyruğu); moderatör rolü yoksa boş.
+
+    Adminin bütün topluluklardaki yetkisi burada yoktur; admin rolüne çağıran bakar.
+    """
+    user = get_user(db, user_id)
+    if user is None or Role.COMMUNITY_MODERATOR not in user.role_set:
+        return set()
+    return set(
+        db.scalars(
+            select(CommunityModerator.community_id).where(CommunityModerator.user_id == user_id)
+        )
+    )
+
+
+# İki okuma da sütun seçer, ORM nesnesi değil: aynı transaction'da kaldırılan satır, oturumdaki
+# eski kopyadan değil veritabanından okunur.
+def get_reportable_threads(
+    db: Session, thread_ids: Collection[int]
+) -> dict[int, ReportableContent]:
+    """Başlıklar, id ile; metin başlık ve gövdedir. Olmayan id sonuçta yer almaz (#34)."""
+    rows = db.execute(
+        select(
+            CommunityThread.id,
+            CommunityThread.community_id,
+            CommunityThread.author_id,
+            CommunityThread.title,
+            CommunityThread.body,
+            CommunityThread.removed_at,
+        ).where(CommunityThread.id.in_(thread_ids))
+    )
+    return {
+        row.id: ReportableContent(
+            id=row.id,
+            community_id=row.community_id,
+            author_id=row.author_id,
+            text=f"{row.title}\n\n{row.body}",
+            is_removed=row.removed_at is not None,
+        )
+        for row in rows
+    }
+
+
+def get_reportable_comments(
+    db: Session, comment_ids: Collection[int]
+) -> dict[int, ReportableContent]:
+    """Yorumlar, id ile. Başlığı kaldırılan yorum da kaldırılmış sayılır: gövdesi görünmez (#34)."""
+    rows = db.execute(
+        select(
+            ThreadComment.id,
+            CommunityThread.community_id,
+            ThreadComment.author_id,
+            ThreadComment.body,
+            ThreadComment.removed_at,
+            CommunityThread.removed_at.label("thread_removed_at"),
+        )
+        .join(CommunityThread, CommunityThread.id == ThreadComment.thread_id)
+        .where(ThreadComment.id.in_(comment_ids))
+    )
+    return {
+        row.id: ReportableContent(
+            id=row.id,
+            community_id=row.community_id,
+            author_id=row.author_id,
+            text=row.body,
+            is_removed=row.removed_at is not None or row.thread_removed_at is not None,
+        )
+        for row in rows
+    }
 
 
 def ensure_community_for_course(

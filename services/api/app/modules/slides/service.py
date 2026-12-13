@@ -198,6 +198,9 @@ class AnswerResult:
     model: str | None = None
     input_tokens: int = 0
     output_tokens: int = 0
+    # Saklanan cevabın kimliği (ADR-0013 §5.5); cevap saklanmadıysa boş.
+    qa_id: int | None = None
+    answer_version: int | None = None
 
 
 @lru_cache

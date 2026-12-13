@@ -559,4 +559,6 @@ def _answer_result(cached: qcache.CachedAnswer) -> AnswerResult:
         answer_text=cached.answer_text,
         page_refs=cached.page_refs,
         is_not_covered=cached.is_not_covered,
+        qa_id=cached.qa_id,
+        answer_version=cached.answer_version,
     )

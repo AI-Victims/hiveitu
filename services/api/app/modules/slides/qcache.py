@@ -14,11 +14,14 @@ modül) belirler. Kilit kuralları (#98, #101'deki MySQL sorunları yüzünden):
   kurulur), sonra tek `INSERT … ON DUPLICATE KEY UPDATE`, sonra satır `FOR UPDATE` ile okunur.
 """
 
+from collections.abc import Collection
 from dataclasses import dataclass
 
 from sqlalchemy import delete, false, func, or_, select, update
 from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.orm import Session
+
+from app.modules.communities.public import ensure_community_for_course
 
 from .models import CourseDocument, DocumentQA, utcnow
 
@@ -48,6 +51,19 @@ class RemovedAnswer:
     answer_text: str
     page_refs: list[int]
     is_not_covered: bool
+
+
+@dataclass(frozen=True)
+class ReportableAnswer:
+    """Bildirilebilen asistan cevabı (ADR-0013 §5.4). Kimliği (`qa_id`, `answer_version`)
+    çiftidir; burada yalnızca güncel sürüm vardır. Cevabın yazarı yoktur."""
+
+    qa_id: int
+    answer_version: int
+    community_id: int
+    question_text: str
+    answer_text: str
+    is_removed: bool
 
 
 def _copy(row: DocumentQA) -> CachedAnswer:
@@ -271,6 +287,42 @@ def delete_for_document(db: Session, *, document_id: int) -> None:
         .where(DocumentQA.document_id == document_id)
         .execution_options(synchronize_session=False)
     )
+
+
+def get_reportable_answers(db: Session, qa_ids: Collection[int]) -> dict[int, ReportableAnswer]:
+    """Cevapların güncel sürümleri, `qa_id` ile (#34). Dokümanı kaldırılan cevabın satırı
+    silindiği için (ADR-0006 §5) sonuçta yer almaz.
+
+    Dersin topluluğu henüz yoksa oluşturulur (yalnızca `flush`): topluluğu olmayan bir derse
+    admin doküman yükleyebilir ve cevabı bildirebilir.
+    """
+    rows = db.execute(
+        select(
+            DocumentQA.qa_id,
+            DocumentQA.answer_version,
+            DocumentQA.question_text,
+            DocumentQA.answer_text,
+            DocumentQA.is_removed,
+            CourseDocument.course_id,
+        )
+        .join(CourseDocument, CourseDocument.id == DocumentQA.document_id)
+        .where(DocumentQA.qa_id.in_(qa_ids))
+    ).all()
+    communities = {
+        course_id: ensure_community_for_course(db, course_id=course_id).id
+        for course_id in {row.course_id for row in rows}
+    }
+    return {
+        row.qa_id: ReportableAnswer(
+            qa_id=row.qa_id,
+            answer_version=row.answer_version,
+            community_id=communities[row.course_id],
+            question_text=row.question_text,
+            answer_text=row.answer_text,
+            is_removed=row.is_removed,
+        )
+        for row in rows
+    }
 
 
 def remove_answer(db: Session, *, qa_id: int, answer_version: int) -> RemovedAnswer | None:

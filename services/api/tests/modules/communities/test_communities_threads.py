@@ -529,13 +529,20 @@ def test_removed_thread_stays_in_the_list_without_content(as_student, courses, d
     ]
 
 
-def test_comments_of_a_removed_thread_stay_readable(as_student, courses, db, clock) -> None:
+def test_comments_of_a_removed_thread_come_without_bodies(as_student, courses, db, clock) -> None:
+    """#34 kararı (#102 sorusu): başlık kaldırılınca yorumların gövdeleri de boş döner. Yorumun
+    kendisi kaldırılmış sayılmaz; satır, yazarı ve sırası kalır."""
     thread = _thread(as_student, _joined(as_student, courses["BLG 101E"]))
-    _comment(as_student, thread["id"], "Kaldırılmadan önce")
+    since = _comments(as_student, thread["id"])["next_since"]
+    comment = _comment(as_student, thread["id"], "Kaldırılmadan önce")
     remove_thread(db, thread["id"])
     db.commit()
 
-    assert _bodies(_comments(as_student, thread["id"])) == ["Kaldırılmadan önce"]
+    latest = _comments(as_student, thread["id"])["items"]
+    polled = _comments(as_student, thread["id"], since=since)["items"]
+
+    assert latest == polled == [{**comment, "body": None}]
+    assert latest[0]["is_removed"] is False
 
 
 def test_removing_unknown_content_raises(db: Session) -> None:

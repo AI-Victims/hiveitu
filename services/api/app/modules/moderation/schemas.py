@@ -1,0 +1,104 @@
+"""Bildirme ve moderasyon kuyruğu istek/yanıt şemaları (API sözleşmesinin kaynağı)."""
+
+from datetime import UTC, datetime
+from typing import Annotated, Self
+
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
+
+from .models import REASON_MAX, ItemState, ItemType
+
+_INT_MAX = 2**31 - 1  # MySQL INT
+
+
+def _as_utc(value: datetime) -> datetime:
+    """MySQL DATETIME saat dilimsiz döner; değer UTC'dir. Yanıtta `Z` ile gösterilir."""
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
+# ADR-0008 §1. `notifications.schemas.UtcDatetime` ile aynı; modül sınırı yüzünden kopya.
+UtcDatetime = Annotated[datetime, AfterValidator(_as_utc)]
+
+
+class ReportIn(BaseModel):
+    item_type: ItemType
+    item_id: int = Field(ge=1, le=_INT_MAX, description="Cevapta `qa_id`.")
+    answer_version: int | None = Field(
+        default=None,
+        ge=1,
+        le=_INT_MAX,
+        description="Bildirilen cevabın sürümü: `answer` için zorunlu, diğer türlerde verilmez.",
+    )
+    reason: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=REASON_MAX)
+    ] = Field(examples=["Hakaret içeriyor."])
+
+    @model_validator(mode="after")
+    def _version_only_for_answers(self) -> Self:
+        if (self.item_type is ItemType.ANSWER) != (self.answer_version is not None):
+            raise ValueError("answer_version yalnızca answer türünde ve zorunlu olarak verilir.")
+        return self
+
+
+class ReportOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    item_type: ItemType
+    item_id: int
+    answer_version: int = Field(description="Cevap dışındaki türlerde 0.")
+    reason: str
+    created_at: UtcDatetime
+
+
+class PersonOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    full_name: str
+
+
+class QueueReportOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    reporter: PersonOut
+    reason: str
+    content_version: int = Field(description="Bildirilen metnin sürümü (`reported_texts`).")
+    created_at: UtcDatetime
+
+
+class ReportedTextOut(BaseModel):
+    content_version: int
+    text: str
+
+
+class QueueItemOut(BaseModel):
+    """Kuyruktaki öğe (ADR-0013 §6). Yalnızca topluluğun moderatörleri ve adminler görür."""
+
+    id: int = Field(description="Kaldırma ve reddetme uçlarında kullanılan kimlik.")
+    item_type: ItemType
+    item_id: int
+    answer_version: int = Field(description="Cevap dışındaki türlerde 0.")
+    community_id: int | None
+    state: ItemState
+    report_count: int
+    last_reported_at: UtcDatetime
+    reports: list[QueueReportOut] = Field(description="Eskiden yeniye.")
+    reported_texts: list[ReportedTextOut] = Field(
+        description="Bildirilen her farklı metin bir kez. Cevapta soru ve cevap birlikte."
+    )
+    current_text: str | None = Field(
+        description="Öğe kaldırıldıysa ya da kaynağı (ör. cevabın dokümanı) silindiyse boş."
+    )
+    removed_by: PersonOut | None
+    removed_at: UtcDatetime | None
+    removed_text: str | None = Field(description="Kaldırılan metnin kopyası.")
+    ai_score: float | None = Field(default=None, description="AI kontrolü eklenene kadar boş.")
+    ai_category: str | None = Field(default=None, description="AI kontrolü eklenene kadar boş.")
+    ai_reason: str | None = Field(default=None, description="AI kontrolü eklenene kadar boş.")

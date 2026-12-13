@@ -79,7 +79,9 @@ class CommentOut(BaseModel):
 
     id: int
     thread_id: int
-    body: str | None
+    body: str | None = Field(
+        description="Yorum ya da başlığı kaldırıldıysa boş (başlıkta `ThreadOut.is_removed`)."
+    )
     author: AuthorOut
     created_at: datetime
     updated_at: datetime

@@ -325,6 +325,31 @@ def test_remove_answer_twice_or_unknown_returns_none(db, as_member, document) ->
     assert remove_answer(db, qa_id=999_999_999, answer_version=1) is None
 
 
+# --- Bildirme kimliği (#34): yanıttaki (`qa_id`, `answer_version`) -------------------------------
+def test_answer_identity_is_the_stored_row_on_miss_hit_and_regeneration(
+    db, as_member, document
+) -> None:
+    def identity() -> tuple[int, int]:
+        body = _ask(as_member, document["id"], QUESTION).json()
+        return body["qa_id"], body["answer_version"]
+
+    first = identity()
+    (row,) = _rows(db, document["id"])
+    assert first == (row.qa_id, 1)
+    assert identity() == first  # önbellekten
+
+    remove_answer(db, qa_id=row.qa_id, answer_version=1)
+    db.commit()
+    assert identity() == (row.qa_id, 2)
+
+
+def test_answer_that_is_not_stored_has_no_identity(as_member, document) -> None:
+    """Yalnızca noktalama olan sorunun cevabı saklanmaz; bildirilecek bir kayıt yoktur."""
+    body = _ask(as_member, document["id"], "?").json()
+
+    assert (body["qa_id"], body["answer_version"]) == (None, None)
+
+
 # --- FR-26: önceki sürümün cevapları tekrar kullanılmaz ------------------------------------------
 def test_replace_marks_old_rows_stale_and_new_version_misses(
     db, as_member, as_moderator, document, make_pdf, fake_llm

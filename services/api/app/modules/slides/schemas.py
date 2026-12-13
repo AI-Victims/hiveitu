@@ -51,3 +51,12 @@ class AnswerOut(BaseModel):
     is_not_covered: bool = Field(
         description="Yanıt dokümanda yoksa `true`; bu durumda `page_refs` boştur."
     )
+    qa_id: int | None = Field(
+        description=(
+            "Cevabı bildirirken `item_id` (`POST /reports`, `item_type: answer`). Cevap "
+            "saklanmadıysa (soru yalnızca noktalama) boştur ve bildirilemez."
+        )
+    )
+    answer_version: int | None = Field(
+        description="Cevabı bildirirken `answer_version`. `qa_id` ile birlikte dolu ya da boştur."
+    )
