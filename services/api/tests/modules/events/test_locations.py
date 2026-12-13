@@ -1,0 +1,142 @@
+"""T-08.1 (#26): Ayazağa kampüs lokasyonları, idempotent seed ve okuma uçları (FR-31, FR-45)."""
+
+from events_testdata import LOCATIONS_API, error_code, ids
+from fastapi.testclient import TestClient
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+
+from app.modules.locations.models import CampusLocation
+from app.modules.locations.public import (
+    get_location,
+    remove_location,
+    seed_campus_locations,
+    update_location,
+)
+from app.modules.locations.seed import AYAZAGA_LOCATIONS
+
+
+def _count(db: Session) -> int:
+    return db.scalar(select(func.count()).select_from(CampusLocation))
+
+
+# ---------------------------------------------------------------------------
+# Seed
+# ---------------------------------------------------------------------------
+def test_seed_list_has_15_to_25_unique_ayazaga_locations() -> None:
+    codes = [item.code for item in AYAZAGA_LOCATIONS]
+    assert 15 <= len(codes) <= 25
+    assert len(set(codes)) == len(codes)
+    assert len({item.name for item in AYAZAGA_LOCATIONS}) == len(codes)
+    for item in AYAZAGA_LOCATIONS:
+        # Ayazağa yerleşkesinin sınırları içinde; yarıçap geniş ama makul (ADR-0010 §1).
+        assert 41.098 <= item.latitude <= 41.113, item.code
+        assert 29.012 <= item.longitude <= 29.040, item.code
+        assert 30 <= item.checkin_radius_m <= 150, item.code
+
+
+def test_migration_already_seeded_the_campus(db: Session) -> None:
+    stored = set(db.scalars(select(CampusLocation.code)))
+    assert {item.code for item in AYAZAGA_LOCATIONS} <= stored
+    assert seed_campus_locations(db) == 0
+
+
+def test_seed_is_idempotent_and_does_not_touch_edited_rows(db: Session) -> None:
+    db.execute(delete(CampusLocation))
+    assert _count(db) == 0
+
+    assert seed_campus_locations(db) == len(AYAZAGA_LOCATIONS)
+    assert _count(db) == len(AYAZAGA_LOCATIONS)
+
+    # Yönetici yarıçapı değiştirdi; seed tekrar çalışınca bunu ezmez ve yeni satır eklemez.
+    first = AYAZAGA_LOCATIONS[0]
+    row = db.scalar(select(CampusLocation).where(CampusLocation.code == first.code))
+    update_location(db, row.id, checkin_radius_m=145)
+    assert seed_campus_locations(db) == 0
+    assert _count(db) == len(AYAZAGA_LOCATIONS)
+    db.refresh(row)
+    assert row.checkin_radius_m == 145
+
+    # Silinen tek bir nokta geri eklenir.
+    db.delete(row)
+    db.flush()
+    assert seed_campus_locations(db) == 1
+    assert _count(db) == len(AYAZAGA_LOCATIONS)
+
+
+# ---------------------------------------------------------------------------
+# Okuma uçları
+# ---------------------------------------------------------------------------
+def test_list_requires_login(client: TestClient, db: Session) -> None:
+    response = client.get(LOCATIONS_API)
+    assert response.status_code == 401
+    assert error_code(response) == "UNAUTHORIZED"
+
+
+def test_student_lists_locations_with_coordinates_and_radius(
+    as_student: TestClient, places: dict[str, int]
+) -> None:
+    response = as_student.get(LOCATIONS_API, params={"limit": 100})
+    assert response.status_code == 200
+    body = response.json()
+    by_id = {item["id"]: item for item in body["items"]}
+    library = by_id[places["kutuphane"]]
+    assert library == {
+        "id": places["kutuphane"],
+        "code": "test-kutuphane",
+        "name": "Test Kütüphanesi",
+        "category": "library",
+        "latitude": 41.103665,
+        "longitude": 29.021151,
+        "checkin_radius_m": 60,
+    }
+
+
+def test_list_is_paginated_with_a_cursor(as_student: TestClient, places: dict[str, int]) -> None:
+    seen: list[int] = []
+    cursor = None
+    while True:
+        params = {"limit": 5} | ({"cursor": cursor} if cursor else {})
+        response = as_student.get(LOCATIONS_API, params=params)
+        assert response.status_code == 200
+        page = response.json()
+        assert len(page["items"]) <= 5
+        seen += [item["id"] for item in page["items"]]
+        cursor = page["next_cursor"]
+        if cursor is None:
+            break
+    assert len(seen) == len(set(seen))
+    assert {places["kutuphane"], places["stadyum"]} <= set(seen)
+
+
+def test_removed_location_is_hidden(
+    db: Session, as_student: TestClient, places: dict[str, int]
+) -> None:
+    remove_location(db, places["stadyum"])
+    db.commit()
+
+    listed = as_student.get(LOCATIONS_API, params={"limit": 100})
+    assert places["stadyum"] not in ids(listed)
+    assert places["kutuphane"] in ids(listed)
+
+    detail = as_student.get(f"{LOCATIONS_API}/{places['stadyum']}")
+    assert detail.status_code == 404
+    assert error_code(detail) == "LOCATION_NOT_FOUND"
+    assert get_location(db, places["stadyum"]) is None
+
+
+def test_detail(as_student: TestClient, places: dict[str, int]) -> None:
+    response = as_student.get(f"{LOCATIONS_API}/{places['kutuphane']}")
+    assert response.status_code == 200
+    assert response.json()["name"] == "Test Kütüphanesi"
+
+
+def test_detail_of_unknown_location_is_404(as_student: TestClient, db: Session) -> None:
+    response = as_student.get(f"{LOCATIONS_API}/999999999")
+    assert response.status_code == 404
+    assert error_code(response) == "LOCATION_NOT_FOUND"
+
+
+def test_update_location_changes_only_given_fields(db: Session, places: dict[str, int]) -> None:
+    update_location(db, places["kutuphane"], name="Mustafa İnan", checkin_radius_m=80)
+    info = get_location(db, places["kutuphane"])
+    assert (info.name, info.checkin_radius_m, info.category) == ("Mustafa İnan", 80, "library")
