@@ -68,10 +68,23 @@ class Settings(BaseSettings):
     qcache_min_page_overlap: int = Field(1, ge=1)
 
     # --- Dilekçeler (#153; FR-17, FR-46) ---
-    # Açılmayan ders dilekçesinin topluluk açması için gereken imza sayısı. Boş ya da tanımsız:
-    # eşik belirlenmemiş, topluluk açılmaz (UC-06 E1). `petitions.public.get_signature_threshold`
-    # okur; #34 yönetici ayarına bağlar. 0 ya da negatif bir değerde uygulama açılmaz.
+    # Açılmayan ders dilekçesinin topluluk açması için gereken imza sayısı. Yöneticinin belirlediği
+    # değer `petitions_settings` tablosunda (#177); bu ayar yalnızca tabloda değer yokken geçerli.
+    # İkisi de yoksa eşik belirlenmemiştir, topluluk açılmaz (UC-06 E1). Geçerli eşiği
+    # `petitions.public.get_signature_threshold` verir. 0 ya da negatif değerde uygulama açılmaz.
     petition_signature_threshold: int | None = Field(None, ge=1)
+
+    # --- Moderasyon (ADR-0013; #34, FR-41) ---
+    # Aralık dışı bir değerde uygulama açılmaz.
+    # AI skoru (0–1) bu değere eşit ya da büyükse öğe işaretlenir (§2.2). Başlangıç değeri; #36
+    # değerlendirme setinde ayarlar.
+    moderation_flag_threshold: float = Field(0.5, ge=0, le=1)
+    # `unchecked` ve takılı `pending` öğeleri yeniden deneyen periyodik işin aralığı, saniye (§3.3).
+    moderation_retry_interval_seconds: int = Field(600, ge=60)
+    # Periyodik işin bir turda yeniden denediği en fazla öğe sayısı (§3.3).
+    moderation_retry_batch_size: int = Field(20, ge=1)
+    # Bu süreden (saniye) uzun `pending` kalan öğe takılı sayılır ve yeniden denenir (§3.3).
+    moderation_pending_timeout_seconds: int = Field(300, ge=60)
 
     # --- Build bilgisi (#88) ---
     # Çalışan imajın commit SHA'sı; `/api/v1/health` döndürür, `deploy.yml` deploy sonrası bekler.

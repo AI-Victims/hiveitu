@@ -131,7 +131,8 @@ def test_qcache_threshold_bounds_are_valid(threshold: float) -> None:
 
 
 # --- Dilekçe imza eşiği (#153; FR-17, FR-46) ---
-# Boş ya da tanımsız: eşik belirlenmemiş, topluluk açılmaz (UC-06 E1). #34 yönetici ayarına bağlar.
+# Yöneticinin değeri `petitions_settings` tablosunda (#177); bu ayar yalnızca orada değer yokken
+# geçerli. İkisi de yoksa eşik belirlenmemiştir, topluluk açılmaz (UC-06 E1).
 
 
 def test_petition_threshold_is_unset_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -163,3 +164,68 @@ def test_env_example_lists_the_petition_threshold_empty() -> None:
     env_example = Path(__file__).resolve().parents[3] / ".env.example"
     lines = env_example.read_text(encoding="utf-8").splitlines()
     assert "PETITION_SIGNATURE_THRESHOLD=" in lines
+
+
+# --- Moderasyon (#187; ADR-0013 §2.2, §3.3; FR-41) ---
+MODERATION_DEFAULTS = {
+    "moderation_flag_threshold": 0.5,
+    "moderation_retry_interval_seconds": 600,
+    "moderation_retry_batch_size": 20,
+    "moderation_pending_timeout_seconds": 300,
+}
+
+
+def test_moderation_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    for field in MODERATION_DEFAULTS:
+        monkeypatch.delenv(field.upper(), raising=False)
+    settings = Settings(_env_file=None)
+    assert {field: getattr(settings, field) for field in MODERATION_DEFAULTS} == MODERATION_DEFAULTS
+
+
+def test_moderation_settings_are_read_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MODERATION_FLAG_THRESHOLD", "0.7")
+    monkeypatch.setenv("MODERATION_RETRY_INTERVAL_SECONDS", "900")
+    monkeypatch.setenv("MODERATION_RETRY_BATCH_SIZE", "5")
+    monkeypatch.setenv("MODERATION_PENDING_TIMEOUT_SECONDS", "120")
+    settings = Settings(_env_file=None)
+    assert settings.moderation_flag_threshold == 0.7
+    assert settings.moderation_retry_interval_seconds == 900
+    assert settings.moderation_retry_batch_size == 5
+    assert settings.moderation_pending_timeout_seconds == 120
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("moderation_flag_threshold", -0.1),
+        ("moderation_flag_threshold", 1.1),
+        ("moderation_retry_interval_seconds", 59),
+        ("moderation_retry_batch_size", 0),
+        ("moderation_pending_timeout_seconds", 59),
+    ],
+)
+def test_moderation_rejects_out_of_range_values(field: str, value: float) -> None:
+    with pytest.raises(ValidationError, match=field):
+        Settings(_env_file=None, **{field: value})
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("moderation_flag_threshold", 0),
+        ("moderation_flag_threshold", 1),
+        ("moderation_retry_interval_seconds", 60),
+        ("moderation_retry_batch_size", 1),
+        ("moderation_pending_timeout_seconds", 60),
+    ],
+)
+def test_moderation_bounds_are_valid(field: str, value: float) -> None:
+    settings = Settings(_env_file=None, **{field: value})
+    assert getattr(settings, field) == value
+
+
+def test_env_example_lists_the_moderation_defaults() -> None:
+    env_example = Path(__file__).resolve().parents[3] / ".env.example"
+    lines = env_example.read_text(encoding="utf-8").splitlines()
+    for field, default in MODERATION_DEFAULTS.items():
+        assert f"{field.upper()}={default}" in lines
