@@ -16,6 +16,9 @@ importers:
       '@hiveitu/tokens':
         specifier: workspace:*
         version: link:../../packages/tokens
+      '@tanstack/react-query':
+        specifier: 5.108.7
+        version: 5.108.7(@types/react@19.3.3)(react@19.3.0)
       expo:
         specifier: ~58.1.3
         version: 58.1.4(@babel/core@7.29.19)(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.1(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.19)(@react-native/metro-config@0.89.1(@babel/core@7.29.19))(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.89.1(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.89.1(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)(typescript@6.0.3)
@@ -7773,7 +7776,7 @@ snapshots:
 
   '@react-native/babel-plugin-codegen@0.89.1(@babel/core@7.29.19)':
     dependencies:
-      '@babel/traverse': 7.29.18
+      '@babel/traverse': 7.29.20
       '@react-native/codegen': 0.89.1(@babel/core@7.29.19)
     transitivePeerDependencies:
       - '@babel/core'
@@ -7826,7 +7829,7 @@ snapshots:
   '@react-native/codegen@0.89.1(@babel/core@7.29.19)':
     dependencies:
       '@babel/core': 7.29.19
-      '@babel/parser': 7.29.19
+      '@babel/parser': 7.29.20
       flow-parser: 0.336.0
       invariant: 2.2.4
       nullthrows: 1.1.1
@@ -7910,9 +7913,7 @@ snapshots:
       metro-config: 0.88.2
     transitivePeerDependencies:
       - '@babel/core'
-      - bufferutil
       - supports-color
-      - utf-8-validate
 
   '@react-native/normalize-colors@0.88.1': {}
 
@@ -8101,6 +8102,13 @@ snapshots:
       '@sinonjs/commons': 3.0.1
 
   '@tanstack/query-core@5.108.7': {}
+
+  '@tanstack/react-query@5.108.7(@types/react@19.3.3)(react@19.3.0)':
+    dependencies:
+      '@tanstack/query-core': 5.108.7
+      react: 19.3.0
+    optionalDependencies:
+      '@types/react': 19.3.3
 
   '@tanstack/react-query@5.108.7(@types/react@19.3.3)(react@19.3.1)':
     dependencies:
@@ -8730,7 +8738,7 @@ snapshots:
   babel-plugin-jest-hoist@29.6.3:
     dependencies:
       '@babel/template': 7.29.17
-      '@babel/types': 7.29.18
+      '@babel/types': 7.29.20
       '@types/babel__core': 7.20.5
       '@types/babel__traverse': 7.28.0
 
@@ -10234,7 +10242,7 @@ snapshots:
   istanbul-lib-instrument@5.2.1:
     dependencies:
       '@babel/core': 7.29.19
-      '@babel/parser': 7.29.19
+      '@babel/parser': 7.29.20
       '@istanbuljs/schema': 0.1.6
       istanbul-lib-coverage: 3.2.2
       semver: 6.3.2
@@ -10493,7 +10501,7 @@ snapshots:
 
   jest-message-util@29.7.0:
     dependencies:
-      '@babel/code-frame': 7.29.17
+      '@babel/code-frame': 7.29.20
       '@jest/types': 29.6.3
       '@types/stack-utils': 2.0.3
       chalk: 4.1.2
@@ -11744,7 +11752,7 @@ snapshots:
   react-native-worklets@0.14.2(@babel/core@7.29.19)(@react-native/metro-config@0.89.1(@babel/core@7.29.19))(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.89.1(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0):
     dependencies:
       '@babel/core': 7.29.19
-      '@babel/generator': 7.29.19
+      '@babel/generator': 7.29.20
       '@babel/plugin-transform-arrow-functions': 7.29.17(@babel/core@7.29.19)
       '@babel/plugin-transform-class-properties': 7.29.17(@babel/core@7.29.19)
       '@babel/plugin-transform-classes': 7.29.20(@babel/core@7.29.19)
@@ -11754,8 +11762,8 @@ snapshots:
       '@babel/plugin-transform-template-literals': 7.29.17(@babel/core@7.29.19)
       '@babel/plugin-transform-unicode-regex': 7.29.17(@babel/core@7.29.19)
       '@babel/preset-typescript': 7.29.17(@babel/core@7.29.19)
-      '@babel/traverse': 7.29.18
-      '@babel/types': 7.29.18
+      '@babel/traverse': 7.29.20
+      '@babel/types': 7.29.20
       '@jridgewell/sourcemap-codec': 1.6.0
       '@jridgewell/trace-mapping': 0.3.31
       '@react-native/metro-config': 0.89.1(@babel/core@7.29.19)

@@ -14,6 +14,7 @@
   "dependencies": {
     "@hiveitu/shared": "workspace:*",
     "@hiveitu/tokens": "workspace:*",
+    "@tanstack/react-query": "5.108.7",
     "expo": "~58.1.3",
     "expo-constants": "~58.0.16",
     "expo-linking": "~58.0.17",
@@ -36,6 +37,9 @@
     "typescript": "~6.0.3"
   },
   "jest": {
-    "preset": "jest-expo"
+    "preset": "jest-expo",
+    "moduleNameMapper": {
+      "^@/(.*)$": "<rootDir>/src/$1"
+    }
   }
 }
