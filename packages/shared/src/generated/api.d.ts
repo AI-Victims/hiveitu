@@ -4,6 +4,138 @@
  */
 
 export interface paths {
+    "/api/v1/admin/courses/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dönemin ders listesini CSV'den yükle
+         * @description UTF-8 CSV, en fazla 2 MB; sütunlar: course_code, course_name, crn, instructor. Geçersiz satırlar atlanır ve gerekçesiyle raporda listelenir. Sütunları yanlış dosya bütünüyle reddedilir: `422 CSV_INVALID`, `details.expected_columns`. `make_current`, en az bir ders yüklendiyse dönemi güncel yapar.
+         */
+        post: operations["admin_import_courses"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/petition-threshold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dilekçe imza eşiği */
+        get: operations["admin_get_petition_threshold"];
+        /**
+         * Dilekçe imza eşiğini belirle
+         * @description Eşik düşerse ya da ilk kez belirlenirse, eşiği zaten geçmiş açılmayan ders dilekçelerinin toplulukları hemen açılır. Yükselen eşik açılmış toplulukları kapatmaz. Yöneticinin değeri silinip sunucu ayarına dönülemez; gerekirse #34'ün sonraki PR'larında DELETE ucu eklenir.
+         */
+        put: operations["admin_set_petition_threshold"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/terms/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Güncel dönemi değiştir */
+        put: operations["admin_set_current_term"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kullanıcı listesi */
+        get: operations["admin_list_users"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kullanıcı */
+        get: operations["admin_get_user"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Kullanıcının rollerini değiştir
+         * @description Roller verilen kümeyle değişir ve kullanıcının bir sonraki isteğinde geçerli olur. Yönetici kendi `admin` rolünü kaldıramaz (`409 ADMIN_SELF_DEMOTION`); e-postası doğrulanmamış hesaba rol verilmez (`409 USER_NOT_VERIFIED`).
+         */
+        put: operations["admin_set_user_roles"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Hesabı askıya al veya etkinleştir
+         * @description Askıya almak açık oturumları hemen ve kalıcı olarak kapatır; etkinleştirilen kullanıcı yeniden giriş yapar. Yönetici kendini askıya alamaz (`409 ADMIN_SELF_SUSPENSION`).
+         */
+        put: operations["admin_set_user_status"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/handoff": {
         parameters: {
             query?: never;
@@ -985,6 +1117,32 @@ export interface components {
             /** Id */
             id: number;
         };
+        /**
+         * AdminUserOut
+         * @description Yönetici listesindeki kullanıcı (FR-43).
+         */
+        AdminUserOut: {
+            /**
+             * Email
+             * @example ayse@itu.edu.tr
+             */
+            email: string;
+            /** Email Verified */
+            email_verified: boolean;
+            /** Full Name */
+            full_name: string;
+            /** Id */
+            id: number;
+            /**
+             * Roles
+             * @example [
+             *       "community_moderator",
+             *       "student"
+             *     ]
+             */
+            roles: string[];
+            status: components["schemas"]["UserStatus"];
+        };
         /** AnnouncementCreate */
         AnnouncementCreate: {
             /**
@@ -1043,6 +1201,31 @@ export interface components {
             full_name: string;
             /** Id */
             id: number;
+        };
+        /** Body_admin_import_courses */
+        Body_admin_import_courses: {
+            /**
+             * File
+             * Format: binary
+             * @description CSV (UTF-8), en fazla 2 MB.
+             */
+            file: string;
+            /**
+             * Make Current
+             * @description Yüklenen dönemi güncel yap.
+             * @default false
+             */
+            make_current: boolean;
+            /**
+             * Term Code
+             * @example 2026-2027-bahar
+             */
+            term_code: string;
+            /**
+             * Term Name
+             * @example 2026–2027 Bahar
+             */
+            term_name: string;
         };
         /** Body_slides_add_course_document */
         Body_slides_add_course_document: {
@@ -1196,6 +1379,33 @@ export interface components {
             term: components["schemas"]["TermOut"];
         };
         /**
+         * CourseImportReport
+         * @description CSV yükleme raporu (FR-44). #34'teki yönetici ucu bunu olduğu gibi döner.
+         */
+        CourseImportReport: {
+            /**
+             * Courses Deactivated
+             * @description Bu yüklemede dosyada olmadığı için pasifleşen ders.
+             */
+            courses_deactivated: number;
+            /**
+             * Courses Loaded
+             * @description Dosyadaki geçerli satırlardaki farklı ders sayısı.
+             */
+            courses_loaded: number;
+            /** Sections Deactivated */
+            sections_deactivated: number;
+            /**
+             * Sections Loaded
+             * @description Yüklenen (eklenen veya güncellenen) şube sayısı.
+             */
+            sections_loaded: number;
+            /** Skipped Rows */
+            skipped_rows: components["schemas"]["SkippedRow"][];
+            /** Term Code */
+            term_code: string;
+        };
+        /**
          * CourseSummaryOut
          * @description Katalog listesindeki ders (FR-06).
          */
@@ -1222,6 +1432,22 @@ export interface components {
              * @example Bilgisayar Mühendisliğine Giriş
              */
             name: string;
+        };
+        /** CurrentTermIn */
+        CurrentTermIn: {
+            /**
+             * Term Code
+             * @example 2026-2027-bahar
+             */
+            term_code: string;
+        };
+        /** CurrentTermOut */
+        CurrentTermOut: {
+            /**
+             * Term Code
+             * @example 2026-2027-bahar
+             */
+            term_code: string;
         };
         /**
          * DemandChoiceOut
@@ -1596,6 +1822,13 @@ export interface components {
          * @enum {string}
          */
         NotificationTarget: "thread" | "comment" | "answer" | "study_group" | "community" | "listing" | "badge";
+        /** Page[AdminUserOut] */
+        Page_AdminUserOut_: {
+            /** Items */
+            items: components["schemas"]["AdminUserOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
         /** Page[AnnouncementOut] */
         Page_AnnouncementOut_: {
             /** Items */
@@ -1762,6 +1995,36 @@ export interface components {
              */
             type: "quota_increase" | "new_section" | "unoffered_course";
         };
+        /** PetitionThresholdIn */
+        PetitionThresholdIn: {
+            /** Threshold */
+            threshold: number;
+        };
+        /** PetitionThresholdOut */
+        PetitionThresholdOut: {
+            /** @description `admin`: yönetici belirledi, `config`: sunucu ayarı, `unset`: yok. */
+            source: components["schemas"]["ThresholdSource"];
+            /**
+             * Threshold
+             * @description Topluluğun açılması için gereken imza; `null`: belirlenmemiş.
+             */
+            threshold: number | null;
+        };
+        /** PetitionThresholdUpdateOut */
+        PetitionThresholdUpdateOut: {
+            /**
+             * Opened Communities
+             * @description Yeni eşiği zaten geçmiş olduğu için topluluğu şimdi açılan dilekçe sayısı.
+             */
+            opened_communities: number;
+            /** @description `admin`: yönetici belirledi, `config`: sunucu ayarı, `unset`: yok. */
+            source: components["schemas"]["ThresholdSource"];
+            /**
+             * Threshold
+             * @description Topluluğun açılması için gereken imza; `null`: belirlenmemiş.
+             */
+            threshold: number | null;
+        };
         /** PetitionUserOut */
         PetitionUserOut: {
             /** Full Name */
@@ -1805,6 +2068,12 @@ export interface components {
             /** Email */
             email: string;
         };
+        /**
+         * Role
+         * @description FR-04'teki dört rol. Bir kullanıcının birden fazla rolü olabilir.
+         * @enum {string}
+         */
+        Role: "student" | "community_moderator" | "club_representative" | "admin";
         /** SectionOut */
         SectionOut: {
             /**
@@ -1817,6 +2086,19 @@ export interface components {
              * @example Ayşe Yılmaz
              */
             instructor: string;
+        };
+        /** SkippedRow */
+        SkippedRow: {
+            /**
+             * Line
+             * @description Dosyadaki satır numarası (başlık 1. satırdır).
+             */
+            line: number;
+            /**
+             * Reason
+             * @example Geçersiz ders kodu: 'XYZ'.
+             */
+            reason: string;
         };
         /** TermOut */
         TermOut: {
@@ -1877,6 +2159,11 @@ export interface components {
             /** Title */
             title: string | null;
         };
+        /**
+         * ThresholdSource
+         * @enum {string}
+         */
+        ThresholdSource: "admin" | "config" | "unset";
         /** TokenOut */
         TokenOut: {
             /** Access Token */
@@ -1922,6 +2209,23 @@ export interface components {
             /** Roles */
             roles: string[];
         };
+        /** UserRolesIn */
+        UserRolesIn: {
+            /**
+             * Roles
+             * @description Kullanıcının yeni rol kümesi; öncekilerin yerine geçer.
+             */
+            roles: components["schemas"]["Role"][];
+        };
+        /**
+         * UserStatus
+         * @enum {string}
+         */
+        UserStatus: "active" | "suspended";
+        /** UserStatusIn */
+        UserStatusIn: {
+            status: components["schemas"]["UserStatus"];
+        };
         /** VerifyEmailIn */
         VerifyEmailIn: {
             /** Password */
@@ -1942,6 +2246,478 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    admin_import_courses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_admin_import_courses"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseImportReport"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description İstek mevcut durumla çakışıyor. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    admin_get_petition_threshold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PetitionThresholdOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    admin_set_petition_threshold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PetitionThresholdIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PetitionThresholdUpdateOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    admin_set_current_term: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CurrentTermIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentTermOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    admin_list_users: {
+        parameters: {
+            query?: {
+                /** @description E-posta veya adda arama. */
+                q?: string | null;
+                /** @description Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın. */
+                cursor?: string | null;
+                /** @description Sayfa başına öğe sayısı (en fazla 100). */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_AdminUserOut_"];
+                };
+            };
+            /** @description İstek geçersiz. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    admin_get_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    admin_set_user_roles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserRolesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description İstek mevcut durumla çakışıyor. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    admin_set_user_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserStatusIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description İstek mevcut durumla çakışıyor. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     auth_create_handoff: {
         parameters: {
             query?: never;
