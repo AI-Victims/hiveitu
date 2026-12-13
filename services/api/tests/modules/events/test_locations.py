@@ -1,10 +1,12 @@
 """T-08.1 (#26): Ayazağa kampüs lokasyonları, idempotent seed ve okuma uçları (FR-31, FR-45)."""
 
+import pytest
 from events_testdata import LOCATIONS_API, error_code, ids
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from app.core.errors import NotFoundError
 from app.modules.locations.models import CampusLocation
 from app.modules.locations.public import (
     get_location,
@@ -140,3 +142,24 @@ def test_update_location_changes_only_given_fields(db: Session, places: dict[str
     update_location(db, places["kutuphane"], name="Mustafa İnan", checkin_radius_m=80)
     info = get_location(db, places["kutuphane"])
     assert (info.name, info.checkin_radius_m, info.category) == ("Mustafa İnan", 80, "library")
+
+
+def test_update_location_changes_category_and_coordinates(
+    db: Session, places: dict[str, int]
+) -> None:
+    update_location(db, places["stadyum"], category="social", latitude=41.1, longitude=29.03)
+    info = get_location(db, places["stadyum"])
+    assert (info.category, info.latitude, info.longitude) == ("social", 41.1, 29.03)
+    assert (info.name, info.checkin_radius_m) == ("Test Stadyumu", 120)
+
+
+def test_removed_location_cannot_be_updated_or_removed_again(
+    db: Session, places: dict[str, int]
+) -> None:
+    remove_location(db, places["stadyum"])
+    with pytest.raises(NotFoundError) as edit:
+        update_location(db, places["stadyum"], name="Yeni")
+    assert edit.value.code == "LOCATION_NOT_FOUND"
+    with pytest.raises(NotFoundError) as again:
+        remove_location(db, places["stadyum"])
+    assert again.value.code == "LOCATION_NOT_FOUND"

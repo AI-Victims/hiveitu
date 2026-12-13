@@ -211,6 +211,16 @@ def test_edit_to_a_removed_location_is_rejected(
     assert error_code(response) == "LOCATION_NOT_FOUND"
 
 
+@pytest.mark.parametrize("field", ["title", "starts_at", "location_id"])
+def test_edit_with_explicit_null_is_422(
+    as_rep_k: TestClient, clubs: dict[str, int], places: dict[str, int], field: str
+) -> None:
+    event = _create(as_rep_k, event_body(clubs["K"], places["kutuphane"]))
+    response = as_rep_k.patch(f"{EVENTS_API}/{event['id']}", json={field: None})
+    assert response.status_code == 422
+    assert error_code(response) == "VALIDATION_ERROR"
+
+
 def test_edit_cannot_move_the_event_to_another_club(
     as_rep_k: TestClient, clubs: dict[str, int], places: dict[str, int]
 ) -> None:
