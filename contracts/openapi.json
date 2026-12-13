@@ -261,6 +261,17 @@
       },
       "BadgeOut": {
         "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocationCategory"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lokasyon rozetinde noktanın kategorisi (ikon için); aktivitede boş."
+          },
           "earned_at": {
             "anyOf": [
               {
@@ -310,6 +321,7 @@
           "kind",
           "name",
           "location_id",
+          "category",
           "threshold",
           "earned_at"
         ],

@@ -1486,6 +1486,8 @@ export interface components {
         BadgeKind: "location" | "activity";
         /** BadgeOut */
         BadgeOut: {
+            /** @description Lokasyon rozetinde noktanın kategorisi (ikon için); aktivitede boş. */
+            category: components["schemas"]["LocationCategory"] | null;
             /**
              * Earned At
              * @description Kazanılmadıysa boş.

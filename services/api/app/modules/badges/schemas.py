@@ -2,6 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+from app.modules.locations.public import LocationCategory
+
 from .models import BadgeKind
 
 
@@ -25,6 +27,9 @@ class BadgeOut(BaseModel):
     kind: BadgeKind
     name: str
     location_id: int | None = Field(description="Lokasyon rozetinde lokasyon; aktivitede boş.")
+    category: LocationCategory | None = Field(
+        description="Lokasyon rozetinde noktanın kategorisi (ikon için); aktivitede boş."
+    )
     threshold: int | None = Field(
         description="Aktivite rozetinde gereken farklı lokasyon sayısı; lokasyon rozetinde boş."
     )

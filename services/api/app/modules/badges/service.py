@@ -23,7 +23,12 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, NotFoundError
 from app.modules.auth.public import CurrentUser
-from app.modules.locations.public import LOCATION_NOT_FOUND, CampusLocation, get_location
+from app.modules.locations.public import (
+    LOCATION_NOT_FOUND,
+    CampusLocation,
+    LocationCategory,
+    get_location,
+)
 from app.modules.notifications.public import NotificationEvent, NotificationTarget, notify
 
 from . import clock
@@ -100,12 +105,17 @@ def _lock_progress(db: Session, user_id: int) -> BadgeProgress:
     ).one()
 
 
-def _badge_out(badge: UserBadge, location_names: dict[int, str]) -> BadgeOut:
+_Place = tuple[str, LocationCategory]  # (ad, kategori)
+
+
+def _badge_out(badge: UserBadge, places: dict[int, _Place]) -> BadgeOut:
     if badge.kind == BadgeKind.LOCATION:
+        name, category = places[badge.ref]
         return BadgeOut(
             kind=BadgeKind.LOCATION,
-            name=location_names[badge.ref],
+            name=name,
             location_id=badge.ref,
+            category=category,
             threshold=None,
             earned_at=_utc(badge.earned_at),
         )
@@ -113,6 +123,7 @@ def _badge_out(badge: UserBadge, location_names: dict[int, str]) -> BadgeOut:
         kind=BadgeKind.ACTIVITY,
         name=_ACTIVITY_NAMES[badge.ref],
         location_id=None,
+        category=None,
         threshold=badge.ref,
         earned_at=_utc(badge.earned_at),
     )
@@ -181,12 +192,12 @@ def check_in(db: Session, user: CurrentUser, payload: CheckInIn) -> CheckInOut:
                 new.append(activity)
     db.commit()
 
-    names = {location.id: location.name}
+    places = {location.id: (location.name, location.category)}
     out = CheckInOut(
         location_id=location.id,
         checked_in_at=_utc(now),
         is_repeat=False,
-        new_badges=[_badge_out(badge, names) for badge in new],
+        new_badges=[_badge_out(badge, places) for badge in new],
     )
     for row, badge in zip(new, out.new_badges, strict=True):
         notify(
@@ -201,28 +212,24 @@ def check_in(db: Session, user: CurrentUser, payload: CheckInIn) -> CheckInOut:
 
 
 def _earned(db: Session, user_id: int) -> list[UserBadge]:
-    return list(
-        db.scalars(select(UserBadge).where(UserBadge.user_id == user_id).order_by(UserBadge.kind))
-    )
+    return list(db.scalars(select(UserBadge).where(UserBadge.user_id == user_id)))
 
 
-def _location_names(
-    db: Session, location_ids: Iterable[int], *, with_active: bool
-) -> dict[int, str]:
-    """Lokasyon adları, `id` sırasıyla. `with_active`: kaldırılmamış bütün noktalar da."""
+def _places(db: Session, location_ids: Iterable[int], *, with_active: bool) -> dict[int, _Place]:
+    """Noktaların adı ve kategorisi, `id` sırasıyla. `with_active`: kaldırılmamış bütün noktalar
+    da. Kaldırılmış nokta silinmediği için kazanılmış rozetinin adı ve kategorisi okunur."""
     ids = list(location_ids)
     if not ids and not with_active:
         return {}
     condition = CampusLocation.id.in_(ids)
     if with_active:
         condition = or_(CampusLocation.removed_at.is_(None), condition)
-    return dict(
-        db.execute(
-            select(CampusLocation.id, CampusLocation.name)
-            .where(condition)
-            .order_by(CampusLocation.id)
-        ).all()
+    rows = db.execute(
+        select(CampusLocation.id, CampusLocation.name, CampusLocation.category)
+        .where(condition)
+        .order_by(CampusLocation.id)
     )
+    return {row.id: (row.name, LocationCategory(row.category)) for row in rows}
 
 
 def badge_collection(db: Session, user_id: int) -> BadgeCollectionOut:
@@ -230,7 +237,7 @@ def badge_collection(db: Session, user_id: int) -> BadgeCollectionOut:
     earned = _earned(db, user_id)
     by_location = {b.ref: b.earned_at for b in earned if b.kind == BadgeKind.LOCATION}
     by_threshold = {b.ref: b.earned_at for b in earned if b.kind == BadgeKind.ACTIVITY}
-    names = _location_names(db, by_location, with_active=True)
+    places = _places(db, by_location, with_active=True)
     return BadgeCollectionOut(
         visited_count=len(by_location),
         location_badges=[
@@ -238,16 +245,18 @@ def badge_collection(db: Session, user_id: int) -> BadgeCollectionOut:
                 kind=BadgeKind.LOCATION,
                 name=name,
                 location_id=location_id,
+                category=category,
                 threshold=None,
                 earned_at=_utc(by_location[location_id]) if location_id in by_location else None,
             )
-            for location_id, name in names.items()
+            for location_id, (name, category) in places.items()
         ],
         activity_badges=[
             BadgeOut(
                 kind=BadgeKind.ACTIVITY,
                 name=name,
                 location_id=None,
+                category=None,
                 threshold=threshold,
                 earned_at=_utc(by_threshold[threshold]) if threshold in by_threshold else None,
             )
@@ -264,5 +273,5 @@ def list_user_badges(db: Session, user_id: int, *, include_location_badges: bool
     activities = sorted((b for b in earned if b.kind == BadgeKind.ACTIVITY), key=lambda b: b.ref)
     if not include_location_badges:
         locations = []
-    names = _location_names(db, (b.ref for b in locations), with_active=False)
-    return [_badge_out(b, names) for b in [*locations, *activities]]
+    places = _places(db, (b.ref for b in locations), with_active=False)
+    return [_badge_out(b, places) for b in [*locations, *activities]]

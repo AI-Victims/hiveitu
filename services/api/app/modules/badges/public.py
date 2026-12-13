@@ -6,6 +6,6 @@
 
 from .models import BadgeKind
 from .schemas import BadgeOut
-from .service import ACTIVITY_BADGES, list_user_badges
+from .service import list_user_badges
 
-__all__ = ["ACTIVITY_BADGES", "BadgeKind", "BadgeOut", "list_user_badges"]
+__all__ = ["BadgeKind", "BadgeOut", "list_user_badges"]
