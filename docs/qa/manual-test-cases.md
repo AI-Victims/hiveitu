@@ -814,16 +814,17 @@
 
 ### US-13 — Check-in (P1 akışlar: check-in ve konum gizliliği)
 
-#### MT-US13-01 — Yarıçap içinde check-in yapılır
+#### MT-US13-01 — Yarıçap içinde check-in yapılır (mobil adımlar ⏳ #30; API: §8)
 
 - **Ön koşul:** Test eden kişi, check-in yarıçapı bilinen bir kampüs lokasyonunun yarıçapı içinde. `ogrenci-a` mobil uygulamada giriş yapmış ve konum izni vermiş.
 - **Adımlar:**
   1. Check-in ekranını aç, lokasyonu seç ve check-in yap.
 - **Beklenen sonuç:**
   - Check-in kabul edilir ve onaylanır.
-  - Check-in, özelliğin ana ekranından en fazla 3 adımda yapılır (NFR-07).
+  - Check-in, özelliğin ana ekranından en fazla 3 adımda yapılır (NFR-07). Bu madde yalnızca mobilde doğrulanır
+    (⏳ #30); API karşılığı yoktur.
 
-#### MT-US13-02 — Yarıçap dışında check-in reddedilir ve mesafe gösterilir
+#### MT-US13-02 — Yarıçap dışında check-in reddedilir ve mesafe gösterilir (mobil adımlar ⏳ #30; API: §8)
 
 - **Ön koşul:** Test eden kişi, lokasyonun yarıçapının belirgin biçimde dışında. `ogrenci-a` mobil uygulamada giriş yapmış ve konum izni vermiş.
 - **Adımlar:**
@@ -977,7 +978,7 @@
   2. `moderator-x` ile kuyruğu Y'ye göre süz (`GET /moderation/queue?community_id=<Y>`).
   3. `admin` ile kuyruğu aç.
   4. `admin` ile `moderator-x`'in X moderatörlüğünü kaldır (MT-US04-07); `moderator-x` ile kuyruğu yeniden aç.
-  5. `admin` ile `moderator-x`'i X'e yeniden moderatör ata.
+  5. `admin` ile `moderator-x`'i X'e yeniden moderatör ata (temizlik).
 - **Beklenen sonuç:**
   - 1. adımda yalnızca X'in öğesi görünür.
   - 2. adımda 403 `FORBIDDEN`; Y'nin öğesi gösterilmez.
@@ -993,7 +994,8 @@
   2. `ogrenci-b` ile K'yi bildirmeyi dene (yalnızca API).
 - **Beklenen sonuç:**
   - 1. adımda T'nin başlığı ve metni boştur, "moderatör tarafından kaldırıldı" yazar (`is_removed: true`). Yorumlar
-    listelenir ama metinleri boştur (`body: null`).
+    listelenir ama metinleri boştur (`body: null`). Yorumların kendi `is_removed` alanı `false` kalır: yorum
+    kaldırılmadı, yalnızca başlığı kaldırıldı.
   - 2. adımda 409 `ITEM_REMOVED`.
 
 #### MT-US16-10 — Çok bildirilen içerik görünür kalır; kuyrukta bildirilen metin güncel metinle görünür
