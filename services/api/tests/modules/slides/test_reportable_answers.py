@@ -27,12 +27,12 @@ def qa_id(db, as_member, document_id, fake_llm) -> int:
     return db.scalars(select(DocumentQA.qa_id)).one()
 
 
-def test_reportable_answer_has_the_community_of_the_course(db, qa_id, community_id) -> None:
+def test_reportable_answer_has_the_course_of_the_document(db, qa_id, course_id) -> None:
     assert get_reportable_answers(db, [qa_id, 999_999]) == {
         qa_id: ReportableAnswer(
             qa_id=qa_id,
             answer_version=1,
-            community_id=community_id,
+            course_id=course_id,
             question_text=QUESTION,
             answer_text="Üç adımda [Slayt #2].",
             is_removed=False,

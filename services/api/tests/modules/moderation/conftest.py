@@ -263,10 +263,9 @@ def other_thread(join, make_user, make_thread, other_community_id) -> Target:
     return make_thread(client, other_community_id, "MAT başlığı")
 
 
-@pytest.fixture
-def document_id(as_admin, courses, community_id) -> int:
-    response = as_admin.post(
-        f"{API}/slides/courses/{courses['BLG 101E']}/documents",
+def _upload(client: TestClient, course_id: int) -> int:
+    response = client.post(
+        f"{API}/slides/courses/{course_id}/documents",
         data={"title": "Hafta 3", "share_consent": "true"},
         files={"file": ("h3.pdf", b"%PDF-1.7\n", "application/pdf")},
     )
@@ -274,20 +273,33 @@ def document_id(as_admin, courses, community_id) -> int:
     return response.json()["id"]
 
 
+def _ask_document(client: TestClient, document_id: int) -> dict:
+    response = client.post(
+        f"{API}/slides/documents/{document_id}/questions", json={"question": QUESTION}
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+@pytest.fixture
+def document_id(as_admin, courses, community_id) -> int:
+    return _upload(as_admin, courses["BLG 101E"])
+
+
 @pytest.fixture
 def ask(document_id):
-    def _ask(client: TestClient) -> dict:
-        response = client.post(
-            f"{API}/slides/documents/{document_id}/questions", json={"question": QUESTION}
-        )
-        assert response.status_code == 200, response.text
-        return response.json()
-
-    return _ask
+    return lambda client: _ask_document(client, document_id)
 
 
 @pytest.fixture
 def answer(ask, as_author) -> Target:
     """İstemcinin yaptığı gibi soru yanıtındaki kimlikle."""
     body = ask(as_author)
+    return Target("answer", body["qa_id"], body["answer_version"])
+
+
+@pytest.fixture
+def answer_without_community(as_admin, courses) -> Target:
+    """Admin, topluluğu henüz oluşturulmamış MAT dersine doküman yükler ve soru sorar."""
+    body = _ask_document(as_admin, _upload(as_admin, courses["MAT 103E"]))
     return Target("answer", body["qa_id"], body["answer_version"])

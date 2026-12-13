@@ -1,10 +1,13 @@
 """#34: `GET /api/v1/moderation/queue` (FR-40, FR-42, ADR-0013 §6)."""
 
+from datetime import datetime
+
 import pytest
 from moderation_testdata import (
     API,
     QUESTION,
     QUEUE,
+    act,
     code,
     dismissed,
     keys,
@@ -13,9 +16,10 @@ from moderation_testdata import (
     reported,
     row_of,
 )
-from sqlalchemy import update
+from sqlalchemy import func, select, update
 
-from app.modules.communities.models import CommunityThread
+from app.modules.communities.models import Community, CommunityThread
+from app.modules.moderation.models import ItemState, ModerationItem
 from app.modules.users.public import Role
 
 
@@ -104,6 +108,31 @@ def test_answer_of_a_removed_document_stays_in_the_queue(
     after = removed(as_moderator, answer)
     assert after["state"] == "removed"
     assert after["removed_text"] == row["reported_texts"][0]["text"]
+
+
+def test_queue_and_decisions_do_not_create_a_community(
+    db, as_admin, answer_without_community
+) -> None:
+    """Topluluğu yalnızca bildirme oluşturur. Topluluksuz öğeyi (§6.3) yalnızca admin görür."""
+    item = ModerationItem(
+        item_type=answer_without_community.item_type,
+        item_id=answer_without_community.item_id,
+        answer_version=answer_without_community.answer_version,
+        community_id=None,
+        state=ItemState.OPEN,
+        report_count=0,
+        last_reported_at=datetime(2026, 12, 13),
+    )
+    db.add(item)
+    db.commit()
+
+    (row,) = queue(as_admin)["items"]
+    assert "İlk cevap" in row["current_text"]
+    for action in ("dismiss", "remove"):
+        response = act(as_admin, item.id, action)
+        assert response.status_code == 200, response.text
+        assert response.json()["community_id"] is None
+    assert db.scalar(select(func.count()).select_from(Community)) == 0
 
 
 def test_moderator_sees_only_the_assigned_community(

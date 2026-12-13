@@ -15,6 +15,7 @@ from moderation_testdata import (
 )
 from sqlalchemy import func, select
 
+from app.modules.communities.models import Community
 from app.modules.communities.public import remove_thread
 from app.modules.moderation.models import ModerationItem, ModerationReport
 
@@ -99,6 +100,27 @@ def test_own_item_cannot_be_reported(db, as_author, target) -> None:
 def test_the_student_who_asked_can_report_the_answer(as_author, answer) -> None:
     """Asistan cevabının yazarı yoktur: soruyu soran da bildirebilir."""
     assert report(as_author, answer).status_code == 201
+
+
+def test_reporting_an_answer_creates_the_community_of_the_course(
+    db, as_admin, courses, answer_without_community
+) -> None:
+    """Topluluğu olmayan derse admin doküman yükleyebilir; öğe yeni topluluğun kuyruğuna girer."""
+    assert db.scalar(select(func.count()).select_from(Community)) == 0
+
+    reported(as_admin, answer_without_community)
+
+    community = db.scalars(select(Community)).one()
+    assert community.course_id == courses["MAT 103E"]
+    assert row_of(as_admin, answer_without_community)["community_id"] == community.id
+
+
+def test_rejected_report_leaves_no_community(db, as_outsider, answer_without_community) -> None:
+    response = report(as_outsider, answer_without_community)
+
+    assert (response.status_code, code(response)) == (403, "COMMUNITY_MEMBERS_ONLY")
+    db.rollback()  # istek oturumu commit edilmeden kapanır
+    assert db.scalar(select(func.count()).select_from(Community)) == 0
 
 
 @pytest.mark.parametrize("target", TARGETS, indirect=True)
