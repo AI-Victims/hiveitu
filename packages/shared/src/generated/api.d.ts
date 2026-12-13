@@ -679,6 +679,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/moderation/items/{moderation_item_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bildirimi reddet
+         * @description İçerik görünür kalır; yeni bir bildirim öğeyi yeniden açar. Kaldırılmış öğe reddedilemez (409 `ITEM_REMOVED`).
+         */
+        post: operations["moderation_dismiss_item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moderation/items/{moderation_item_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * İçeriği kaldır
+         * @description İçerik herkese kaldırılmış görünür ve yazarına bildirim gider. Tekrarlanabilir: zaten kaldırılmış öğede bir şey değişmez.
+         */
+        post: operations["moderation_remove_item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moderation/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Moderasyon kuyruğu
+         * @description Moderatör yalnızca atandığı toplulukların öğelerini, admin hepsini görür. Önce açık öğeler, sonra son bildirim zamanı (yeni üstte).
+         */
+        get: operations["moderation_list_queue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications": {
         parameters: {
             query?: never;
@@ -839,6 +899,26 @@ export interface paths {
          * @description İmza yoksa bir şey değişmez (204). Açılmış topluluk kalır.
          */
         delete: operations["petitions_withdraw"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * İçerik bildir
+         * @description Başlık, yorum ya da asistan cevabını gerekçesiyle topluluğun moderatörlerine bildirir. İçerik görünür kalır. 409 kodları: `ALREADY_REPORTED` (aynı öğe bir kez bildirilir), `CANNOT_REPORT_OWN_ITEM`, `ITEM_REMOVED`, `ANSWER_VERSION_OUTDATED` (cevap yenilendi).
+         */
+        post: operations["moderation_create_report"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1425,7 +1505,10 @@ export interface components {
          */
         CommentOut: {
             author: components["schemas"]["AuthorOut"];
-            /** Body */
+            /**
+             * Body
+             * @description Yorum ya da başlığı kaldırıldıysa boş (başlıkta `ThreadOut.is_removed`).
+             */
             body: string | null;
             /**
              * Created At
@@ -1997,6 +2080,18 @@ export interface components {
             instructor: string;
         };
         /**
+         * ItemState
+         * @description Kuyruk durumu. Değerler API'de döner; değiştirmek istemcileri bozar.
+         * @enum {string}
+         */
+        ItemState: "open" | "removed" | "dismissed";
+        /**
+         * ItemType
+         * @description Bildirilebilen içerik türleri. Değerler API'de döner; değiştirmek istemcileri bozar.
+         * @enum {string}
+         */
+        ItemType: "thread" | "comment" | "answer";
+        /**
          * LocationCategory
          * @enum {string}
          */
@@ -2207,12 +2302,26 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /** Page[QueueItemOut] */
+        Page_QueueItemOut_: {
+            /** Items */
+            items: components["schemas"]["QueueItemOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
         /** Page[ThreadOut] */
         Page_ThreadOut_: {
             /** Items */
             items: components["schemas"]["ThreadOut"][];
             /** Next Cursor */
             next_cursor?: string | null;
+        };
+        /** PersonOut */
+        PersonOut: {
+            /** Full Name */
+            full_name: string;
+            /** Id */
+            id: number;
         };
         /** PetitionCreate */
         PetitionCreate: {
@@ -2341,6 +2450,89 @@ export interface components {
              */
             question: string;
         };
+        /**
+         * QueueItemOut
+         * @description Kuyruktaki öğe (ADR-0013 §6). Yalnızca topluluğun moderatörleri ve adminler görür.
+         */
+        QueueItemOut: {
+            /**
+             * Ai Category
+             * @description AI kontrolü eklenene kadar boş.
+             */
+            ai_category?: string | null;
+            /**
+             * Ai Reason
+             * @description AI kontrolü eklenene kadar boş.
+             */
+            ai_reason?: string | null;
+            /**
+             * Ai Score
+             * @description AI kontrolü eklenene kadar boş.
+             */
+            ai_score?: number | null;
+            /**
+             * Answer Version
+             * @description Cevap dışındaki türlerde 0.
+             */
+            answer_version: number;
+            /** Community Id */
+            community_id: number | null;
+            /**
+             * Current Text
+             * @description Öğe kaldırıldıysa ya da kaynağı (ör. cevabın dokümanı) silindiyse boş.
+             */
+            current_text: string | null;
+            /**
+             * Id
+             * @description Kaldırma ve reddetme uçlarında kullanılan kimlik.
+             */
+            id: number;
+            /** Item Id */
+            item_id: number;
+            item_type: components["schemas"]["ItemType"];
+            /**
+             * Last Reported At
+             * Format: date-time
+             */
+            last_reported_at: string;
+            /** Removed At */
+            removed_at: string | null;
+            removed_by: components["schemas"]["PersonOut"] | null;
+            /**
+             * Removed Text
+             * @description Kaldırılan metnin kopyası.
+             */
+            removed_text: string | null;
+            /** Report Count */
+            report_count: number;
+            /**
+             * Reported Texts
+             * @description Bildirilen her farklı metin bir kez. Cevapta soru ve cevap birlikte.
+             */
+            reported_texts: components["schemas"]["ReportedTextOut"][];
+            /**
+             * Reports
+             * @description Eskiden yeniye.
+             */
+            reports: components["schemas"]["QueueReportOut"][];
+            state: components["schemas"]["ItemState"];
+        };
+        /** QueueReportOut */
+        QueueReportOut: {
+            /**
+             * Content Version
+             * @description Bildirilen metnin sürümü (`reported_texts`).
+             */
+            content_version: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Reason */
+            reason: string;
+            reporter: components["schemas"]["PersonOut"];
+        };
         /** RefreshIn */
         RefreshIn: {
             /** Refresh Token */
@@ -2363,6 +2555,52 @@ export interface components {
             user: components["schemas"]["UserOut"];
             /** Verification Email Sent */
             verification_email_sent: boolean;
+        };
+        /** ReportIn */
+        ReportIn: {
+            /**
+             * Answer Version
+             * @description Bildirilen cevabın sürümü: `answer` için zorunlu, diğer türlerde verilmez.
+             */
+            answer_version?: number | null;
+            /**
+             * Item Id
+             * @description Cevapta `qa_id`.
+             */
+            item_id: number;
+            item_type: components["schemas"]["ItemType"];
+            /**
+             * Reason
+             * @example Hakaret içeriyor.
+             */
+            reason: string;
+        };
+        /** ReportOut */
+        ReportOut: {
+            /**
+             * Answer Version
+             * @description Cevap dışındaki türlerde 0.
+             */
+            answer_version: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Item Id */
+            item_id: number;
+            item_type: components["schemas"]["ItemType"];
+            /** Reason */
+            reason: string;
+        };
+        /** ReportedTextOut */
+        ReportedTextOut: {
+            /** Content Version */
+            content_version: number;
+            /** Text */
+            text: string;
         };
         /** ResendVerificationIn */
         ResendVerificationIn: {
@@ -5012,6 +5250,195 @@ export interface operations {
             };
         };
     };
+    moderation_dismiss_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                moderation_item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueItemOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description İstek mevcut durumla çakışıyor. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    moderation_remove_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                moderation_item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueItemOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    moderation_list_queue: {
+        parameters: {
+            query?: {
+                /** @description Verilmezse her durum. */
+                state?: components["schemas"]["ItemState"] | null;
+                community_id?: number | null;
+                /** @description Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın. */
+                cursor?: string | null;
+                /** @description Sayfa başına öğe sayısı (en fazla 100). */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_QueueItemOut_"];
+                };
+            };
+            /** @description İstek geçersiz. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     notifications_list_notifications: {
         parameters: {
             query?: {
@@ -5503,6 +5930,75 @@ export interface operations {
             };
             /** @description Kayıt bulunamadı. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    moderation_create_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description İstek mevcut durumla çakışıyor. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
