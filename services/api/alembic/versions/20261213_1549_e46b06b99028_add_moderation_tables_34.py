@@ -1,7 +1,7 @@
 """add moderation items and reports tables (34)
 
 Revision ID: e46b06b99028
-Revises: ffee904941e3
+Revises: 5700d31fd263
 Create Date: 2026-12-13 15:49:34.223788
 
 Kural: Her migration geri alınabilir olmalı (downgrade dolu). CI upgrade → downgrade → upgrade çalıştırır.
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = 'e46b06b99028'
-down_revision: str | None = 'ffee904941e3'
+down_revision: str | None = '5700d31fd263'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
