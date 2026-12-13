@@ -1,9 +1,13 @@
 """#34 moderasyon testlerinin ortak yardımcıları (`conftest` adıyla import edilemez)."""
 
+import json
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from fastapi.testclient import TestClient
 from httpx import Response
+
+from app.core.llm import LLMResult, LLMUnavailableError
 
 API = "/api/v1"
 QUEUE = f"{API}/moderation/queue"
@@ -75,3 +79,29 @@ def dismissed(client: TestClient, target: Target) -> dict:
 
 def code(response: Response) -> str:
     return response.json()["error"]["code"]
+
+
+def verdict(
+    score: object = 0.9, category: object = "harassment", reason: object = "Hakaret"
+) -> str:
+    """AI'ın geçerli yanıtı."""
+    return json.dumps({"score": score, "category": category, "reason": reason})
+
+
+class CheckLLM:
+    """İçerik kontrolünün sahte LLM servisi (ağ yok)."""
+
+    def __init__(self, reply: str = "JSON değil") -> None:
+        self.reply = reply
+        self.fails = False
+        self.prompts: list[tuple[str, str | None]] = []
+        self.before_reply: Callable[[], None] = lambda: None
+
+    def complete(self, prompt: str, *, system: str | None = None) -> LLMResult:
+        self.prompts.append((prompt, system))
+        self.before_reply()
+        if self.fails:
+            raise LLMUnavailableError()
+        return LLMResult(
+            text=self.reply, provider="fake", model="fake-1", input_tokens=3, output_tokens=2
+        )

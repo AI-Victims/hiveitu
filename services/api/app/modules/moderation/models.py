@@ -1,4 +1,4 @@
-"""Moderasyon kuyruğu ve bildirimler (T-12.1, #34; FR-40, FR-42; ADR-0013 §5–§6).
+"""Moderasyon kuyruğu, bildirimler ve AI kontrolleri (T-12.1, #34; FR-40–FR-42; ADR-0013).
 
 Bildirilen öğe başka bir modülün satırıdır ve yalnızca kimliğiyle tutulur; yabancı anahtar
 yoktur. Dokümanı kaldırılan bir cevabın satırı silinir (ADR-0006 §5), kayıt ise okunabilir kalır.
@@ -9,7 +9,16 @@ Tür ve durum veritabanında düz metindir: yeni bir değer (ör. #23 ile `listi
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql.elements import ColumnElement
@@ -40,6 +49,25 @@ class ItemState(StrEnum):
     DISMISSED = "dismissed"
 
 
+class CheckStatus(StrEnum):
+    """AI kontrolünün durumu (ADR-0013 §3.1)."""
+
+    PENDING = "pending"
+    CHECKED = "checked"
+    UNCHECKED = "unchecked"
+
+
+class CheckCategory(StrEnum):
+    """AI'ın verebileceği kategoriler (ADR-0013 §2.1). Değerler API'de döner."""
+
+    HARASSMENT = "harassment"
+    HATE = "hate"
+    SEXUAL = "sexual"
+    SPAM = "spam"
+    OTHER = "other"
+    NONE = "none"
+
+
 class ModerationItem(Base):
     """Kuyruktaki öğe: kaç kişi bildirirse bildirsin tek satır (ADR-0013 §6.1).
 
@@ -64,6 +92,7 @@ class ModerationItem(Base):
     )
     state: Mapped[str] = mapped_column(String(_TYPE_MAX), default=ItemState.OPEN)
     report_count: Mapped[int] = mapped_column(Integer, default=0)
+    # Son bildirim; hiç bildirilmemiş öğede AI'ın işaretlediği an.
     last_reported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     removed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -105,3 +134,32 @@ class ModerationReport(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
     reporter: Mapped[User] = relationship(lazy="joined")
+
+
+class ModerationCheck(Base):
+    """Başlık ya da yorumun AI kontrolü (FR-41); öğe başına tek satır.
+
+    Kuyruktan ayrıdır: her yeni içeriğin satırı olur, kuyruğa yalnızca işaretlenen girer. Skor ve
+    metin yalnızca `checked` satırda doludur.
+    """
+
+    __tablename__ = "moderation_checks"
+    __table_args__ = (UniqueConstraint("item_type", "item_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    item_type: Mapped[str] = mapped_column(String(_TYPE_MAX))
+    item_id: Mapped[int] = mapped_column(Integer)
+    # İlanların (#23) topluluğu yoktur; onları yalnızca adminler görür (§6.3).
+    community_id: Mapped[int | None] = mapped_column(
+        ForeignKey("communities_communities.id", ondelete="CASCADE")
+    )
+    check_status: Mapped[str] = mapped_column(String(_TYPE_MAX), default=CheckStatus.PENDING)
+    check_started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # İçerik düzenleme henüz yok: hep 1. Sonuç yalnızca kontrol edilen sürüme yazılır (§2.7).
+    content_version: Mapped[int] = mapped_column(Integer, default=1)
+    score: Mapped[float | None] = mapped_column(Numeric(5, 4, asdecimal=False))
+    category: Mapped[str | None] = mapped_column(String(_TYPE_MAX))
+    reason: Mapped[str | None] = mapped_column(String(REASON_MAX))
+    # Kontrol edilen metnin kopyası (§6.2).
+    checked_text: Mapped[str | None] = mapped_column(Text)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

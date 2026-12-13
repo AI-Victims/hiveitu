@@ -1,13 +1,14 @@
 """T-03.1 uçları: topluluk ve üyelik (FR-09), moderatör ataması, duyurular (FR-10),
 başlıklar (FR-11), yorumlar ve `since` polling'i (FR-12, ADR-0009)."""
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.errors import error_responses
 from app.core.pagination import CursorParams, Page
 from app.db.session import get_db
 from app.modules.auth.public import CurrentUser, get_current_user, require_roles
+from app.modules.moderation.public import ItemType, check_and_flag_content
 from app.modules.users.public import Role
 
 from . import service
@@ -26,6 +27,16 @@ router = APIRouter(prefix="/communities", tags=["communities"])
 
 _students = require_roles(Role.STUDENT)
 _admins = require_roles(Role.ADMIN)
+
+
+def _check_later(
+    db: Session, background_tasks: BackgroundTasks, item_type: ItemType, item_id: int
+) -> None:
+    """Yeni içeriğin AI kontrolünü yanıttan sonraya bırakır (FR-41, ADR-0013 §1)."""
+    # FastAPI isteğin oturumunu ancak arka plan görevi bitince kapatır. Yanıt için yapılan son
+    # okumanın transaction'ı burada bitmezse her gönderi, AI çağrısı boyunca bir bağlantı tutar.
+    db.commit()
+    background_tasks.add_task(check_and_flag_content, item_type, item_id)
 
 
 # Sabit yollar `/{community_id}`'den ÖNCE tanımlanmalı.
@@ -92,10 +103,13 @@ def list_comments(
 def create_comment(
     thread_id: int,
     payload: CommentCreate,
+    background_tasks: BackgroundTasks,
     user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> CommentOut:
-    return service.create_comment(db, user, thread_id, payload)
+    comment = service.create_comment(db, user, thread_id, payload)
+    _check_later(db, background_tasks, ItemType.COMMENT, comment.id)
+    return comment
 
 
 @router.get(
@@ -241,7 +255,10 @@ def list_threads(
 def create_thread(
     community_id: int,
     payload: ThreadCreate,
+    background_tasks: BackgroundTasks,
     user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ThreadOut:
-    return service.create_thread(db, user, community_id, payload)
+    thread = service.create_thread(db, user, community_id, payload)
+    _check_later(db, background_tasks, ItemType.THREAD, thread.id)
+    return thread

@@ -1,10 +1,11 @@
-"""#34: bildirme, kaldırma ve reddetmenin yarışları (ADR-0014 §4; gerçek MySQL, ayrı bağlantılar).
+"""#34: bildirme, kaldırma, reddetme ve AI işaretlemesinin yarışları (ADR-0014 §4; gerçek MySQL,
+ayrı bağlantılar).
 
 Kalıp (a): ilk istek commit'ten hemen önce durdurulur ve öğe satırının kilidini tutar; ikincinin
 gerçekten beklediği (`is_alive`) görüldükten sonra ilki serbest bırakılır.
 
-Testler DB'ye gerçekten yazar ve sonunda topluluğu (başlık, kuyruk öğesi ve raporlar onunla
-silinir), bildirimleri ve kullanıcıları siler.
+Testler DB'ye gerçekten yazar ve sonunda topluluğu (başlık, kontrol, kuyruk öğesi ve raporlar
+onunla silinir), bildirimleri ve kullanıcıları siler.
 """
 
 import threading
@@ -15,15 +16,22 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 import pytest
+from moderation_testdata import CheckLLM, verdict
 from sqlalchemy import Engine, delete, event, func, select, text
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.errors import AppError
+from app.modules.ai_usage.models import AIUsageRecord
 from app.modules.auth.public import CurrentUser
 from app.modules.communities.models import CommunityThread
 from app.modules.communities.public import ensure_community_for_course
-from app.modules.moderation import service
-from app.modules.moderation.models import ItemType, ModerationItem, ModerationReport
+from app.modules.moderation import checks, service
+from app.modules.moderation.models import (
+    ItemType,
+    ModerationCheck,
+    ModerationItem,
+    ModerationReport,
+)
 from app.modules.moderation.schemas import ReportIn
 from app.modules.notifications.models import Notification
 from app.modules.users.public import Role, User, create_user, mark_email_verified
@@ -51,6 +59,7 @@ class World:
     engine: Engine
     users: dict[str, CurrentUser]
     thread_id: int
+    community_id: int
     outcome: dict[str, object] = field(default_factory=dict)
 
     def report(self, name: str) -> Action:
@@ -74,6 +83,29 @@ class World:
     def dismiss(self) -> Action:
         item_id = self._queued_id()
         return lambda db: service.dismiss_item(db, self.users["yonetici"], item_id)
+
+    def flag(self) -> Action:
+        """AI sonucunu yazar ve öğeyi işaretler; `check_and_flag_content`'in son transaction'ı."""
+        found = checks.parse_verdict(verdict(0.9))
+        return lambda db: checks._save(
+            db,
+            ItemType.THREAD,
+            self.thread_id,
+            content_version=1,
+            community_id=self.community_id,
+            text="Yarış\n\nGövde",
+            verdict=found,
+        )
+
+    def check(self) -> tuple[str, float | None]:
+        with Session(self.engine) as db:
+            return tuple(
+                db.execute(
+                    select(ModerationCheck.check_status, ModerationCheck.score).filter_by(
+                        item_type=ItemType.THREAD, item_id=self.thread_id
+                    )
+                ).one()
+            )
 
     def _start(self, key: str, action: Action, hold: Hold | None = None) -> threading.Thread:
         """`action`'ı ayrı bağlantı ve thread'de çalıştırır; sonucu `outcome[key]`'e koyar."""
@@ -158,12 +190,19 @@ def world(db_engine: Engine) -> Iterator[World]:
             community_id=community_id, author_id=users["yazar"].id, title="Yarış", body="Gövde"
         )
         setup.add(thread)
+        setup.flush()
+        checks.register_check(setup, ItemType.THREAD, thread.id, community_id)
         setup.commit()
         thread_id = thread.id
     try:
-        yield World(engine=db_engine, users=users, thread_id=thread_id)
+        yield World(engine=db_engine, users=users, thread_id=thread_id, community_id=community_id)
     finally:
         with Session(db_engine) as cleanup:
+            cleanup.execute(
+                delete(AIUsageRecord).where(
+                    AIUsageRecord.module == "moderation", AIUsageRecord.subject_id == thread_id
+                )
+            )
             cleanup.execute(delete(Notification).where(Notification.user_id.in_(ids)))
             cleanup.execute(
                 text("DELETE FROM communities_communities WHERE id = :id"), {"id": community_id}
@@ -234,3 +273,107 @@ def test_two_removals_send_one_notice(world: World) -> None:
             )
         ).all()
     assert notices == [world.users["yazar"].id]
+
+
+# --- AI işaretlemesi (FR-41) ---------------------------------------------------------------------
+def test_removal_waits_for_an_uncommitted_flag(world: World) -> None:
+    """İşaretleme yalnızca kontrol ve öğe satırını kilitler: kaldırmayla deadlock olmaz
+    (ADR-0014 §3.1)."""
+    world.report_now("bir")
+
+    world.race(world.flag(), world.remove())
+
+    assert world.outcome == {"ilk": "ok", "ikinci": "ok"}
+    assert world.items() == [("removed", 1)]
+    assert world.check() == ("checked", 0.9)
+
+
+def test_flag_during_an_uncommitted_removal_does_not_reopen_the_item(world: World) -> None:
+    world.report_now("bir")
+
+    world.race(world.remove(), world.flag())
+
+    assert world.outcome == {"ilk": "ok", "ikinci": "ok"}
+    assert world.items() == [("removed", 1)]
+    assert world.check() == ("checked", 0.9)
+
+
+def test_first_report_during_an_uncommitted_flag_uses_the_same_item(world: World) -> None:
+    world.race(world.flag(), world.report("bir"))
+
+    assert world.outcome == {"ilk": "ok", "ikinci": "ok"}
+    assert world.items() == [("open", 1)]
+    assert world.report_rows() == 1
+
+
+def test_flag_during_an_uncommitted_first_report_keeps_the_count(world: World) -> None:
+    world.race(world.report("bir"), world.flag())
+
+    assert world.outcome == {"ilk": "ok", "ikinci": "ok"}
+    assert world.items() == [("open", 1)]
+    assert world.check() == ("checked", 0.9)
+
+
+def test_only_one_of_two_checks_writes_its_result(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Kalıp (b): ilk kontrol AI'ı beklerken ikincisi biter; ilkinin UPDATE'i satır bulamaz."""
+    slow, fast = CheckLLM(verdict(0.9)), CheckLLM(verdict(0.1, "none", "Sorun yok"))
+    hold = Hold()
+    slow.before_reply = lambda: hold(None)
+    services = iter([slow, fast])
+    monkeypatch.setattr(checks, "get_llm_service", lambda: next(services))
+    monkeypatch.setattr(
+        checks, "get_sessionmaker", lambda: sessionmaker(bind=world.engine, autoflush=False)
+    )
+
+    def run() -> None:
+        checks.check_and_flag_content(ItemType.THREAD, world.thread_id)
+
+    thread = threading.Thread(target=run)
+    thread.start()
+    try:
+        assert hold.entered.wait(30)
+        run()
+        assert world.check() == ("checked", 0.1)
+    finally:
+        hold.release.set()
+        thread.join(30)
+
+    assert not thread.is_alive()
+    assert world.check() == ("checked", 0.1)
+    assert world.items() == []
+
+
+def test_flag_holds_no_lock_the_removal_needs(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Kalıp (b): işaretleme öğe satırını kilitlemeden hemen önce durur; kaldırma beklemeden biter.
+
+    İşaretleme bu noktada başlığı kilitlemiş olsaydı kaldırma (öğe → başlık) onu, o da kaldırmayı
+    beklerdi: deadlock (#186 incelemesi).
+    """
+    world.report_now("bir")
+    hold = Hold()
+    lock_item = service._lock_or_create_item
+
+    def paused(db: Session, **kwargs: object) -> ModerationItem:
+        hold(db)
+        return lock_item(db, **kwargs)
+
+    monkeypatch.setattr(service, "_lock_or_create_item", paused)
+    threads = [world._start("isaretleme", world.flag())]
+    try:
+        assert hold.entered.wait(30), world.outcome
+        threads.append(world._start("kaldirma", world.remove()))
+        threads[1].join(10)
+        assert world.outcome == {"kaldirma": "ok"}
+    finally:
+        hold.release.set()
+        for thread in threads:
+            thread.join(30)
+
+    assert not any(thread.is_alive() for thread in threads), world.outcome
+    assert world.outcome == {"isaretleme": "ok", "kaldirma": "ok"}
+    assert world.items() == [("removed", 1)]
+    assert world.check() == ("checked", 0.9)

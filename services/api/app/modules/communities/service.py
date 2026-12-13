@@ -17,6 +17,7 @@ from app.core.errors import AppError, BadRequestError, ConflictError, ForbiddenE
 from app.core.pagination import CursorPage, CursorParams, decode_cursor, encode_cursor, paginate
 from app.modules.auth.public import CurrentUser
 from app.modules.courses.public import get_course
+from app.modules.moderation.public import ItemType, register_check
 from app.modules.notifications.public import (
     NotificationEvent,
     NotificationTarget,
@@ -431,6 +432,8 @@ def create_thread(
         last_activity_at=now,
     )
     db.add(thread)
+    db.flush()
+    register_check(db, ItemType.THREAD, thread.id, community.id)
     db.commit()
     db.refresh(thread)
     return _thread_outs(db, [thread])[0]
@@ -481,6 +484,8 @@ def create_comment(
         thread_id=thread.id, author_id=user.id, body=payload.body, created_at=now, updated_at=now
     )
     db.add(comment)
+    db.flush()
+    register_check(db, ItemType.COMMENT, comment.id, thread.community_id)
     thread_id, title, author_id = thread.id, thread.title, thread.author_id
     db.commit()
     notify(
