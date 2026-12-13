@@ -21,8 +21,8 @@ logger = logging.getLogger(__name__)
 
 
 def _now() -> datetime:
-    """Naive UTC (MySQL DATETIME). Testler bunu değiştirir."""
-    return datetime.now(UTC).replace(tzinfo=None)
+    """Naive UTC, saniye hassasiyeti (MySQL DATETIME kesri yuvarlar). Testler bunu değiştirir."""
+    return datetime.now(UTC).replace(tzinfo=None, microsecond=0)
 
 
 @dataclass(frozen=True)
