@@ -241,3 +241,21 @@ def test_check_in_waits_for_a_removal_and_is_404(db_engine: Engine, world: World
     assert outcomes == {"first": "removed", "second": "LOCATION_NOT_FOUND"}, outcomes
     progress, badges, rows = _state(db_engine, world.user.id)
     assert (progress, len(badges), rows) == (4, 5, 0)
+
+
+def test_removal_waits_for_a_check_in_in_progress(db_engine: Engine, world: World) -> None:
+    """Check-in noktayı `FOR SHARE` ile tutarken kaldırma bekler; check-in tamamlanır."""
+    fifth = world.location_ids[4]
+
+    def remove(session: Session) -> str:
+        remove_location(session, fifth)
+        session.commit()
+        return "removed"
+
+    outcomes = _run_pair(
+        db_engine, _check_in(fifth, world.user), remove, "locations_campus_locations"
+    )
+
+    assert outcomes == {"first": ("new", [5, fifth]), "second": "removed"}, outcomes
+    progress, badges, rows = _state(db_engine, world.user.id)
+    assert (progress, rows) == (5, 1)
