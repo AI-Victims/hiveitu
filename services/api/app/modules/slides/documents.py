@@ -26,7 +26,9 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import AppError, ForbiddenError, NotFoundError
+from app.core.llm import LLMResult
 from app.core.pagination import CursorPage, CursorParams, paginate
+from app.modules.ai_usage.public import record_usage
 from app.modules.communities.public import can_moderate, is_member
 from app.modules.courses.public import get_course
 
@@ -493,6 +495,23 @@ def ask(
             result.input_tokens,
             result.output_tokens,
         )
+        # Kalıcı kayıt (#124). Hemen commit edilir: cevap aşağıda saklanamasa da AI isteği
+        # yapılmıştır. Öncesinde açık iş yok (LLM'den önce `rollback`).
+        record_usage(
+            db,
+            LLMResult(
+                text="",  # metin kayda girmez
+                provider=result.provider,
+                model=result.model or "",
+                input_tokens=result.input_tokens,
+                output_tokens=result.output_tokens,
+            ),
+            module="slides",
+            operation="answer",
+            subject_type="document",
+            subject_id=result.document_id,
+        )
+        db.commit()
     if not use_cache:
         return result  # cevap ve soru vektörü saklanmaz
     stored = qcache.store_answer(

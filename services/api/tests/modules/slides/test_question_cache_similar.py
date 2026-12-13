@@ -17,6 +17,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.modules.ai_usage.models import AIUsageRecord
 from app.modules.slides.models import DocumentQA
 from app.modules.slides.public import delete_answer_vector, remove_answer
 from app.modules.slides.vector_store import InMemoryQuestionVectors, _cosine
@@ -210,6 +211,21 @@ def test_similar_hit_does_not_store_a_new_vector(db, as_member, document, spy, s
 
     assert spy.calls.count("upsert") == upserts
     assert len(_stored_vectors(store, document["course_id"], document["id"], 1)) == 1
+
+
+def test_similar_hit_writes_no_usage_row(db, as_member, document, fake_llm) -> None:
+    """#124: benzer isabette LLM çağrılmaz, AI kullanım kaydı da yazılmaz (NFR-12)."""
+    _ask(as_member, document["id"], ADV)
+
+    response = _ask(as_member, document["id"], ADV_REPHRASED)
+
+    assert response.status_code == 200, response.text
+    assert fake_llm.calls == 1
+    db.expire_all()
+    rows = db.scalars(
+        select(AIUsageRecord.id).where(AIUsageRecord.subject_id == document["id"])
+    ).all()
+    assert len(rows) == 1  # yalnızca ilk sorunun cevabı
 
 
 def test_question_is_embedded_once_for_qcache_and_retrieval(
