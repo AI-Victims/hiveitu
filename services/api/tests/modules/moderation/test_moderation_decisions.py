@@ -138,13 +138,14 @@ def test_notice_is_sent_after_the_commit(
     assert calls[:2] == ["commit", "notify"]
 
 
-def test_moderator_who_removes_their_own_item_gets_no_notice(
-    db, as_reporter, as_moderator, community_id, make_thread
+def test_admin_can_remove_their_own_item_and_gets_no_notice(
+    db, as_reporter, as_admin, community_id, make_thread
 ) -> None:
-    own = make_thread(as_moderator, community_id)
+    """Admin son mercidir: kendi içeriği hakkında da karar verir."""
+    own = make_thread(as_admin, community_id)
     reported(as_reporter, own)
 
-    removed(as_moderator, own)
+    assert removed(as_admin, own)["state"] == "removed"
 
     assert _removal_notices(db) == []
 
@@ -201,6 +202,56 @@ def test_removed_item_cannot_be_dismissed(as_reporter, as_moderator, thread) -> 
 
     assert (response.status_code, code(response)) == (409, "ITEM_REMOVED")
     assert row_of(as_moderator, thread)["state"] == "removed"
+
+
+# --- Moderatörün kendi içeriği -------------------------------------------------------------------
+@pytest.fixture
+def own_thread(as_moderator, community_id, make_thread, as_reporter) -> Target:
+    """Moderatörün kendi yazdığı, bildirilmiş başlık."""
+    own = make_thread(as_moderator, community_id)
+    reported(as_reporter, own)
+    return own
+
+
+def _assert_own_item(response) -> None:
+    assert (response.status_code, code(response)) == (403, "CANNOT_MODERATE_OWN_ITEM")
+
+
+@pytest.mark.parametrize("action", ACTIONS)
+def test_moderator_cannot_decide_on_their_own_thread(
+    db, as_moderator, as_author, own_thread, action
+) -> None:
+    row = row_of(as_moderator, own_thread)  # kuyrukta görmeye devam eder
+
+    _assert_own_item(act(as_moderator, row["id"], action))
+
+    assert row_of(as_moderator, own_thread) == row
+    assert row["state"] == "open"
+    shown = as_author.get(f"{API}/communities/threads/{own_thread.item_id}").json()
+    assert (shown["title"], shown["is_removed"]) == ("Kötü başlık", False)
+    assert _removal_notices(db) == []
+
+
+def test_moderator_cannot_remove_their_own_comment(as_moderator, as_reporter, thread) -> None:
+    path = f"{API}/communities/threads/{thread.item_id}/comments"
+    own = Target("comment", as_moderator.post(path, json={"body": "Yorumum"}).json()["id"])
+    reported(as_reporter, own)
+
+    _assert_own_item(act(as_moderator, row_of(as_moderator, own)["id"], "remove"))
+
+    assert row_of(as_moderator, own)["state"] == "open"
+    (shown,) = as_reporter.get(path).json()["items"]
+    assert (shown["body"], shown["is_removed"]) == ("Yorumum", False)
+
+
+def test_another_moderator_decides_and_the_author_still_cannot(
+    client_for, make_moderator, community_id, as_moderator, own_thread
+) -> None:
+    other = client_for(make_moderator(community_id, "İkinci BLG Moderatörü"))
+    item_id = removed(other, own_thread)["id"]
+
+    # Zaten kaldırılmış öğede de 200 (değişiklik yok) değil 403.
+    _assert_own_item(act(as_moderator, item_id, "remove"))
 
 
 # --- Yetki ve doğrulama (iki uç için) -------------------------------------------------------------
