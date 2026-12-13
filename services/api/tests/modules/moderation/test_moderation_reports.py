@@ -7,6 +7,7 @@ from moderation_testdata import (
     Target,
     code,
     dismissed,
+    queue,
     removed,
     report,
     reported,
@@ -41,7 +42,7 @@ def test_member_reports_an_item(db, as_reporter, reporter, community_id, target,
     assert body == {
         "item_type": target.item_type,
         "item_id": target.item_id,
-        "answer_version": target.answer_version or 0,
+        "answer_version": target.answer_version,
         "reason": "Hakaret içeriyor",
         "created_at": "2026-12-13T10:00:00Z",
     }
@@ -71,6 +72,20 @@ def test_second_report_of_the_same_item_is_rejected(db, as_reporter, thread) -> 
     assert (response.status_code, code(response)) == (409, "ALREADY_REPORTED")
     assert _counts(db) == (1, 1)
     assert db.scalars(select(ModerationItem.report_count)).one() == 1
+
+
+@pytest.mark.parametrize("target", TARGETS, indirect=True)
+def test_queue_row_can_be_reported_as_it_is(as_reporter, as_moderator, target) -> None:
+    """Kuyruktaki kimlik `POST /reports`'a olduğu gibi verilebilir; `answer_version` 422 vermez."""
+    reported(as_reporter, target)
+    (row,) = queue(as_moderator)["items"]
+    identity = {name: row[name] for name in ("item_type", "item_id", "answer_version")}
+
+    again = as_reporter.post(f"{API}/reports", json={**identity, "reason": REASON})
+    assert (again.status_code, code(again)) == (409, "ALREADY_REPORTED")
+
+    other = as_moderator.post(f"{API}/reports", json={**identity, "reason": REASON})
+    assert other.status_code == 201, other.text
 
 
 @pytest.mark.parametrize("target", ["thread", "comment"], indirect=True)

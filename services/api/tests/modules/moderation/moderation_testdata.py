@@ -20,8 +20,8 @@ class Target:
     answer_version: int | None = None
 
     @property
-    def key(self) -> tuple[str, int, int]:
-        return (self.item_type, self.item_id, self.answer_version or 0)
+    def key(self) -> tuple[str, int, int | None]:
+        return (self.item_type, self.item_id, self.answer_version)
 
 
 def report(client: TestClient, target: Target, reason: str = REASON) -> Response:
@@ -43,7 +43,7 @@ def queue(client: TestClient, **params: object) -> dict:
     return response.json()
 
 
-def keys(page: dict) -> list[tuple[str, int, int]]:
+def keys(page: dict) -> list[tuple[str, int, int | None]]:
     return [(i["item_type"], i["item_id"], i["answer_version"]) for i in page["items"]]
 
 
@@ -52,7 +52,7 @@ def row_of(client: TestClient, target: Target) -> dict:
     return row
 
 
-def _rows(client: TestClient) -> tuple[list[dict], list[tuple[str, int, int]]]:
+def _rows(client: TestClient) -> tuple[list[dict], list[tuple[str, int, int | None]]]:
     page = queue(client)
     return page["items"], keys(page)
 

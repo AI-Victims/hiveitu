@@ -32,7 +32,7 @@ def test_row_shows_the_item_its_reports_and_texts(
     assert row == {
         "item_type": "thread",
         "item_id": thread.item_id,
-        "answer_version": 0,
+        "answer_version": None,
         "community_id": community_id,
         "state": "open",
         "report_count": 2,
