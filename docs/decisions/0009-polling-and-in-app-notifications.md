@@ -1,6 +1,6 @@
 # ADR-0009: Live Updates by Short Polling with `?since=`, In-App Notifications Only
 
-- **Status:** Proposed (not implemented yet; to be reviewed in WBS-17.4 design review 2)
+- **Status:** Proposed (implemented in PR #102 (comment polling) and PR #105 (notifications); to be reviewed in WBS-17.4 design review 2)
 - **Related:** WBS-3.1 (#15), WBS-5.1 (#19), WBS-10.1 (#31), WBS-10.3 (#33), WBS-17.2 (#51); ADR-0003 (embedded web view and bridge), ADR-0008 (envelope, cursor pagination)
 - **Requirements:** FR-11, FR-12, FR-21, FR-36, FR-37, NFR-03, NFR-09 (Requirements Specification v1.1); out-of-scope list of Project Plan v1.2 §1.1
 

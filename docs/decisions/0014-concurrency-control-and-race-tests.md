@@ -105,7 +105,7 @@ Every write path that another request can race picks one of these patterns, and 
 4. **Reviewers run a mutation:** remove the lock or the condition and check that the race test turns red.
 5. Race tests write to the real database, so they delete their own rows at the end.
 
-### 5. Where the patterns are used (2026-12-12)
+### 5. Where the patterns are used (2026-12-13)
 
 | Module | Conditional update + `rowcount` | `FOR UPDATE` / `FOR SHARE` | Unique key + savepoint | Upsert | Race tests |
 |---|---|---|---|---|---|
@@ -114,8 +114,12 @@ Every write path that another request can race picks one of these patterns, and 
 | `communities` | thread update before a comment (#136) | winner's community after a lost insert (`FOR SHARE`) | community per course, membership | — | `test_communities.py`, `test_communities_comment_races.py` |
 | `study_groups` | invitations (#135), join requests, member removal | group row: transfer `FOR UPDATE`, leave/remove `FOR SHARE` (#108) | membership, removals | — | `test_study_groups.py`, `test_study_groups_invitation_race.py`, `test_study_groups_owner.py`, `test_study_groups_notifications.py` |
 | `slides` | question cache hits and answer removal (#147) | document row on replace (held during indexing; only queues other replacements); remove takes no lock, its `UPDATE` waits for a running replace; a cache miss reads it `FOR SHARE` before storing (#147) | — | question cache answer (#147) | `test_slides_replace_race.py`, `test_question_cache_race.py` |
-| `petitions` | signature withdrawal (`rowcount` under the petition lock) | petition row on sign and withdraw (#157) and in the threshold scan (#153) | signatures, unoffered-course code | — | `test_petitions_concurrency.py` |
+| `petitions` | signature withdrawal (`rowcount` under the petition lock) | petition row on sign and withdraw (#157) and in the threshold scan (#153); the threshold row is read `FOR SHARE` on sign, so a lowered threshold and a signature cannot both miss opening the community (#177) | signatures, unoffered-course code | threshold setting (#177) | `test_petitions_concurrency.py`, `test_petitions_threshold_setting.py` (admin threshold against a signature) |
+| `users`, `admin` | — | before a role or status change, both users' rows in id order; the acting admin is re-read with a locking read, so two admins cannot remove each other (last-admin rule, #177) | — | — | `test_admin_races.py` (role removal and suspension) |
 | `notifications` | — | — | inserts inside a savepoint, after the caller's commit | — | through the modules' tests |
+| `locations`, `events` | — | event row `FOR UPDATE OF events_events` only, so the joined location and club rows stay unlocked; creating or moving an event reads its location `FOR SHARE`, removing a location locks it `FOR UPDATE` and checks upcoming events with a locking read (#182) | location code, club name, club representative (a duplicate representative is ignored) | — | `test_events_location_race.py` (both orders; an edit or cancel does not wait for a removal) |
+| `badges` | — | check-in reads the location `FOR SHARE`; the user's progress row is the per-user lock (upsert, then `FOR UPDATE`) (#191) | today's check-in and each badge; "does it exist" is asked by inserting, not by a plain read (stale snapshot) or a locking read of a missing row (gap lock) | progress row (#191) | `test_badges_race.py` (two new locations, the same location, check-in against removal in both orders) |
+| `moderation` | — | queue row `FOR UPDATE OF moderation_items` in report, remove and dismiss; a report re-checks `removed` after the lock, because its content read used the older snapshot (#186) | one report per user and item (`1062` → `409 ALREADY_REPORTED`) | queue row on the first report, then `FOR UPDATE` (#186) | `test_moderation_races.py` (two first reports, two reports on an existing item, a double report, a report during a removal or a dismissal (#192), two removals send one notice) |
 
 ## Options considered
 

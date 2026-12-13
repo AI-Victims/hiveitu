@@ -1,6 +1,6 @@
 # ADR-0010: Location Privacy and Check-In — Predefined Locations, Server-Side Radius Check, Position Never Stored
 
-- **Status:** Proposed (not implemented yet; to be reviewed in WBS-17.4 design review 2)
+- **Status:** Proposed (check-in and badges implemented in PR #191; demo mode in #190; to be reviewed in WBS-17.4 design review 2)
 - **Related:** WBS-9.1 (#29), WBS-9.2 and 9.3 (#30), WBS-9.4 field test (#38), WBS-8.1 locations (#26), WBS-17.2 (#51); ADR-0001, ADR-0008; risk R-06 of Project Plan v1.2
 - **Requirements:** FR-33, FR-34, FR-35, FR-45, FR-48, NFR-01, NFR-07, NFR-10 (Requirements Specification v1.1); out-of-scope list of Project Plan v1.2 §1.1
 
