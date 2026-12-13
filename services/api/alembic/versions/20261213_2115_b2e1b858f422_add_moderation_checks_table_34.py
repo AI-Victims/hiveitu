@@ -1,7 +1,7 @@
 """add moderation checks table (34)
 
 Revision ID: b2e1b858f422
-Revises: 545095814ea3
+Revises: ffd77e080ec0
 Create Date: 2026-12-13 21:15:34.685369
 
 Kural: Her migration geri alınabilir olmalı (downgrade dolu). CI upgrade → downgrade → upgrade çalıştırır.
@@ -14,7 +14,7 @@ from alembic import op
 
 
 revision: str = 'b2e1b858f422'
-down_revision: str | None = '545095814ea3'
+down_revision: str | None = 'ffd77e080ec0'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
