@@ -1,6 +1,6 @@
 import type { UnauthorizedReason } from "@hiveitu/shared";
-import { act, render, screen } from "@testing-library/react-native";
-import { Text } from "react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { Pressable, Text } from "react-native";
 
 import type { TokenStore } from "../secureStore";
 import { SessionProvider, useSession, type SessionProviderProps } from "../session";
@@ -38,10 +38,21 @@ function fakeSubscription() {
   };
 }
 
-let session: ReturnType<typeof useSession>;
+const EXPIRED: UnauthorizedReason = { status: 401, code: "SESSION_EXPIRED" };
+
 function Probe() {
-  session = useSession();
-  return <Text testID="status">{session.status}</Text>;
+  const { status, signIn, signOut } = useSession();
+  return (
+    <>
+      <Text testID="status">{status}</Text>
+      <Pressable onPress={() => signIn({ accessToken: "a-2", refreshToken: "r-2" })}>
+        <Text>giriş</Text>
+      </Pressable>
+      <Pressable onPress={() => signOut()}>
+        <Text>çıkış</Text>
+      </Pressable>
+    </>
+  );
 }
 
 async function renderSession(props: Omit<SessionProviderProps, "children">) {
@@ -99,7 +110,7 @@ test("sunucu oturumu kapatınca oturumsuz duruma geçer ve onSignedOut çağrıl
   await screen.findByText("signedIn");
 
   await act(async () => {
-    sub.end("SESSION_EXPIRED");
+    sub.end(EXPIRED);
   });
 
   expect(screen.getByText("signedOut")).toBeOnTheScreen();
@@ -112,11 +123,9 @@ test("signIn token'ları saklar ve girişli duruma geçer", async () => {
   await renderSession({ tokens, subscribe: sub.subscribe });
   await screen.findByText("signedOut");
 
-  await act(async () => {
-    await session.signIn({ accessToken: "a-2", refreshToken: "r-2" });
-  });
+  await fireEvent.press(screen.getByText("giriş"));
 
-  expect(screen.getByText("signedIn")).toBeOnTheScreen();
+  expect(await screen.findByText("signedIn")).toBeOnTheScreen();
   expect(tokens.read()).toEqual({ accessToken: "a-2", refreshToken: "r-2" });
 });
 
@@ -127,11 +136,9 @@ test("signOut token'ları siler, oturumsuz duruma geçer ve onSignedOut çağrı
   await renderSession({ tokens, subscribe: sub.subscribe, onSignedOut });
   await screen.findByText("signedIn");
 
-  await act(async () => {
-    await session.signOut();
-  });
+  await fireEvent.press(screen.getByText("çıkış"));
 
-  expect(screen.getByText("signedOut")).toBeOnTheScreen();
+  expect(await screen.findByText("signedOut")).toBeOnTheScreen();
   expect(tokens.read()).toEqual({ accessToken: null, refreshToken: null });
   expect(onSignedOut).toHaveBeenCalledTimes(1);
 });
@@ -150,7 +157,7 @@ test("açılış okuması sürerken oturum kapanırsa eski okuma girişli yapmaz
   expect(screen.getByText("loading")).toBeOnTheScreen();
 
   await act(async () => {
-    sub.end("SESSION_EXPIRED");
+    sub.end(EXPIRED);
   });
   await act(async () => {
     release();

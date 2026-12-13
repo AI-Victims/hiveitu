@@ -1,6 +1,5 @@
 import type { UnauthorizedReason } from "@hiveitu/shared";
 import { act, renderRouter, screen } from "expo-router/testing-library";
-import path from "node:path";
 
 import { tokenStore } from "../src/lib/secureStore";
 
@@ -27,7 +26,8 @@ jest.mock("../src/lib/api", () => ({
   },
 }));
 
-const APP_DIR = path.resolve(__dirname, "../app");
+// Jest paket klasöründen (apps/mobile) çalışır; renderRouter yolu oraya göre çözer.
+const APP_DIR = "./app";
 const TABS = ["Keşfet", "İlanlar", "Dersler", "Bildirimler", "Profil"];
 
 // tokenStore modül düzeyinde tekil (bellek önbelleği); her test onu kendisi ayarlar.
@@ -45,7 +45,7 @@ test("girişliyken 5 sekme Türkçe etiketleriyle görünür ve Keşfet açılı
   await renderRouter(APP_DIR);
 
   for (const name of TABS) {
-    expect(await screen.findByRole("tab", { name })).toBeOnTheScreen();
+    expect(await screen.findByRole("button", { name })).toBeOnTheScreen();
   }
   expect(screen.getByRole("header", { name: "Keşfet" })).toBeOnTheScreen();
   expect(screen.queryByRole("header", { name: "Giriş yap" })).toBeNull();
@@ -56,7 +56,7 @@ test("oturum yokken giriş ekranına yönlendirir, sekmeler görünmez", async (
   await renderRouter(APP_DIR);
 
   expect(await screen.findByRole("header", { name: "Giriş yap" })).toBeOnTheScreen();
-  expect(screen.queryByRole("tab", { name: "Keşfet" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Keşfet" })).toBeNull();
   expect(screen).toHavePathname("/sign-in");
 });
 
@@ -70,12 +70,12 @@ test("oturumsuzken bir sekme adresi açılırsa giriş ekranı gelir", async () 
 test("sunucu oturumu kapatınca giriş ekranına döner", async () => {
   await signedInBefore();
   await renderRouter(APP_DIR);
-  await screen.findByRole("tab", { name: "Keşfet" });
+  await screen.findByRole("button", { name: "Keşfet" });
 
   await act(async () => {
-    for (const listener of [...mockSessionEndedListeners]) listener("SESSION_EXPIRED");
+    for (const listener of [...mockSessionEndedListeners]) listener({ status: 401, code: "SESSION_EXPIRED" });
   });
 
   expect(await screen.findByRole("header", { name: "Giriş yap" })).toBeOnTheScreen();
-  expect(screen.queryByRole("tab", { name: "Keşfet" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Keşfet" })).toBeNull();
 });
