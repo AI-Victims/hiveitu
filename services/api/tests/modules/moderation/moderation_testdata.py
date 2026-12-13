@@ -103,5 +103,5 @@ class CheckLLM:
         if self.fails:
             raise LLMUnavailableError()
         return LLMResult(
-            text=self.reply, provider="fake", model="fake-1", input_tokens=1, output_tokens=1
+            text=self.reply, provider="fake", model="fake-1", input_tokens=3, output_tokens=2
         )

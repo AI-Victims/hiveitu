@@ -19,6 +19,7 @@ from moderation_testdata import (
 from sqlalchemy import delete, event, func, select, update
 
 from app.core.config import get_settings
+from app.modules.ai_usage.models import AIUsageRecord
 from app.modules.communities import router as communities_router
 from app.modules.communities import service as communities_service
 from app.modules.communities.models import CommunityThread
@@ -517,3 +518,54 @@ def test_item_without_a_community_is_flagged_for_admins_only(
     assert (check_of(thread).check_status, check_of(thread).community_id) == ("checked", None)
     assert row_of(as_admin, thread)["community_id"] is None
     assert queue(as_moderator)["items"] == []
+
+
+# --- AI kullanım kaydı (NFR-12, #124) -------------------------------------------------------------
+def _usage(db) -> list[tuple]:
+    columns = (
+        AIUsageRecord.module,
+        AIUsageRecord.operation,
+        AIUsageRecord.provider,
+        AIUsageRecord.model,
+        AIUsageRecord.input_tokens,
+        AIUsageRecord.output_tokens,
+        AIUsageRecord.subject_type,
+        AIUsageRecord.subject_id,
+    )
+    return [tuple(row) for row in db.execute(select(*columns).order_by(AIUsageRecord.id))]
+
+
+def _usage_row(target: Target) -> tuple:
+    return ("moderation", "check", "fake", "fake-1", 3, 2, target.item_type, target.item_id)
+
+
+def test_every_check_records_its_usage(db, as_author, thread, check_llm) -> None:
+    check_llm.reply = verdict()
+    comment = Target("comment", write_comment(as_author, thread).json()["id"])
+
+    # Başlığın yanıtı geçersizdi (varsayılan sahte yanıt): token yine harcandı.
+    assert _usage(db) == [_usage_row(thread), _usage_row(comment)]
+
+
+def test_no_usage_is_recorded_when_the_ai_is_down(db, no_task, thread, check_llm) -> None:
+    check_llm.fails = True
+
+    run(thread)
+
+    assert len(check_llm.prompts) == 1
+    assert _usage(db) == []
+
+
+def test_usage_of_a_discarded_result_is_kept(db, no_task, thread, check_llm, check_of) -> None:
+    """Sonuç yazılmasa da çağrı yapıldı ve ücreti ödendi."""
+
+    def finish_elsewhere() -> None:
+        db.execute(update(ModerationCheck).values(check_status="checked", score=0.1))
+        db.commit()
+
+    check_llm.reply = verdict()
+    check_llm.before_reply = finish_elsewhere
+    run(thread)
+
+    assert check_of(thread).score == 0.1
+    assert _usage(db) == [_usage_row(thread)]

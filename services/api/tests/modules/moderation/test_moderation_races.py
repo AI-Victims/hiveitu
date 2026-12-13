@@ -21,6 +21,7 @@ from sqlalchemy import Engine, delete, event, func, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.errors import AppError
+from app.modules.ai_usage.models import AIUsageRecord
 from app.modules.auth.public import CurrentUser
 from app.modules.communities.models import CommunityThread
 from app.modules.communities.public import ensure_community_for_course
@@ -197,6 +198,11 @@ def world(db_engine: Engine) -> Iterator[World]:
         yield World(engine=db_engine, users=users, thread_id=thread_id, community_id=community_id)
     finally:
         with Session(db_engine) as cleanup:
+            cleanup.execute(
+                delete(AIUsageRecord).where(
+                    AIUsageRecord.module == "moderation", AIUsageRecord.subject_id == thread_id
+                )
+            )
             cleanup.execute(delete(Notification).where(Notification.user_id.in_(ids)))
             cleanup.execute(
                 text("DELETE FROM communities_communities WHERE id = :id"), {"id": community_id}
