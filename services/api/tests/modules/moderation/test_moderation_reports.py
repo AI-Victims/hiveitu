@@ -142,9 +142,11 @@ def test_regenerated_answer_is_a_new_item(
     reported(as_reporter, answer)
     removed(as_moderator, answer)
     fake_llm.reply = "Yeni cevap [Slayt #2]."
-    assert ask(as_author) == "Yeni cevap [Slayt #2]."  # önbellekteki eski cevap kullanılmaz
+    body = ask(as_author)
+    assert body["answer_text"] == "Yeni cevap [Slayt #2]."  # önbellekteki eski cevap kullanılmaz
     assert fake_llm.calls == 2
-    regenerated = Target("answer", answer.item_id, 2)
+    regenerated = Target("answer", body["qa_id"], body["answer_version"])
+    assert regenerated.key == ("answer", answer.item_id, 2)
 
     old = report(as_reporter, answer)
     assert (old.status_code, code(old)) == (409, "ANSWER_VERSION_OUTDATED")

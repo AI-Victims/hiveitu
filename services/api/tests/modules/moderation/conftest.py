@@ -30,7 +30,6 @@ from app.modules.moderation import service
 from app.modules.slides import router as slides_router
 from app.modules.slides import service as slides_service
 from app.modules.slides.embedding import FakeEmbedder
-from app.modules.slides.models import DocumentQA
 from app.modules.slides.vector_store import InMemoryStore
 from app.modules.users.public import Role, User, create_user, mark_email_verified, set_user_roles
 
@@ -277,17 +276,18 @@ def document_id(as_admin, courses, community_id) -> int:
 
 @pytest.fixture
 def ask(document_id):
-    def _ask(client: TestClient) -> str:
+    def _ask(client: TestClient) -> dict:
         response = client.post(
             f"{API}/slides/documents/{document_id}/questions", json={"question": QUESTION}
         )
         assert response.status_code == 200, response.text
-        return response.json()["answer_text"]
+        return response.json()
 
     return _ask
 
 
 @pytest.fixture
-def answer(db, ask, as_author) -> Target:
-    ask(as_author)
-    return Target("answer", db.scalars(select(DocumentQA.qa_id)).one(), answer_version=1)
+def answer(ask, as_author) -> Target:
+    """İstemcinin yaptığı gibi soru yanıtındaki kimlikle."""
+    body = ask(as_author)
+    return Target("answer", body["qa_id"], body["answer_version"])

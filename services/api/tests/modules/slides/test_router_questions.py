@@ -6,8 +6,10 @@ Saklanan cevaplar (#41) `test_question_cache.py` ve `test_question_cache_race.py
 import logging
 
 import pytest
+from sqlalchemy import select
 
 from app.core.llm import LLMUnavailableError
+from app.modules.slides.models import DocumentQA
 
 API = "/api/v1/slides"
 
@@ -28,7 +30,7 @@ def _ask(client, document_id: int, question: str):
     return client.post(f"{API}/documents/{document_id}/questions", json={"question": question})
 
 
-def test_member_gets_answer_with_document_id_and_page_refs(as_member, document, fake_llm):
+def test_member_gets_answer_with_document_id_and_page_refs(db, as_member, document, fake_llm):
     fake_llm.reply = "TCP üç yollu el sıkışma kullanır [Slayt #2]."
 
     response = _ask(as_member, document["id"], "TCP el sıkışması nasıl yapılır")
@@ -40,6 +42,8 @@ def test_member_gets_answer_with_document_id_and_page_refs(as_member, document, 
         "answer_text": "TCP üç yollu el sıkışma kullanır [Slayt #2].",
         "page_refs": [2],
         "is_not_covered": False,
+        "qa_id": db.scalars(select(DocumentQA.qa_id)).one(),
+        "answer_version": 1,
     }
     assert fake_llm.calls == 1
 
