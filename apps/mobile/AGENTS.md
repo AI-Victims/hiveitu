@@ -27,7 +27,7 @@ Feature'lar: `auth`, `events` (harita + takvim), `badges`, `listings`, `notifica
 - Veri erişimi `@hiveitu/shared` istemcisi + TanStack Query ile yapılır. Renk/boşluk değerleri `@hiveitu/tokens`'tan gelir.
 - Feature izolasyonu: başka feature'dan yalnızca `index.ts` üzerinden import.
 - **Konum (T-09):** Yalnızca ön planda (foreground) izin istenir, yalnızca check-in anında konum okunur. Arka plan takibi yok, konum geçmişi cihazda veya sunucuda saklanmaz.
-- **Demo modu:** `EXPO_PUBLIC_DEMO_LOCATION=1` veya geliştirici menüsünden simüle konum (T-09.2). Prod build'de kapalı olmalı.
+- **Demo modu (FR-35, ADR-0010 §4, T-09.2):** Sunucu tarafındadır. Admin'in işaretlediği demo hesabı (`PUT /admin/users/{id}/demo`) `POST /checkins`'i `latitude` ve `longitude` göndermeden çağırır; sunucu mesafe kontrolünü atlar, check-in ve kazanılan rozetleri `is_demo` ile kaydeder. `GET /badges` yanıtında `demo_mode` true ise mobil, konum izni istemeden listeden seçilen lokasyonla check-in yapmayı da sunar; demo hesabı konum gönderirse normal check-in olur. İstemci tarafında konum simülasyonu ya da bunun için bir ortam değişkeni yoktur; diğer hesapların konumsuz isteği 403 `DEMO_MODE_FORBIDDEN` alır.
 - API adresi `EXPO_PUBLIC_API_URL`'den gelir. Telefonda test ederken LAN IP kullan.
 - Metinler Türkçe. Dokunma hedefleri ≥ 44pt. `accessibilityLabel` zorunlu.
 
