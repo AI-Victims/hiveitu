@@ -229,3 +229,66 @@ def test_env_example_lists_the_moderation_defaults() -> None:
     lines = env_example.read_text(encoding="utf-8").splitlines()
     for field, default in MODERATION_DEFAULTS.items():
         assert f"{field.upper()}={default}" in lines
+
+
+# --- Periyodik işler ve aylık AI token bütçesi (#205; ADR-0012 §2.7, ADR-0013 §3.2, §3.4; NFR-12) ---
+PERIODIC_DEFAULTS = {
+    "periodic_jobs_enabled": True,
+    "session_cleanup_interval_seconds": 86400,
+    "ai_monthly_token_budget": None,
+}
+
+
+def test_periodic_and_budget_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    for field in PERIODIC_DEFAULTS:
+        monkeypatch.delenv(field.upper(), raising=False)
+    settings = Settings(_env_file=None)
+    assert {field: getattr(settings, field) for field in PERIODIC_DEFAULTS} == PERIODIC_DEFAULTS
+
+
+def test_periodic_and_budget_settings_are_read_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PERIODIC_JOBS_ENABLED", "false")
+    monkeypatch.setenv("SESSION_CLEANUP_INTERVAL_SECONDS", "3600")
+    monkeypatch.setenv("AI_MONTHLY_TOKEN_BUDGET", "100000")
+    settings = Settings(_env_file=None)
+    assert settings.periodic_jobs_enabled is False
+    assert settings.session_cleanup_interval_seconds == 3600
+    assert settings.ai_monthly_token_budget == 100000
+
+
+def test_empty_token_budget_means_no_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`.env.example`'daki boş satır (`AI_MONTHLY_TOKEN_BUDGET=`) uygulamayı açar."""
+    monkeypatch.setenv("AI_MONTHLY_TOKEN_BUDGET", "")
+    assert Settings(_env_file=None).ai_monthly_token_budget is None
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("session_cleanup_interval_seconds", 59), ("ai_monthly_token_budget", 0)],
+)
+def test_periodic_and_budget_reject_out_of_range_values(field: str, value: int) -> None:
+    with pytest.raises(ValidationError, match=field):
+        Settings(_env_file=None, **{field: value})
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("session_cleanup_interval_seconds", 60), ("ai_monthly_token_budget", 1)],
+)
+def test_periodic_and_budget_bounds_are_valid(field: str, value: int) -> None:
+    settings = Settings(_env_file=None, **{field: value})
+    assert getattr(settings, field) == value
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        # Varsayılandan bilerek farklı: yerel geliştirmede periyodik işler kapalı.
+        "PERIODIC_JOBS_ENABLED=false",
+        "SESSION_CLEANUP_INTERVAL_SECONDS=86400",
+        "AI_MONTHLY_TOKEN_BUDGET=",
+    ],
+)
+def test_env_example_lists_the_periodic_and_budget_settings(line: str) -> None:
+    env_example = Path(__file__).resolve().parents[3] / ".env.example"
+    assert line in env_example.read_text(encoding="utf-8").splitlines()
