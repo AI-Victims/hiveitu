@@ -371,6 +371,21 @@ def test_calendar_range_returns_events_overlapping_it(
     ]
 
 
+def test_calendar_range_in_another_offset_is_compared_in_utc(
+    as_student: TestClient, timeline: dict[str, int]
+) -> None:
+    """`from=17:30+03:00` UTC'de 14:30'dur: 15:00'te biten `soon` dahil, 14:00'te biten değil."""
+    response = as_student.get(EVENTS_API, params={"from": "2027-03-10T17:30:00+03:00"})
+    assert response.status_code == 200
+    assert ids(response) == [timeline["soon"], timeline["next_week"]]
+
+
+def test_calendar_range_without_a_time_zone_is_422(as_student: TestClient, db: Session) -> None:
+    response = as_student.get(EVENTS_API, params={"from": "2027-03-10T12:00:00"})
+    assert response.status_code == 422
+    assert error_code(response) == "VALIDATION_ERROR"
+
+
 def test_range_where_to_is_not_after_from_is_rejected(as_student: TestClient, db: Session) -> None:
     response = as_student.get(EVENTS_API, params={"from": iso(at(2)), "to": iso(at(1))})
     assert response.status_code == 422
