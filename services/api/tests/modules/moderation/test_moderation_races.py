@@ -337,3 +337,37 @@ def test_only_one_of_two_checks_writes_its_result(
     assert not thread.is_alive()
     assert world.check() == ("checked", 0.1)
     assert world.items() == []
+
+
+def test_flag_holds_no_lock_the_removal_needs(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Kalıp (b): işaretleme öğe satırını kilitlemeden hemen önce durur; kaldırma beklemeden biter.
+
+    İşaretleme bu noktada başlığı kilitlemiş olsaydı kaldırma (öğe → başlık) onu, o da kaldırmayı
+    beklerdi: deadlock (#186 incelemesi).
+    """
+    world.report_now("bir")
+    hold = Hold()
+    lock_item = service._lock_or_create_item
+
+    def paused(db: Session, **kwargs: object) -> ModerationItem:
+        hold(db)
+        return lock_item(db, **kwargs)
+
+    monkeypatch.setattr(service, "_lock_or_create_item", paused)
+    threads = [world._start("isaretleme", world.flag())]
+    try:
+        assert hold.entered.wait(30), world.outcome
+        threads.append(world._start("kaldirma", world.remove()))
+        threads[1].join(10)
+        assert world.outcome == {"kaldirma": "ok"}
+    finally:
+        hold.release.set()
+        for thread in threads:
+            thread.join(30)
+
+    assert not any(thread.is_alive() for thread in threads), world.outcome
+    assert world.outcome == {"isaretleme": "ok", "kaldirma": "ok"}
+    assert world.items() == [("removed", 1)]
+    assert world.check() == ("checked", 0.9)

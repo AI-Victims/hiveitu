@@ -5,7 +5,8 @@ Diğer modüller YALNIZCA bu dosyayı import edebilir (`tests/test_architecture.
 - #17 dilekçeler (FR-17): `ensure_community_for_course`; imzacılar topluluğa üye olur.
 - #31 profil (FR-38): `list_user_communities`.
 - #34 moderasyon (FR-40, FR-42): `get_reportable_threads`, `get_reportable_comments`,
-  `moderated_community_ids`, `is_community_member`, `remove_thread`, `remove_comment`.
+  `moderated_community_ids`, `is_community_member`, `ensure_community_for_course`,
+  `remove_thread`, `remove_comment`.
 - #19 çalışma grupları (FR-18): `get_community_ref`, `is_community_member`.
 """
 

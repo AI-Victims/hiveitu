@@ -103,11 +103,14 @@ class QueueItemOut(BaseModel):
     answer_version: AnswerVersion
     community_id: int | None
     state: ItemState
-    report_count: int
-    last_reported_at: UtcDatetime
+    report_count: int = Field(description="Öğeyi yalnızca AI işaretlediyse 0.")
+    last_reported_at: UtcDatetime = Field(
+        description="Son bildirim; hiç bildirilmemiş öğede AI'ın işaretlediği an."
+    )
     reports: list[QueueReportOut] = Field(description="Eskiden yeniye.")
     reported_texts: list[ReportedTextOut] = Field(
-        description="Bildirilen her farklı metin bir kez. Cevapta soru ve cevap birlikte."
+        description="Bildirilen ya da AI'ın kontrol ettiği her farklı metin bir kez. "
+        "Cevapta soru ve cevap birlikte."
     )
     current_text: str | None = Field(
         description="Öğe kaldırıldıysa ya da kaynağı (ör. cevabın dokümanı) silindiyse boş."
@@ -115,6 +118,16 @@ class QueueItemOut(BaseModel):
     removed_by: PersonOut | None
     removed_at: UtcDatetime | None
     removed_text: str | None = Field(description="Kaldırılan metnin kopyası.")
-    ai_score: float | None = Field(default=None, description="AI kontrolü eklenene kadar boş.")
-    ai_category: str | None = Field(default=None, description="AI kontrolü eklenene kadar boş.")
-    ai_reason: str | None = Field(default=None, description="AI kontrolü eklenene kadar boş.")
+    ai_score: float | None = Field(
+        default=None,
+        description="AI kontrolünün skoru: 0 uygun, 1 uygunsuz. Kontrol bitmediyse ya da "
+        "yapılamadıysa ve asistan cevaplarında boş.",
+    )
+    ai_category: str | None = Field(
+        default=None,
+        description="`harassment`, `hate`, `sexual`, `spam`, `other` ya da `none`; "
+        "`ai_score` boşsa boş.",
+    )
+    ai_reason: str | None = Field(
+        default=None, description="AI'ın kısa Türkçe gerekçesi; `ai_score` boşsa boş."
+    )

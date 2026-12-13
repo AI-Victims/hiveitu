@@ -64,18 +64,17 @@ class CheckSessions:
     """Kontrolün kendi oturumları; test transaction'ına bağlıdır ve sonunda geri alınır."""
 
     def __init__(self, db: Session) -> None:
-        self.db = db
+        self.connection = db.connection()
+        db.commit()  # `connection()` transaction açtı
         self.opened: list[Session] = []
 
     def __call__(self) -> Session:
         own = Session(
-            bind=self.db.connection(),
+            bind=self.connection,
             join_transaction_mode="create_savepoint",
             autoflush=False,
             expire_on_commit=False,
         )
-        # `connection()` isteğin oturumunda transaction açtı; prod'da iki oturum ayrıdır.
-        self.db.commit()
         self.opened.append(own)
         return own
 

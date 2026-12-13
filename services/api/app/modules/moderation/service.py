@@ -13,7 +13,7 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, tuple_
 from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -44,7 +44,15 @@ from app.modules.slides.public import (
 )
 from app.modules.users.public import Role
 
-from .models import NO_VERSION, ItemState, ItemType, ModerationItem, ModerationReport
+from .models import (
+    NO_VERSION,
+    CheckStatus,
+    ItemState,
+    ItemType,
+    ModerationCheck,
+    ModerationItem,
+    ModerationReport,
+)
 from .schemas import (
     PersonOut,
     QueueItemOut,
@@ -125,14 +133,16 @@ def _item_removed() -> ConflictError:
 # Bildirme (FR-40)
 # ---------------------------------------------------------------------------
 def _lock_or_create_item(
-    db: Session, payload: ReportIn, *, answer_version: int, community_id: int, now: datetime
+    db: Session,
+    *,
+    item_type: ItemType,
+    item_id: int,
+    answer_version: int,
+    community_id: int,
+    now: datetime,
 ) -> ModerationItem:
     """Öğenin kuyruk satırını, yoksa oluşturarak, yazma kilidiyle döner."""
-    key = {
-        "item_type": payload.item_type,
-        "item_id": payload.item_id,
-        "answer_version": answer_version,
-    }
+    key = {"item_type": item_type, "item_id": item_id, "answer_version": answer_version}
     # Tek upsert (ADR-0014 §2.4): eşzamanlı ilk iki bildirimden ikincisi burada bekler. Satır
     # varsa değeri değişmez, yalnızca kilitlenir; ardından gelen FOR UPDATE kilit yükseltmez.
     db.execute(
@@ -182,7 +192,12 @@ def report_item(db: Session, user: CurrentUser, payload: ReportIn) -> Moderation
 
     now = _now()
     item = _lock_or_create_item(
-        db, payload, answer_version=answer_version, community_id=community_id, now=now
+        db,
+        item_type=payload.item_type,
+        item_id=payload.item_id,
+        answer_version=answer_version,
+        community_id=community_id,
+        now=now,
     )
     if item.state == ItemState.REMOVED:
         # İçerik yukarıda okunduktan sonra, kilit beklenirken kaldırıldı.
@@ -225,6 +240,43 @@ def _queue_outs(db: Session, items: list[ModerationItem]) -> list[QueueItemOut]:
     ):
         reports[report.moderation_item_id].append(report)
 
+    # Cevaplar kontrol edilmez (§5.4): `moderation_checks`'te satırları yoktur.
+    checks = {
+        (check.item_type, check.item_id): check
+        for check in db.execute(
+            select(
+                ModerationCheck.item_type,
+                ModerationCheck.item_id,
+                ModerationCheck.content_version,
+                ModerationCheck.score,
+                ModerationCheck.category,
+                ModerationCheck.reason,
+                ModerationCheck.checked_text,
+            ).where(
+                tuple_(ModerationCheck.item_type, ModerationCheck.item_id).in_(
+                    [(item.item_type, item.item_id) for item in items]
+                ),
+                ModerationCheck.check_status == CheckStatus.CHECKED,
+            )
+        )
+    }
+
+    def texts(item: ModerationItem) -> list[ReportedTextOut]:
+        """Bildirilen ve kontrol edilen her farklı metin bir kez (§6.2)."""
+        found = [(r.content_version, r.reported_text) for r in reports[item.id]]
+        if check := checks.get((item.item_type, item.item_id)):
+            found.append((check.content_version, check.checked_text))
+        return [
+            ReportedTextOut(content_version=version, text=text)
+            for version, text in dict.fromkeys(found)
+        ]
+
+    def ai_result(item: ModerationItem) -> dict[str, object]:
+        check = checks.get((item.item_type, item.item_id))
+        if check is None:
+            return {}
+        return {"ai_score": check.score, "ai_category": check.category, "ai_reason": check.reason}
+
     ids_by_type: dict[str, set[int]] = defaultdict(set)
     for item in items:
         if item.state != ItemState.REMOVED:
@@ -250,16 +302,12 @@ def _queue_outs(db: Session, items: list[ModerationItem]) -> list[QueueItemOut]:
             report_count=item.report_count,
             last_reported_at=item.last_reported_at,
             reports=[QueueReportOut.model_validate(r) for r in reports[item.id]],
-            reported_texts=[
-                ReportedTextOut(content_version=version, text=text)
-                for version, text in dict.fromkeys(
-                    (r.content_version, r.reported_text) for r in reports[item.id]
-                )
-            ],
+            reported_texts=texts(item),
             current_text=current_text(item),
             removed_by=None if item.remover is None else PersonOut.model_validate(item.remover),
             removed_at=item.removed_at,
             removed_text=item.removed_text,
+            **ai_result(item),
         )
         for item in items
     ]
