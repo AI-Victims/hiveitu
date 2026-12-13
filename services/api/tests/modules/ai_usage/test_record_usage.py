@@ -193,6 +193,23 @@ def test_monthly_usage_sums_one_utc_month_by_module_provider_and_model(
     ]
 
 
+def test_last_half_second_of_a_month_stays_in_that_month(
+    db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # MySQL DATETIME saniyeye yuvarlar; kesir silinmezse 23:59:59.6 sonraki aya geçerdi.
+    class _Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 31, 23, 59, 59, 600000, tzinfo=tz)
+
+    monkeypatch.setattr(service, "datetime", _Clock)
+    record_usage(db, RESULT, module="slides", operation="answer")
+    db.commit()
+
+    assert [t.calls for t in monthly_usage(db, year=2026, month=12)] == [1]
+    assert monthly_usage(db, year=2027, month=1) == []
+
+
 def test_monthly_usage_of_a_month_without_calls_is_empty(db: Session) -> None:
     assert monthly_usage(db, year=2026, month=2) == []
 
