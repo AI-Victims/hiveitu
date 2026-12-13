@@ -6860,7 +6860,7 @@
     },
     "/api/v1/moderation/items/{moderation_item_id}/dismiss": {
       "post": {
-        "description": "İçerik görünür kalır; yeni bir bildirim öğeyi yeniden açar. Kaldırılmış öğe reddedilemez (409 `ITEM_REMOVED`).",
+        "description": "İçerik görünür kalır; yeni bir bildirim öğeyi yeniden açar. Kaldırılmış öğe reddedilemez (409 `ITEM_REMOVED`). Moderatör kendi içeriği hakkında karar veremez (403 `CANNOT_MODERATE_OWN_ITEM`); admin verebilir.",
         "operationId": "moderation_dismiss_item",
         "parameters": [
           {
@@ -6948,7 +6948,7 @@
     },
     "/api/v1/moderation/items/{moderation_item_id}/remove": {
       "post": {
-        "description": "İçerik herkese kaldırılmış görünür ve yazarına bildirim gider. Tekrarlanabilir: zaten kaldırılmış öğede bir şey değişmez.",
+        "description": "İçerik herkese kaldırılmış görünür ve yazarına bildirim gider. Tekrarlanabilir: zaten kaldırılmış öğede bir şey değişmez. Moderatör kendi içeriği hakkında karar veremez (403 `CANNOT_MODERATE_OWN_ITEM`); admin verebilir.",
         "operationId": "moderation_remove_item",
         "parameters": [
           {

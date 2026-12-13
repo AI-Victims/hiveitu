@@ -68,7 +68,8 @@ def list_queue(
     summary="İçeriği kaldır",
     description=(
         "İçerik herkese kaldırılmış görünür ve yazarına bildirim gider. Tekrarlanabilir: zaten "
-        "kaldırılmış öğede bir şey değişmez."
+        "kaldırılmış öğede bir şey değişmez. Moderatör kendi içeriği hakkında karar veremez "
+        "(403 `CANNOT_MODERATE_OWN_ITEM`); admin verebilir."
     ),
 )
 def remove_item(
@@ -86,7 +87,8 @@ def remove_item(
     summary="Bildirimi reddet",
     description=(
         "İçerik görünür kalır; yeni bir bildirim öğeyi yeniden açar. Kaldırılmış öğe "
-        "reddedilemez (409 `ITEM_REMOVED`)."
+        "reddedilemez (409 `ITEM_REMOVED`). Moderatör kendi içeriği hakkında karar veremez "
+        "(403 `CANNOT_MODERATE_OWN_ITEM`); admin verebilir."
     ),
 )
 def dismiss_item(

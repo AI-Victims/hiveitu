@@ -301,6 +301,13 @@ def _locked_item(db: Session, user: CurrentUser, moderation_item_id: int) -> Mod
         raise NotFoundError("MODERATION_ITEM_NOT_FOUND", "Moderasyon kaydı bulunamadı.")
     if not _can_moderate(db, user, item.community_id):
         raise ForbiddenError()
+    if Role.ADMIN not in user.roles:
+        # Moderatör kendi içeriği hakkında karar veremez. Admin son mercidir ve muaftır.
+        content = _contents(db, item.item_type, [item.item_id]).get(item.item_id)
+        if content is not None and content.author_id == user.id:
+            raise ForbiddenError(
+                "CANNOT_MODERATE_OWN_ITEM", "Kendi içeriğiniz hakkında karar veremezsiniz."
+            )
     return item
 
 

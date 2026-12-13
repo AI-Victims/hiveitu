@@ -690,7 +690,7 @@ export interface paths {
         put?: never;
         /**
          * Bildirimi reddet
-         * @description İçerik görünür kalır; yeni bir bildirim öğeyi yeniden açar. Kaldırılmış öğe reddedilemez (409 `ITEM_REMOVED`).
+         * @description İçerik görünür kalır; yeni bir bildirim öğeyi yeniden açar. Kaldırılmış öğe reddedilemez (409 `ITEM_REMOVED`). Moderatör kendi içeriği hakkında karar veremez (403 `CANNOT_MODERATE_OWN_ITEM`); admin verebilir.
          */
         post: operations["moderation_dismiss_item"];
         delete?: never;
@@ -710,7 +710,7 @@ export interface paths {
         put?: never;
         /**
          * İçeriği kaldır
-         * @description İçerik herkese kaldırılmış görünür ve yazarına bildirim gider. Tekrarlanabilir: zaten kaldırılmış öğede bir şey değişmez.
+         * @description İçerik herkese kaldırılmış görünür ve yazarına bildirim gider. Tekrarlanabilir: zaten kaldırılmış öğede bir şey değişmez. Moderatör kendi içeriği hakkında karar veremez (403 `CANNOT_MODERATE_OWN_ITEM`); admin verebilir.
          */
         post: operations["moderation_remove_item"];
         delete?: never;
