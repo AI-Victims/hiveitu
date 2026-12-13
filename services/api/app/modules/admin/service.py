@@ -26,7 +26,11 @@ from .schemas import AdminUserOut, PetitionThresholdOut, PetitionThresholdUpdate
 # Kullanıcılar (FR-43)
 # ---------------------------------------------------------------------------
 def _user_out(user: User) -> AdminUserOut:
-    return AdminUserOut(**users.to_user_out(user).model_dump(), status=UserStatus(user.status))
+    return AdminUserOut(
+        **users.to_user_out(user).model_dump(),
+        status=UserStatus(user.status),
+        is_demo=user.is_demo,
+    )
 
 
 def list_users(db: Session, params: CursorParams, q: str | None) -> CursorPage[AdminUserOut]:
@@ -64,6 +68,12 @@ def set_user_status(db: Session, admin_id: int, user_id: int, status: UserStatus
         raise ConflictError("ADMIN_SELF_SUSPENSION", "Kendi hesabınızı askıya alamazsınız.")
     _require_still_admin(db, admin_id, user_id)
     return _user_out(users.set_user_status(db, user_id, status))
+
+
+def set_demo_account(db: Session, admin_id: int, user_id: int, is_demo: bool) -> AdminUserOut:
+    """Demo hesabı işareti (FR-35, ADR-0010 §4): deploy gerekmeden eklenip kaldırılır."""
+    _require_still_admin(db, admin_id, user_id)
+    return _user_out(users.set_demo_account(db, user_id, is_demo))
 
 
 # ---------------------------------------------------------------------------

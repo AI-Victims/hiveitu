@@ -24,6 +24,7 @@ from .schemas import (
     AdminUserOut,
     CurrentTermIn,
     CurrentTermOut,
+    DemoAccountIn,
     PetitionThresholdIn,
     PetitionThresholdOut,
     PetitionThresholdUpdateOut,
@@ -135,6 +136,26 @@ def set_user_status(
     db: Session = Depends(get_db),
 ) -> AdminUserOut:
     return service.set_user_status(db, admin.id, user_id, body.status)
+
+
+@router.put(
+    "/users/{user_id}/demo",
+    response_model=AdminUserOut,
+    responses=error_responses(401, 403, 404, 422),
+    summary="Demo hesabı olarak işaretle veya işareti kaldır",
+    description=(
+        "Demo hesabı `POST /checkins`'i konumsuz çağırabilir: mesafe kontrolü atlanır, check-in ve "
+        "kazanılan rozetler `is_demo` ile kaydedilir (FR-35, ADR-0010 §4). Aynı değeri yeniden "
+        "göndermek hata değildir."
+    ),
+)
+def set_demo_account(
+    user_id: int,
+    body: DemoAccountIn,
+    admin: CurrentUser = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> AdminUserOut:
+    return service.set_demo_account(db, admin.id, user_id, body.is_demo)
 
 
 # ---------------------------------------------------------------------------

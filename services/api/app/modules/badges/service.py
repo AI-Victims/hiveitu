@@ -11,6 +11,10 @@ Akış (tek transaction):
    "var mı" sorusu düz okumayla değil eklemeyle sorulur. Olmayan satırı kilitli okumak da gap
    kilidi alır ve başka kullanıcıların eklemeleriyle deadlock'a yol açabilir.
 5. Commit'ten sonra kazanılan her rozet için bildirim (FR-36 g, ADR-0009).
+
+Demo modu (FR-35, ADR-0010 §4): konumsuz istek yalnızca admin'in işaretlediği demo hesabına
+açıktır. 2. adım atlanır; check-in ve o check-in'le kazanılan rozetler `is_demo` ile kaydedilir,
+istatistiklerde sayılmaz. Rozet, sayaç ve bildirim gerçek check-in'deki gibidir (MT-US13-05).
 """
 
 from collections.abc import Iterable
@@ -21,7 +25,7 @@ from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.errors import AppError, NotFoundError
+from app.core.errors import AppError, ForbiddenError, NotFoundError
 from app.modules.auth.public import CurrentUser
 from app.modules.locations.public import (
     LOCATION_NOT_FOUND,
@@ -30,6 +34,7 @@ from app.modules.locations.public import (
     get_location,
 )
 from app.modules.notifications.public import NotificationEvent, NotificationTarget, notify
+from app.modules.users.public import is_demo_account
 
 from . import clock
 from .distance import distance_m, rounded_distance_m, within_radius
@@ -76,6 +81,12 @@ def _outside(distance: float, radius_m: int) -> AppError:
     )
 
 
+def _demo_forbidden() -> ForbiddenError:
+    return ForbiddenError(
+        "DEMO_MODE_FORBIDDEN", "Konumsuz check-in yalnızca demo hesaplarına açıktır."
+    )
+
+
 def _inserted(db: Session, row: object) -> bool:
     """Satırı savepoint içinde ekler; unique tekrarında (`1062`) `False`. Diğer bütünlük
     hataları yükselir (ADR-0014 §2.3)."""
@@ -118,6 +129,7 @@ def _badge_out(badge: UserBadge, places: dict[int, _Place]) -> BadgeOut:
             category=category,
             threshold=None,
             earned_at=_utc(badge.earned_at),
+            is_demo=badge.is_demo,
         )
     return BadgeOut(
         kind=BadgeKind.ACTIVITY,
@@ -126,21 +138,28 @@ def _badge_out(badge: UserBadge, places: dict[int, _Place]) -> BadgeOut:
         category=None,
         threshold=badge.ref,
         earned_at=_utc(badge.earned_at),
+        is_demo=badge.is_demo,
     )
 
 
 def check_in(db: Session, user: CurrentUser, payload: CheckInIn) -> CheckInOut:
-    """Yarıçap içindeyse check-in yapar ve rozetleri verir (FR-33, FR-34)."""
+    """Yarıçap içindeyse ya da demo hesabının konumsuz isteğiyse check-in yapar ve rozetleri
+    verir (FR-33, FR-34, FR-35)."""
+    demo = payload.is_demo
+    if demo and not is_demo_account(db, user.id):
+        db.rollback()
+        raise _demo_forbidden()
     location = get_location(db, payload.location_id, for_share=True)
     if location is None:
         db.rollback()
         raise _location_not_found()
-    distance = distance_m(
-        payload.latitude, payload.longitude, location.latitude, location.longitude
-    )
-    if not within_radius(distance, location.checkin_radius_m):
-        db.rollback()
-        raise _outside(distance, location.checkin_radius_m)
+    if payload.latitude is not None and payload.longitude is not None:  # demo modunda konum yok
+        distance = distance_m(
+            payload.latitude, payload.longitude, location.latitude, location.longitude
+        )
+        if not within_radius(distance, location.checkin_radius_m):
+            db.rollback()
+            raise _outside(distance, location.checkin_radius_m)
 
     now = clock.utcnow()
     progress = _lock_progress(db, user.id)
@@ -149,7 +168,7 @@ def check_in(db: Session, user: CurrentUser, payload: CheckInIn) -> CheckInOut:
         location_id=location.id,
         checked_in_on=_istanbul_day(now),
         created_at=now,
-        is_demo=False,
+        is_demo=demo,
     )
     if not _inserted(db, today):
         # Bugün bu lokasyonda zaten check-in var (§3.4): kayıt yok, rozet ilerlemez. Satır var
@@ -164,18 +183,19 @@ def check_in(db: Session, user: CurrentUser, payload: CheckInIn) -> CheckInOut:
             .with_for_update(read=True)
             .execution_options(populate_existing=True)
         ).one()
-        checked_in_at = first.created_at
+        checked_in_at, first_is_demo = first.created_at, first.is_demo
         db.commit()
         return CheckInOut(
             location_id=location.id,
             checked_in_at=_utc(checked_in_at),
             is_repeat=True,
             new_badges=[],
+            is_demo=first_is_demo,
         )
 
     new: list[UserBadge] = []
     first_visit = UserBadge(
-        user_id=user.id, kind=BadgeKind.LOCATION, ref=location.id, earned_at=now
+        user_id=user.id, kind=BadgeKind.LOCATION, ref=location.id, earned_at=now, is_demo=demo
     )
     if _inserted(db, first_visit):
         new.append(first_visit)
@@ -187,6 +207,7 @@ def check_in(db: Session, user: CurrentUser, payload: CheckInIn) -> CheckInOut:
                 kind=BadgeKind.ACTIVITY,
                 ref=progress.visited_count,
                 earned_at=now,
+                is_demo=demo,
             )
             if _inserted(db, activity):
                 new.append(activity)
@@ -198,6 +219,7 @@ def check_in(db: Session, user: CurrentUser, payload: CheckInIn) -> CheckInOut:
         checked_in_at=_utc(now),
         is_repeat=False,
         new_badges=[_badge_out(badge, places) for badge in new],
+        is_demo=demo,
     )
     for row, badge in zip(new, out.new_badges, strict=True):
         notify(
@@ -235,10 +257,18 @@ def _places(db: Session, location_ids: Iterable[int], *, with_active: bool) -> d
 def badge_collection(db: Session, user_id: int) -> BadgeCollectionOut:
     """Rozet koleksiyonu: lokasyonlar ve aktivite eşikleri, kazanılanların zamanıyla."""
     earned = _earned(db, user_id)
-    by_location = {b.ref: b.earned_at for b in earned if b.kind == BadgeKind.LOCATION}
-    by_threshold = {b.ref: b.earned_at for b in earned if b.kind == BadgeKind.ACTIVITY}
+    by_location = {b.ref: b for b in earned if b.kind == BadgeKind.LOCATION}
+    by_threshold = {b.ref: b for b in earned if b.kind == BadgeKind.ACTIVITY}
     places = _places(db, by_location, with_active=True)
+
+    def _earned_at(badge: UserBadge | None) -> datetime | None:
+        return _utc(badge.earned_at) if badge is not None else None
+
+    def _is_demo(badge: UserBadge | None) -> bool:
+        return badge is not None and badge.is_demo
+
     return BadgeCollectionOut(
+        demo_mode=is_demo_account(db, user_id),
         visited_count=len(by_location),
         location_badges=[
             BadgeOut(
@@ -247,7 +277,8 @@ def badge_collection(db: Session, user_id: int) -> BadgeCollectionOut:
                 location_id=location_id,
                 category=category,
                 threshold=None,
-                earned_at=_utc(by_location[location_id]) if location_id in by_location else None,
+                earned_at=_earned_at(by_location.get(location_id)),
+                is_demo=_is_demo(by_location.get(location_id)),
             )
             for location_id, (name, category) in places.items()
         ],
@@ -258,7 +289,8 @@ def badge_collection(db: Session, user_id: int) -> BadgeCollectionOut:
                 location_id=None,
                 category=None,
                 threshold=threshold,
-                earned_at=_utc(by_threshold[threshold]) if threshold in by_threshold else None,
+                earned_at=_earned_at(by_threshold.get(threshold)),
+                is_demo=_is_demo(by_threshold.get(threshold)),
             )
             for threshold, name in ACTIVITY_BADGES
         ],
