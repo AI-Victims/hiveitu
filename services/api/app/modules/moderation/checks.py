@@ -21,8 +21,9 @@ from sqlalchemy import insert, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.llm import LLMUnavailableError, get_llm_service
+from app.core.llm import LLMResult, LLMUnavailableError, get_llm_service
 from app.db.session import get_sessionmaker
+from app.modules.ai_usage.public import record_usage
 
 from .models import NO_VERSION, REASON_MAX, CheckCategory, CheckStatus, ItemType, ModerationCheck
 
@@ -74,11 +75,13 @@ def build_prompt(text: str) -> tuple[str, str]:
     return sections["system"], sections["user"].replace("{{text}}", data)
 
 
-def _ask(item_type: str, item_id: int, text: str) -> Verdict | None:
-    """AI'ın kararı; servis kapalıysa ya da yanıt geçersizse `None`."""
+def _ask(item_type: str, item_id: int, text: str) -> tuple[LLMResult | None, Verdict | None]:
+    """AI'ın yanıtı (servis kapalıysa `None`) ve kararı (yanıt yoksa ya da geçersizse `None`)."""
     system, user = build_prompt(text)
+    result = None
     try:
-        return parse_verdict(get_llm_service().complete(user, system=system).text)
+        result = get_llm_service().complete(user, system=system)
+        return result, parse_verdict(result.text)
     except (LLMUnavailableError, ValidationError) as exc:
         # Yalnızca hata türü: doğrulama hatasının mesajı yanıtı, o da kullanıcı metnini taşıyabilir.
         logger.warning(
@@ -87,7 +90,7 @@ def _ask(item_type: str, item_id: int, text: str) -> Verdict | None:
             item_id,
             type(exc).__name__,
         )
-        return None
+        return result, None
 
 
 # ---------------------------------------------------------------------------
@@ -149,7 +152,7 @@ def _check(item_type: ItemType, item_id: int) -> None:
     if pending is None or content is None:
         return
 
-    verdict = _ask(item_type, item_id, content.text)
+    result, verdict = _ask(item_type, item_id, content.text)
 
     with get_sessionmaker()() as db:
         _save(
@@ -160,6 +163,7 @@ def _check(item_type: ItemType, item_id: int) -> None:
             community_id=pending.community_id,
             text=content.text,
             verdict=verdict,
+            result=result,
         )
 
 
@@ -172,10 +176,23 @@ def _save(
     community_id: int | None,
     text: str,
     verdict: Verdict | None,
+    result: LLMResult | None = None,
 ) -> None:
-    """Sonucu yalnızca kontrol edilen sürüme yazar (§2.7) ve gerekiyorsa öğeyi işaretler."""
+    """Sonucu yalnızca kontrol edilen sürüme yazar (§2.7) ve gerekiyorsa öğeyi işaretler.
+
+    `result` verilirse çağrının kullanımını da kaydeder (NFR-12).
+    """
     from .service import _lock_or_create_item  # döngü: `_check`'teki açıklama
 
+    if result is not None:
+        record_usage(
+            db,
+            result,
+            module="moderation",
+            operation="check",
+            subject_type=item_type,
+            subject_id=item_id,
+        )
     now = _now()
     values: dict[str, object] = {"check_status": CheckStatus.UNCHECKED}
     if verdict is not None:
@@ -199,8 +216,9 @@ def _save(
         .execution_options(synchronize_session=False)
     ).rowcount
     if not written:
-        # Başka bir kontrol bitirdi ya da metin değişti: bu sonuç geçersiz.
-        db.rollback()
+        # Başka bir kontrol bitirdi ya da metin değişti: bu sonuç yazılmaz.
+        # Çağrının kullanım kaydı yine kalır.
+        db.commit()
         return
     if verdict is not None and verdict.score >= get_settings().moderation_flag_threshold:
         # Satır varsa hiçbir değeri değişmez: kaldırılmış ya da reddedilmiş öğe yeniden açılmaz,
