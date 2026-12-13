@@ -24,9 +24,9 @@ flowchart LR
         Auth["auth + users<br/>JWT + server sessions, roles,<br/>handoff codes (ADR-0007, ADR-0003)"]
         Course["courses · communities · petitions ·<br/>study groups<br/>(CSV import ADR-0011, polling ADR-0009)"]
         Docs["documents / assistant<br/>RAG + question cache<br/>(ADR-0005, ADR-0006)"]
-        Campus["listings · events & locations ·<br/>badges & check-in<br/>(ADR-0010, planned)"]
+        Campus["events & locations ·<br/>badges & check-in (ADR-0010) ·<br/>listings (planned)"]
         Notif["notifications · profiles<br/>(ADR-0009; profiles planned)"]
-        Mod["moderation & admin<br/>(ADR-0013, planned)"]
+        Mod["moderation: reports & queue<br/>(ADR-0013) · AI check and<br/>admin (planned)"]
         LLM["app.core.llm<br/>Claude Haiku 5.5 → Gemini fallback<br/>(ADR-0004)"]
     end
 
@@ -66,9 +66,14 @@ flowchart LR
     Docs --> Chroma
 ```
 
-**Durum (2026-12-11).** "planned" yazan kutuların kodu henüz yok.
-- **Yazılmış backend modülleri:** `auth` (handoff kodları dahil, #149), `users`, `courses`, `communities`, `study_groups`, `slides` (doküman yükleme, indeksleme ve slayttan yanıt; soru önbelleği #147 ve #148'de incelemede), `notifications`, `petitions` (#157), `health`.
-- **Ortak paketler:** `@hiveitu/tokens` (#139) var. `@hiveitu/shared` için istemci üretimi henüz yok (#4; PR #160 incelemede).
+**Durum (2026-12-13).** "planned" yazan kutuların kodu henüz yok.
+- **Yazılmış backend modülleri:**
+  - `auth` (handoff kodları dahil, #149), `users`, `courses`, `communities`, `study_groups`, `notifications`, `petitions` (#157), `health`.
+  - `slides`: doküman yükleme, indeksleme, slayttan yanıt ve soru önbelleği (#147, #148).
+  - `locations` ve `events`: 23 Ayazağa noktası, kulüpler, etkinlik takvimi ve "şu an" filtresi (#182).
+  - `badges`: check-in ve rozetler (#191).
+  - `moderation`: içerik bildirme ve moderasyon kuyruğu (#186). AI kontrolü ve yönetici uçları #34'te.
+- **Ortak paketler:** `@hiveitu/tokens` (#139) ve OpenAPI'den üretilen `@hiveitu/shared` tipleri (#160) var. CI, üretilen tiplerin sözleşmeyle aynı olduğunu kontrol ediyor.
 - **İstemciler:** `apps/web` ve `apps/mobile` henüz yalnızca kurallar dosyasından (`AGENTS.md`) ibaret (web iskeleti #5, mobil iskelet #6).
 
 Modüller birbirini yalnızca `app.modules.<modül>.public` üzerinden çağırır (ADR-0001). Örneğin bildirim üretmek için `notifications.public.notify()`, kimlik için `auth.public.get_current_user` kullanılır. Diyagramdaki modül kutuları bu kuralla gruplanmış iş alanlarıdır.
@@ -181,14 +186,14 @@ flowchart LR
 | [0003](decisions/0003-hybrid-mobile-webview-auth-handoff.md) | Hibrit mobil, gömülü WebView ve tek kullanımlık auth handoff | Kabul edildi; handoff uçları yazıldı (#149) | — |
 | [0004](decisions/0004-llm-abstraction-claude-gemini-fallback.md) | LLM katmanı: Claude Haiku 5.5 birincil, Gemini yedek, fake sağlayıcı | Kabul edildi | — |
 | [0005](decisions/0005-slide-rag-chroma-isolation.md) | Slayt asistanı: ders bazlı Chroma koleksiyonu, yalnızca slayttan yanıt | Kabul edildi | — |
-| [0006](decisions/0006-question-cache.md) | Doküman sohbeti kaynağı ve soru önbelleği | Önerildi; kodu yazılıyor: ayarlar #145'te, önbellek #147 ve #148'de incelemede | belirlenmedi |
+| [0006](decisions/0006-question-cache.md) | Doküman sohbeti kaynağı ve soru önbelleği | Önerildi; kodu yazıldı (ayarlar #145, önbellek #147 ve #148) | belirlenmedi |
 | [0007](decisions/0007-authentication-and-sessions.md) | Kimlik doğrulama ve oturumlar | Önerildi; kodu yazıldı (PR #65, #79) | 1 |
 | [0008](decisions/0008-api-conventions.md) | API kuralları: `/api/v1`, hata zarfı, cursor sayfalama | Önerildi; kodu yazıldı (PR #55, #82) | 1 |
 | [0009](decisions/0009-polling-and-in-app-notifications.md) | Polling ile canlı güncellemeler, yalnızca uygulama içi bildirimler | Önerildi; bildirimler ve topluluk yorumlarının `since` polling'i yazıldı | 2 |
-| [0010](decisions/0010-location-privacy-and-check-in.md) | Konum gizliliği ve check-in | Önerildi; kodu yok | 2 |
+| [0010](decisions/0010-location-privacy-and-check-in.md) | Konum gizliliği ve check-in | Önerildi; kodu yazıldı (#191); demo modu #190'da | 2 |
 | [0011](decisions/0011-course-data-csv-import.md) | Ders verisinin yönetici CSV'siyle yüklenmesi | Önerildi; CSV işleme `courses`'ta yazıldı, yönetici ucu #34'te | 2 |
 | [0012](decisions/0012-deployment-and-environments.md) | Dağıtım ve ortamlar | Önerildi; API Railway'de çalışıyor (PR #87, #100, #158) | belirlenmedi |
-| [0013](decisions/0013-ai-moderation-and-reporting.md) | AI moderasyon ve içerik bildirme | Önerildi; kodu yok | 2 |
+| [0013](decisions/0013-ai-moderation-and-reporting.md) | AI moderasyon ve içerik bildirme | Önerildi; bildirme ve kuyruk (#186) ile ayarlar (#189) yazıldı; AI kontrolü #34'te | 2 |
 | [0014](decisions/0014-concurrency-control-and-race-tests.md) | MySQL'de eşzamanlılık kontrolü ve yarış testleri | Önerildi (PR #168); yazılmış koddan çıkarıldı | belirlenmedi |
 
 Önerilen ADR'ler tasarım inceleme oturumlarında (WBS-17.4) karara bağlanır; "İnceleme" sütunu ADR dosyalarındaki oturum planıdır, oturumların tarihini asistan belirler. Kabul edilen ADR'lerin durumu hem dosyasında hem bu tabloda güncellenir.

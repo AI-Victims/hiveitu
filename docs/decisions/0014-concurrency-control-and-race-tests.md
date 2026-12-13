@@ -105,7 +105,7 @@ Every write path that another request can race picks one of these patterns, and 
 4. **Reviewers run a mutation:** remove the lock or the condition and check that the race test turns red.
 5. Race tests write to the real database, so they delete their own rows at the end.
 
-### 5. Where the patterns are used (2026-12-12)
+### 5. Where the patterns are used (2026-12-13)
 
 | Module | Conditional update + `rowcount` | `FOR UPDATE` / `FOR SHARE` | Unique key + savepoint | Upsert | Race tests |
 |---|---|---|---|---|---|
@@ -116,6 +116,8 @@ Every write path that another request can race picks one of these patterns, and 
 | `slides` | question cache hits and answer removal (#147) | document row on replace (held during indexing; only queues other replacements); remove takes no lock, its `UPDATE` waits for a running replace; a cache miss reads it `FOR SHARE` before storing (#147) | — | question cache answer (#147) | `test_slides_replace_race.py`, `test_question_cache_race.py` |
 | `petitions` | signature withdrawal (`rowcount` under the petition lock) | petition row on sign and withdraw (#157) and in the threshold scan (#153) | signatures, unoffered-course code | — | `test_petitions_concurrency.py` |
 | `notifications` | — | — | inserts inside a savepoint, after the caller's commit | — | through the modules' tests |
+| `locations`, `events` | — | event row `FOR UPDATE OF events_events` only, so the joined location and club rows stay unlocked; creating or moving an event reads its location `FOR SHARE`, removing a location locks it `FOR UPDATE` and checks upcoming events with a locking read (#182) | location code, club name, club representative (a duplicate representative is ignored) | — | `test_events_location_race.py` (both orders; an edit or cancel does not wait for a removal) |
+| `badges` | — | check-in reads the location `FOR SHARE`; the user's progress row is the per-user lock (upsert, then `FOR UPDATE`) (#191) | today's check-in and each badge; "does it exist" is asked by inserting, not by a plain read (stale snapshot) or a locking read of a missing row (gap lock) | progress row (#191) | `test_badges_race.py` (two new locations, the same location, check-in against removal in both orders) |
 
 ## Options considered
 
