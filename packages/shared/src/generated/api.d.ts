@@ -272,6 +272,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/badges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rozet koleksiyonum
+         * @description Lokasyon ve aktivite rozetleri, kazanılanların zamanıyla. Aktivite rozetleri check-in yapılan farklı lokasyon sayısıyla kazanılır (1, 5, 10, 23).
+         */
+        get: operations["badges_get_my_badges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/checkins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kampüs lokasyonunda check-in
+         * @description Cihazın o anki konumu lokasyonun yarıçapı içindeyse check-in yapılır ve rozetler verilir. Konum saklanmaz ve loglanmaz (NFR-10). Yarıçap dışı: 422 `OUTSIDE_CHECKIN_RADIUS`, `details.distance_m` (10 m'ye yuvarlanmış) ve `details.checkin_radius_m`. Kaldırılmış veya olmayan lokasyon: 404 `LOCATION_NOT_FOUND`.
+         */
+        post: operations["badges_create_checkin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clubs": {
         parameters: {
             query?: never;
@@ -1420,6 +1460,51 @@ export interface components {
             /** Id */
             id: number;
         };
+        /** BadgeCollectionOut */
+        BadgeCollectionOut: {
+            /**
+             * Activity Badges
+             * @description Eşik sırasıyla.
+             */
+            activity_badges: components["schemas"]["BadgeOut"][];
+            /**
+             * Location Badges
+             * @description Kaldırılmamış her lokasyon ve kazanılmış olup sonradan kaldırılanlar, lokasyon `id` sırasıyla.
+             */
+            location_badges: components["schemas"]["BadgeOut"][];
+            /**
+             * Visited Count
+             * @description Check-in yapılan farklı lokasyon sayısı.
+             */
+            visited_count: number;
+        };
+        /**
+         * BadgeKind
+         * @description Değerler API'de döner; değiştirmek istemcileri bozar.
+         * @enum {string}
+         */
+        BadgeKind: "location" | "activity";
+        /** BadgeOut */
+        BadgeOut: {
+            /**
+             * Earned At
+             * @description Kazanılmadıysa boş.
+             */
+            earned_at: string | null;
+            kind: components["schemas"]["BadgeKind"];
+            /**
+             * Location Id
+             * @description Lokasyon rozetinde lokasyon; aktivitede boş.
+             */
+            location_id: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Threshold
+             * @description Aktivite rozetinde gereken farklı lokasyon sayısı; lokasyon rozetinde boş.
+             */
+            threshold: number | null;
+        };
         /** Body_admin_import_courses */
         Body_admin_import_courses: {
             /**
@@ -1476,6 +1561,51 @@ export interface components {
             share_consent: boolean;
             /** Title */
             title?: string | null;
+        };
+        /**
+         * CheckInIn
+         * @description Check-in isteği (ADR-0010 §2.2). Konum yalnızca yarıçap kontrolünde kullanılır ve
+         *     saklanmaz (NFR-10).
+         */
+        CheckInIn: {
+            /**
+             * Accuracy M
+             * @description Cihazın bildirdiği doğruluk (metre). Alınır ama v1'de karara katılmaz (ADR-0010 Consequences).
+             */
+            accuracy_m?: number | null;
+            /**
+             * Latitude
+             * @description Cihazın o anki enlemi (WGS 84).
+             */
+            latitude: number;
+            /** Location Id */
+            location_id: number;
+            /**
+             * Longitude
+             * @description Cihazın o anki boylamı (WGS 84).
+             */
+            longitude: number;
+        };
+        /** CheckInOut */
+        CheckInOut: {
+            /**
+             * Checked In At
+             * Format: date-time
+             * @description Bugünkü check-in'in zamanı (tekrarda ilki).
+             */
+            checked_in_at: string;
+            /**
+             * Is Repeat
+             * @description Bu lokasyonda bugün zaten check-in yapılmıştı: yeni kayıt ve rozet yok.
+             */
+            is_repeat: boolean;
+            /** Location Id */
+            location_id: number;
+            /**
+             * New Badges
+             * @description Bu check-in'le kazanılan rozetler.
+             */
+            new_badges: components["schemas"]["BadgeOut"][];
         };
         /**
          * ClientType
@@ -3602,6 +3732,95 @@ export interface operations {
             };
             /** @description Bu işlem için giriş yapmalısınız. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    badges_get_my_badges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadgeCollectionOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    badges_create_checkin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckInIn"];
+            };
+        };
+        responses: {
+            /** @description Bugün bu lokasyonda zaten check-in yapılmış: yeni kayıt ve rozet yok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckInOut"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckInOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

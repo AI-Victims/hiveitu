@@ -218,6 +218,104 @@
         "title": "AuthorOut",
         "type": "object"
       },
+      "BadgeCollectionOut": {
+        "properties": {
+          "activity_badges": {
+            "description": "Eşik sırasıyla.",
+            "items": {
+              "$ref": "#/components/schemas/BadgeOut"
+            },
+            "title": "Activity Badges",
+            "type": "array"
+          },
+          "location_badges": {
+            "description": "Kaldırılmamış her lokasyon ve kazanılmış olup sonradan kaldırılanlar, lokasyon `id` sırasıyla.",
+            "items": {
+              "$ref": "#/components/schemas/BadgeOut"
+            },
+            "title": "Location Badges",
+            "type": "array"
+          },
+          "visited_count": {
+            "description": "Check-in yapılan farklı lokasyon sayısı.",
+            "title": "Visited Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "visited_count",
+          "location_badges",
+          "activity_badges"
+        ],
+        "title": "BadgeCollectionOut",
+        "type": "object"
+      },
+      "BadgeKind": {
+        "description": "Değerler API'de döner; değiştirmek istemcileri bozar.",
+        "enum": [
+          "location",
+          "activity"
+        ],
+        "title": "BadgeKind",
+        "type": "string"
+      },
+      "BadgeOut": {
+        "properties": {
+          "earned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Kazanılmadıysa boş.",
+            "title": "Earned At"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BadgeKind"
+          },
+          "location_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lokasyon rozetinde lokasyon; aktivitede boş.",
+            "title": "Location Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Aktivite rozetinde gereken farklı lokasyon sayısı; lokasyon rozetinde boş.",
+            "title": "Threshold"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "location_id",
+          "threshold",
+          "earned_at"
+        ],
+        "title": "BadgeOut",
+        "type": "object"
+      },
       "Body_admin_import_courses": {
         "properties": {
           "file": {
@@ -318,6 +416,85 @@
           "file"
         ],
         "title": "Body_slides_replace_document_file",
+        "type": "object"
+      },
+      "CheckInIn": {
+        "description": "Check-in isteği (ADR-0010 §2.2). Konum yalnızca yarıçap kontrolünde kullanılır ve\nsaklanmaz (NFR-10).",
+        "properties": {
+          "accuracy_m": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cihazın bildirdiği doğruluk (metre). Alınır ama v1'de karara katılmaz (ADR-0010 Consequences).",
+            "title": "Accuracy M"
+          },
+          "latitude": {
+            "description": "Cihazın o anki enlemi (WGS 84).",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude",
+            "type": "number"
+          },
+          "location_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Location Id",
+            "type": "integer"
+          },
+          "longitude": {
+            "description": "Cihazın o anki boylamı (WGS 84).",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude",
+            "type": "number"
+          }
+        },
+        "required": [
+          "location_id",
+          "latitude",
+          "longitude"
+        ],
+        "title": "CheckInIn",
+        "type": "object"
+      },
+      "CheckInOut": {
+        "properties": {
+          "checked_in_at": {
+            "description": "Bugünkü check-in'in zamanı (tekrarda ilki).",
+            "format": "date-time",
+            "title": "Checked In At",
+            "type": "string"
+          },
+          "is_repeat": {
+            "description": "Bu lokasyonda bugün zaten check-in yapılmıştı: yeni kayıt ve rozet yok.",
+            "title": "Is Repeat",
+            "type": "boolean"
+          },
+          "location_id": {
+            "title": "Location Id",
+            "type": "integer"
+          },
+          "new_badges": {
+            "description": "Bu check-in'le kazanılan rozetler.",
+            "items": {
+              "$ref": "#/components/schemas/BadgeOut"
+            },
+            "title": "New Badges",
+            "type": "array"
+          }
+        },
+        "required": [
+          "location_id",
+          "checked_in_at",
+          "is_repeat",
+          "new_badges"
+        ],
+        "title": "CheckInOut",
         "type": "object"
       },
       "ClientType": {
@@ -4369,6 +4546,120 @@
         "summary": "Verify Email",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/badges": {
+      "get": {
+        "description": "Lokasyon ve aktivite rozetleri, kazanılanların zamanıyla. Aktivite rozetleri check-in yapılan farklı lokasyon sayısıyla kazanılır (1, 5, 10, 23).",
+        "operationId": "badges_get_my_badges",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadgeCollectionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rozet koleksiyonum",
+        "tags": [
+          "badges"
+        ]
+      }
+    },
+    "/api/v1/checkins": {
+      "post": {
+        "description": "Cihazın o anki konumu lokasyonun yarıçapı içindeyse check-in yapılır ve rozetler verilir. Konum saklanmaz ve loglanmaz (NFR-10). Yarıçap dışı: 422 `OUTSIDE_CHECKIN_RADIUS`, `details.distance_m` (10 m'ye yuvarlanmış) ve `details.checkin_radius_m`. Kaldırılmış veya olmayan lokasyon: 404 `LOCATION_NOT_FOUND`.",
+        "operationId": "badges_create_checkin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInOut"
+                }
+              }
+            },
+            "description": "Bugün bu lokasyonda zaten check-in yapılmış: yeni kayıt ve rozet yok."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Kampüs lokasyonunda check-in",
+        "tags": [
+          "badges"
         ]
       }
     },
