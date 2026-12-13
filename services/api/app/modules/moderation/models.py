@@ -149,7 +149,8 @@ class ModerationCheck(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     item_type: Mapped[str] = mapped_column(String(_TYPE_MAX))
     item_id: Mapped[int] = mapped_column(Integer)
-    community_id: Mapped[int] = mapped_column(
+    # İlanların (#23) topluluğu yoktur; onları yalnızca adminler görür (§6.3).
+    community_id: Mapped[int | None] = mapped_column(
         ForeignKey("communities_communities.id", ondelete="CASCADE")
     )
     check_status: Mapped[str] = mapped_column(String(_TYPE_MAX), default=CheckStatus.PENDING)

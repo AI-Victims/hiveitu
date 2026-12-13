@@ -16,14 +16,14 @@ from moderation_testdata import (
     row_of,
     verdict,
 )
-from sqlalchemy import event, func, select, update
+from sqlalchemy import delete, event, func, select, update
 
 from app.core.config import get_settings
 from app.modules.communities import router as communities_router
 from app.modules.communities import service as communities_service
 from app.modules.communities.models import CommunityThread
 from app.modules.moderation import checks
-from app.modules.moderation.models import ModerationCheck, ModerationItem
+from app.modules.moderation.models import ItemType, ModerationCheck, ModerationItem
 
 THREAD_TEXT = "Kötü başlık\n\nGövde"
 
@@ -501,3 +501,19 @@ def test_answers_are_not_checked(db, as_author, answer, as_reporter, as_moderato
 
     assert db.scalar(select(func.count()).select_from(ModerationCheck)) == 0
     assert ai(row_of(as_moderator, answer)) == (None, None, None)
+
+
+def test_item_without_a_community_is_flagged_for_admins_only(
+    db, no_task, as_admin, as_moderator, thread, check_llm, check_of
+) -> None:
+    """ADR-0013 §6.3: ilanların (#23) topluluğu yoktur; onları yalnızca adminler görür."""
+    db.execute(delete(ModerationCheck))
+    checks.register_check(db, ItemType.THREAD, thread.item_id, None)
+    db.commit()
+    check_llm.reply = verdict()
+
+    run(thread)
+
+    assert (check_of(thread).check_status, check_of(thread).community_id) == ("checked", None)
+    assert row_of(as_admin, thread)["community_id"] is None
+    assert queue(as_moderator)["items"] == []

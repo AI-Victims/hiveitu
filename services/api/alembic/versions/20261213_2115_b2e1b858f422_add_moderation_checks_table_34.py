@@ -25,7 +25,7 @@ def upgrade() -> None:
     sa.Column('id', sa.Integer(), nullable=False),
     sa.Column('item_type', sa.String(length=20), nullable=False),
     sa.Column('item_id', sa.Integer(), nullable=False),
-    sa.Column('community_id', sa.Integer(), nullable=False),
+    sa.Column('community_id', sa.Integer(), nullable=True),
     sa.Column('check_status', sa.String(length=20), nullable=False),
     sa.Column('check_started_at', sa.DateTime(timezone=True), nullable=False),
     sa.Column('content_version', sa.Integer(), nullable=False),

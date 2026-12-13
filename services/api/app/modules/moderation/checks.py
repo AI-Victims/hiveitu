@@ -93,7 +93,9 @@ def _ask(item_type: str, item_id: int, text: str) -> Verdict | None:
 # ---------------------------------------------------------------------------
 # Kayıt ve kontrol
 # ---------------------------------------------------------------------------
-def register_check(db: Session, item_type: ItemType, item_id: int, community_id: int) -> None:
+def register_check(
+    db: Session, item_type: ItemType, item_id: int, community_id: int | None
+) -> None:
     """Yeni içeriği `pending` olarak kaydeder (§3.1). Commit etmez: içerikle aynı transaction'dadır.
 
     Kuyruk satırına dokunmaz; bu transaction içeriği zaten kilitliyor (kilit sırası).
@@ -167,7 +169,7 @@ def _save(
     item_id: int,
     *,
     content_version: int,
-    community_id: int,
+    community_id: int | None,
     text: str,
     verdict: Verdict | None,
 ) -> None:

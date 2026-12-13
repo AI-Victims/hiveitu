@@ -138,7 +138,7 @@ def _lock_or_create_item(
     item_type: ItemType,
     item_id: int,
     answer_version: int,
-    community_id: int,
+    community_id: int | None,
     now: datetime,
 ) -> ModerationItem:
     """Öğenin kuyruk satırını, yoksa oluşturarak, yazma kilidiyle döner."""
