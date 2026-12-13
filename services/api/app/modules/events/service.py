@@ -129,7 +129,9 @@ def _check_times(starts_at: datetime, ends_at: datetime) -> None:
 def _load_event(db: Session, event_id: int, *, for_update: bool = False) -> Event:
     stmt = select(Event).where(Event.id == event_id)
     if for_update:
-        stmt = stmt.with_for_update()
+        # Yalnızca etkinlik satırı: JOIN'deki lokasyon da kilitlenirse lokasyonu kilitleyip
+        # etkinlikleri okuyan kaldırmayla deadlock olur (#182 incelemesi).
+        stmt = stmt.with_for_update(of=Event)
     event = db.scalar(stmt)
     if event is None:
         raise _event_not_found()
@@ -170,7 +172,9 @@ def update_event(db: Session, user: CurrentUser, event_id: int, payload: EventUp
         raise _cancelled()
 
     changes = payload.model_dump(exclude_unset=True)
-    if "location_id" in changes:
+    if changes.get("location_id", event.location_id) != event.location_id:
+        # Değişmeyen lokasyon yeniden okunmaz: etkinliği kilitlemişken lokasyonu beklemek,
+        # lokasyonu kilitleyip etkinliği bekleyen kaldırmayla deadlock olur (#182 incelemesi).
         _check_location(db, changes["location_id"])
     _check_times(changes.get("starts_at", event.starts_at), changes.get("ends_at", event.ends_at))
 
@@ -325,14 +329,34 @@ def create_club(db: Session, *, name: str) -> ClubRef:
 
 
 def add_club_representative(db: Session, club_id: int, user_id: int) -> None:
-    """Kullanıcıyı kulübün temsilcisi yapar; zaten temsilciyse bir şey yapmaz (flush)."""
+    """Kullanıcıyı kulübün temsilcisi yapar; zaten temsilciyse bir şey yapmaz (flush).
+
+    Doğrulanmamış hesap: 409 `USER_NOT_VERIFIED`.
+    """
     if db.get(Club, club_id) is None:
         raise _club_not_found()
-    if get_user(db, user_id) is None:
+    user = get_user(db, user_id)
+    if user is None:
         raise NotFoundError("USER_NOT_FOUND", "Kullanıcı bulunamadı.")
-    if db.get(ClubRepresentative, (club_id, user_id)) is None:
-        db.add(ClubRepresentative(club_id=club_id, user_id=user_id))
-        db.flush()
+    if not user.email_verified:
+        # #177'deki rol kuralıyla aynı: hesabı adresin sahibi açmamış olabilir.
+        raise ConflictError(
+            "USER_NOT_VERIFIED", "E-postası doğrulanmamış bir hesap kulüp temsilcisi yapılamaz."
+        )
+    if _is_representative(db, club_id, user_id):
+        return
+    try:
+        with db.begin_nested():
+            db.add(ClubRepresentative(club_id=club_id, user_id=user_id))
+            db.flush()
+    except IntegrityError as exc:
+        # Eşzamanlı aynı ekleme (çift tıklama): yalnızca 1062 "zaten temsilci" demektir.
+        if getattr(exc.orig, "args", (None,))[0] != _MYSQL_DUPLICATE_ENTRY:
+            raise
+
+
+def _is_representative(db: Session, club_id: int, user_id: int) -> bool:
+    return db.get(ClubRepresentative, (club_id, user_id)) is not None
 
 
 def remove_club_representative(db: Session, club_id: int, user_id: int) -> None:
