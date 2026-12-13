@@ -21,8 +21,6 @@ from sqlalchemy import delete, false, func, or_, select, update
 from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.orm import Session
 
-from app.modules.communities.public import ensure_community_for_course
-
 from .models import CourseDocument, DocumentQA, utcnow
 
 
@@ -60,7 +58,7 @@ class ReportableAnswer:
 
     qa_id: int
     answer_version: int
-    community_id: int
+    course_id: int
     question_text: str
     answer_text: str
     is_removed: bool
@@ -293,8 +291,7 @@ def get_reportable_answers(db: Session, qa_ids: Collection[int]) -> dict[int, Re
     """Cevapların güncel sürümleri, `qa_id` ile (#34). Dokümanı kaldırılan cevabın satırı
     silindiği için (ADR-0006 §5) sonuçta yer almaz.
 
-    Dersin topluluğu henüz yoksa oluşturulur (yalnızca `flush`): topluluğu olmayan bir derse
-    admin doküman yükleyebilir ve cevabı bildirebilir.
+    Hiçbir şey yazmaz. Dersin topluluğu henüz olmayabilir; onu bildirme oluşturur.
     """
     rows = db.execute(
         select(
@@ -308,15 +305,11 @@ def get_reportable_answers(db: Session, qa_ids: Collection[int]) -> dict[int, Re
         .join(CourseDocument, CourseDocument.id == DocumentQA.document_id)
         .where(DocumentQA.qa_id.in_(qa_ids))
     ).all()
-    communities = {
-        course_id: ensure_community_for_course(db, course_id=course_id).id
-        for course_id in {row.course_id for row in rows}
-    }
     return {
         row.qa_id: ReportableAnswer(
             qa_id=row.qa_id,
             answer_version=row.answer_version,
-            community_id=communities[row.course_id],
+            course_id=row.course_id,
             question_text=row.question_text,
             answer_text=row.answer_text,
             is_removed=row.is_removed,

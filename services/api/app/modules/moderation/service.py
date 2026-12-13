@@ -22,6 +22,7 @@ from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.core.pagination import CursorPage, CursorParams, paginate
 from app.modules.auth.public import CurrentUser
 from app.modules.communities.public import (
+    ensure_community_for_course,
     get_reportable_comments,
     get_reportable_threads,
     is_community_member,
@@ -68,11 +69,12 @@ def _now() -> datetime:
 class _Content:
     """Öğenin sahibi modülden okunan güncel hâli."""
 
-    community_id: int
+    community_id: int | None  # cevapta boş: dersin topluluğunu yalnızca `report_item` bulur
     author_id: int | None  # asistan cevabının yazarı yok
     text: str
     is_removed: bool
     answer_version: int = NO_VERSION
+    course_id: int | None = None  # yalnızca cevapta
 
 
 def _answer_text(question_text: str, answer_text: str) -> str:
@@ -80,15 +82,16 @@ def _answer_text(question_text: str, answer_text: str) -> str:
 
 
 def _contents(db: Session, item_type: str, item_ids: Collection[int]) -> dict[int, _Content]:
-    """Öğelerin güncel hâli, id ile. Bulunamayan öğe sonuçta yer almaz."""
+    """Öğelerin güncel hâli, id ile. Bulunamayan öğe sonuçta yer almaz. Hiçbir şey yazmaz."""
     if item_type == ItemType.ANSWER:
         return {
             qa_id: _Content(
-                community_id=answer.community_id,
+                community_id=None,
                 author_id=None,
                 text=_answer_text(answer.question_text, answer.answer_text),
                 is_removed=answer.is_removed,
                 answer_version=answer.answer_version,
+                course_id=answer.course_id,
             )
             for qa_id, answer in get_reportable_answers(db, item_ids).items()
         }
@@ -156,9 +159,13 @@ def report_item(db: Session, user: CurrentUser, payload: ReportIn) -> Moderation
     content = _contents(db, payload.item_type, [payload.item_id]).get(payload.item_id)
     if content is None:
         raise NotFoundError("ITEM_NOT_FOUND", "Bildirilecek içerik bulunamadı.")
+    community_id = content.community_id
+    if content.course_id is not None:
+        # Topluluğu olmayan bir derse admin doküman yükleyebilir: topluluk burada oluşur. Yalnızca
+        # `flush` eder; aşağıda reddedilen bildirimle birlikte geri alınır.
+        community_id = ensure_community_for_course(db, course_id=content.course_id).id
     if not (
-        is_community_member(db, user.id, content.community_id)
-        or _can_moderate(db, user, content.community_id)
+        is_community_member(db, user.id, community_id) or _can_moderate(db, user, community_id)
     ):
         raise ForbiddenError(
             "COMMUNITY_MEMBERS_ONLY", "Bu içeriği bildirmek için topluluğa katılın."
@@ -175,7 +182,7 @@ def report_item(db: Session, user: CurrentUser, payload: ReportIn) -> Moderation
 
     now = _now()
     item = _lock_or_create_item(
-        db, payload, answer_version=answer_version, community_id=content.community_id, now=now
+        db, payload, answer_version=answer_version, community_id=community_id, now=now
     )
     if item.state == ItemState.REMOVED:
         # İçerik yukarıda okunduktan sonra, kilit beklenirken kaldırıldı.
