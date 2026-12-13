@@ -25,6 +25,7 @@ from sqlalchemy import Engine, delete, event, select, text
 from sqlalchemy.orm import Session
 
 from app.core.llm import LLMResult
+from app.modules.ai_usage.models import AIUsageRecord
 from app.modules.communities.public import ensure_community_for_course
 from app.modules.courses.models import Course, Term
 from app.modules.slides import documents
@@ -228,6 +229,13 @@ def env(db_engine: Engine) -> Iterator[Env]:
                 cleanup.execute(
                     delete(DocumentQA).where(
                         DocumentQA.document_id.in_(select(CourseDocument.id).where(in_term))
+                    )
+                )
+                # Gerçek commit'ler AI kullanım kaydı da bırakır (#124).
+                cleanup.execute(
+                    delete(AIUsageRecord).where(
+                        AIUsageRecord.subject_type == "document",
+                        AIUsageRecord.subject_id.in_(select(CourseDocument.id).where(in_term)),
                     )
                 )
                 cleanup.execute(delete(CourseDocument).where(in_term))

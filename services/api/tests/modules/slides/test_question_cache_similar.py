@@ -222,8 +222,10 @@ def test_similar_hit_writes_no_usage_row(db, as_member, document, fake_llm) -> N
     assert response.status_code == 200, response.text
     assert fake_llm.calls == 1
     db.expire_all()
-    rows = db.scalars(select(AIUsageRecord.subject_id)).all()
-    assert rows == [document["id"]]
+    rows = db.scalars(
+        select(AIUsageRecord.id).where(AIUsageRecord.subject_id == document["id"])
+    ).all()
+    assert len(rows) == 1  # yalnızca ilk sorunun cevabı
 
 
 def test_question_is_embedded_once_for_qcache_and_retrieval(

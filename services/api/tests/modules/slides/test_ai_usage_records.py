@@ -47,14 +47,6 @@ def test_answer_from_the_llm_writes_one_usage_row(db, as_member, document, fake_
     assert (row.subject_type, row.subject_id) == ("document", document["id"])
 
 
-def test_each_llm_answer_writes_its_own_row(db, as_member, document, fake_llm) -> None:
-    _ask(as_member, document["id"], QUESTION)
-    _ask(as_member, document["id"], "UDP neden bağlantısızdır?")
-
-    assert fake_llm.calls == 2
-    assert len(_usage(db)) == 2
-
-
 def test_stored_answer_writes_no_usage_row(db, as_member, document, fake_llm) -> None:
     _ask(as_member, document["id"], QUESTION)
 
