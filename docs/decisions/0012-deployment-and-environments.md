@@ -1,6 +1,6 @@
 # ADR-0012: Deployment and Environments — One Railway Production Environment for the API, MySQL and Chroma; Expo Go for Mobile
 
-- **Status:** Proposed (to be reviewed in a WBS-17.4 design review: `TBD` which one). Open questions 1, 3 and the Railway part of 4 were answered by M-01 on PR #80 (2026-12-06); the rest go to the team meeting (see *Open questions*). Implemented by #43 (PR #87, merged 2026-12-07) and #88 (PR #100, merged 2026-12-09); the API has been live on Railway since 2026-12-06, and what that setup showed is recorded below as "observed in #43" (2026-12-07). Observations are not team decisions: questions 6 and 7 stay open until the meeting accepts them.
+- **Status:** Proposed (to be reviewed in a WBS-17.4 design review: `TBD` which one). Open questions 1, 3 and the Railway part of 4 were answered by M-01 on PR #80 (2026-12-06); the rest go to the team meeting (see *Open questions*). Open question 9 (periodic jobs) was answered by M-01 and M-03 on 2026-12-13 (Section 2.7). Implemented by #43 (PR #87, merged 2026-12-07) and #88 (PR #100, merged 2026-12-09); the API has been live on Railway since 2026-12-06, and what that setup showed is recorded below as "observed in #43" (2026-12-07). Observations are not team decisions: questions 6 and 7 stay open until the meeting accepts them.
 - **Related:** WBS-13.1 Docker environment, WBS-13.2 CI, **WBS-13.3 Railway deployment, secrets & migrations (#43, PR #87; setup guide [`docs/deploy/railway.md`](../deploy/railway.md))**, **WBS-13.4 code freeze & v1.0.0 release (#39)**, WBS-14.4 load and security tests (#37), WBS-17.2 (#51); #67 / PR #78 (production JWT secret); ADR-0001, ADR-0003, ADR-0004, ADR-0005, ADR-0007 (PR #68)
 - **Requirements:** Project Plan v1.2 §1.2 **D-05** (and D-02, D-03), §1.1 Technology / Budget / Out of scope, §1.4 Security, Performance, Reliability and Cost, §6 **R-03**, R-04, R-17; Requirements Specification v1.1 §2.2 **NFR-02, NFR-03, NFR-09, NFR-12** (and NFR-04, NFR-11)
 
@@ -53,6 +53,13 @@
    - mobile: `EXPO_PUBLIC_WEB_URL`, the URL the web view opens (ADR-0003).
 6. **Region:** `TBD`. It affects NFR-03 latency for users in Istanbul.
    *Observed in #43:* the services were created in EU West (`europe-west4`, Netherlands), the option closest to Istanbul.
+7. **Periodic jobs** (decided by M-01 and M-03 on 2026-12-13; open question 9): periodic jobs run **inside the API process** as `asyncio` loops started and stopped in the FastAPI `lifespan`, the mechanism ADR-0013 §3.6 chose for the moderation retry job. The first two jobs are the auth session cleanup (`delete_finished_sessions`, ADR-0007, #79) and the moderation retry (ADR-0013 §3). No new package and no separate Railway service are added.
+   - **One API process:** the API runs as one replica (item 4) and one uvicorn process (the Dockerfile starts uvicorn without `--workers`), so normally one copy of each job runs.
+   - **Overlap is safe:** during a deploy the old and the new container can run together for a short time (ADR-0013 §3.5), so two copies of a job may run at once. Every job must be safe when that happens: the moderation job claims items with a conditional `UPDATE` (ADR-0013 §3.5), and the session cleanup is a single `DELETE` by age, which can run twice without harm.
+   - **Jobs run only while the API runs.** A loop catches its own errors, so one failed run does not stop it.
+   - **Interval:** each job sets its own interval. The moderation retry runs about every 10 minutes (ADR-0013 §3.3); for the session cleanup once a day is enough, because finished sessions are kept for 30 days before they are deleted.
+   - **Off in tests:** a setting turns the loops off, so they do not write to the database while tests run (tests that open `TestClient` with `with` also run the `lifespan`) and can be left off in local development.
+   - If the API ever runs more than one instance or process, this decision is reviewed; a Railway cron job service is the alternative (*Options considered*).
 
 ### 3. Deployment pipeline
 
@@ -122,12 +129,22 @@
 | Free static hosting: Cloudflare Pages (proposed by M-05), Netlify, Vercel | No cost; CDN | Another account and secret; separate deploy workflow | **Not chosen; alternative** if Railway's cost or limits become a problem (R-03) |
 | Served by the API container | One URL, no CORS | Node build in the Python image; frontend changes redeploy the API | Not chosen |
 
+### Periodic jobs (decided by M-01 and M-03 on 2026-12-13)
+
+| Option | For | Against | Result |
+|---|---|---|---|
+| **`asyncio` loop in the FastAPI `lifespan`** | No new package or service; the same mechanism as ADR-0013 §3.6; jobs call the modules' public functions directly | Runs only while the API runs; every job must be safe when two copies overlap during a deploy | **Chosen** |
+| Railway cron job service | Runs on a schedule, independent of the API process | Another service to set up and deploy with the same code and secrets as the API; uses the Hobby plan's usage credit | Not chosen; **alternative** if the API runs more than one instance |
+| Scheduler package in the API process (APScheduler or similar) | Ready-made intervals, cron syntax and missed-run handling | A new dependency (`AGENTS.md` golden rule 9) for one or two simple interval jobs | Rejected (as in ADR-0013, *Scheduling the periodic job*) |
+| Cron outside the app (for example a scheduled GitHub Actions workflow that calls the API) | No change to the API process | Needs an authenticated endpoint for each job and another secret in GitHub; scheduled workflows can start late | Not chosen |
+
 ## Consequences
 
 - **#43 implements this ADR** (PR #87). Its scope (`.github/workflows/deploy.yml`, `services/api/Dockerfile`, `docs/deploy/**`) covers the pipeline and the image. Railway and provider console settings are documented in [`docs/deploy/railway.md`](../deploy/railway.md); the R-03 fallback in [`docs/deploy/fallback-render-aiven.md`](../deploy/fallback-render-aiven.md).
 - **Web service on Railway:** setting it up is separate work (not in #43's scope). Until it exists, `CORS_ORIGINS` and `WEB_BASE_URL` have no production value, and after #65 the API does not start in `prod` without an https `WEB_BASE_URL`. The web service also spends the Hobby plan's usage credit.
 - **Schedule risk (R-03):** WBS-13.3 was planned for 2026-10-31 – 11-04 (Project Plan v1.2 §5.3) and is not done; #43 is open. Railway must work before the regression window starts on 14 Dec (Test Strategy §12, PR #58). The WBS-14.4 load test (NFR-03) also needs the deployed system. If Railway is not ready by `TBD`, R-03's contingency applies.
 - **Migrations must not break the running version:** the pre-deploy command migrates the database while the previous version still serves requests. A migration that removes or renames a column the old code uses is split across two releases.
+- **Periodic jobs depend on the single instance:** with more replicas or uvicorn workers every job would run once per process (Section 2.7). The jobs stay correct, but they repeat the work.
 - **Single API instance:** NFR-03 (50 concurrent users) and the 5–10 s comment polling must be met by one instance. The WBS-14.4 load test checks this on Railway; the instance size is `TBD`.
 - **Image size:** the `ai` extras include sentence-transformers and its dependencies, which make the image large. Build time and memory against the Hobby plan's limits: `TBD`.
 - **Chroma and uploaded documents:** Chroma data is on the volume. Whether the original PDFs are stored (so that the index can be rebuilt), and whether the volume or the database is backed up: `TBD`.
@@ -143,6 +160,10 @@
 3. ~~Should `deploy.yml` deploy only after CI is green on `main`?~~ Yes: `workflow_run` and the `head_sha` that CI tested (Section 3.1, PR #87).
 4. *(Railway part)* ~~Who owns the Railway account and pays the Hobby plan?~~ M-01: account, payment, usage limit and alert, project invites (M-05, M-03) and the `RAILWAY_TOKEN` GitHub secret (Sections 4.3, 4.6, 5.1).
 
+### Answered on 2026-12-13 (M-01, M-03)
+
+9. ~~How are periodic jobs run in production, starting with `delete_finished_sessions` (auth session cleanup, #79)?~~ Inside the API process: an `asyncio` loop in the FastAPI `lifespan`, the same mechanism as ADR-0013 §3.6 (Section 2.7). Jobs must be safe when two copies overlap during a deploy. To be confirmed in the design review.
+
 ### Open: for the team meeting
 
 2. Rollback procedure (Section 3.5) and who performs the deployment check after each merge (Section 3.4).
@@ -153,4 +174,3 @@
 7. How is `EXTRAS="[ai]"` passed to the Railway build, and is the embedding model downloaded at build time? (PR #87 proposes an answer; open until the team accepts it.)
    *Observed in #43:* `EXTRAS=[ai]` is a service variable on `api`, and the build log shows the `ai` extras installed and the model downloaded at build time (Section 2.2). Open only until the team accepts this approach.
 8. Is a sender domain verified in Brevo for `EMAIL_FROM`, and what is the daily email limit?
-9. How are periodic jobs run in production, starting with `delete_finished_sessions` (auth session cleanup, #79): a cron job outside the app, a Railway cron job service, or a scheduler inside the API process? A scheduler inside the API relies on the single API instance (Section 2.4).
