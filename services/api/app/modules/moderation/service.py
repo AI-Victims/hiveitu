@@ -1,0 +1,378 @@
+"""Bildirme ve moderasyon kuyruğu iş mantığı (T-12.1, #34; ADR-0013 §5–§7).
+
+Öğeler başka modüllerin satırlarıdır; yalnızca o modüllerin `public.py`'si üzerinden okunur ve
+kaldırılır. Bildirimler içeriği kendiliğinden gizlemez (§5.2).
+
+Kilitler (ADR-0014): bildirme, kaldırma ve reddetme önce `moderation_items` satırını kilitler.
+Sayaç böylece bildirim satırlarıyla aynı kalır, kaldırılan öğe eşzamanlı bir bildirimle yeniden
+açılmaz ve yazara tek bildirim gider.
+"""
+
+from collections import defaultdict
+from collections.abc import Collection
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from sqlalchemy import select
+from sqlalchemy.dialects.mysql import insert as mysql_insert
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core.errors import ConflictError, ForbiddenError, NotFoundError
+from app.core.pagination import CursorPage, CursorParams, paginate
+from app.modules.auth.public import CurrentUser
+from app.modules.communities.public import (
+    get_reportable_comments,
+    get_reportable_threads,
+    is_community_member,
+    moderated_community_ids,
+    remove_comment,
+    remove_thread,
+)
+from app.modules.notifications.public import (
+    NotificationEvent,
+    NotificationTarget,
+    clear_target_title,
+    notify,
+)
+from app.modules.slides.public import (
+    RemovedAnswer,
+    delete_answer_vector,
+    get_reportable_answers,
+    remove_answer,
+)
+from app.modules.users.public import Role
+
+from .models import NO_VERSION, ItemState, ItemType, ModerationItem, ModerationReport
+from .schemas import (
+    PersonOut,
+    QueueItemOut,
+    QueueReportOut,
+    ReportedTextOut,
+    ReportIn,
+)
+
+_MYSQL_DUPLICATE_ENTRY = 1062  # ER_DUP_ENTRY: unique ihlali
+
+
+def _now() -> datetime:
+    """Naive UTC, saniyeye kesilmiş (MySQL DATETIME kesirli saniyeyi yuvarlar). Testler
+    bunu değiştirir."""
+    return datetime.now(UTC).replace(tzinfo=None, microsecond=0)
+
+
+# ---------------------------------------------------------------------------
+# Öğenin sahibi olan modül
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class _Content:
+    """Öğenin sahibi modülden okunan güncel hâli."""
+
+    community_id: int
+    author_id: int | None  # asistan cevabının yazarı yok
+    text: str
+    is_removed: bool
+    answer_version: int = NO_VERSION
+
+
+def _answer_text(question_text: str, answer_text: str) -> str:
+    return f"Soru: {question_text}\n\nCevap: {answer_text}"
+
+
+def _contents(db: Session, item_type: str, item_ids: Collection[int]) -> dict[int, _Content]:
+    """Öğelerin güncel hâli, id ile. Bulunamayan öğe sonuçta yer almaz."""
+    if item_type == ItemType.ANSWER:
+        return {
+            qa_id: _Content(
+                community_id=answer.community_id,
+                author_id=None,
+                text=_answer_text(answer.question_text, answer.answer_text),
+                is_removed=answer.is_removed,
+                answer_version=answer.answer_version,
+            )
+            for qa_id, answer in get_reportable_answers(db, item_ids).items()
+        }
+    read = {
+        ItemType.THREAD: get_reportable_threads,
+        ItemType.COMMENT: get_reportable_comments,
+    }[ItemType(item_type)]
+    return {
+        item_id: _Content(
+            community_id=content.community_id,
+            author_id=content.author_id,
+            text=content.text,
+            is_removed=content.is_removed,
+        )
+        for item_id, content in read(db, item_ids).items()
+    }
+
+
+# ---------------------------------------------------------------------------
+# Yetki
+# ---------------------------------------------------------------------------
+def _can_moderate(db: Session, user: CurrentUser, community_id: int | None) -> bool:
+    return Role.ADMIN in user.roles or community_id in moderated_community_ids(db, user.id)
+
+
+def _item_removed() -> ConflictError:
+    return ConflictError("ITEM_REMOVED", "Bu içerik bir moderatör tarafından kaldırıldı.")
+
+
+# ---------------------------------------------------------------------------
+# Bildirme (FR-40)
+# ---------------------------------------------------------------------------
+def _lock_or_create_item(
+    db: Session, payload: ReportIn, *, answer_version: int, community_id: int, now: datetime
+) -> ModerationItem:
+    """Öğenin kuyruk satırını, yoksa oluşturarak, yazma kilidiyle döner."""
+    key = {
+        "item_type": payload.item_type,
+        "item_id": payload.item_id,
+        "answer_version": answer_version,
+    }
+    # Tek upsert (ADR-0014 §2.4): eşzamanlı ilk iki bildirimden ikincisi burada bekler. Satır
+    # varsa değeri değişmez, yalnızca kilitlenir; ardından gelen FOR UPDATE kilit yükseltmez.
+    db.execute(
+        mysql_insert(ModerationItem)
+        .values(
+            **key,
+            community_id=community_id,
+            state=ItemState.OPEN,
+            report_count=0,
+            last_reported_at=now,
+        )
+        .on_duplicate_key_update(id=ModerationItem.id)
+    )
+    return db.scalars(
+        select(ModerationItem)
+        .filter_by(**key)
+        .with_for_update(of=ModerationItem)
+        .execution_options(populate_existing=True)
+    ).one()
+
+
+def report_item(db: Session, user: CurrentUser, payload: ReportIn) -> ModerationReport:
+    """Öğeyi gerekçesiyle bildirir. Reddedilmiş öğe yeni bildirimle kuyruğa döner (§6.6)."""
+    content = _contents(db, payload.item_type, [payload.item_id]).get(payload.item_id)
+    if content is None:
+        raise NotFoundError("ITEM_NOT_FOUND", "Bildirilecek içerik bulunamadı.")
+    if not (
+        is_community_member(db, user.id, content.community_id)
+        or _can_moderate(db, user, content.community_id)
+    ):
+        raise ForbiddenError(
+            "COMMUNITY_MEMBERS_ONLY", "Bu içeriği bildirmek için topluluğa katılın."
+        )
+    answer_version = payload.answer_version or NO_VERSION
+    if answer_version != content.answer_version:
+        raise ConflictError(
+            "ANSWER_VERSION_OUTDATED", "Bu cevap yenilendi. Güncel cevabı bildirebilirsiniz."
+        )
+    if content.is_removed:
+        raise _item_removed()
+    if content.author_id == user.id:
+        raise ConflictError("CANNOT_REPORT_OWN_ITEM", "Kendi içeriğinizi bildiremezsiniz.")
+
+    now = _now()
+    item = _lock_or_create_item(
+        db, payload, answer_version=answer_version, community_id=content.community_id, now=now
+    )
+    if item.state == ItemState.REMOVED:
+        # İçerik yukarıda okunduktan sonra, kilit beklenirken kaldırıldı.
+        db.rollback()
+        raise _item_removed()
+    report = ModerationReport(
+        moderation_item_id=item.id,
+        user_id=user.id,
+        item_type=payload.item_type,
+        item_id=payload.item_id,
+        answer_version=answer_version,
+        reason=payload.reason,
+        reported_text=content.text,
+        content_version=1,
+        created_at=now,
+    )
+    db.add(report)
+    item.report_count += 1
+    item.state = ItemState.OPEN
+    item.last_reported_at = now
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        if getattr(exc.orig, "args", (None,))[0] != _MYSQL_DUPLICATE_ENTRY:
+            raise
+        raise ConflictError("ALREADY_REPORTED", "Bu içeriği zaten bildirdiniz.") from exc
+    return report
+
+
+# ---------------------------------------------------------------------------
+# Kuyruk (FR-42)
+# ---------------------------------------------------------------------------
+def _queue_outs(db: Session, items: list[ModerationItem]) -> list[QueueItemOut]:
+    reports: dict[int, list[ModerationReport]] = defaultdict(list)
+    for report in db.scalars(
+        select(ModerationReport)
+        .where(ModerationReport.moderation_item_id.in_([item.id for item in items]))
+        .order_by(ModerationReport.id)
+    ):
+        reports[report.moderation_item_id].append(report)
+
+    ids_by_type: dict[str, set[int]] = defaultdict(set)
+    for item in items:
+        if item.state != ItemState.REMOVED:
+            ids_by_type[item.item_type].add(item.item_id)
+    contents = {item_type: _contents(db, item_type, ids) for item_type, ids in ids_by_type.items()}
+
+    def current_text(item: ModerationItem) -> str | None:
+        if item.state == ItemState.REMOVED:
+            return None
+        content = contents[item.item_type].get(item.item_id)
+        if content is None or content.answer_version != item.answer_version:
+            return None
+        return content.text
+
+    return [
+        QueueItemOut(
+            id=item.id,
+            item_type=ItemType(item.item_type),
+            item_id=item.item_id,
+            answer_version=item.answer_version,
+            community_id=item.community_id,
+            state=ItemState(item.state),
+            report_count=item.report_count,
+            last_reported_at=item.last_reported_at,
+            reports=[QueueReportOut.model_validate(r) for r in reports[item.id]],
+            reported_texts=[
+                ReportedTextOut(content_version=version, text=text)
+                for version, text in dict.fromkeys(
+                    (r.content_version, r.reported_text) for r in reports[item.id]
+                )
+            ],
+            current_text=current_text(item),
+            removed_by=None if item.remover is None else PersonOut.model_validate(item.remover),
+            removed_at=item.removed_at,
+            removed_text=item.removed_text,
+        )
+        for item in items
+    ]
+
+
+def list_queue(
+    db: Session,
+    user: CurrentUser,
+    params: CursorParams,
+    *,
+    state: ItemState | None,
+    community_id: int | None,
+) -> CursorPage[QueueItemOut]:
+    """Önce açık öğeler, sonra son bildirim zamanı (yeni üstte). Moderatör yalnızca atandığı
+    toplulukları, admin hepsini görür (§6.3)."""
+    stmt = select(ModerationItem)
+    if Role.ADMIN not in user.roles:
+        moderated = moderated_community_ids(db, user.id)
+        if community_id is not None and community_id not in moderated:
+            raise ForbiddenError()
+        stmt = stmt.where(ModerationItem.community_id.in_(moderated))
+    if community_id is not None:
+        stmt = stmt.where(ModerationItem.community_id == community_id)
+    if state is not None:
+        stmt = stmt.where(ModerationItem.state == state)
+    page = paginate(
+        db,
+        stmt,
+        params,
+        order_by=(ModerationItem.open_rank, ModerationItem.last_reported_at, ModerationItem.id),
+    )
+    return CursorPage(items=_queue_outs(db, page.items), next_cursor=page.next_cursor)
+
+
+# ---------------------------------------------------------------------------
+# Kararlar (FR-42): yalnızca topluluğun moderatörü veya admin
+# ---------------------------------------------------------------------------
+def _locked_item(db: Session, user: CurrentUser, moderation_item_id: int) -> ModerationItem:
+    item = db.scalars(
+        select(ModerationItem)
+        .where(ModerationItem.id == moderation_item_id)
+        .with_for_update(of=ModerationItem)
+        .execution_options(populate_existing=True)
+    ).first()
+    if item is None:
+        raise NotFoundError("MODERATION_ITEM_NOT_FOUND", "Moderasyon kaydı bulunamadı.")
+    if not _can_moderate(db, user, item.community_id):
+        raise ForbiddenError()
+    return item
+
+
+def _last_reported_text(db: Session, item: ModerationItem) -> str | None:
+    return db.scalar(
+        select(ModerationReport.reported_text)
+        .where(ModerationReport.moderation_item_id == item.id)
+        .order_by(ModerationReport.id.desc())
+        .limit(1)
+    )
+
+
+def _remove_content(
+    db: Session, item: ModerationItem
+) -> tuple[str | None, int | None, RemovedAnswer | None]:
+    """Öğeyi sahibi modülde kaldırır (commit etmez): (metin, yazar, kaldırılan cevap)."""
+    if item.item_type == ItemType.ANSWER:
+        removed = remove_answer(db, qa_id=item.item_id, answer_version=item.answer_version)
+        if removed is None:
+            # Dokümanı kaldırılmış: cevap zaten yok. Karar yine kaydedilir, metin bildirimden.
+            return _last_reported_text(db, item), None, None
+        return _answer_text(removed.question_text, removed.answer_text), None, removed
+    if item.item_type == ItemType.THREAD:
+        remove_thread(db, item.item_id)
+    else:
+        remove_comment(db, item.item_id)
+    # Kaldırmadan sonra okunur: satır artık bu transaction'da kilitli, metin değişemez.
+    content = _contents(db, item.item_type, [item.item_id])[item.item_id]
+    return content.text, content.author_id, None
+
+
+def remove_item(db: Session, user: CurrentUser, moderation_item_id: int) -> QueueItemOut:
+    """Öğeyi kaldırır; zaten kaldırılmışsa bir şey değişmez.
+
+    Commit'ten sonra (ADR-0014 §3.3): yazara bildirim (FR-36 e), bildirimlerdeki başlık kopyası
+    ve cevabın soru vektörü.
+    """
+    item = _locked_item(db, user, moderation_item_id)
+    if item.state == ItemState.REMOVED:
+        return _queue_outs(db, [item])[0]
+    text, author_id, removed_answer = _remove_content(db, item)
+    item.state = ItemState.REMOVED
+    item.removed_by = user.id
+    item.removed_at = _now()
+    item.removed_text = text
+    db.commit()
+
+    # Raportör ve gerekçe bildirimde yer almaz (§5.7); kaldıran moderatör de adıyla gösterilmez.
+    if author_id is not None and author_id != user.id:
+        notify(
+            db,
+            user_id=author_id,
+            event=NotificationEvent.CONTENT_REMOVED,
+            target_type=NotificationTarget(item.item_type),
+            target_id=item.item_id,
+        )
+    if item.item_type == ItemType.THREAD:
+        # `remove_thread` adı sildi; kaldırma commit edilirken yazılan bir yorum bildirimi onu
+        # yeniden taşıyabilir (#131).
+        clear_target_title(db, target_type=NotificationTarget.THREAD, target_id=item.item_id)
+        db.commit()
+    if removed_answer is not None:
+        delete_answer_vector(removed_answer.course_id, removed_answer.qa_id)
+    db.refresh(item)
+    return _queue_outs(db, [item])[0]
+
+
+def dismiss_item(db: Session, user: CurrentUser, moderation_item_id: int) -> QueueItemOut:
+    """Bildirimleri reddeder: içerik görünür kalır, öğe açık kuyruktan çıkar."""
+    item = _locked_item(db, user, moderation_item_id)
+    if item.state == ItemState.REMOVED:
+        raise _item_removed()
+    item.state = ItemState.DISMISSED
+    db.commit()
+    return _queue_outs(db, [item])[0]
