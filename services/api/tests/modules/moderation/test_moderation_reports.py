@@ -7,6 +7,7 @@ from moderation_testdata import (
     Target,
     code,
     dismissed,
+    queue,
     removed,
     report,
     reported,
@@ -14,6 +15,7 @@ from moderation_testdata import (
 )
 from sqlalchemy import func, select
 
+from app.modules.communities.models import Community
 from app.modules.communities.public import remove_thread
 from app.modules.moderation.models import ModerationItem, ModerationReport
 
@@ -41,7 +43,7 @@ def test_member_reports_an_item(db, as_reporter, reporter, community_id, target,
     assert body == {
         "item_type": target.item_type,
         "item_id": target.item_id,
-        "answer_version": target.answer_version or 0,
+        "answer_version": target.answer_version,
         "reason": "Hakaret içeriyor",
         "created_at": "2026-12-13T10:00:00Z",
     }
@@ -73,6 +75,20 @@ def test_second_report_of_the_same_item_is_rejected(db, as_reporter, thread) -> 
     assert db.scalars(select(ModerationItem.report_count)).one() == 1
 
 
+@pytest.mark.parametrize("target", TARGETS, indirect=True)
+def test_queue_row_can_be_reported_as_it_is(as_reporter, as_moderator, target) -> None:
+    """Kuyruktaki kimlik `POST /reports`'a olduğu gibi verilebilir; `answer_version` 422 vermez."""
+    reported(as_reporter, target)
+    (row,) = queue(as_moderator)["items"]
+    identity = {name: row[name] for name in ("item_type", "item_id", "answer_version")}
+
+    again = as_reporter.post(f"{API}/reports", json={**identity, "reason": REASON})
+    assert (again.status_code, code(again)) == (409, "ALREADY_REPORTED")
+
+    other = as_moderator.post(f"{API}/reports", json={**identity, "reason": REASON})
+    assert other.status_code == 201, other.text
+
+
 @pytest.mark.parametrize("target", ["thread", "comment"], indirect=True)
 def test_own_item_cannot_be_reported(db, as_author, target) -> None:
     response = report(as_author, target)
@@ -84,6 +100,27 @@ def test_own_item_cannot_be_reported(db, as_author, target) -> None:
 def test_the_student_who_asked_can_report_the_answer(as_author, answer) -> None:
     """Asistan cevabının yazarı yoktur: soruyu soran da bildirebilir."""
     assert report(as_author, answer).status_code == 201
+
+
+def test_reporting_an_answer_creates_the_community_of_the_course(
+    db, as_admin, courses, answer_without_community
+) -> None:
+    """Topluluğu olmayan derse admin doküman yükleyebilir; öğe yeni topluluğun kuyruğuna girer."""
+    assert db.scalar(select(func.count()).select_from(Community)) == 0
+
+    reported(as_admin, answer_without_community)
+
+    community = db.scalars(select(Community)).one()
+    assert community.course_id == courses["MAT 103E"]
+    assert row_of(as_admin, answer_without_community)["community_id"] == community.id
+
+
+def test_rejected_report_leaves_no_community(db, as_outsider, answer_without_community) -> None:
+    response = report(as_outsider, answer_without_community)
+
+    assert (response.status_code, code(response)) == (403, "COMMUNITY_MEMBERS_ONLY")
+    db.rollback()  # istek oturumu commit edilmeden kapanır
+    assert db.scalar(select(func.count()).select_from(Community)) == 0
 
 
 @pytest.mark.parametrize("target", TARGETS, indirect=True)

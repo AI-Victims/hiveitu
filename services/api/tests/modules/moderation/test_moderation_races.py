@@ -1,4 +1,4 @@
-"""#34: bildirme ve kaldırmanın yarışları (ADR-0014 §4; gerçek MySQL, ayrı bağlantılar).
+"""#34: bildirme, kaldırma ve reddetmenin yarışları (ADR-0014 §4; gerçek MySQL, ayrı bağlantılar).
 
 Kalıp (a): ilk istek commit'ten hemen önce durdurulur ve öğe satırının kilidini tutar; ikincinin
 gerçekten beklediği (`is_alive`) görüldükten sonra ilki serbest bırakılır.
@@ -61,12 +61,19 @@ class World:
         with Session(self.engine) as db:
             self.report(name)(db)
 
-    def remove(self) -> Action:
+    def _queued_id(self) -> int:
         with Session(self.engine) as db:
-            item_id = db.scalars(
+            return db.scalars(
                 select(ModerationItem.id).where(ModerationItem.item_id == self.thread_id)
             ).one()
+
+    def remove(self) -> Action:
+        item_id = self._queued_id()
         return lambda db: service.remove_item(db, self.users["yonetici"], item_id)
+
+    def dismiss(self) -> Action:
+        item_id = self._queued_id()
+        return lambda db: service.dismiss_item(db, self.users["yonetici"], item_id)
 
     def _start(self, key: str, action: Action, hold: Hold | None = None) -> threading.Thread:
         """`action`'ı ayrı bağlantı ve thread'de çalıştırır; sonucu `outcome[key]`'e koyar."""
@@ -200,6 +207,17 @@ def test_report_during_an_uncommitted_removal_is_rejected(world: World) -> None:
     assert world.outcome == {"ilk": "ok", "ikinci": "ITEM_REMOVED"}
     assert world.items() == [("removed", 1)]
     assert world.report_rows() == 1
+
+
+def test_report_during_an_uncommitted_dismissal_reopens_the_item(world: World) -> None:
+    """Moderatörün görmediği bildirim reddetmeyle kapanmaz (ADR-0013 §6.6)."""
+    world.report_now("bir")
+
+    world.race(world.dismiss(), world.report("iki"))
+
+    assert world.outcome == {"ilk": "ok", "ikinci": "ok"}
+    assert world.items() == [("open", 2)]
+    assert world.report_rows() == 2
 
 
 def test_two_removals_send_one_notice(world: World) -> None:

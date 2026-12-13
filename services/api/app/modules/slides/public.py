@@ -9,8 +9,10 @@ Soru önbelleği (#41) bu fonksiyonları kullanır. Üyelik kontrolü (FR-27) ç
 
 `retrieval.slide_numbers` ADR-0006 §4.3'teki sayfa kontrolü için LLM çağırmadan kullanılabilir.
 
-Moderasyon bildirilen cevabın metnini, sürümünü ve topluluğunu `get_reportable_answers` ile okur
-(ADR-0013 §5.4) ve bir asistan cevabını kendi transaction'ında kaldırır (§6.4):
+Moderasyon bildirilen cevabın metnini, sürümünü ve dersini `get_reportable_answers` ile okur
+(ADR-0013 §5.4). Bu fonksiyon hiçbir şey yazmaz; dersin topluluğu yoksa onu bildirme oluşturur
+(`communities.public.ensure_community_for_course`). Moderasyon bir asistan cevabını kendi
+transaction'ında kaldırır (§6.4):
 
     removed = remove_answer(db, qa_id=..., answer_version=...)  # commit etmez
     # None: eski sürüm, zaten kaldırılmış ya da yok; yeniden üretilen cevaba dokunulmaz.

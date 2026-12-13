@@ -6,13 +6,14 @@ from typing import Annotated, Self
 from pydantic import (
     AfterValidator,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     StringConstraints,
     model_validator,
 )
 
-from .models import REASON_MAX, ItemState, ItemType
+from .models import NO_VERSION, REASON_MAX, ItemState, ItemType
 
 _INT_MAX = 2**31 - 1  # MySQL INT
 
@@ -24,6 +25,21 @@ def _as_utc(value: datetime) -> datetime:
 
 # ADR-0008 §1. `notifications.schemas.UtcDatetime` ile aynı; modül sınırı yüzünden kopya.
 UtcDatetime = Annotated[datetime, AfterValidator(_as_utc)]
+
+
+def _version_or_none(value: int | None) -> int | None:
+    """`NO_VERSION` yalnızca veritabanındaki unique key içindir; yanıtta `null` döner."""
+    return None if value == NO_VERSION else value
+
+
+AnswerVersion = Annotated[
+    int | None,
+    BeforeValidator(_version_or_none),
+    Field(
+        description="Cevabın sürümü; cevap dışındaki türlerde `null`. "
+        "`POST /reports`'a olduğu gibi gönderilebilir."
+    ),
+]
 
 
 class ReportIn(BaseModel):
@@ -52,7 +68,7 @@ class ReportOut(BaseModel):
     id: int
     item_type: ItemType
     item_id: int
-    answer_version: int = Field(description="Cevap dışındaki türlerde 0.")
+    answer_version: AnswerVersion
     reason: str
     created_at: UtcDatetime
 
@@ -84,7 +100,7 @@ class QueueItemOut(BaseModel):
     id: int = Field(description="Kaldırma ve reddetme uçlarında kullanılan kimlik.")
     item_type: ItemType
     item_id: int
-    answer_version: int = Field(description="Cevap dışındaki türlerde 0.")
+    answer_version: AnswerVersion
     community_id: int | None
     state: ItemState
     report_count: int

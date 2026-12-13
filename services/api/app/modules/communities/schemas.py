@@ -80,7 +80,12 @@ class CommentOut(BaseModel):
     id: int
     thread_id: int
     body: str | None = Field(
-        description="Yorum ya da başlığı kaldırıldıysa boş (başlıkta `ThreadOut.is_removed`)."
+        description=(
+            "Yorum ya da başlığı kaldırıldıysa boş (başlıkta `ThreadOut.is_removed`). Başlık "
+            "kaldırıldığında yorumların `updated_at`'i değişmez: polling (`since`) önceden alınan "
+            "gövdeleri yeniden göndermez ve kaldırmayı bildirmez. İstemci başlığı da yenilemeli, "
+            "`ThreadOut.is_removed` ise yorum listesini gizlemelidir."
+        )
     )
     author: AuthorOut
     created_at: datetime

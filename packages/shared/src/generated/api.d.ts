@@ -1649,7 +1649,7 @@ export interface components {
             author: components["schemas"]["AuthorOut"];
             /**
              * Body
-             * @description Yorum ya da başlığı kaldırıldıysa boş (başlıkta `ThreadOut.is_removed`).
+             * @description Yorum ya da başlığı kaldırıldıysa boş (başlıkta `ThreadOut.is_removed`). Başlık kaldırıldığında yorumların `updated_at`'i değişmez: polling (`since`) önceden alınan gövdeleri yeniden göndermez ve kaldırmayı bildirmez. İstemci başlığı da yenilemeli, `ThreadOut.is_removed` ise yorum listesini gizlemelidir.
              */
             body: string | null;
             /**
@@ -2614,9 +2614,9 @@ export interface components {
             ai_score?: number | null;
             /**
              * Answer Version
-             * @description Cevap dışındaki türlerde 0.
+             * @description Cevabın sürümü; cevap dışındaki türlerde `null`. `POST /reports`'a olduğu gibi gönderilebilir.
              */
-            answer_version: number;
+            answer_version: number | null;
             /** Community Id */
             community_id: number | null;
             /**
@@ -2721,9 +2721,9 @@ export interface components {
         ReportOut: {
             /**
              * Answer Version
-             * @description Cevap dışındaki türlerde 0.
+             * @description Cevabın sürümü; cevap dışındaki türlerde `null`. `POST /reports`'a olduğu gibi gönderilebilir.
              */
-            answer_version: number;
+            answer_version: number | null;
             /**
              * Created At
              * Format: date-time
