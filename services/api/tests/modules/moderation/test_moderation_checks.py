@@ -228,7 +228,17 @@ _VALID = {"score": 0.9, "category": "hate", "reason": "Nefret"}
         "Skor 0.9",
         "[]",
         "null",
-        f"```json\n{json.dumps(_VALID)}\n```",
+        # Kod bloğu yalnızca yanıtın tamamını sarıyorsa soyulur; içi aynı sıkılıkla doğrulanır.
+        f"```json\n{json.dumps(_VALID | {'note': 'fazla'})}\n```",
+        f"```json\n{verdict(score='0.9')}\n```",
+        f"Yanıt:\n```json\n{json.dumps(_VALID)}\n```",
+        f"```json\n{json.dumps(_VALID)}\n```\nAçıklama",
+        f"```json\n{json.dumps(_VALID)}\n{json.dumps(_VALID)}\n```",
+        f"```json\n{json.dumps(_VALID)}\n```\n```json\n{json.dumps(_VALID)}\n```",
+        f"```\n```json\n{json.dumps(_VALID)}\n```\n```",
+        f"```python\n{json.dumps(_VALID)}\n```",
+        f"```json\n{json.dumps(_VALID)}",
+        "```json\n```",
         json.dumps(_VALID) + " Açıklama",
         json.dumps(_VALID | {"note": "fazla"}),
         *(json.dumps({k: v for k, v in _VALID.items() if k != name}) for name in _VALID),
@@ -255,6 +265,21 @@ def test_invalid_answer_is_a_failed_check(
 
     assert (check.check_status, check.score, check.category) == ("unchecked", None, None)
     assert queue(as_moderator)["items"] == []
+
+
+@pytest.mark.parametrize(
+    "fence", ["```json\n{}\n```", "```\n{}\n```", "\n```json\n{}\n```\n", "```json\r\n{}\r\n```"]
+)
+def test_answer_inside_one_code_fence_is_accepted(
+    as_author, as_moderator, community_id, make_thread, check_llm, check_of, fence
+) -> None:
+    """Modeller JSON'u sık sık kod bloğuna sarar; içerik geçerliyse kontrol başarılıdır."""
+    check_llm.reply = fence.replace("{}", json.dumps(_VALID, indent=2))
+
+    thread = make_thread(as_author, community_id)
+
+    assert check_of(thread).check_status == "checked"
+    assert ai(row_of(as_moderator, thread)) == (0.9, "hate", "Nefret")
 
 
 def test_invalid_answer_is_not_logged(
