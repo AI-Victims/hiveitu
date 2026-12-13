@@ -1633,7 +1633,7 @@ export interface components {
             checked_in_at: string;
             /**
              * Is Demo
-             * @description Bugünkü check-in demo modunda yapıldı (FR-35).
+             * @description Bugünkü check-in demo modunda yapıldı (FR-35; tekrarda ilki).
              */
             is_demo: boolean;
             /**

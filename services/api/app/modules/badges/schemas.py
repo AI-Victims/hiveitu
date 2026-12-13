@@ -71,7 +71,9 @@ class CheckInOut(BaseModel):
         description="Bu lokasyonda bugün zaten check-in yapılmıştı: yeni kayıt ve rozet yok."
     )
     new_badges: list[BadgeOut] = Field(description="Bu check-in'le kazanılan rozetler.")
-    is_demo: bool = Field(description="Bugünkü check-in demo modunda yapıldı (FR-35).")
+    is_demo: bool = Field(
+        description="Bugünkü check-in demo modunda yapıldı (FR-35; tekrarda ilki)."
+    )
 
 
 class BadgeCollectionOut(BaseModel):

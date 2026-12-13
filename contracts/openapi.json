@@ -513,7 +513,7 @@
             "type": "string"
           },
           "is_demo": {
-            "description": "Bugünkü check-in demo modunda yapıldı (FR-35).",
+            "description": "Bugünkü check-in demo modunda yapıldı (FR-35; tekrarda ilki).",
             "title": "Is Demo",
             "type": "boolean"
           },
