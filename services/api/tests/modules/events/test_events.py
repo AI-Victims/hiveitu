@@ -9,11 +9,13 @@ from events_testdata import EVENTS_API, at, error_code, event_body, ids, iso
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.core.errors import ConflictError, NotFoundError
 from app.modules.events.public import (
     location_has_upcoming_events,
     remove_club_representative,
+    remove_location_unless_upcoming,
 )
-from app.modules.locations.public import remove_location
+from app.modules.locations.public import get_location, remove_location
 from app.modules.users.public import User
 
 
@@ -424,3 +426,21 @@ def test_location_has_upcoming_events(
 
     as_admin.post(f"{EVENTS_API}/{timeline['soon']}/cancel")
     assert location_has_upcoming_events(db, places["stadyum"]) is False
+
+
+def test_remove_location_unless_upcoming(
+    db: Session, timeline: dict[str, int], places: dict[str, int], as_admin: TestClient
+) -> None:
+    """FR-45, MT-US12-08: yaklaşan etkinliği olan nokta kaldırılamaz; olmayan kaldırılır."""
+    with pytest.raises(ConflictError) as busy:
+        remove_location_unless_upcoming(db, places["stadyum"])
+    assert busy.value.code == "LOCATION_HAS_UPCOMING_EVENTS"
+    assert get_location(db, places["stadyum"]) is not None
+
+    as_admin.post(f"{EVENTS_API}/{timeline['soon']}/cancel")
+    remove_location_unless_upcoming(db, places["stadyum"])
+    assert get_location(db, places["stadyum"]) is None
+
+    with pytest.raises(NotFoundError) as gone:
+        remove_location_unless_upcoming(db, places["stadyum"])
+    assert gone.value.code == "LOCATION_NOT_FOUND"
