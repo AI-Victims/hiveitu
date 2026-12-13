@@ -41,6 +41,7 @@ def test_list_shows_the_documented_fields(api, admin, sign_in) -> None:
                 "roles": ["student"],
                 "status": "active",
                 "email_verified": True,
+                "is_demo": False,
             }
         ],
         "next_cursor": None,
