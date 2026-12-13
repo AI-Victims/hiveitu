@@ -2647,17 +2647,17 @@ export interface components {
         QueueItemOut: {
             /**
              * Ai Category
-             * @description AI kontrolü eklenene kadar boş.
+             * @description `harassment`, `hate`, `sexual`, `spam`, `other` ya da `none`; `ai_score` boşsa boş.
              */
             ai_category?: string | null;
             /**
              * Ai Reason
-             * @description AI kontrolü eklenene kadar boş.
+             * @description AI'ın kısa Türkçe gerekçesi; `ai_score` boşsa boş.
              */
             ai_reason?: string | null;
             /**
              * Ai Score
-             * @description AI kontrolü eklenene kadar boş.
+             * @description AI kontrolünün skoru: 0 uygun, 1 uygunsuz. Kontrol bitmediyse ya da yapılamadıysa ve asistan cevaplarında boş.
              */
             ai_score?: number | null;
             /**
@@ -2683,6 +2683,7 @@ export interface components {
             /**
              * Last Reported At
              * Format: date-time
+             * @description Son bildirim; hiç bildirilmemiş öğede AI'ın işaretlediği an.
              */
             last_reported_at: string;
             /** Removed At */
@@ -2693,11 +2694,14 @@ export interface components {
              * @description Kaldırılan metnin kopyası.
              */
             removed_text: string | null;
-            /** Report Count */
+            /**
+             * Report Count
+             * @description Öğeyi yalnızca AI işaretlediyse 0.
+             */
             report_count: number;
             /**
              * Reported Texts
-             * @description Bildirilen her farklı metin bir kez. Cevapta soru ve cevap birlikte.
+             * @description Bildirilen ya da AI'ın kontrol ettiği her farklı metin bir kez. Cevapta soru ve cevap birlikte.
              */
             reported_texts: components["schemas"]["ReportedTextOut"][];
             /**

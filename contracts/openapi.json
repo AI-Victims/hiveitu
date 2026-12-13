@@ -2814,7 +2814,7 @@
                 "type": "null"
               }
             ],
-            "description": "AI kontrolü eklenene kadar boş.",
+            "description": "`harassment`, `hate`, `sexual`, `spam`, `other` ya da `none`; `ai_score` boşsa boş.",
             "title": "Ai Category"
           },
           "ai_reason": {
@@ -2826,7 +2826,7 @@
                 "type": "null"
               }
             ],
-            "description": "AI kontrolü eklenene kadar boş.",
+            "description": "AI'ın kısa Türkçe gerekçesi; `ai_score` boşsa boş.",
             "title": "Ai Reason"
           },
           "ai_score": {
@@ -2838,7 +2838,7 @@
                 "type": "null"
               }
             ],
-            "description": "AI kontrolü eklenene kadar boş.",
+            "description": "AI kontrolünün skoru: 0 uygun, 1 uygunsuz. Kontrol bitmediyse ya da yapılamadıysa ve asistan cevaplarında boş.",
             "title": "Ai Score"
           },
           "answer_version": {
@@ -2889,6 +2889,7 @@
             "$ref": "#/components/schemas/ItemType"
           },
           "last_reported_at": {
+            "description": "Son bildirim; hiç bildirilmemiş öğede AI'ın işaretlediği an.",
             "format": "date-time",
             "title": "Last Reported At",
             "type": "string"
@@ -2928,11 +2929,12 @@
             "title": "Removed Text"
           },
           "report_count": {
+            "description": "Öğeyi yalnızca AI işaretlediyse 0.",
             "title": "Report Count",
             "type": "integer"
           },
           "reported_texts": {
-            "description": "Bildirilen her farklı metin bir kez. Cevapta soru ve cevap birlikte.",
+            "description": "Bildirilen ya da AI'ın kontrol ettiği her farklı metin bir kez. Cevapta soru ve cevap birlikte.",
             "items": {
               "$ref": "#/components/schemas/ReportedTextOut"
             },
