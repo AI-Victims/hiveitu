@@ -86,6 +86,20 @@ class Settings(BaseSettings):
     # Bu süreden (saniye) uzun `pending` kalan öğe takılı sayılır ve yeniden denenir (§3.3).
     moderation_pending_timeout_seconds: int = Field(300, ge=60)
 
+    # --- Periyodik işler (ADR-0012 §2.7; #205) ---
+    # FastAPI `lifespan`'indeki `asyncio` döngülerini açar. Varsayılan açık: prod'da unutulmasın.
+    # Yerelde `.env.example` kapatır; testlerde `conftest` kapatacak (#34 PR 3b).
+    periodic_jobs_enabled: bool = True
+    # Biten oturumları silen işin (`delete_finished_sessions`) aralığı, saniye; günde bir.
+    session_cleanup_interval_seconds: int = Field(86400, ge=60)
+
+    # --- AI bütçesi (ADR-0013 §3.2, §3.4; NFR-12; #205) ---
+    # Tüm modüllerin bir UTC takvim ayındaki input + output token toplamı bu değere ulaşınca
+    # moderasyon kontrolü ve yeniden denemeler ay sonuna kadar durur. Boş: sınır yok.
+    # NFR-12 bütçesi USD (20 USD/ay); token karşılığı ekip kararıyla Railway'e girilecek.
+    # Kullanım `ai_usage.public.monthly_usage` ile ölçülür (#124).
+    ai_monthly_token_budget: int | None = Field(None, ge=1)
+
     # --- Build bilgisi (#88) ---
     # Çalışan imajın commit SHA'sı; `/api/v1/health` döndürür, `deploy.yml` deploy sonrası bekler.
     # Sıra: `BUILD_GIT_SHA` (Dockerfile `GIT_SHA` build argümanından imaja gömer; Railway'de bu
@@ -95,10 +109,10 @@ class Settings(BaseSettings):
     git_sha: str | None = None
     railway_git_commit_sha: str | None = None
 
-    @field_validator("petition_signature_threshold", mode="before")
+    @field_validator("petition_signature_threshold", "ai_monthly_token_budget", mode="before")
     @classmethod
-    def _empty_threshold_is_unset(cls, value: object) -> object:
-        # `.env.example`'daki `PETITION_SIGNATURE_THRESHOLD=` boş metin olarak gelir.
+    def _empty_value_is_unset(cls, value: object) -> object:
+        # `.env.example`'daki boş satır (ör. `PETITION_SIGNATURE_THRESHOLD=`) boş metin gelir.
         return None if isinstance(value, str) and not value.strip() else value
 
     @model_validator(mode="after")
