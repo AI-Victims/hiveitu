@@ -1,12 +1,15 @@
 """T-08.1 (#26): kulüpler ve temsilcilik (FR-47). Admin uçları #34'te; burada public arayüz ve
 temsilcinin hangi kulüpleri yönetebileceğini gösteren liste test edilir (MT-US12-01)."""
 
+import pymysql
 import pytest
 from events_testdata import CLUBS_API, error_code
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError
+from app.modules.events import service as event_service
 from app.modules.events.public import (
     add_club_representative,
     create_club,
@@ -74,3 +77,26 @@ def test_assigning_to_unknown_club_or_user_fails(
     with pytest.raises(NotFoundError) as user_exc:
         add_club_representative(db, clubs["K"], 999999999)
     assert user_exc.value.code == "USER_NOT_FOUND"
+
+
+def test_concurrent_duplicate_club_name_is_a_409(
+    db: Session, clubs: dict[str, int], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ön kontrolü geçen eşzamanlı istek unique ihlaline (1062) çarpar: yine 409."""
+    monkeypatch.setattr(event_service, "_club_name_in_use", lambda *_: False)
+    with pytest.raises(ConflictError) as exc:
+        create_club(db, name="Test Kulübü K")
+    assert exc.value.code == "CLUB_NAME_TAKEN"
+    # Oturum kullanılabilir kalır; diğer kulüp yine oluşturulabilir.
+    assert create_club(db, name="Test Kulübü M").name == "Test Kulübü M"
+
+
+def test_club_integrity_error_other_than_a_duplicate_is_not_a_409(
+    db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken_flush(*_args, **_kwargs):
+        raise IntegrityError("INSERT", {}, pymysql.err.IntegrityError(1452, "foreign key"))
+
+    monkeypatch.setattr(db, "flush", broken_flush)
+    with pytest.raises(IntegrityError):
+        create_club(db, name="Yeni Kulüp")

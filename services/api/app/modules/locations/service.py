@@ -3,10 +3,11 @@
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, exists, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.errors import NotFoundError
+from app.core.errors import ConflictError, NotFoundError
 from app.core.pagination import CursorPage, CursorParams, paginate
 
 from .models import CampusLocation, LocationCategory
@@ -14,6 +15,7 @@ from .schemas import LocationOut
 from .seed import AYAZAGA_LOCATIONS
 
 LOCATION_NOT_FOUND = "LOCATION_NOT_FOUND"
+_MYSQL_DUPLICATE_ENTRY = 1062  # ER_DUP_ENTRY: unique ihlali
 
 
 def _utcnow() -> datetime:
@@ -24,12 +26,20 @@ def _coordinate(value: float) -> Decimal:
     return Decimal(str(value)).quantize(Decimal("0.000001"))
 
 
-def _active() -> object:
+def _active() -> ColumnElement[bool]:
     return CampusLocation.removed_at.is_(None)
 
 
 def not_found() -> NotFoundError:
     return NotFoundError(LOCATION_NOT_FOUND, "Kampüs lokasyonu bulunamadı.")
+
+
+def _code_in_use(db: Session, code: str) -> bool:
+    return bool(db.scalar(select(exists().where(CampusLocation.code == code))))
+
+
+def _code_taken() -> ConflictError:
+    return ConflictError("LOCATION_CODE_TAKEN", "Bu kısa adla bir kampüs lokasyonu zaten var.")
 
 
 def list_locations(db: Session, params: CursorParams) -> CursorPage[LocationOut]:
@@ -86,6 +96,9 @@ def create_location(
     longitude: float,
     checkin_radius_m: int,
 ) -> LocationOut:
+    """Yeni nokta ekler (flush). Aynı `code` (kaldırılmış olsa da): 409 `LOCATION_CODE_TAKEN`."""
+    if _code_in_use(db, code):
+        raise _code_taken()
     row = CampusLocation(
         code=code,
         name=name,
@@ -94,8 +107,17 @@ def create_location(
         longitude=_coordinate(longitude),
         checkin_radius_m=checkin_radius_m,
     )
-    db.add(row)
-    db.flush()
+    try:
+        # Satır savepoint içinde eklenir: çakışmada geri alınır, oturum kullanılabilir kalır.
+        with db.begin_nested():
+            db.add(row)
+            db.flush()
+    except IntegrityError as exc:
+        # Yalnızca yinelenen anahtar eşzamanlı aynı kısa addır; diğer bütünlük hataları
+        # bir hatadır ve 500 olarak görünmeli (ADR-0014 §2.3).
+        if getattr(exc.orig, "args", (None,))[0] != _MYSQL_DUPLICATE_ENTRY:
+            raise
+        raise _code_taken() from exc
     return LocationOut.model_validate(row)
 
 

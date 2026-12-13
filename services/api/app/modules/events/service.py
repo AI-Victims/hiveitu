@@ -21,6 +21,7 @@ from .models import Club, ClubRepresentative, Event, EventStatus
 from .schemas import ClubOut, ClubRef, EventCreate, EventLocation, EventOut, EventUpdate
 
 _ACTIVE = EventStatus.ACTIVE.value
+_MYSQL_DUPLICATE_ENTRY = 1062  # ER_DUP_ENTRY: unique ihlali
 
 
 # ---------------------------------------------------------------------------
@@ -272,6 +273,10 @@ def list_clubs(db: Session, user: CurrentUser, params: CursorParams) -> CursorPa
     )
 
 
+def _club_name_in_use(db: Session, name: str) -> bool:
+    return bool(db.scalar(select(exists().where(Club.name == name))))
+
+
 def _club_name_taken() -> ConflictError:
     return ConflictError("CLUB_NAME_TAKEN", "Bu adla bir kulüp zaten var.")
 
@@ -279,14 +284,19 @@ def _club_name_taken() -> ConflictError:
 def create_club(db: Session, *, name: str) -> ClubRef:
     """Kulüp oluşturur (flush; commit çağıranın). Aynı ad: 409 `CLUB_NAME_TAKEN`."""
     name = " ".join(name.split())
-    if db.scalar(select(exists().where(Club.name == name))):
+    if _club_name_in_use(db, name):
         raise _club_name_taken()
     club = Club(name=name, created_at=clock.utcnow())
-    db.add(club)
     try:
+        # Satır savepoint içinde eklenir: çakışmada geri alınır, oturum kullanılabilir kalır.
         with db.begin_nested():
+            db.add(club)
             db.flush()
-    except IntegrityError as exc:  # eşzamanlı aynı ad
+    except IntegrityError as exc:
+        # Yalnızca yinelenen anahtar eşzamanlı aynı addır; diğer bütünlük hataları
+        # bir hatadır ve 500 olarak görünmeli (ADR-0014 §2.3).
+        if getattr(exc.orig, "args", (None,))[0] != _MYSQL_DUPLICATE_ENTRY:
+            raise
         raise _club_name_taken() from exc
     return ClubRef.model_validate(club)
 

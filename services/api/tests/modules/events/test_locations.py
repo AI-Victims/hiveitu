@@ -1,12 +1,15 @@
 """T-08.1 (#26): Ayazağa kampüs lokasyonları, idempotent seed ve okuma uçları (FR-31, FR-45)."""
 
+import pymysql
 import pytest
 from events_testdata import LOCATIONS_API, error_code, ids
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError
+from app.modules.locations import service as location_service
 from app.modules.locations.models import CampusLocation
 from app.modules.locations.public import (
     create_location,
@@ -187,3 +190,37 @@ def test_seed_does_not_bring_back_a_removed_location(db: Session) -> None:
 
     assert seed_campus_locations(db) == 0
     assert get_location(db, row.id) is None
+
+
+def _new_location(db: Session, code: str) -> None:
+    create_location(
+        db,
+        code=code,
+        name="Yarış Noktası",
+        category="social",
+        latitude=41.1,
+        longitude=29.02,
+        checkin_radius_m=50,
+    )
+
+
+def test_concurrent_duplicate_code_is_a_409(
+    db: Session, places: dict[str, int], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ön kontrolü geçen eşzamanlı istek unique ihlaline (1062) çarpar: yine 409."""
+    monkeypatch.setattr(location_service, "_code_in_use", lambda *_: False)
+    with pytest.raises(ConflictError) as exc:
+        _new_location(db, "test-kutuphane")
+    assert exc.value.code == "LOCATION_CODE_TAKEN"
+    assert get_location(db, places["kutuphane"]).name == "Test Kütüphanesi"
+
+
+def test_integrity_error_other_than_a_duplicate_is_not_a_409(
+    db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken_flush(*_args, **_kwargs):
+        raise IntegrityError("INSERT", {}, pymysql.err.IntegrityError(1452, "foreign key"))
+
+    monkeypatch.setattr(db, "flush", broken_flush)
+    with pytest.raises(IntegrityError):
+        _new_location(db, "test-yeni")
