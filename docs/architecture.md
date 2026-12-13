@@ -26,7 +26,7 @@ flowchart LR
         Docs["documents / assistant<br/>RAG + question cache<br/>(ADR-0005, ADR-0006)"]
         Campus["events & locations ·<br/>badges & check-in (ADR-0010) ·<br/>listings (planned)"]
         Notif["notifications · profiles<br/>(ADR-0009; profiles planned)"]
-        Mod["moderation: reports & queue<br/>(ADR-0013) · AI check and<br/>admin (planned)"]
+        Mod["moderation: reports & queue (ADR-0013) ·<br/>admin: users, roles, CSV import,<br/>petition threshold · AI check (planned)"]
         LLM["app.core.llm<br/>Claude Haiku 5.5 → Gemini fallback<br/>(ADR-0004)"]
     end
 
@@ -72,7 +72,8 @@ flowchart LR
   - `slides`: doküman yükleme, indeksleme, slayttan yanıt ve soru önbelleği (#147, #148).
   - `locations` ve `events`: 23 Ayazağa noktası, kulüpler, etkinlik takvimi ve "şu an" filtresi (#182).
   - `badges`: check-in ve rozetler (#191).
-  - `moderation`: içerik bildirme ve moderasyon kuyruğu (#186). AI kontrolü ve yönetici uçları #34'te.
+  - `moderation`: içerik bildirme ve moderasyon kuyruğu (#186). AI kontrolü #34'te.
+  - `admin`: kullanıcı ve rol yönetimi, ders CSV yükleme, güncel dönem ve dilekçe eşiği (#177).
 - **Ortak paketler:** `@hiveitu/tokens` (#139) ve OpenAPI'den üretilen `@hiveitu/shared` tipleri (#160) var. CI, üretilen tiplerin sözleşmeyle aynı olduğunu kontrol ediyor.
 - **İstemciler:** `apps/web` ve `apps/mobile` henüz yalnızca kurallar dosyasından (`AGENTS.md`) ibaret (web iskeleti #5, mobil iskelet #6).
 
@@ -189,9 +190,9 @@ flowchart LR
 | [0006](decisions/0006-question-cache.md) | Doküman sohbeti kaynağı ve soru önbelleği | Önerildi; kodu yazıldı (ayarlar #145, önbellek #147 ve #148) | belirlenmedi |
 | [0007](decisions/0007-authentication-and-sessions.md) | Kimlik doğrulama ve oturumlar | Önerildi; kodu yazıldı (PR #65, #79) | 1 |
 | [0008](decisions/0008-api-conventions.md) | API kuralları: `/api/v1`, hata zarfı, cursor sayfalama | Önerildi; kodu yazıldı (PR #55, #82) | 1 |
-| [0009](decisions/0009-polling-and-in-app-notifications.md) | Polling ile canlı güncellemeler, yalnızca uygulama içi bildirimler | Önerildi; bildirimler ve topluluk yorumlarının `since` polling'i yazıldı | 2 |
+| [0009](decisions/0009-polling-and-in-app-notifications.md) | Polling ile canlı güncellemeler, yalnızca uygulama içi bildirimler | Önerildi; bildirimler ile topluluk yorumlarının ve çalışma grubu mesajlarının `since` polling'i yazıldı | 2 |
 | [0010](decisions/0010-location-privacy-and-check-in.md) | Konum gizliliği ve check-in | Önerildi; kodu yazıldı (#191); demo modu #190'da | 2 |
-| [0011](decisions/0011-course-data-csv-import.md) | Ders verisinin yönetici CSV'siyle yüklenmesi | Önerildi; CSV işleme `courses`'ta yazıldı, yönetici ucu #34'te | 2 |
+| [0011](decisions/0011-course-data-csv-import.md) | Ders verisinin yönetici CSV'siyle yüklenmesi | Önerildi; kodu yazıldı (CSV işleme `courses`'ta, yönetici ucu #177) | 2 |
 | [0012](decisions/0012-deployment-and-environments.md) | Dağıtım ve ortamlar | Önerildi; API Railway'de çalışıyor (PR #87, #100, #158) | belirlenmedi |
 | [0013](decisions/0013-ai-moderation-and-reporting.md) | AI moderasyon ve içerik bildirme | Önerildi; bildirme ve kuyruk (#186) ile ayarlar (#189) yazıldı; AI kontrolü #34'te | 2 |
 | [0014](decisions/0014-concurrency-control-and-race-tests.md) | MySQL'de eşzamanlılık kontrolü ve yarış testleri | Önerildi (PR #168); yazılmış koddan çıkarıldı | belirlenmedi |
