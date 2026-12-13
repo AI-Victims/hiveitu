@@ -15,6 +15,7 @@ class CheckInIn(BaseModel):
     accuracy_m: float | None = Field(
         default=None,
         ge=0,
+        allow_inf_nan=False,
         description="Cihazın bildirdiği doğruluk (metre). Alınır ama v1'de karara katılmaz "
         "(ADR-0010 Consequences).",
     )

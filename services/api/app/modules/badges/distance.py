@@ -24,5 +24,9 @@ def within_radius(distance: float, radius_m: int) -> bool:
 
 
 def rounded_distance_m(distance: float) -> int:
-    """Kullanıcıya gösterilen mesafe: en yakın 10 metreye, yarım yukarı (UC-13 E1)."""
-    return int(math.floor(distance / 10 + 0.5)) * 10
+    """Kullanıcıya gösterilen mesafe: 10 metreye, yukarı yuvarlanmış (UC-13 E1).
+
+    Yukarı: yarıçap dışında reddedilen check-in'de gösterilen değer yarıçaptan büyük kalır
+    (60,5 m → 70 m; en yakına yuvarlansa 60 m olur ve yarıçapla aynı görünürdü).
+    """
+    return math.ceil(distance / 10) * 10

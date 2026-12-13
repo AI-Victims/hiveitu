@@ -64,7 +64,8 @@ def _outside(distance: float, radius_m: int) -> AppError:
     shown = rounded_distance_m(distance)
     return AppError(
         "OUTSIDE_CHECKIN_RADIUS",
-        f"Bu noktaya yaklaşık {shown} m uzaktasınız. Check-in için daha yaklaşın.",
+        f"Bu noktaya yaklaşık {shown} m uzaktasınız. Check-in için en fazla {radius_m} m "
+        "yakında olmalısınız.",
         details={"distance_m": shown, "checkin_radius_m": radius_m},
         status_code=422,
     )
