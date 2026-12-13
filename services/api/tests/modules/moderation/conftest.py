@@ -8,6 +8,8 @@ sahtedir.
 - `moderator`: yalnızca BLG'ye, `other_moderator`: yalnızca MAT'a atanmış moderatör.
 - `outsider`: hiçbir topluluğun üyesi değil.
 - `clock.at(n)`: moderasyonun saatini T0 + n saniyeye alır.
+- `check_llm`: içerik kontrolünün (FR-41) sahte AI'ı. Varsayılan yanıtı geçersizdir: kontrolü
+  konu almayan testlerde içerik `unchecked` olur.
 """
 
 import itertools
@@ -16,7 +18,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from moderation_testdata import API, QUESTION, Target
+from moderation_testdata import API, QUESTION, CheckLLM, Target
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -26,7 +28,7 @@ from app.main import create_app
 from app.modules.auth.public import CurrentUser, get_current_user
 from app.modules.courses.models import Course
 from app.modules.courses.public import import_course_csv, set_current_term
-from app.modules.moderation import service
+from app.modules.moderation import checks, service
 from app.modules.slides import router as slides_router
 from app.modules.slides import service as slides_service
 from app.modules.slides.embedding import FakeEmbedder
@@ -54,7 +56,42 @@ class Clock:
 def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
     clock = Clock()
     monkeypatch.setattr(service, "_now", lambda: clock.now)
+    monkeypatch.setattr(checks, "_now", lambda: clock.now)
     return clock
+
+
+class CheckSessions:
+    """Kontrolün kendi oturumları; test transaction'ına bağlıdır ve sonunda geri alınır."""
+
+    def __init__(self, db: Session) -> None:
+        self.db = db
+        self.opened: list[Session] = []
+
+    def __call__(self) -> Session:
+        own = Session(
+            bind=self.db.connection(),
+            join_transaction_mode="create_savepoint",
+            autoflush=False,
+            expire_on_commit=False,
+        )
+        # `connection()` isteğin oturumunda transaction açtı; prod'da iki oturum ayrıdır.
+        self.db.commit()
+        self.opened.append(own)
+        return own
+
+
+@pytest.fixture
+def check_sessions(db: Session, monkeypatch: pytest.MonkeyPatch) -> CheckSessions:
+    sessions = CheckSessions(db)
+    monkeypatch.setattr(checks, "get_sessionmaker", lambda: sessions)
+    return sessions
+
+
+@pytest.fixture
+def check_llm(monkeypatch: pytest.MonkeyPatch) -> CheckLLM:
+    llm = CheckLLM()
+    monkeypatch.setattr(checks, "get_llm_service", lambda: llm)
+    return llm
 
 
 class FakeLLM:
@@ -88,7 +125,7 @@ def store(monkeypatch: pytest.MonkeyPatch) -> InMemoryStore:
 
 
 @pytest.fixture
-def client_for(db: Session, store: InMemoryStore, fake_llm: FakeLLM):
+def client_for(db: Session, store: InMemoryStore, fake_llm: FakeLLM, check_sessions, check_llm):
     embedder = FakeEmbedder()
 
     def _client(user: User) -> TestClient:
