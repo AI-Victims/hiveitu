@@ -1200,7 +1200,8 @@
   2. `demo` ile demo modunu aç, bir kampüs lokasyonu seç ve check-in yap.
 - **Beklenen sonuç:**
   - 1. adımda demo modu görünmez ya da açılamaz.
-  - 2. adımda check-in, seçilen lokasyonda kabul edilir ve gerekiyorsa rozet verilir.
+  - 2. adımda check-in, seçilen lokasyonda kabul edilir ve gerekiyorsa rozet verilir. Kazanılan rozet `is_demo` ile
+    işaretlenir (⏳ #196).
 
 #### MT-US13-06 — Aktivite rozetleri 1, 5, 10 ve 23 farklı lokasyonda verilir
 
