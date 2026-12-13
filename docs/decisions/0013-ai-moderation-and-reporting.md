@@ -128,3 +128,24 @@
 1. ~~The periodic job assumes **one API process**. Is that true for the deployment of ADR-0012 (Cenk)?~~ Answered in the review of PR #72: the job no longer assumes one process. Items are claimed with a conditional update (Section 3.5) and the job is scheduled like the session cleanup (Section 3.6, ADR-0012 question 9).
 2. ~~Is 0.5 a reasonable starting threshold, or should it start higher until #36 measures it?~~ Answered in the review of PR #72: 0.5 is kept as the starting value; #36 tunes it.
 3. ~~Should moderators also see `unchecked` items, so content posted during an outage can be reviewed by hand?~~ Answered in the review of PR #72: yes, through a separate filter in the queue (Section 6.7).
+
+## Implementation notes (#34)
+
+These notes record codes and choices made while implementing reports and the queue (PR #186, #192). They do not change the Decision above.
+
+1. **Error codes** (ADR-0008 envelope):
+
+   | Code | Status | When |
+   |---|---|---|
+   | `ALREADY_REPORTED` | 409 | The user already reported this item (Section 5.1). |
+   | `CANNOT_REPORT_OWN_ITEM` | 409 | The user is the author of the item (Section 5.6). |
+   | `ITEM_REMOVED` | 409 | The item was removed by a moderator: it cannot be reported or dismissed (Section 6.5). |
+   | `ANSWER_VERSION_OUTDATED` | 409 | The reported answer version is not the current one; the regenerated answer is a new item (Section 5.5). |
+   | `COMMUNITY_MEMBERS_ONLY` | 403 | The user is not a member of the item's community; its moderators and administrators may report without joining. |
+   | `CANNOT_MODERATE_OWN_ITEM` | 403 | A community moderator decides on their own thread or comment (see 2). |
+   | `ITEM_NOT_FOUND` | 404 | The reported item does not exist (for an answer: its document was removed). |
+   | `MODERATION_ITEM_NOT_FOUND` | 404 | The queue row does not exist. |
+
+2. **A moderator does not decide on their own content (added in #34, not part of the Decision).** Removing or dismissing a report about one's own thread or comment returns `403 CANNOT_MODERATE_OWN_ITEM`; other moderators of the community or an administrator decide. Administrators are exempt as the last resort. The item stays in the moderator's queue. This rule is not in the Decision above; it will be reviewed in the design review of this ADR (review 2) and, if accepted, moved into Section 6.
+3. **Answer version in responses:** items that are not answers store `answer_version = 0` for the unique key (Consequences), but the API returns `null` for them, so a queue row can be sent back to `POST /reports` as it is (#192).
+4. **Community of an answer:** if the course of the answer's document has no community yet, reporting the answer creates it; reading the queue and deciding never write (#192).
