@@ -76,16 +76,13 @@ def record_usage(
         )
 
 
-def _month_start(year: int, month: int) -> datetime:
-    if not 1 <= month <= 12:
-        raise ValueError(f"Geçersiz ay: {month}")
-    return datetime(year, month, 1)
-
-
 def monthly_usage(db: Session, *, year: int, month: int) -> list[UsageTotal]:
-    """UTC takvim ayındaki çağrılar; modül, sağlayıcı ve modele göre sıralı toplamlar."""
-    start = _month_start(year, month)
-    end = _month_start(year + 1, 1) if month == 12 else _month_start(year, month + 1)
+    """UTC takvim ayındaki çağrılar; modül, sağlayıcı ve modele göre sıralı toplamlar.
+
+    Geçersiz ay (`month` 1–12 dışında): `ValueError`.
+    """
+    start = datetime(year, month, 1)
+    end = datetime(year + 1, 1, 1) if month == 12 else datetime(year, month + 1, 1)
     key = (AIUsageRecord.module, AIUsageRecord.provider, AIUsageRecord.model)
     rows = db.execute(
         select(
