@@ -1,11 +1,12 @@
 # HiveITU Manuel Test Senaryoları
 
 > **Issue:** #47 (Q-07) · **WBS:** WBS-14.5 · **Sahip:** M-05, M-02 · **Durum:** İncelemede (PR #60)
-> **Son güncelleme:** 2026-12-12
+> **Son güncelleme:** 2026-12-13
 >
 > **Kaynaklar:** Requirements Specification v1.1 (§2.1 FR doğrulama koşulları, §2.2 NFR'ler, §3.4 use case'ler);
 > test stratejisi `docs/qa/test-strategy.md` (#45, PR #58); auth API (#7, PR #65); ders talebi (#91, PR #98);
-> rol ve askı CLI'ı (#81, PR #95); topluluklar (#15, PR #101); başlıklar ve yorumlar (#15, PR #102); bildirimler (#31, PR #105).
+> rol ve askı CLI'ı (#81, PR #95); topluluklar (#15, PR #101); başlıklar ve yorumlar (#15, PR #102); bildirimler (#31, PR #105);
+> içerik bildirme ve moderasyon kuyruğu (#34, PR #186); check-in ve rozetler (#29, PR #191).
 >
 > `TBD` ile işaretli alanlar ekip kararı bekler. `TODO` ile işaretli alanlar yalnızca eksik bilgidir.
 
@@ -93,10 +94,10 @@
 | US-10 | Must · P1 | MT-US10-01, MT-US10-02 |
 | US-11 | Should · P2 (kapasite: P1) | MT-US11-01 (P1), MT-US11-02 … MT-US11-04 |
 | US-12 | Should · P2 | MT-US12-01 … MT-US12-08 |
-| US-13 | Should · P2 (check-in ve konum gizliliği: P1) | MT-US13-01 … MT-US13-03 (P1), MT-US13-04, MT-US13-05 |
+| US-13 | Should · P2 (check-in ve konum gizliliği: P1) | MT-US13-01 … MT-US13-03 (P1), MT-US13-04 … MT-US13-06 |
 | US-14 | Should · P2 (bildirim yetkisi: P1) | MT-US14-01 … MT-US14-05, MT-US14-06 (P1) |
 | US-15 | Must · P1 | MT-US15-01, MT-US15-02 (ayrıca MT-US01-06) |
-| US-16 | Must · P1 | MT-US16-01 … MT-US16-04 (ayrıca MT-US10-02) |
+| US-16 | Must · P1 | MT-US16-01 … MT-US16-11 (ayrıca MT-US10-02) |
 | US-17 | Must · P1 (kulüp ve lokasyon: P2) | MT-US17-01, MT-US17-02 (ayrıca MT-US02-03, MT-US02-04, MT-US04-07, MT-US05-04; P2: MT-US12-07, MT-US12-08) |
 
 ## 4. Senaryo Özeti
@@ -158,6 +159,13 @@
 | MT-US16-02 | Bildirilen ilan yalnızca admin kuyruğuna düşer | US-11 | FR-40, FR-42; UC-15 | P1 | ✓ | ✓ | ✓ |
 | MT-US16-03 | Moderatörün reddettiği bildirim kuyruktan çıkar; içerik görünür kalır | — | FR-42; UC-15 A2 | P1 | ✓ | — | — |
 | MT-US16-04 | Otomatik kontrol uygunsuz yorumu işaretler; yorum görünür kalır | — | FR-41; UC-15 A1 | P1 | ✓ | ✓ | ✓ |
+| MT-US16-05 | Moderatör kendi içeriği hakkında karar veremez; başka moderatör ya da admin verir | US-02 | FR-04, FR-42; UC-15 | P1 | ✓ | — | — |
+| MT-US16-06 | Kendi içeriği, ikinci bildirim, üye olmayan ve kaldırılmış öğe bildirilemez | US-04 | FR-40; UC-15 | P1 | ✓ | ✓ | ✓ |
+| MT-US16-07 | Reddedilen öğe başka kullanıcının bildirimiyle kuyruğa döner; aynı kullanıcı yeniden açamaz | — | FR-40, FR-42; UC-15 A2 | P1 | ✓ | — | — |
+| MT-US16-08 | Moderatör yalnızca atandığı topluluğun kuyruğunu görür; admin hepsini görür | US-02 | FR-04, FR-42; UC-15 | P1 | ✓ | — | — |
+| MT-US16-09 | Kaldırılan başlıkta yorum metinleri görünmez ve yorumlar bildirilemez | US-04 | FR-40, FR-42; UC-15 | P1 | ✓ | ✓ | ✓ |
+| MT-US16-10 | Çok bildirilen içerik görünür kalır; kuyrukta bildirilen metin güncel metinle görünür | — | FR-40, FR-42; UC-15 | P1 | ✓ | — | — |
+| MT-US16-11 | Kaldırma bildiriminde bildiren, gerekçe ve moderatör adı yoktur | US-14 | FR-36 e, FR-42; UC-15 | P1 | ✓ | ✓ | ✓ |
 | MT-US17-01 | Ders listesi CSV'si yüklenir; hatalı satırlar nedenleriyle listelenir | US-03 | FR-44; UC-16 | P1 | ✓ | — | — |
 | MT-US17-02 | Sütunları yanlış CSV tamamen reddedilir | — | FR-44; UC-16 E1 | P1 | ✓ | — | — |
 | MT-US03-07 | Şube seçmeden eklemek yalnızca talep sayısını artırır | — | FR-07, FR-08; UC-03 | P2 | ✓ | ✓ | ✓ |
@@ -175,8 +183,9 @@
 | MT-US12-06 | Etkinlik yokken takvimde mesaj görünür | — | FR-31; UC-12 E1 | P2 | ✓ | — | — |
 | MT-US12-07 | Admin kulüp oluşturur ve kulüp temsilcisi atar | US-17 | FR-47; UC-16 A2 | P2 | ✓ | — | — |
 | MT-US12-08 | Admin lokasyon ekler, düzenler, kaldırır; yaklaşan etkinliği olan lokasyon kaldırılamaz | US-13, US-17 | FR-45; UC-16 A1 | P2 | ✓ | — | — |
-| MT-US13-04 | İlk check-in lokasyon rozeti verir; tekrarlanan check-in yalnızca aktivite rozetine sayılır | — | FR-34; UC-13, UC-13 A1 | P2 | — | ✓ | ✓ |
+| MT-US13-04 | İlk check-in lokasyon rozeti verir; aynı lokasyonda tekrar check-in hiçbir rozeti ilerletmez | — | FR-34; UC-13, UC-13 A1 | P2 | — | ✓ | ✓ |
 | MT-US13-05 | Demo modu yalnızca demo hesabında açılır ve seçilen lokasyonla check-in yapar | — | FR-35; UC-13 A2 | P2 | — | ✓ | ✓ |
+| MT-US13-06 | Aktivite rozetleri 1, 5, 10 ve 23 farklı lokasyonda verilir | US-14 | FR-34, FR-36 g; UC-13 A1 | P2 | — | ✓ | ✓ |
 | MT-US14-01 | Yanıt bildirimi gelir; okununca okunmamış sayısı azalır; tümü okundu işaretlenir | US-04 | FR-36 a, FR-37; UC-14, UC-14 A1 | P2 | ✓ | ✓ | ✓ |
 | MT-US14-02 | FR-36'daki her olay doğru kişiye tek bildirim oluşturur | US-07, US-05, US-16, US-11, US-13 | FR-36 b–g | P2 | ✓ | ✓ | ✓ |
 | MT-US14-03 | Profil rozetleri, toplulukları ve aktif ilanları gösterir | — | FR-38; UC-14 A2 | P2 | ✓ | ✓ | ✓ |
@@ -769,17 +778,22 @@
   - 1. adımda `ogrenci-a`'nın sorduğu sorular cevaplarıyla birlikte görünür.
   - 3. adımda S2'nin sorulma sayısı artmıştır ve S2, S1'in üstüne çıkmıştır.
 
-#### MT-US10-02 — Bildirilen cevap moderatörce kaldırılınca aynı soru yeni cevap alır (⏳ #34, #147)
+#### MT-US10-02 — Bildirilen cevap moderatörce kaldırılınca aynı soru yeni cevap alır
 
-- **Ön koşul:** X'teki bir dokümanda cevaplanmış bir S sorusu var. `moderator-x` web'de giriş yapmış.
+- **Ön koşul:** X'teki bir dokümanda cevaplanmış bir S sorusu var. Cevabın `qa_id` ve `answer_version` değerleri
+  not edilmiş (soru ucunun yanıtında gelir). `moderator-x` web'de giriş yapmış.
 - **Adımlar:**
-  1. `ogrenci-b` ile S'nin cevabını bir gerekçeyle bildir.
+  1. `ogrenci-b` ile S'nin cevabını bir gerekçeyle bildir (`POST /reports`, `item_type: answer`, `item_id` = `qa_id`,
+     `answer_version`).
   2. `moderator-x` ile moderasyon kuyruğunu aç ve cevabı kaldır.
   3. `ogrenci-a` ile S'yi aynen sor.
+  4. `ogrenci-a` ile 1. adımdaki eski cevabı (eski `answer_version` ile) bildirmeyi dene.
 - **Beklenen sonuç:**
-  - 2. adımda bildirilen cevap, gerekçesiyle kuyrukta görünür.
-  - 2. adımdan sonra cevap "moderatör tarafından kaldırıldı" olarak görünür.
-  - 3. adımda saklanan cevap dönmez; yeni bir cevap üretilir.
+  - 1. adımda bildirim kabul edilir (201).
+  - 2. adımda bildirilen cevap, soru ve cevap metni ile gerekçesiyle kuyrukta görünür.
+  - 2. adımdan sonra cevap "moderatör tarafından kaldırıldı" olarak görünür (⏳ #42: soru listesi).
+  - 3. adımda saklanan cevap dönmez; yeni bir cevap üretilir. `qa_id` aynıdır, `answer_version` bir artmıştır.
+  - 4. adımda bildirim reddedilir: 409 `ANSWER_VERSION_OUTDATED`, "Bu cevap yenilendi. Güncel cevabı bildirebilirsiniz."
 
 ### US-11 — İlanlar (P1 akış: kapasite)
 
@@ -800,25 +814,28 @@
 
 ### US-13 — Check-in (P1 akışlar: check-in ve konum gizliliği)
 
-#### MT-US13-01 — Yarıçap içinde check-in yapılır (⏳ #29)
+#### MT-US13-01 — Yarıçap içinde check-in yapılır (mobil adımlar ⏳ #30; API: §8)
 
 - **Ön koşul:** Test eden kişi, check-in yarıçapı bilinen bir kampüs lokasyonunun yarıçapı içinde. `ogrenci-a` mobil uygulamada giriş yapmış ve konum izni vermiş.
 - **Adımlar:**
   1. Check-in ekranını aç, lokasyonu seç ve check-in yap.
 - **Beklenen sonuç:**
   - Check-in kabul edilir ve onaylanır.
-  - Check-in, özelliğin ana ekranından en fazla 3 adımda yapılır (NFR-07).
+  - Check-in, özelliğin ana ekranından en fazla 3 adımda yapılır (NFR-07). Bu madde yalnızca mobilde doğrulanır
+    (⏳ #30); API karşılığı yoktur.
 
-#### MT-US13-02 — Yarıçap dışında check-in reddedilir ve mesafe gösterilir (⏳ #29)
+#### MT-US13-02 — Yarıçap dışında check-in reddedilir ve mesafe gösterilir (mobil adımlar ⏳ #30; API: §8)
 
 - **Ön koşul:** Test eden kişi, lokasyonun yarıçapının belirgin biçimde dışında. `ogrenci-a` mobil uygulamada giriş yapmış ve konum izni vermiş.
 - **Adımlar:**
   1. Lokasyonu seç ve check-in yapmayı dene.
 - **Beklenen sonuç:**
-  - Check-in reddedilir ve lokasyona olan mesafe gösterilir.
+  - Check-in reddedilir ve lokasyona olan mesafe ile check-in yarıçapı gösterilir.
+  - Gösterilen mesafe 10 m'ye **yukarı** yuvarlanmıştır (ör. 61 m → 70 m, 60,5 m → 70 m). Böylece reddedilen
+    check-in'de gösterilen mesafe hiçbir zaman yarıçapa eşit ya da ondan küçük görünmez.
   - Rozet koleksiyonunda değişiklik olmaz.
 
-#### MT-US13-03 — Konum izni yokken izin istenir; konum yalnızca check-in anında okunur (⏳ #29, #30)
+#### MT-US13-03 — Konum izni yokken izin istenir; konum yalnızca check-in anında okunur (⏳ #30)
 
 - **Ön koşul:** `ogrenci-a` mobil uygulamada giriş yapmış. Uygulamanın konum izni işletim sistemi ayarlarından kapatılmış.
 - **Adımlar:**
@@ -859,7 +876,7 @@
 
 ### US-16 — Moderasyon
 
-#### MT-US16-01 — Bildirilen başlık ve yorum moderatörün kuyruğuna düşer ve kaldırılır (⏳ #34)
+#### MT-US16-01 — Bildirilen başlık ve yorum moderatörün kuyruğuna düşer ve kaldırılır
 
 - **Ön koşul:** X'te `ogrenci-a`'nın bir başlığı ve bu başlıkta bir yorumu var. `moderator-x` web'de giriş yapmış.
 - **Adımlar:**
@@ -871,7 +888,7 @@
   - 2. adımda iki öğe de gerekçeleriyle kuyrukta görünür.
   - 4. adımda yorumun yerinde "moderatör tarafından kaldırıldı" yazar ve yorum metni görünmez.
 
-#### MT-US16-02 — Bildirilen ilan yalnızca admin kuyruğuna düşer (⏳ #34)
+#### MT-US16-02 — Bildirilen ilan yalnızca admin kuyruğuna düşer (⏳ #23)
 
 - **Ön koşul:** `ogrenci-a`'nın yayımlanmış bir ilanı var. `moderator-x` ve `admin` web'de giriş yapmış.
 - **Adımlar:**
@@ -882,7 +899,7 @@
   - 2. adımda ilan `moderator-x`'in kuyruğunda görünmez.
   - 3. adımda ilan admin kuyruğunda görünür. Kaldırıldıktan sonra ilanlar listesinde "moderatör tarafından kaldırıldı" olarak görünür.
 
-#### MT-US16-03 — Moderatörün reddettiği bildirim kuyruktan çıkar; içerik görünür kalır (⏳ #34)
+#### MT-US16-03 — Moderatörün reddettiği bildirim kuyruktan çıkar; içerik görünür kalır
 
 - **Ön koşul:** X'te bildirilmiş bir başlık `moderator-x`'in kuyruğunda.
 - **Adımlar:**
@@ -903,6 +920,105 @@
 - **Beklenen sonuç:**
   - 2. adımda yorum görünür (işaretlenen içerik incelenene kadar yayında kalır).
   - 3. adımda yorum "otomatik işaretlendi" olarak kuyrukta görünür.
+
+#### MT-US16-05 — Moderatör kendi içeriği hakkında karar veremez; başka moderatör ya da admin verir
+
+- **Ön koşul:** X'te `moderator-x`'in bir başlığı (T) ve bir yorumu (K) var; `ogrenci-a` ikisini de bildirmiş.
+  `admin` X'e katılmış ve X'te bir başlık (A) açmış; `ogrenci-a` A'yı da bildirmiş. `moderator-x` ve `admin` web'de giriş yapmış.
+- **Adımlar:**
+  1. `moderator-x` ile kuyrukta T'yi kaldırmayı ve K'yi reddetmeyi dene.
+  2. `admin` ile K'yi reddet. (X'in başka bir moderatörü varsa bu adım onunla da yapılabilir.)
+  3. `admin` ile T'yi kaldır.
+  4. `admin` ile A'yı kaldır ve bildirim merkezini aç.
+- **Beklenen sonuç:**
+  - 1. adımda iki karar da reddedilir: 403 `CANNOT_MODERATE_OWN_ITEM`, "Kendi içeriğiniz hakkında karar veremezsiniz."
+    T ve K kuyrukta açık kalır.
+  - 2. adımda K reddedilir (200, `state: dismissed`).
+  - 3. adımda T kaldırılır (200, `state: removed`); `moderator-x`'e bir kaldırma bildirimi gider (MT-US16-11).
+  - 4. adımda A kaldırılır. Admin kendi içeriği hakkında karar verebilir; kendisine kaldırma bildirimi **gitmez**.
+
+#### MT-US16-06 — Kendi içeriği, ikinci bildirim, üye olmayan ve kaldırılmış öğe bildirilemez
+
+- **Ön koşul:** X'te `ogrenci-a`'nın bir başlığı (T) ve MT-US16-01'de kaldırılmış bir yorum (K) var. `ogrenci-c` X'e üye değil.
+- **Adımlar:**
+  1. `ogrenci-a` ile kendi başlığı T'yi bildirmeyi dene.
+  2. `ogrenci-b` ile T'yi bildir, sonra bir kez daha bildirmeyi dene.
+  3. `ogrenci-c` ile T'yi bildirmeyi dene (yalnızca API: üye olmayan başlığı ekranda göremez).
+  4. `ogrenci-b` ile kaldırılmış K'yi bildirmeyi dene (yalnızca API: K'nin metni ve bildirme seçeneği ekranda yoktur).
+  5. `moderator-x` ile kuyrukta T'ye bak.
+- **Beklenen sonuç:**
+  - 1. adımda 409 `CANNOT_REPORT_OWN_ITEM`, "Kendi içeriğinizi bildiremezsiniz."
+  - 2. adımda ilk bildirim kabul edilir (201); ikincisi 409 `ALREADY_REPORTED`, "Bu içeriği zaten bildirdiniz."
+  - 3. adımda 403 `COMMUNITY_MEMBERS_ONLY`, "Bu içeriği bildirmek için topluluğa katılın."
+  - 4. adımda 409 `ITEM_REMOVED`, "Bu içerik bir moderatör tarafından kaldırıldı."
+  - 5. adımda T'nin bildirim sayısı (`report_count`) 1'dir: geri çevrilen bildirme denemeleri sayılmaz.
+
+#### MT-US16-07 — Reddedilen öğe başka kullanıcının bildirimiyle kuyruğa döner; aynı kullanıcı yeniden açamaz
+
+- **Ön koşul:** MT-US16-03'teki gibi: X'te `ogrenci-a`'nın bir başlığını (T) `ogrenci-b` bildirmiş, `moderator-x` bildirimi
+  reddetmiş. `kulup-temsilcisi` X'e üye (değilse katılır).
+- **Adımlar:**
+  1. `ogrenci-b` ile T'yi yeniden bildirmeyi dene.
+  2. `moderator-x` ile açık öğeleri gösteren kuyruğu aç.
+  3. `kulup-temsilcisi` ile T'yi bir gerekçeyle bildir.
+  4. `moderator-x` ile kuyruğu yeniden aç.
+- **Beklenen sonuç:**
+  - 1. adımda 409 `ALREADY_REPORTED`; T reddedilmiş olarak kalır.
+  - 2. adımda T açık öğeler arasında değildir.
+  - 3. adımda bildirim kabul edilir (201).
+  - 4. adımda T yeniden açıktır (`state: open`), `report_count: 2`; iki bildirim de gerekçesiyle görünür ve öğe
+    açık öğelerin başındadır.
+
+#### MT-US16-08 — Moderatör yalnızca atandığı topluluğun kuyruğunu görür; admin hepsini görür
+
+- **Ön koşul:** X'te ve başka bir Y topluluğunda bildirilmiş birer öğe var. `moderator-x` yalnızca X'in moderatörü.
+  `moderator-x` ve `admin` web'de giriş yapmış.
+- **Adımlar:**
+  1. `moderator-x` ile moderasyon kuyruğunu aç.
+  2. `moderator-x` ile kuyruğu Y'ye göre süz (`GET /moderation/queue?community_id=<Y>`).
+  3. `admin` ile kuyruğu aç.
+  4. `admin` ile `moderator-x`'in X moderatörlüğünü kaldır (MT-US04-07); `moderator-x` ile kuyruğu yeniden aç.
+  5. `admin` ile `moderator-x`'i X'e yeniden moderatör ata (temizlik).
+- **Beklenen sonuç:**
+  - 1. adımda yalnızca X'in öğesi görünür.
+  - 2. adımda 403 `FORBIDDEN`; Y'nin öğesi gösterilmez.
+  - 3. adımda iki öğe de görünür.
+  - 4. adımda kuyruk boştur (200, `items: []`): moderatör rolü kalsa da atandığı topluluk yoktur.
+
+#### MT-US16-09 — Kaldırılan başlıkta yorum metinleri görünmez ve yorumlar bildirilemez
+
+- **Ön koşul:** X'te `ogrenci-a`'nın bir başlığı (T) ve bu başlıkta `ogrenci-b`'nin bir yorumu (K) var.
+  `moderator-x`, bildirilen T'yi kaldırmış.
+- **Adımlar:**
+  1. `ogrenci-b` ile T'yi aç.
+  2. `ogrenci-b` ile K'yi bildirmeyi dene (yalnızca API).
+- **Beklenen sonuç:**
+  - 1. adımda T'nin başlığı ve metni boştur, "moderatör tarafından kaldırıldı" yazar (`is_removed: true`). Yorumlar
+    listelenir ama metinleri boştur (`body: null`). Yorumların kendi `is_removed` alanı `false` kalır: yorum
+    kaldırılmadı, yalnızca başlığı kaldırıldı.
+  - 2. adımda 409 `ITEM_REMOVED`.
+
+#### MT-US16-10 — Çok bildirilen içerik görünür kalır; kuyrukta bildirilen metin güncel metinle görünür
+
+- **Ön koşul:** X'te `ogrenci-a`'nın bir başlığı (T) var. `kulup-temsilcisi` X'e üye.
+- **Adımlar:**
+  1. `ogrenci-b`, `moderator-x` ve `kulup-temsilcisi` ile T'yi farklı gerekçelerle bildir.
+  2. `ogrenci-a` ile T'yi aç.
+  3. `moderator-x` ile kuyrukta T'yi aç.
+- **Beklenen sonuç:**
+  - 2. adımda T değişmeden görünür: bildirimler içeriği kendiliğinden gizlemez (ADR-0013 §5.2).
+  - 3. adımda `report_count: 3`; üç gerekçe ve her bildirimin anındaki metin (`reported_texts`), güncel metnin
+    (`current_text`) yanında görünür. Başlık ve yorumlar düzenlenemediği için ikisi aynıdır; cevapta yenilenen
+    cevabın güncel metni boştur (MT-US10-02).
+
+#### MT-US16-11 — Kaldırma bildiriminde bildiren, gerekçe ve moderatör adı yoktur
+
+- **Ön koşul:** MT-US16-01'in 3. adımı yapılmış: `moderator-x`, `ogrenci-a`'nın `ogrenci-b` tarafından bildirilen yorumunu kaldırmış.
+- **Adımlar:**
+  1. `ogrenci-a` ile bildirim merkezini aç ve kaldırma bildirimini incele.
+- **Beklenen sonuç:**
+  - Tek bir kaldırma bildirimi vardır (`event_type: content_removed`, `target_type: comment`; MT-US14-02 e satırı).
+  - Bildirimde bildiren kişi, gerekçe ve kaldıran moderatörün adı yoktur (`actor: null`; ADR-0013 §5.7).
 
 ### US-17 — Yönetim (Must kısmı)
 
@@ -1057,16 +1173,26 @@
 
 ### US-13 — Rozetler ve demo modu (P2)
 
-#### MT-US13-04 — İlk check-in lokasyon rozeti verir; tekrarlanan check-in yalnızca aktivite rozetine sayılır
+#### MT-US13-04 — İlk check-in lokasyon rozeti verir; aynı lokasyonda tekrar check-in hiçbir rozeti ilerletmez
 
 - **Ön koşul:** `ogrenci-a` mobil uygulamada giriş yapmış. Daha önce hiç check-in yapmadığı bir lokasyonun yarıçapı içinde.
+  Rozet koleksiyonundaki ziyaret edilen lokasyon sayısı (`visited_count`) not edilmiş.
 - **Adımlar:**
   1. Bu lokasyonda check-in yap.
   2. Rozet koleksiyonunu aç.
-  3. Aynı lokasyonda yeniden check-in yap ve koleksiyonu yeniden aç.
+  3. Aynı gün aynı lokasyonda yeniden check-in yap ve koleksiyonu yeniden aç.
+  4. Ertesi gün (İstanbul saatiyle) aynı lokasyonda yeniden check-in yap ve koleksiyonu yeniden aç.
 - **Beklenen sonuç:**
-  - 2. adımda lokasyonun rozeti koleksiyondadır.
-  - 3. adımda ikinci bir lokasyon rozeti verilmez. Check-in, aktivite rozetleri için sayılır.
+  - 1. adımda check-in kabul edilir (201, `is_repeat: false`) ve lokasyonun rozeti verilir. `ogrenci-a`'nın ilk
+    check-in'iyse "İlk Adım" aktivite rozeti de verilir (MT-US13-06).
+  - 2. adımda lokasyonun rozeti kazanılmış görünür; ziyaret edilen lokasyon sayısı 1 artmıştır.
+  - 3. adımda check-in kabul edilir ama yeni kayıt oluşmaz: 200, `is_repeat: true`, `new_badges: []`,
+    `checked_in_at` 1. adımdaki zamandır. Koleksiyon ve ziyaret edilen lokasyon sayısı değişmez.
+  - 4. adımda yeni bir check-in kaydı oluşur (201, `is_repeat: false`) ama hiçbir rozet ilerlemez: `new_badges: []`,
+    koleksiyon ve ziyaret edilen lokasyon sayısı değişmez (ADR-0010 §3.4: aktivite rozetleri check-in sayısını değil,
+    farklı lokasyon sayısını sayar).
+  - Gün İstanbul saatine (UTC+3) göre değişir: İstanbul'da 00:00'dan (UTC 21:00) sonra yapılan check-in yeni güne sayılır.
+    4. adım aynı test gününde çalıştırılamazsa ertesi günün başında yapılır.
 
 #### MT-US13-05 — Demo modu yalnızca demo hesabında açılır ve seçilen lokasyonla check-in yapar
 
@@ -1076,7 +1202,30 @@
   2. `demo` ile demo modunu aç, bir kampüs lokasyonu seç ve check-in yap.
 - **Beklenen sonuç:**
   - 1. adımda demo modu görünmez ya da açılamaz.
-  - 2. adımda check-in, seçilen lokasyonda kabul edilir ve gerekiyorsa rozet verilir.
+  - 2. adımda check-in, seçilen lokasyonda kabul edilir ve gerekiyorsa rozet verilir. Kazanılan rozet `is_demo` ile
+    işaretlenir (⏳ #196).
+
+#### MT-US13-06 — Aktivite rozetleri 1, 5, 10 ve 23 farklı lokasyonda verilir
+
+- **Ön koşul:** Hiç check-in yapmamış bir öğrenci hesabı (`ogrenci-c` ya da yeni bir hesap). Kampüste en az 23
+  kaldırılmamış lokasyon (`GET /locations`) var.
+  - **Yöntem:** 23 lokasyonu yürüyerek gezmek pratik değildir. Senaryo API düzeyinde çalıştırılır (§1): her check-in,
+    lokasyonun `GET /locations` yanıtındaki koordinatıyla `POST /checkins` olarak gönderilir. Mobilde demo modu
+    (MT-US13-05, ⏳ #190) gelince aynı adımlar oradan da yapılabilir.
+- **Adımlar:**
+  1. Bir lokasyonda check-in yap.
+  2. Aynı lokasyonda yeniden check-in yap.
+  3. Dört farklı lokasyonda daha check-in yap (toplam 5).
+  4. Beş farklı lokasyonda daha check-in yap (toplam 10).
+  5. Kalan 13 lokasyonda check-in yap (toplam 23).
+  6. Rozet koleksiyonunu (`GET /badges`) ve bildirim merkezini aç.
+- **Beklenen sonuç:**
+  - 1. adımda lokasyon rozeti ve "İlk Adım" (eşik 1) verilir: `new_badges` içinde ikisi.
+  - 2. adımda yeni rozet yoktur (200, `is_repeat: true`); ziyaret edilen lokasyon sayısı 1 kalır.
+  - 3. adımın son check-in'inde "Kampüs Gezgini" (eşik 5), 4. adımın son check-in'inde "Kampüs Kâşifi" (eşik 10),
+    5. adımın son check-in'inde "Ayazağa Ustası" (eşik 23) verilir. Aradaki check-in'ler yalnızca lokasyon rozeti verir.
+  - 6. adımda `visited_count: 23`; dört aktivite rozeti eşik sırasıyla ve kazanılma zamanlarıyla görünür. Her kazanılan
+    rozet için bir `badge_earned` bildirimi vardır (23 lokasyon + 4 aktivite = 27).
 
 ### US-14 — Bildirimler ve profil (P2)
 
@@ -1107,15 +1256,16 @@
 | b | İsteğe ret (`group_request_rejected`, #129) | MT-US07-03 | İsteği reddedilen (`moderator-x`) |
 | c | Gruptan çıkarılma | MT-US07-04 | Çıkarılan (`ogrenci-b`) |
 | d | Açılmayan ders dilekçesinin topluluğu açıldı | MT-US05-04 | İmzalayanlar (`ogrenci-a`, `ogrenci-b`) |
-| e | Moderatör içeriği kaldırdı | MT-US16-01 | Yorumun sahibi (`ogrenci-a`) |
+| e | Moderatör içeriği kaldırdı | MT-US16-01, MT-US16-11 | Yorumun sahibi (`ogrenci-a`) |
 | f | İlana katılma ve ayrılma | MT-US11-01 | İlan sahibi (`ogrenci-a`) |
 | f | Katılınan ilan düzenlendi ya da iptal edildi | MT-US11-04 | Katılımcı (`ogrenci-b`) |
-| g | Rozet kazanıldı | MT-US13-04 | Rozeti kazanan (`ogrenci-a`) |
+| g | Rozet kazanıldı | MT-US13-04, MT-US13-06 | Rozeti kazanan (`ogrenci-a`); kazanılan her rozet için bir bildirim (ilk check-in'de lokasyon rozeti ve "İlk Adım": iki) |
 
 - **Regresyonda çalıştırılabilen olaylar:** Bildirim merkezi #105 ile `main`'de. Bir olayın satırı ancak olayı üreten
   özellik de `main`'deyse çalıştırılır; değilse kayıtta "çalıştırılamaz (merge edilmedi)" yazılır.
-  2026-12-10 itibarıyla `main`'de bildirim üreten (`notify` çağıran) özellikler: a → yanıtlar (#131),
-  b ve c → çalışma grupları (#107). d (dilekçe), e (moderasyon), f (ilan), g (rozet) → henüz PR yok.
+  2026-12-13 itibarıyla `main`'de bildirim üreten (`notify` çağıran) özellikler: a → yanıtlar (#131),
+  b ve c → çalışma grupları (#107), d → dilekçeler (#157), e → moderasyon (#186), g → rozetler (#191).
+  f (ilan) → ⏳ #23.
 
 #### MT-US14-03 — Profil rozetleri, toplulukları ve aktif ilanları gösterir
 
@@ -1192,9 +1342,10 @@
 - **Test verisi `TBD`:**
   - MT-US17-01/02 için örnek CSV dosyaları. CSV'nin sütunları T-02.1 (#13) uygulamasıyla belirlenecek.
   - MT-US16-04 için uygunsuz yorum test metni. Bu metin NFR-06'daki etiketli test setinden seçilebilir.
-- **Aktivite rozetlerinin eşikleri** (kaç check-in'de verileceği) Requirements Specification'da sayı olarak verilmemiştir.
-  MT-US13-04 yalnızca tekrarlanan check-in'in lokasyon rozeti vermediğini kontrol eder. Eşikler belli olunca
-  (T-09.1) bir senaryo eklenmelidir.
+- **Aktivite rozetlerinin eşikleri (kapandı):** Requirements Specification'da sayı yoktu. ADR-0010 §3.4 ve #191 ile
+  belirlendi: check-in yapılan **farklı lokasyon** sayısı 1, 5, 10 ve 23 ("İlk Adım", "Kampüs Gezgini", "Kampüs Kâşifi",
+  "Ayazağa Ustası"). Eşikler sabittir; lokasyon eklenip kaldırılınca değişmez, kazanılan rozet geri alınmaz.
+  Senaryo: MT-US13-06.
 - **Varsayım:** Etkinlik yayımlama ile kulüp ve lokasyon yönetimi yalnızca web'de test edilir. Mobil etkinlik
   ekranları (WBS-8.4) yalnızca görüntüleme içindir.
 
@@ -1318,14 +1469,14 @@ içermeyen bir uyarı (oturum ve kullanıcı id'siyle) düşer; Tur 1'de isteğe
 
 Ekran yoksa (§1) P1 senaryoları bu tabloya göre API'den çalıştırılır. Tüm uçlar `/api/v1` altındadır; hata yanıtı
 `{"error": {"code", "message", "details"}}` biçimindedir ve tabloda `durum KOD` olarak yazılır. Tablo `main`'in
-2026-12-12 hâline göre yazıldı (`contracts/openapi.json`); bir uç değişirse bu tablo da güncellenir. ⏳ olan satırlar
+2026-12-13 hâline göre yazıldı (`contracts/openapi.json`); bir uç değişirse bu tablo da güncellenir. ⏳ olan satırlar
 bağlı iş merge edilene kadar "çalıştırılamaz (merge edilmedi)" olarak kaydedilir (§1).
 
 | Senaryo | İstek → beklenen yanıt |
 |---|---|
 | MT-US01-01 … 05 | §7.3'teki Tur 1 tablosu. MT-US01-01 2. adım: `POST /auth/verify-email` token **ve şifreyle** → 200; yanlış şifre → 401 `INVALID_CREDENTIALS`. |
 | MT-US01-06 | Mobil ekran adımı; API karşılığı: `client: mobile` girişinde `session_expires_at` yaklaşık 30 gün sonra (§7.3). |
-| MT-US02-01 | Admin ve moderasyon uçları yok (⏳ #34). Öğrenci rolüyle korumalı uca istek → 403 `FORBIDDEN` (#65'in otomatik testleri). |
+| MT-US02-01 | Öğrenciyle `GET /moderation/queue` → 403 `FORBIDDEN`. Admin uçları için de öğrenci rolüyle istek → 403 `FORBIDDEN`. |
 | MT-US02-02 | Kendi topluluğunda `POST /communities/{id}/announcements` → 201; moderatör olmadığı toplulukta → 403 `FORBIDDEN`. `GET /communities/{id}/announcements` → 200, yeni duyuru ilk sırada. |
 | MT-US02-03 | `PUT /communities/{id}/moderators/{user_id}` → 204; aynı access token ile duyuru → 201. `DELETE …/moderators/{user_id}` → 204; aynı token ile duyuru → 403 `FORBIDDEN`. |
 | MT-US02-04 | §7.3. |
@@ -1356,10 +1507,22 @@ bağlı iş merge edilene kadar "çalıştırılamaz (merge edilmedi)" olarak ka
 | MT-US09-02 | → 200, `is_not_covered: true`, `page_refs: []`, `answer_text` "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı." (2. adım ⏳ #147). |
 | MT-US09-03 | ⏳ #147. Aynı soru → 200, aynı `answer_text`, 1 saniye içinde; API logunda `qcache hit kind=exact`, yeni `AI kullanımı` satırı yok. |
 | MT-US09-04 | Üye olmayan: `GET /slides/courses/{course_id}/documents` ve `POST /slides/documents/{id}/questions` → 403 `NOT_COMMUNITY_MEMBER`. |
-| MT-US10-01, 02 | ⏳ #42 (soru listesi), #34 (bildirme ve moderasyon kuyruğu), #147 (saklanan cevap). |
+| MT-US10-01 | ⏳ #42 (soru listesi). |
+| MT-US10-02 | Soru yanıtında `qa_id`, `answer_version`. `POST /reports` (`item_type: answer`, `item_id: <qa_id>`, `answer_version`, `reason`) → 201. `POST /moderation/items/{id}/remove` → 200, `state: removed`. Aynı soru → 200, yeni cevap, aynı `qa_id`, `answer_version` +1. Eski sürümle `POST /reports` → 409 `ANSWER_VERSION_OUTDATED`. `answer` dışında `answer_version` vermek ya da `answer`'da vermemek → 422 `VALIDATION_ERROR`. |
 | MT-US11-01 | ⏳ #23 (ilan API'si). |
-| MT-US13-01 … 03 | ⏳ #29 (check-in API'si), #30 (mobil). |
+| MT-US13-01 | `POST /checkins` (`location_id`, `latitude`, `longitude`, isteğe bağlı `accuracy_m`) yarıçap içinde → 201, `is_repeat: false`, `new_badges` (ilk ziyarette lokasyon rozeti). |
+| MT-US13-02 | Yarıçap dışında → 422 `OUTSIDE_CHECKIN_RADIUS`, "Bu noktaya yaklaşık {d} m uzaktasınız. Check-in için en fazla {r} m yakında olmalısınız."; `details.distance_m` 10'a yukarı yuvarlanmış, `details.checkin_radius_m`. `GET /badges` değişmez. Kaldırılmış ya da olmayan lokasyon → 404 `LOCATION_NOT_FOUND`. |
+| MT-US13-03 | Mobil izin akışı (⏳ #30). API karşılığı yok; konum yalnızca istek gövdesinde gelir ve saklanmaz. |
 | MT-US14-06 | `POST /notifications/{id}/read` başkasının bildirimi → 404 `NOTIFICATION_NOT_FOUND`, "Bildirim bulunamadı."; `GET /notifications/unread-count` (`ogrenci-a`) değişmez. |
 | MT-US15-01, 02 | ⏳ #12 (mobil WebView). |
-| MT-US16-01 … 04 | ⏳ #34. |
+| MT-US16-01, 03 | `POST /reports` (`item_type: thread` ya da `comment`, `item_id`, `reason`) → 201. `GET /moderation/queue` (`moderator-x`) → 200, öğe `state: open`, `reports` gerekçeleriyle. `POST /moderation/items/{id}/remove` → 200, `state: removed`; `GET /communities/threads/{thread_id}/comments` → yorum `is_removed: true`, `body: null`. `POST /moderation/items/{id}/dismiss` → 200, `state: dismissed`; kaldırılmış öğede → 409 `ITEM_REMOVED`. |
+| MT-US16-02 | ⏳ #23 (ilan API'si). |
+| MT-US16-04 | ⏳ #34 (otomatik kontrol). |
+| MT-US16-05 | Moderatör kendi öğesinde `…/remove` ya da `…/dismiss` → 403 `CANNOT_MODERATE_OWN_ITEM`; admin → 200. Admin kendi öğesini kaldırınca `GET /notifications`'ta `content_removed` yok. |
+| MT-US16-06 | Kendi öğesi → 409 `CANNOT_REPORT_OWN_ITEM`; ikinci bildirim → 409 `ALREADY_REPORTED`; üye olmayan → 403 `COMMUNITY_MEMBERS_ONLY`; kaldırılmış öğe → 409 `ITEM_REMOVED`; olmayan öğe → 404 `ITEM_NOT_FOUND`. |
+| MT-US16-07 | Reddedilmiş öğede aynı kullanıcı → 409 `ALREADY_REPORTED`; başka kullanıcı → 201, kuyrukta `state: open`, `report_count` +1. |
+| MT-US16-08 | `GET /moderation/queue?community_id=<atanmadığı topluluk>` → 403 `FORBIDDEN`; atanmamış moderatör → 200, `items: []`; admin → 200, her topluluk. Olmayan öğeye karar → 404 `MODERATION_ITEM_NOT_FOUND`. |
+| MT-US16-09 | Kaldırılmış başlıkta `GET /communities/threads/{thread_id}` → `is_removed: true`, `title`/`body` boş; yorumlar `body: null`. Yorumu bildirmek → 409 `ITEM_REMOVED`. |
+| MT-US16-10 | Kuyruk öğesi: `report_count`, `reports`, `reported_texts` (`content_version`, `text`), `current_text`. |
+| MT-US16-11 | `GET /notifications` (yazar) → bir `content_removed`, `actor: null`; yanıtta bildiren, gerekçe ya da moderatör alanı yok. |
 | MT-US17-01, 02 | ⏳ #34 (CSV ucu PR #177'de). |
