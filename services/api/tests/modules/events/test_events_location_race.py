@@ -30,7 +30,7 @@ from app.modules.auth.public import CurrentUser
 from app.modules.events import service
 from app.modules.events.models import Club, ClubRepresentative, Event
 from app.modules.events.public import remove_location_unless_upcoming
-from app.modules.events.schemas import EventCreate
+from app.modules.events.schemas import EventCreate, EventUpdate
 from app.modules.locations.models import CampusLocation
 from app.modules.users.public import Role, User, create_user, mark_email_verified
 
@@ -251,3 +251,161 @@ def test_removal_waits_for_a_new_event_and_refuses(db_engine: Engine, world: Wor
     finally:
         release.set()
         _join_started(creator, remover)
+
+
+@pytest.fixture
+def held_event(db_engine: Engine, world: World) -> int:
+    """`world` noktasında yaklaşan bir etkinlik (temizliği `world` yapar)."""
+    with Session(db_engine) as setup:
+        row = Event(
+            club_id=world.club_id,
+            location_id=world.location_id,
+            title="Mevcut etkinlik",
+            description="",
+            starts_at=at(2),
+            ends_at=at(4),
+            created_by=world.user.id,
+            created_at=at(0),
+            updated_at=at(0),
+        )
+        setup.add(row)
+        setup.commit()
+        return row.id
+
+
+def _edit_or_cancel(world: World, event_id: int, action: str, own: Session) -> None:
+    if action == "edit":
+        service.update_event(
+            own, world.user, event_id, EventUpdate(title="Yeni ad", location_id=world.location_id)
+        )
+    else:
+        service.cancel_event(own, world.user, event_id)
+
+
+@pytest.mark.parametrize("action", ["edit", "cancel"])
+def test_edit_or_cancel_does_not_wait_for_a_removal_of_its_location(
+    db_engine: Engine, world: World, held_event: int, action: str
+) -> None:
+    """Kaldırma lokasyonu kilitledi (#182 incelemesi, M-03).
+
+    Etkinliği düzenleme (aynı `location_id` tekrar gönderilse de) ve iptal yalnızca etkinlik
+    satırını kilitler; lokasyonu beklemeden biter. Etkinlik satırını kilitleyip lokasyonu
+    bekleyen kod, kaldırma etkinliği okumaya geldiğinde deadlock (1213) olur: `FOR UPDATE`'in
+    JOIN'deki lokasyonu da kilitlemesi ya da değişmeyen lokasyonun yeniden okunması.
+    """
+    locked = threading.Event()
+    release = threading.Event()
+    outcomes: dict[str, object] = {}
+
+    def remove() -> None:
+        with Session(db_engine) as own:
+
+            def on_lock() -> None:
+                locked.set()
+                release.wait(10)
+
+            _after_lock_on(own, "locations_campus_locations", on_lock)
+            try:
+                remove_location_unless_upcoming(own, world.location_id)
+                own.commit()
+                outcomes["remove"] = "ok"
+            except Exception as exc:  # noqa: BLE001 — sonucu karşılaştırmak için saklanır
+                own.rollback()
+                outcomes["remove"] = exc
+
+    def change() -> None:
+        with Session(db_engine) as own:
+            try:
+                _edit_or_cancel(world, held_event, action, own)
+                outcomes[action] = "ok"
+            except Exception as exc:  # noqa: BLE001
+                own.rollback()
+                outcomes[action] = exc
+
+    remover = threading.Thread(target=remove)
+    changer = threading.Thread(target=change)
+    try:
+        remover.start()
+        assert locked.wait(10), outcomes
+        changer.start()
+        changer.join(5)
+        # Kaldırma hâlâ kilidi tutarken düzenleme/iptal bitmiş olmalı.
+        assert not changer.is_alive(), outcomes
+        release.set()
+        remover.join(30)
+        assert not remover.is_alive(), outcomes
+
+        assert outcomes[action] == "ok"
+        if action == "edit":
+            # Etkinlik hâlâ yaklaşan: kaldırma 409.
+            assert _code(outcomes["remove"]) == "LOCATION_HAS_UPCOMING_EVENTS"
+            assert not _removed(db_engine, world.location_id)
+        else:
+            # Tek etkinlik iptal edildi: nokta kaldırılır.
+            assert outcomes["remove"] == "ok"
+            assert _removed(db_engine, world.location_id)
+    finally:
+        release.set()
+        _join_started(remover, changer)
+
+
+def test_removal_waits_for_an_edit_that_keeps_the_location(
+    db_engine: Engine, world: World, held_event: int
+) -> None:
+    """Düzenleme etkinliği kilitledi; kaldırma etkinliği okurken beklemeli, sonra 409 almalı.
+
+    Düzenleme aynı `location_id`'yi gönderir. Lokasyonu yeniden kontrol etseydi kaldırmanın
+    lokasyon kilidini bekler, kaldırma da etkinliği beklerdi: deadlock (#182 incelemesi, M-03).
+    """
+    locked = threading.Event()
+    started = threading.Event()
+    release = threading.Event()
+    outcomes: dict[str, object] = {}
+
+    def edit() -> None:
+        with Session(db_engine) as own:
+
+            def on_lock() -> None:
+                locked.set()
+                release.wait(10)
+
+            _after_lock_on(own, "events_events", on_lock)
+            try:
+                _edit_or_cancel(world, held_event, "edit", own)
+                outcomes["edit"] = "ok"
+            except Exception as exc:  # noqa: BLE001
+                own.rollback()
+                outcomes["edit"] = exc
+
+    def remove() -> None:
+        with Session(db_engine) as own:
+            started.set()
+            try:
+                remove_location_unless_upcoming(own, world.location_id)
+                own.commit()
+                outcomes["remove"] = "ok"
+            except Exception as exc:  # noqa: BLE001
+                own.rollback()
+                outcomes["remove"] = exc
+
+    editor = threading.Thread(target=edit)
+    remover = threading.Thread(target=remove)
+    try:
+        editor.start()
+        assert locked.wait(10), outcomes
+        remover.start()
+        assert started.wait(10), outcomes
+        time.sleep(1.0)
+        # Kaldırma, düzenlemenin kilitlediği etkinliği okumak için beklemeli.
+        assert remover.is_alive(), outcomes
+        release.set()
+        editor.join(30)
+        remover.join(30)
+        assert not editor.is_alive() and not remover.is_alive(), outcomes
+
+        assert outcomes["edit"] == "ok"
+        assert _code(outcomes["remove"]) == "LOCATION_HAS_UPCOMING_EVENTS"
+        assert not _removed(db_engine, world.location_id)
+    finally:
+        release.set()
+        _join_started(editor, remover)

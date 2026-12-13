@@ -3,19 +3,21 @@ temsilcinin hangi kulüpleri yönetebileceğini gösteren liste test edilir (MT-
 
 import pymysql
 import pytest
-from events_testdata import CLUBS_API, error_code
+from events_testdata import CLUBS_API, MakeUser, error_code
 from fastapi.testclient import TestClient
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError
 from app.modules.events import service as event_service
+from app.modules.events.models import ClubRepresentative
 from app.modules.events.public import (
     add_club_representative,
     create_club,
     remove_club_representative,
 )
-from app.modules.users.public import User
+from app.modules.users.public import User, create_user
 
 
 def _manageable(client: TestClient) -> dict[int, bool]:
@@ -100,3 +102,46 @@ def test_club_integrity_error_other_than_a_duplicate_is_not_a_409(
     monkeypatch.setattr(db, "flush", broken_flush)
     with pytest.raises(IntegrityError):
         create_club(db, name="Yeni Kulüp")
+
+
+def test_concurrent_duplicate_representative_is_ignored(
+    db: Session, clubs: dict[str, int], rep_k: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Çift tıklama: ön kontrolü geçen ikinci ekleme 1062'ye takılır ve sessizce geçer (M-03)."""
+    monkeypatch.setattr(event_service, "_is_representative", lambda *_: False)
+    add_club_representative(db, clubs["K"], rep_k.id)
+    count = db.scalar(
+        select(func.count())
+        .select_from(ClubRepresentative)
+        .where(ClubRepresentative.club_id == clubs["K"])
+    )
+    assert count == 1
+    # Oturum kullanılabilir kalır.
+    assert create_club(db, name="Test Kulübü M").name == "Test Kulübü M"
+
+
+def test_representative_integrity_error_other_than_a_duplicate_is_raised(
+    db: Session, clubs: dict[str, int], make_user: MakeUser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = make_user()
+
+    def broken_flush(*_args, **_kwargs):
+        raise IntegrityError("INSERT", {}, pymysql.err.IntegrityError(1452, "foreign key"))
+
+    monkeypatch.setattr(db, "flush", broken_flush)
+    with pytest.raises(IntegrityError):
+        add_club_representative(db, clubs["K"], user.id)
+
+
+def test_unverified_account_cannot_become_a_representative(
+    db: Session, clubs: dict[str, int]
+) -> None:
+    """#177'deki rol kuralıyla aynı: hesabı adresin sahibi açmamış olabilir (M-03)."""
+    user = create_user(
+        db, email="dogrulanmamis-temsilci@itu.edu.tr", full_name="X", password_hash="x"
+    )
+    db.flush()
+    with pytest.raises(ConflictError) as exc:
+        add_club_representative(db, clubs["K"], user.id)
+    assert exc.value.code == "USER_NOT_VERIFIED"
+    assert db.get(ClubRepresentative, (clubs["K"], user.id)) is None
