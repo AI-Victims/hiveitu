@@ -11,6 +11,7 @@ satırını, sonra içeriği kilitlediği için ters sıra deadlock olurdu.
 
 import logging
 import re
+import threading
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
@@ -35,6 +36,13 @@ _DELIMITER_TAG = re.compile(r"<\s*/?\s*icerik\b[^<>]*>?", re.IGNORECASE)
 
 # Yanıtın tamamını saran tek kod bloğu (```json … ``` ya da ``` … ```).
 _CODE_FENCE = re.compile(r"\s*```(?:json)?[ \t]*\r?\n(.*)\n[ \t]*```\s*", re.DOTALL)
+
+# Aynı anda çalışan kontrol sayısı. Senkron arka plan görevleri senkron uçlarla aynı anyio havuzunu
+# (40 iş parçacığı) paylaşır ve bir kontrol en kötü durumda ~60 sn sürer: sınır olmasa yavaş bir AI
+# bütün API'yi bekletirdi (NFR-09). Fazlası `pending` kalır; takılı `pending` yeniden denemesi
+# (ADR-0013 §3.3, `MODERATION_PENDING_TIMEOUT_SECONDS`) onu sonra alır.
+MAX_CONCURRENT_CHECKS = 4
+_check_slots = threading.BoundedSemaphore(MAX_CONCURRENT_CHECKS)
 
 
 def _now() -> datetime:
@@ -127,8 +135,16 @@ def check_and_flag_content(item_type: ItemType, item_id: int) -> None:
     """İçeriği AI'a kontrol ettirir, sonucu yazar ve şüpheliyse kuyruğa ekler.
 
     İçerik commit edildikten sonra `BackgroundTasks` ile çağrılır; kendi oturumunu açar. Senkrondur
-    ve en kötü durumda ~60 sn sürer. Hata fırlatmaz.
+    ve en kötü durumda ~60 sn sürer. Hata fırlatmaz. `MAX_CONCURRENT_CHECKS` kontrol zaten
+    çalışıyorsa AI'ı çağırmadan döner ve öğe `pending` kalır.
     """
+    if not _check_slots.acquire(blocking=False):
+        logger.warning(
+            "İçerik kontrolü ertelendi, eşzamanlı kontrol sınırı dolu: item_type=%s item_id=%d",
+            item_type,
+            item_id,
+        )
+        return
     try:
         _check(item_type, item_id)
     except Exception as exc:
@@ -140,6 +156,8 @@ def check_and_flag_content(item_type: ItemType, item_id: int) -> None:
             item_id,
             type(exc).__name__,
         )
+    finally:
+        _check_slots.release()
 
 
 def _check(item_type: ItemType, item_id: int) -> None:
@@ -162,6 +180,19 @@ def _check(item_type: ItemType, item_id: int) -> None:
 
     result, verdict = _ask(item_type, item_id, content.text)
 
+    if result is not None:
+        # Hemen ve ayrı commit: sonuç aşağıda yazılamasa da çağrı yapıldı ve ödendi (NFR-12).
+        with get_sessionmaker()() as db:
+            record_usage(
+                db,
+                result,
+                module="moderation",
+                operation="check",
+                subject_type=item_type,
+                subject_id=item_id,
+            )
+            db.commit()
+
     with get_sessionmaker()() as db:
         _save(
             db,
@@ -171,7 +202,6 @@ def _check(item_type: ItemType, item_id: int) -> None:
             community_id=pending.community_id,
             text=content.text,
             verdict=verdict,
-            result=result,
         )
 
 
@@ -184,23 +214,10 @@ def _save(
     community_id: int | None,
     text: str,
     verdict: Verdict | None,
-    result: LLMResult | None = None,
 ) -> None:
-    """Sonucu yalnızca kontrol edilen sürüme yazar (§2.7) ve gerekiyorsa öğeyi işaretler.
-
-    `result` verilirse çağrının kullanımını da kaydeder (NFR-12).
-    """
+    """Sonucu yalnızca kontrol edilen sürüme yazar (§2.7) ve gerekiyorsa öğeyi işaretler."""
     from .service import _lock_or_create_item  # döngü: `_check`'teki açıklama
 
-    if result is not None:
-        record_usage(
-            db,
-            result,
-            module="moderation",
-            operation="check",
-            subject_type=item_type,
-            subject_id=item_id,
-        )
     now = _now()
     values: dict[str, object] = {"check_status": CheckStatus.UNCHECKED}
     if verdict is not None:
@@ -225,8 +242,6 @@ def _save(
     ).rowcount
     if not written:
         # Başka bir kontrol bitirdi ya da metin değişti: bu sonuç yazılmaz.
-        # Çağrının kullanım kaydı yine kalır.
-        db.commit()
         return
     if verdict is not None and verdict.score >= get_settings().moderation_flag_threshold:
         # Satır varsa hiçbir değeri değişmez: kaldırılmış ya da reddedilmiş öğe yeniden açılmaz,
