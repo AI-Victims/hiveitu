@@ -9,6 +9,7 @@ from datetime import datetime
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.core.llm import LLMResult
@@ -98,6 +99,30 @@ def test_failed_insert_is_logged_not_raised(db: Session, caplog: pytest.LogCaptu
     record_usage(db, RESULT, module="slides", operation="answer")
     db.commit()
     assert [row.operation for row in _rows(db)] == ["answer"]
+
+
+def test_callers_pending_error_is_raised_not_logged_as_usage_failure(
+    db: Session, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Çağıranın flush edilmemiş hatalı işi kendi hatasıdır: yutulmaz, kayıt hatası diye loglanmaz.
+    caplog.set_level(logging.ERROR, logger="app.modules.ai_usage")
+    db.add(
+        AIUsageRecord(
+            created_at=datetime(2026, 12, 13),
+            module="caller",
+            operation="x" * 200,  # sütundan uzun: DB hatası
+            provider="p",
+            model="m",
+            input_tokens=0,
+            output_tokens=0,
+        )
+    )
+
+    with pytest.raises(DBAPIError):
+        record_usage(db, RESULT, module="slides", operation="answer")
+
+    assert "AI kullanım kaydı yazılamadı" not in caplog.text
+    db.rollback()
 
 
 # --- monthly_usage --------------------------------------------------------------------------------
