@@ -51,7 +51,16 @@ def test_radius_boundary_is_inclusive(distance: float, radius: int, inside: bool
 
 @pytest.mark.parametrize(
     ("distance", "shown"),
-    [(50.01, 50), (54.9, 50), (55, 60), (61, 60), (1234.5, 1230), (1235, 1240)],
+    [(50.01, 60), (54.9, 60), (55, 60), (60, 60), (60.5, 70), (1231, 1240), (1240, 1240)],
 )
-def test_distance_is_rounded_to_ten_metres(distance: float, shown: int) -> None:
+def test_distance_is_rounded_up_to_ten_metres(distance: float, shown: int) -> None:
+    """Yukarı yuvarlanır: reddedilen check-in'de gösterilen mesafe yarıçaptan küçük olmaz."""
     assert rounded_distance_m(distance) == shown
+
+
+@pytest.mark.parametrize("radius", [40, 45, 60, 120])
+def test_shown_distance_of_a_refused_check_in_exceeds_the_radius(radius: int) -> None:
+    for extra in (0.001, 0.5, 4.9, 5, 9.99):
+        distance = radius + extra
+        assert not within_radius(distance, radius)
+        assert rounded_distance_m(distance) > radius

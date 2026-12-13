@@ -108,7 +108,8 @@ def test_check_in_outside_the_radius_is_422_with_the_distance(
     assert response.status_code == 422, response.text
     error = response.json()["error"]
     assert error["code"] == "OUTSIDE_CHECKIN_RADIUS"
-    assert error["details"] == {"distance_m": 200, "checkin_radius_m": 60}
+    assert error["details"] == {"distance_m": 210, "checkin_radius_m": 60}
+    assert "210 m" in error["message"] and "60 m" in error["message"]
     assert _count(db, CheckIn, student) == 0
     assert _badges(db, student) == []
     assert db.get(BadgeProgress, student.id) is None
@@ -119,7 +120,7 @@ def test_just_outside_the_radius_is_refused(
 ) -> None:
     response = _check_in(client_for(student), places["kutuphane"], metres_north=60.5)
     assert response.status_code == 422
-    assert response.json()["error"]["details"]["distance_m"] == 60
+    assert response.json()["error"]["details"]["distance_m"] == 70
 
 
 def test_each_location_uses_its_own_radius(
@@ -475,3 +476,15 @@ def test_integrity_error_other_than_a_duplicate_is_raised(
     )
     with pytest.raises(IntegrityError):
         service.check_in(db, user, payload)
+
+
+@pytest.mark.parametrize("value", ["Infinity", "-Infinity", "NaN"])
+def test_non_finite_accuracy_is_422(
+    db: Session, client_for: ClientFor, student: User, value: str
+) -> None:
+    raw = f'{{"location_id": 1, "latitude": 41.1, "longitude": 29.02, "accuracy_m": {value}}}'
+    response = client_for(student).post(
+        CHECKINS_API, content=raw, headers={"Content-Type": "application/json"}
+    )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
