@@ -57,6 +57,8 @@
    - **One API process:** the API runs as one replica (item 4) and one uvicorn process (the Dockerfile starts uvicorn without `--workers`), so normally one copy of each job runs.
    - **Overlap is safe:** during a deploy the old and the new container can run together for a short time (ADR-0013 §3.5), so two copies of a job may run at once. Every job must be safe when that happens: the moderation job claims items with a conditional `UPDATE` (ADR-0013 §3.5), and the session cleanup is a single `DELETE` by age, which can run twice without harm.
    - **Jobs run only while the API runs.** A loop catches its own errors, so one failed run does not stop it.
+   - **Interval:** each job sets its own interval. The moderation retry runs about every 10 minutes (ADR-0013 §3.3); for the session cleanup once a day is enough, because finished sessions are kept for 30 days before they are deleted.
+   - **Off in tests:** a setting turns the loops off, so they do not write to the database while tests run (tests that open `TestClient` with `with` also run the `lifespan`) and can be left off in local development.
    - If the API ever runs more than one instance or process, this decision is reviewed; a Railway cron job service is the alternative (*Options considered*).
 
 ### 3. Deployment pipeline
@@ -133,6 +135,7 @@
 |---|---|---|---|
 | **`asyncio` loop in the FastAPI `lifespan`** | No new package or service; the same mechanism as ADR-0013 §3.6; jobs call the modules' public functions directly | Runs only while the API runs; every job must be safe when two copies overlap during a deploy | **Chosen** |
 | Railway cron job service | Runs on a schedule, independent of the API process | Another service to set up and deploy with the same code and secrets as the API; uses the Hobby plan's usage credit | Not chosen; **alternative** if the API runs more than one instance |
+| Scheduler package in the API process (APScheduler or similar) | Ready-made intervals, cron syntax and missed-run handling | A new dependency (`AGENTS.md` golden rule 9) for one or two simple interval jobs | Rejected (as in ADR-0013, *Scheduling the periodic job*) |
 | Cron outside the app (for example a scheduled GitHub Actions workflow that calls the API) | No change to the API process | Needs an authenticated endpoint for each job and another secret in GitHub; scheduled workflows can start late | Not chosen |
 
 ## Consequences
