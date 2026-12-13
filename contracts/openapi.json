@@ -377,6 +377,7 @@
                 "type": "null"
               }
             ],
+            "description": "Yorum ya da başlığı kaldırıldıysa boş (başlıkta `ThreadOut.is_removed`).",
             "title": "Body"
           },
           "created_at": {

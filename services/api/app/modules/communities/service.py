@@ -428,11 +428,13 @@ def get_thread(db: Session, user: CurrentUser, thread_id: int) -> ThreadOut:
     return _thread_outs(db, [_accessible_thread(db, user, thread_id)])[0]
 
 
-def _comment_out(comment: ThreadComment) -> CommentOut:
+def _comment_out(comment: ThreadComment, *, thread_removed: bool = False) -> CommentOut:
+    """`thread_removed`: başlık kaldırıldıysa gövde de boş döner (#34). `is_removed` yorumun kendi
+    durumudur ve değişmez."""
     return CommentOut(
         id=comment.id,
         thread_id=comment.thread_id,
-        body=None if comment.removed_at else comment.body,
+        body=None if thread_removed or comment.removed_at else comment.body,
         author=_author(comment.author),
         created_at=_utc(comment.created_at),
         updated_at=_utc(comment.updated_at),
@@ -517,6 +519,7 @@ def list_comments(
         raise BadRequestError("SINCE_WITH_CURSOR", "`since` ve `cursor` birlikte gönderilemez.")
     cutoff = _now() - timedelta(seconds=SETTLE_SECONDS)
     by_thread = ThreadComment.thread_id == thread.id
+    thread_removed = thread.removed_at is not None
 
     if since is not None:
         key = _decode_since(since)
@@ -531,13 +534,16 @@ def list_comments(
         # Sıralama updated_at'e göre olduğu için oturmuş satırlar listenin başındadır.
         settled = [c for c in changed if c.updated_at <= cutoff]
         next_since = _since_token(settled[-1].updated_at, settled[-1].id) if settled else since
-        return CommentPage(items=[_comment_out(c) for c in changed], next_since=next_since)
+        return CommentPage(
+            items=[_comment_out(c, thread_removed=thread_removed) for c in changed],
+            next_since=next_since,
+        )
 
     page = paginate(
         db, select(ThreadComment).where(by_thread), params, order_by=(ThreadComment.id,)
     )
     return CommentPage(
-        items=[_comment_out(c) for c in reversed(page.items)],
+        items=[_comment_out(c, thread_removed=thread_removed) for c in reversed(page.items)],
         next_cursor=page.next_cursor,
         next_since=None if params.cursor else _settled_watermark(db, thread.id, cutoff),
     )
