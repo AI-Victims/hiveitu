@@ -126,6 +126,8 @@ def _outcome(result: object) -> object:
         return result.code
     if isinstance(result, BaseException):
         return repr(result)
+    if isinstance(result, str):
+        return result
     new = sorted(b.threshold if b.kind == "activity" else b.location_id for b in result.new_badges)
     return ("repeat" if result.is_repeat else "new", new)
 
@@ -180,9 +182,7 @@ def _state(db_engine: Engine, user_id: int) -> tuple[int, list[tuple[str, int]],
     with Session(db_engine) as check:
         progress = check.get(BadgeProgress, user_id).visited_count
         badges = sorted(
-            check.execute(
-                select(UserBadge.kind, UserBadge.ref).where(UserBadge.user_id == user_id)
-            ).tuples()
+            check.execute(select(UserBadge.kind, UserBadge.ref).where(UserBadge.user_id == user_id))
         )
         rows = check.scalar(
             select(func.count()).select_from(CheckIn).where(CheckIn.user_id == user_id)

@@ -3,6 +3,7 @@
 import logging
 from datetime import datetime, timedelta
 
+import pymysql
 import pytest
 from badges_testdata import (
     BADGES_API,
@@ -15,10 +16,14 @@ from badges_testdata import (
 )
 from fastapi.testclient import TestClient
 from sqlalchemy import func, inspect, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.modules.auth.public import CurrentUser
+from app.modules.badges import service
 from app.modules.badges.models import BadgeProgress, CheckIn, UserBadge
 from app.modules.badges.public import list_user_badges
+from app.modules.badges.schemas import CheckInIn
 from app.modules.locations.public import LocationOut, remove_location
 from app.modules.notifications.models import Notification
 from app.modules.users.public import User
@@ -40,9 +45,7 @@ def _count(db: Session, model: type, user: User) -> int:
 
 def _badges(db: Session, user: User) -> list[tuple[str, int]]:
     return sorted(
-        db.execute(select(UserBadge.kind, UserBadge.ref).where(UserBadge.user_id == user.id))
-        .tuples()
-        .all()
+        db.execute(select(UserBadge.kind, UserBadge.ref).where(UserBadge.user_id == user.id)).all()
     )
 
 
@@ -57,7 +60,7 @@ def _notifications(db: Session, user: User) -> list[tuple[str, str, int, str | N
             )
             .where(Notification.user_id == user.id)
             .order_by(Notification.id)
-        ).tuples()
+        )
     )
 
 
@@ -269,7 +272,7 @@ def test_each_new_badge_sends_one_notification(
     ids = dict(
         db.execute(
             select(UserBadge.kind, UserBadge.id).where(UserBadge.user_id == student.id)
-        ).tuples()
+        ).all()
     )
     assert _notifications(db, student) == [
         ("badge_earned", "badge", ids["location"], library.name),
@@ -323,7 +326,7 @@ def test_check_ins_are_not_demo(
     db: Session, client_for: ClientFor, student: User, places: dict[str, LocationOut]
 ) -> None:
     """Demo modu #190'da; şimdilik her check-in gerçek konumla ve `is_demo = false`."""
-    _check_in(client_for(student), places["kutuphane"])
+    _check_in(client_for(student), places["kutuphane"], accuracy_m=25)
     assert db.scalars(select(CheckIn.is_demo).where(CheckIn.user_id == student.id)).all() == [False]
 
 
@@ -448,3 +451,27 @@ def test_list_user_badges_can_hide_location_badges(
     ]
     assert [(b.kind, b.name) for b in hidden] == [("activity", "İlk Adım")]
     assert list_user_badges(db, 999_999_999, include_location_badges=True) == []
+
+
+def test_integrity_error_other_than_a_duplicate_is_raised(
+    db: Session, student: User, places: dict[str, LocationOut], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Yalnızca unique tekrarı (1062) "zaten var" sayılır; başka bütünlük hatası 500 olur."""
+
+    def broken_flush(*_args: object, **_kwargs: object) -> None:
+        raise IntegrityError("INSERT", {}, pymysql.err.IntegrityError(1452, "foreign key"))
+
+    monkeypatch.setattr(db, "flush", broken_flush)
+    user = CurrentUser(
+        id=student.id,
+        email=student.email,
+        full_name=student.full_name,
+        roles=student.role_set,
+        session_id=1,
+    )
+    library = places["kutuphane"]
+    payload = CheckInIn(
+        location_id=library.id, latitude=library.latitude, longitude=library.longitude
+    )
+    with pytest.raises(IntegrityError):
+        service.check_in(db, user, payload)
