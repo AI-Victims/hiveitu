@@ -6,9 +6,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.core.errors import NotFoundError
+from app.core.errors import ConflictError, NotFoundError
 from app.modules.locations.models import CampusLocation
 from app.modules.locations.public import (
+    create_location,
     get_location,
     remove_location,
     seed_campus_locations,
@@ -163,3 +164,26 @@ def test_removed_location_cannot_be_updated_or_removed_again(
     with pytest.raises(NotFoundError) as again:
         remove_location(db, places["stadyum"])
     assert again.value.code == "LOCATION_NOT_FOUND"
+
+
+def test_duplicate_code_is_a_409(db: Session, places: dict[str, int]) -> None:
+    with pytest.raises(ConflictError) as exc:
+        create_location(
+            db,
+            code="test-kutuphane",
+            name="Başka Kütüphane",
+            category="library",
+            latitude=41.1,
+            longitude=29.02,
+            checkin_radius_m=50,
+        )
+    assert exc.value.code == "LOCATION_CODE_TAKEN"
+
+
+def test_seed_does_not_bring_back_a_removed_location(db: Session) -> None:
+    first = AYAZAGA_LOCATIONS[0]
+    row = db.scalar(select(CampusLocation).where(CampusLocation.code == first.code))
+    remove_location(db, row.id)
+
+    assert seed_campus_locations(db) == 0
+    assert get_location(db, row.id) is None
