@@ -327,7 +327,7 @@ def test_position_is_not_logged(
 def test_check_ins_are_not_demo(
     db: Session, client_for: ClientFor, student: User, places: dict[str, LocationOut]
 ) -> None:
-    """Demo modu #190'da; şimdilik her check-in gerçek konumla ve `is_demo = false`."""
+    """Konum gönderen check-in demo değildir (demo modu: `test_demo_mode.py`)."""
     _check_in(client_for(student), places["kutuphane"], accuracy_m=25)
     assert db.scalars(select(CheckIn.is_demo).where(CheckIn.user_id == student.id)).all() == [False]
 
