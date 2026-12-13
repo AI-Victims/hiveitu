@@ -25,7 +25,7 @@ from app.core.config import get_settings
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.core.pagination import CursorPage, CursorParams, paginate
 from app.modules.communities.public import ensure_community_for_course
-from app.modules.courses.public import get_course
+from app.modules.courses.public import CourseRef, get_course
 from app.modules.notifications.public import NotificationEvent, NotificationTarget, notify_many
 
 from .models import SETTINGS_ID, Petition, PetitionSettings, PetitionSignature, PetitionType
@@ -228,6 +228,23 @@ def _locked(db: Session, petition_id: int) -> Petition:
 # ---------------------------------------------------------------------------
 # Dilekçe (FR-13)
 # ---------------------------------------------------------------------------
+def _duplicate_course() -> ConflictError:
+    return ConflictError("PETITION_DUPLICATE_COURSE", "Bu ders için zaten bir dilekçe açılmış.")
+
+
+def require_active_course(db: Session, course_id: int) -> CourseRef:
+    course = get_course(db, course_id)
+    if course is None or not course.is_active:
+        raise NotFoundError("COURSE_NOT_FOUND", "Ders bulunamadı.")
+    return course
+
+
+def ensure_code_is_free(db: Session, course_code: str) -> None:
+    """Aynı kodla dilekçe varsa 409. Kilitsiz ön kontrol (#154): asıl koruma unique anahtardır."""
+    if db.scalar(select(Petition.id).where(Petition.course_code == course_code)) is not None:
+        raise _duplicate_course()
+
+
 def create_petition(db: Session, user_id: int, payload: PetitionCreate) -> PetitionOut:
     """Dilekçeyi açar. Oluşturan otomatik imzalamaz (#17 karar 1)."""
     petition = Petition(
@@ -242,14 +259,9 @@ def create_petition(db: Session, user_id: int, payload: PetitionCreate) -> Petit
         petition.course_code = payload.course_code
         petition.course_name = payload.course_name
         if not _insert_once(db, petition):
-            raise ConflictError(
-                "PETITION_DUPLICATE_COURSE", "Bu ders için zaten bir dilekçe açılmış."
-            )
+            raise _duplicate_course()
     else:
-        course = get_course(db, payload.course_id)
-        if course is None or not course.is_active:
-            raise NotFoundError("COURSE_NOT_FOUND", "Ders bulunamadı.")
-        petition.course_id = course.id
+        petition.course_id = require_active_course(db, payload.course_id).id
         db.add(petition)
     db.commit()
     return _out(db, petition, user_id)
