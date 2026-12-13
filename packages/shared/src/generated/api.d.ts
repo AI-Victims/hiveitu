@@ -272,6 +272,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clubs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kulüpler
+         * @description Ada göre sıralı. `can_manage`: istek sahibi bu kulüp adına etkinlik açabilir mi; etkinlik formu yalnızca bunları seçtirir (MT-US12-01).
+         */
+        get: operations["events_list_clubs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/communities/courses/{course_id}": {
         parameters: {
             query?: never;
@@ -534,6 +554,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Etkinlikler (takvim ve harita)
+         * @description İptal edilmemiş etkinlikler, başlangıç sırasıyla. `happening_now=true`: şu an sürenler (FR-32). `from`/`to`: bu aralıkla kesişenler (takvim); `to`, `from`'dan sonra olmalı (422 `INVALID_RANGE`). Hiçbiri yoksa henüz bitmemiş olanlar. Saat sunucudan alınır.
+         */
+        get: operations["events_list_events"];
+        put?: never;
+        /**
+         * Etkinlik yayımla
+         * @description Yönetici her kulüp adına, kulüp temsilcisi yalnızca kendi kulübü adına (403 `NOT_CLUB_REPRESENTATIVE`). Lokasyon `GET /locations`'tan seçilir (422 `LOCATION_NOT_FOUND`); bitiş başlangıçtan sonra olmalı (422 `EVENT_ENDS_BEFORE_START`). Olmayan kulüp: 404 `CLUB_NOT_FOUND`.
+         */
+        post: operations["events_create_event"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Etkinlik
+         * @description İptal edilmiş etkinlik de döner (`status: cancelled`).
+         */
+        get: operations["events_get_event"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Etkinliği düzenle
+         * @description Yönetici her kulüp adına, kulüp temsilcisi yalnızca kendi kulübü adına (403 `NOT_CLUB_REPRESENTATIVE`). Lokasyon `GET /locations`'tan seçilir (422 `LOCATION_NOT_FOUND`); bitiş başlangıçtan sonra olmalı (422 `EVENT_ENDS_BEFORE_START`). Yalnızca gönderilen alanlar değişir; kulüp değiştirilemez. İptal edilmiş etkinlik: 409 `EVENT_CANCELLED`.
+         */
+        patch: operations["events_update_event"];
+        trace?: never;
+    };
+    "/api/v1/events/{event_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Etkinliği iptal et
+         * @description Etkinlik silinmez; listeden ve haritadan kalkar, detayda iptal görünür. Zaten iptal edilmiş: 409 `EVENT_CANCELLED`.
+         */
+        post: operations["events_cancel_event"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -543,6 +631,46 @@ export interface paths {
         };
         /** Get Health */
         get: operations["health_get_health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kampüs lokasyonları
+         * @description Kaldırılmamış noktalar, `id` sırasıyla. Etkinlik yalnızca bu noktalardan birinde açılabilir; serbest koordinat yoktur (UC-11).
+         */
+        get: operations["locations_list_locations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/locations/{location_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kampüs lokasyonu
+         * @description Kaldırılmış veya olmayan nokta: 404 `LOCATION_NOT_FOUND`.
+         */
+        get: operations["locations_get_location"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1264,6 +1392,25 @@ export interface components {
          * @enum {string}
          */
         ClientType: "web" | "mobile";
+        /** ClubOut */
+        ClubOut: {
+            /**
+             * Can Manage
+             * @description İstek sahibi bu kulüp adına etkinlik açabilir mi (yönetici veya temsilci).
+             */
+            can_manage: boolean;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** ClubRef */
+        ClubRef: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
         /** CommentCreate */
         CommentCreate: {
             /**
@@ -1531,6 +1678,109 @@ export interface components {
         ErrorResponse: {
             error: components["schemas"]["ErrorBody"];
         };
+        /** EventCreate */
+        EventCreate: {
+            /**
+             * Club Id
+             * @description Etkinliği düzenleyen kulüp.
+             */
+            club_id: number;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Ends At
+             * Format: date-time
+             * @description Başlangıçtan sonra olmalı; değilse 422 `EVENT_ENDS_BEFORE_START`.
+             */
+            ends_at: string;
+            /**
+             * Location Id
+             * @description `GET /locations` listesinden bir nokta; serbest koordinat yoktur (UC-11).
+             */
+            location_id: number;
+            /**
+             * Starts At
+             * Format: date-time
+             * @description Saat dilimli ISO 8601 (ör. `...+03:00`).
+             */
+            starts_at: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * EventLocation
+         * @description Harita işareti için lokasyonun özeti.
+         */
+        EventLocation: {
+            /** Id */
+            id: number;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Name */
+            name: string;
+        };
+        /** EventOut */
+        EventOut: {
+            /**
+             * Can Manage
+             * @description İstek sahibi bu etkinliği düzenleyip iptal edebilir mi.
+             */
+            can_manage: boolean;
+            club: components["schemas"]["ClubRef"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Id */
+            id: number;
+            location: components["schemas"]["EventLocation"];
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "cancelled";
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * EventUpdate
+         * @description Yalnızca gönderilen alanlar değişir. Kulüp değiştirilemez.
+         */
+        EventUpdate: {
+            /** Description */
+            description?: string | null;
+            /** Ends At */
+            ends_at?: string | null;
+            /** Location Id */
+            location_id?: number | null;
+            /** Starts At */
+            starts_at?: string | null;
+            /** Title */
+            title?: string | null;
+        };
         /** GroupCreate */
         GroupCreate: {
             /** Community Id */
@@ -1746,6 +1996,36 @@ export interface components {
              */
             instructor: string;
         };
+        /**
+         * LocationCategory
+         * @enum {string}
+         */
+        LocationCategory: "academic" | "library" | "dining" | "sports" | "social" | "administration" | "transport" | "research";
+        /**
+         * LocationOut
+         * @description Haritada işaret ve check-in için kampüs noktası (FR-31, ADR-0010 §1).
+         */
+        LocationOut: {
+            category: components["schemas"]["LocationCategory"];
+            /**
+             * Checkin Radius M
+             * @description Check-in yarıçapı (metre).
+             */
+            checkin_radius_m: number;
+            /**
+             * Code
+             * @description Kalıcı kısa ad (ör. `mustafa-inan-kutuphanesi`).
+             */
+            code: string;
+            /** Id */
+            id: number;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Name */
+            name: string;
+        };
         /** LoginIn */
         LoginIn: {
             /** @description Oturum süresi: web 1 gün, mobil 30 gün (NFR-02). */
@@ -1836,6 +2116,13 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /** Page[ClubOut] */
+        Page_ClubOut_: {
+            /** Items */
+            items: components["schemas"]["ClubOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
         /** Page[CommunityOut] */
         Page_CommunityOut_: {
             /** Items */
@@ -1854,6 +2141,13 @@ export interface components {
         Page_DocumentOut_: {
             /** Items */
             items: components["schemas"]["DocumentOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** Page[EventOut] */
+        Page_EventOut_: {
+            /** Items */
+            items: components["schemas"]["EventOut"][];
             /** Next Cursor */
             next_cursor?: string | null;
         };
@@ -1882,6 +2176,13 @@ export interface components {
         Page_GroupOut_: {
             /** Items */
             items: components["schemas"]["GroupOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** Page[LocationOut] */
+        Page_LocationOut_: {
+            /** Items */
+            items: components["schemas"]["LocationOut"][];
             /** Next Cursor */
             next_cursor?: string | null;
         };
@@ -3040,6 +3341,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VerifyEmailOut"];
+                };
+            };
+            /** @description İstek geçersiz. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    events_list_clubs: {
+        parameters: {
+            query?: {
+                /** @description Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın. */
+                cursor?: string | null;
+                /** @description Sayfa başına öğe sayısı (en fazla 100). */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ClubOut_"];
                 };
             };
             /** @description İstek geçersiz. */
@@ -4231,6 +4584,313 @@ export interface operations {
             };
         };
     };
+    events_list_events: {
+        parameters: {
+            query?: {
+                /** @description Yalnızca şu an sürenler. */
+                happening_now?: boolean;
+                /** @description Aralık başı. */
+                from?: string | null;
+                /** @description Aralık sonu. */
+                to?: string | null;
+                location_id?: number | null;
+                club_id?: number | null;
+                /** @description Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın. */
+                cursor?: string | null;
+                /** @description Sayfa başına öğe sayısı (en fazla 100). */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_EventOut_"];
+                };
+            };
+            /** @description İstek geçersiz. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    events_create_event: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    events_get_event: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    events_update_event: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description İstek mevcut durumla çakışıyor. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    events_cancel_event: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description İstek mevcut durumla çakışıyor. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     health_get_health: {
         parameters: {
             query?: never;
@@ -4247,6 +4907,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    locations_list_locations: {
+        parameters: {
+            query?: {
+                /** @description Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın. */
+                cursor?: string | null;
+                /** @description Sayfa başına öğe sayısı (en fazla 100). */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_LocationOut_"];
+                };
+            };
+            /** @description İstek geçersiz. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    locations_get_location: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
