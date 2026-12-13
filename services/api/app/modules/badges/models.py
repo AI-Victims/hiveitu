@@ -26,7 +26,7 @@ class CheckIn(Base):
     """Bir kullanıcının bir lokasyondaki günlük check-in'i (ADR-0010 §3.3–3.4).
 
     Gün İstanbul saatine göredir. Aynı gün tekrar eden check-in yeni satır yazmaz.
-    `is_demo`: demo modu (FR-35, #190); şimdilik hep `false`.
+    `is_demo`: demo hesabının konumsuz check-in'i (FR-35, #190); istatistiklerde sayılmaz.
     """
 
     __tablename__ = "badges_checkins"
@@ -52,6 +52,8 @@ class UserBadge(Base):
     kind: Mapped[str] = mapped_column(String(_KIND_MAX))
     ref: Mapped[int] = mapped_column(Integer)
     earned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Demo check-in'le kazanıldı (FR-35, ADR-0010 §4): istatistiklerde sayılmaz.
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
 
 class BadgeProgress(Base):

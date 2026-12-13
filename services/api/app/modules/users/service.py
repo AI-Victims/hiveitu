@@ -142,6 +142,21 @@ def set_user_status(db: Session, user_id: int, status: UserStatus) -> User:
     return user
 
 
+def is_demo_account(db: Session, user_id: int) -> bool:
+    """Hesap demo hesabı mı (FR-35)? Kilitsiz okunur: bayrak aynı anda kaldırılırsa check-in
+    yine demo olarak işaretli kaydedilir, istatistik dışında kalır."""
+    user = get_user(db, user_id)
+    return user is not None and user.is_demo
+
+
+def set_demo_account(db: Session, user_id: int, is_demo: bool) -> User:
+    """Hesabı demo hesabı olarak işaretler ya da işareti kaldırır (ADR-0010 §4). Commit eder."""
+    user = _require_user(db, user_id)
+    user.is_demo = is_demo
+    db.commit()
+    return user
+
+
 def to_user_out(user: User) -> UserOut:
     return UserOut(
         id=user.id,

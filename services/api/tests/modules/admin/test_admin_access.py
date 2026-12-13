@@ -12,6 +12,7 @@ REQUESTS: dict[tuple[str, str], dict] = {
     ("GET", "/users/{user_id}"): {},
     ("PUT", "/users/{user_id}/roles"): {"json": {"roles": ["student", "admin"]}},
     ("PUT", "/users/{user_id}/status"): {"json": {"status": "active"}},
+    ("PUT", "/users/{user_id}/demo"): {"json": {"is_demo": True}},
     ("POST", "/courses/import"): {
         "data": {"term_code": TERM_CODE, "term_name": TERM_NAME},
         "files": {"file": ("dersler.csv", make_csv(*ROWS), "text/csv")},

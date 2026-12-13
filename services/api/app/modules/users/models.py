@@ -8,7 +8,7 @@ import logging
 from datetime import UTC, datetime
 from enum import StrEnum
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -47,6 +47,8 @@ class User(Base):
     # Askıya alınınca artar; daha önce açılmış oturumlar geçersiz olur (FR-43).
     session_version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Admin'in işaretlediği demo hesabı: konumsuz check-in yapabilir (FR-35, ADR-0010 §4).
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
     roles: Mapped[list["UserRole"]] = relationship(

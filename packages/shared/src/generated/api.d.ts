@@ -96,6 +96,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/users/{user_id}/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Demo hesabı olarak işaretle veya işareti kaldır
+         * @description Demo hesabı `POST /checkins`'i konumsuz çağırabilir: mesafe kontrolü atlanır, check-in ve kazanılan rozetler `is_demo` ile kaydedilir (FR-35, ADR-0010 §4). Aynı değeri yeniden göndermek hata değildir.
+         */
+        put: operations["admin_set_demo_account"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users/{user_id}/roles": {
         parameters: {
             query?: never;
@@ -281,7 +301,7 @@ export interface paths {
         };
         /**
          * Rozet koleksiyonum
-         * @description Lokasyon ve aktivite rozetleri, kazanılanların zamanıyla. Aktivite rozetleri check-in yapılan farklı lokasyon sayısıyla kazanılır (1, 5, 10, 23).
+         * @description Lokasyon ve aktivite rozetleri, kazanılanların zamanıyla. Aktivite rozetleri check-in yapılan farklı lokasyon sayısıyla kazanılır (1, 5, 10, 23). `demo_mode`: hesap konumsuz check-in yapabilir (FR-35).
          */
         get: operations["badges_get_my_badges"];
         put?: never;
@@ -303,7 +323,7 @@ export interface paths {
         put?: never;
         /**
          * Kampüs lokasyonunda check-in
-         * @description Cihazın o anki konumu lokasyonun yarıçapı içindeyse check-in yapılır ve rozetler verilir. Konum saklanmaz ve loglanmaz (NFR-10). Yarıçap dışı: 422 `OUTSIDE_CHECKIN_RADIUS`, `details.distance_m` (10 m'ye yuvarlanmış) ve `details.checkin_radius_m`. Kaldırılmış veya olmayan lokasyon: 404 `LOCATION_NOT_FOUND`.
+         * @description Cihazın o anki konumu lokasyonun yarıçapı içindeyse check-in yapılır ve rozetler verilir. Konum saklanmaz ve loglanmaz (NFR-10). Yarıçap dışı: 422 `OUTSIDE_CHECKIN_RADIUS`, `details.distance_m` (10 m'ye yuvarlanmış) ve `details.checkin_radius_m`. Kaldırılmış veya olmayan lokasyon: 404 `LOCATION_NOT_FOUND`. Demo modu (FR-35): admin'in işaretlediği demo hesabı `latitude` ve `longitude` göndermeden check-in yapar; mesafe kontrolü atlanır, check-in ve kazanılan rozetler `is_demo` ile kaydedilir. Diğer hesapların konumsuz isteği: 403 `DEMO_MODE_FORBIDDEN`.
          */
         post: operations["badges_create_checkin"];
         delete?: never;
@@ -1382,6 +1402,11 @@ export interface components {
             /** Id */
             id: number;
             /**
+             * Is Demo
+             * @description Demo hesabı: konumsuz check-in yapabilir (FR-35).
+             */
+            is_demo: boolean;
+            /**
              * Roles
              * @example [
              *       "community_moderator",
@@ -1468,6 +1493,11 @@ export interface components {
              */
             activity_badges: components["schemas"]["BadgeOut"][];
             /**
+             * Demo Mode
+             * @description Hesap demo hesabı: konumsuz check-in yapabilir (FR-35, ADR-0010 §4).
+             */
+            demo_mode: boolean;
+            /**
              * Location Badges
              * @description Kaldırılmamış her lokasyon ve kazanılmış olup sonradan kaldırılanlar, lokasyon `id` sırasıyla.
              */
@@ -1493,6 +1523,11 @@ export interface components {
              * @description Kazanılmadıysa boş.
              */
             earned_at: string | null;
+            /**
+             * Is Demo
+             * @description Demo check-in'le kazanıldı (FR-35, ADR-0010 §4); istatistiklerde sayılmaz. Kazanılmadıysa `false`.
+             */
+            is_demo: boolean;
             kind: components["schemas"]["BadgeKind"];
             /**
              * Location Id
@@ -1567,26 +1602,26 @@ export interface components {
         /**
          * CheckInIn
          * @description Check-in isteği (ADR-0010 §2.2). Konum yalnızca yarıçap kontrolünde kullanılır ve
-         *     saklanmaz (NFR-10).
+         *     saklanmaz (NFR-10). Konumsuz istek demo modudur (FR-35, ADR-0010 §4): yalnızca demo hesabı.
          */
         CheckInIn: {
             /**
              * Accuracy M
-             * @description Cihazın bildirdiği doğruluk (metre). Alınır ama v1'de karara katılmaz (ADR-0010 Consequences).
+             * @description Cihazın bildirdiği doğruluk (metre). Alınır ama v1'de karara katılmaz (ADR-0010 Consequences). Yalnızca konumla birlikte.
              */
             accuracy_m?: number | null;
             /**
              * Latitude
-             * @description Cihazın o anki enlemi (WGS 84).
+             * @description Cihazın o anki enlemi (WGS 84). Boylamla birlikte; ikisi de yoksa demo modu.
              */
-            latitude: number;
+            latitude?: number | null;
             /** Location Id */
             location_id: number;
             /**
              * Longitude
-             * @description Cihazın o anki boylamı (WGS 84).
+             * @description Cihazın o anki boylamı (WGS 84). Enlemle birlikte; ikisi de yoksa demo modu.
              */
-            longitude: number;
+            longitude?: number | null;
         };
         /** CheckInOut */
         CheckInOut: {
@@ -1596,6 +1631,11 @@ export interface components {
              * @description Bugünkü check-in'in zamanı (tekrarda ilki).
              */
             checked_in_at: string;
+            /**
+             * Is Demo
+             * @description Bugünkü check-in demo modunda yapıldı (FR-35; tekrarda ilki).
+             */
+            is_demo: boolean;
             /**
              * Is Repeat
              * @description Bu lokasyonda bugün zaten check-in yapılmıştı: yeni kayıt ve rozet yok.
@@ -1842,6 +1882,14 @@ export interface components {
              * @example 21345
              */
             crn?: string | null;
+        };
+        /** DemoAccountIn */
+        DemoAccountIn: {
+            /**
+             * Is Demo
+             * @description `true`: demo hesabı; `false`: işaret kalkar.
+             */
+            is_demo: boolean;
         };
         /**
          * DocumentOut
@@ -3257,6 +3305,68 @@ export interface operations {
             };
         };
     };
+    admin_set_demo_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemoAccountIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     admin_set_user_roles: {
         parameters: {
             query?: never;
@@ -3814,6 +3924,15 @@ export interface operations {
             };
             /** @description Bu işlem için giriş yapmalısınız. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

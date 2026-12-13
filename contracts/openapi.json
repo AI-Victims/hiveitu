@@ -41,6 +41,11 @@
             "title": "Id",
             "type": "integer"
           },
+          "is_demo": {
+            "description": "Demo hesabı: konumsuz check-in yapabilir (FR-35).",
+            "title": "Is Demo",
+            "type": "boolean"
+          },
           "roles": {
             "examples": [
               [
@@ -64,7 +69,8 @@
           "full_name",
           "roles",
           "status",
-          "email_verified"
+          "email_verified",
+          "is_demo"
         ],
         "title": "AdminUserOut",
         "type": "object"
@@ -228,6 +234,11 @@
             "title": "Activity Badges",
             "type": "array"
           },
+          "demo_mode": {
+            "description": "Hesap demo hesabı: konumsuz check-in yapabilir (FR-35, ADR-0010 §4).",
+            "title": "Demo Mode",
+            "type": "boolean"
+          },
           "location_badges": {
             "description": "Kaldırılmamış her lokasyon ve kazanılmış olup sonradan kaldırılanlar, lokasyon `id` sırasıyla.",
             "items": {
@@ -243,6 +254,7 @@
           }
         },
         "required": [
+          "demo_mode",
           "visited_count",
           "location_badges",
           "activity_badges"
@@ -285,6 +297,11 @@
             "description": "Kazanılmadıysa boş.",
             "title": "Earned At"
           },
+          "is_demo": {
+            "description": "Demo check-in'le kazanıldı (FR-35, ADR-0010 §4); istatistiklerde sayılmaz. Kazanılmadıysa `false`.",
+            "title": "Is Demo",
+            "type": "boolean"
+          },
           "kind": {
             "$ref": "#/components/schemas/BadgeKind"
           },
@@ -323,7 +340,8 @@
           "location_id",
           "category",
           "threshold",
-          "earned_at"
+          "earned_at",
+          "is_demo"
         ],
         "title": "BadgeOut",
         "type": "object"
@@ -431,7 +449,7 @@
         "type": "object"
       },
       "CheckInIn": {
-        "description": "Check-in isteği (ADR-0010 §2.2). Konum yalnızca yarıçap kontrolünde kullanılır ve\nsaklanmaz (NFR-10).",
+        "description": "Check-in isteği (ADR-0010 §2.2). Konum yalnızca yarıçap kontrolünde kullanılır ve\nsaklanmaz (NFR-10). Konumsuz istek demo modudur (FR-35, ADR-0010 §4): yalnızca demo hesabı.",
         "properties": {
           "accuracy_m": {
             "anyOf": [
@@ -443,15 +461,22 @@
                 "type": "null"
               }
             ],
-            "description": "Cihazın bildirdiği doğruluk (metre). Alınır ama v1'de karara katılmaz (ADR-0010 Consequences).",
+            "description": "Cihazın bildirdiği doğruluk (metre). Alınır ama v1'de karara katılmaz (ADR-0010 Consequences). Yalnızca konumla birlikte.",
             "title": "Accuracy M"
           },
           "latitude": {
-            "description": "Cihazın o anki enlemi (WGS 84).",
-            "maximum": 90.0,
-            "minimum": -90.0,
-            "title": "Latitude",
-            "type": "number"
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": -90.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cihazın o anki enlemi (WGS 84). Boylamla birlikte; ikisi de yoksa demo modu.",
+            "title": "Latitude"
           },
           "location_id": {
             "exclusiveMinimum": 0.0,
@@ -459,17 +484,22 @@
             "type": "integer"
           },
           "longitude": {
-            "description": "Cihazın o anki boylamı (WGS 84).",
-            "maximum": 180.0,
-            "minimum": -180.0,
-            "title": "Longitude",
-            "type": "number"
+            "anyOf": [
+              {
+                "maximum": 180.0,
+                "minimum": -180.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cihazın o anki boylamı (WGS 84). Enlemle birlikte; ikisi de yoksa demo modu.",
+            "title": "Longitude"
           }
         },
         "required": [
-          "location_id",
-          "latitude",
-          "longitude"
+          "location_id"
         ],
         "title": "CheckInIn",
         "type": "object"
@@ -481,6 +511,11 @@
             "format": "date-time",
             "title": "Checked In At",
             "type": "string"
+          },
+          "is_demo": {
+            "description": "Bugünkü check-in demo modunda yapıldı (FR-35; tekrarda ilki).",
+            "title": "Is Demo",
+            "type": "boolean"
           },
           "is_repeat": {
             "description": "Bu lokasyonda bugün zaten check-in yapılmıştı: yeni kayıt ve rozet yok.",
@@ -504,7 +539,8 @@
           "location_id",
           "checked_in_at",
           "is_repeat",
-          "new_badges"
+          "new_badges",
+          "is_demo"
         ],
         "title": "CheckInOut",
         "type": "object"
@@ -972,6 +1008,21 @@
           }
         },
         "title": "DemandIn",
+        "type": "object"
+      },
+      "DemoAccountIn": {
+        "additionalProperties": false,
+        "properties": {
+          "is_demo": {
+            "description": "`true`: demo hesabı; `false`: işaret kalkar.",
+            "title": "Is Demo",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "is_demo"
+        ],
+        "title": "DemoAccountIn",
         "type": "object"
       },
       "DocumentOut": {
@@ -3958,6 +4009,94 @@
         ]
       }
     },
+    "/api/v1/admin/users/{user_id}/demo": {
+      "put": {
+        "description": "Demo hesabı `POST /checkins`'i konumsuz çağırabilir: mesafe kontrolü atlanır, check-in ve kazanılan rozetler `is_demo` ile kaydedilir (FR-35, ADR-0010 §4). Aynı değeri yeniden göndermek hata değildir.",
+        "operationId": "admin_set_demo_account",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoAccountIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Demo hesabı olarak işaretle veya işareti kaldır",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/users/{user_id}/roles": {
       "put": {
         "description": "Roller verilen kümeyle değişir ve kullanıcının bir sonraki isteğinde geçerli olur. Yönetici kendi `admin` rolünü kaldıramaz (`409 ADMIN_SELF_DEMOTION`); e-postası doğrulanmamış hesaba rol verilmez (`409 USER_NOT_VERIFIED`).",
@@ -4577,7 +4716,7 @@
     },
     "/api/v1/badges": {
       "get": {
-        "description": "Lokasyon ve aktivite rozetleri, kazanılanların zamanıyla. Aktivite rozetleri check-in yapılan farklı lokasyon sayısıyla kazanılır (1, 5, 10, 23).",
+        "description": "Lokasyon ve aktivite rozetleri, kazanılanların zamanıyla. Aktivite rozetleri check-in yapılan farklı lokasyon sayısıyla kazanılır (1, 5, 10, 23). `demo_mode`: hesap konumsuz check-in yapabilir (FR-35).",
         "operationId": "badges_get_my_badges",
         "responses": {
           "200": {
@@ -4614,7 +4753,7 @@
     },
     "/api/v1/checkins": {
       "post": {
-        "description": "Cihazın o anki konumu lokasyonun yarıçapı içindeyse check-in yapılır ve rozetler verilir. Konum saklanmaz ve loglanmaz (NFR-10). Yarıçap dışı: 422 `OUTSIDE_CHECKIN_RADIUS`, `details.distance_m` (10 m'ye yuvarlanmış) ve `details.checkin_radius_m`. Kaldırılmış veya olmayan lokasyon: 404 `LOCATION_NOT_FOUND`.",
+        "description": "Cihazın o anki konumu lokasyonun yarıçapı içindeyse check-in yapılır ve rozetler verilir. Konum saklanmaz ve loglanmaz (NFR-10). Yarıçap dışı: 422 `OUTSIDE_CHECKIN_RADIUS`, `details.distance_m` (10 m'ye yuvarlanmış) ve `details.checkin_radius_m`. Kaldırılmış veya olmayan lokasyon: 404 `LOCATION_NOT_FOUND`. Demo modu (FR-35): admin'in işaretlediği demo hesabı `latitude` ve `longitude` göndermeden check-in yapar; mesafe kontrolü atlanır, check-in ve kazanılan rozetler `is_demo` ile kaydedilir. Diğer hesapların konumsuz isteği: 403 `DEMO_MODE_FORBIDDEN`.",
         "operationId": "badges_create_checkin",
         "requestBody": {
           "content": {
@@ -4656,6 +4795,16 @@
               }
             },
             "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
           },
           "404": {
             "content": {

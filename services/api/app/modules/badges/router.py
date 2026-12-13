@@ -22,13 +22,16 @@ router = APIRouter(tags=["badges"])
             "model": CheckInOut,
             "description": "Bugün bu lokasyonda zaten check-in yapılmış: yeni kayıt ve rozet yok.",
         },
-        **error_responses(401, 404, 422),
+        **error_responses(401, 403, 404, 422),
     },
     summary="Kampüs lokasyonunda check-in",
     description="Cihazın o anki konumu lokasyonun yarıçapı içindeyse check-in yapılır ve "
     "rozetler verilir. Konum saklanmaz ve loglanmaz (NFR-10). Yarıçap dışı: 422 "
     "`OUTSIDE_CHECKIN_RADIUS`, `details.distance_m` (10 m'ye yuvarlanmış) ve "
-    "`details.checkin_radius_m`. Kaldırılmış veya olmayan lokasyon: 404 `LOCATION_NOT_FOUND`.",
+    "`details.checkin_radius_m`. Kaldırılmış veya olmayan lokasyon: 404 `LOCATION_NOT_FOUND`. "
+    "Demo modu (FR-35): admin'in işaretlediği demo hesabı `latitude` ve `longitude` göndermeden "
+    "check-in yapar; mesafe kontrolü atlanır, check-in ve kazanılan rozetler `is_demo` ile "
+    "kaydedilir. Diğer hesapların konumsuz isteği: 403 `DEMO_MODE_FORBIDDEN`.",
 )
 def create_checkin(
     payload: CheckInIn,
@@ -48,7 +51,8 @@ def create_checkin(
     responses=error_responses(401),
     summary="Rozet koleksiyonum",
     description="Lokasyon ve aktivite rozetleri, kazanılanların zamanıyla. Aktivite rozetleri "
-    "check-in yapılan farklı lokasyon sayısıyla kazanılır (1, 5, 10, 23).",
+    "check-in yapılan farklı lokasyon sayısıyla kazanılır (1, 5, 10, 23). `demo_mode`: hesap "
+    "konumsuz check-in yapabilir (FR-35).",
 )
 def get_my_badges(
     user: CurrentUser = Depends(get_current_user),

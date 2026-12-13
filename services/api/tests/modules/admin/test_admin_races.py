@@ -1,4 +1,5 @@
 """T-12.1 (#34): iki yönetici aynı anda birbirini çıkarırsa sistem adminsiz kalmaz (ADR-0007).
+Admin'liği kaldırılan yönetici aynı anda demo işareti de koyamaz (#190).
 
 Kalıp petitions yarış testleri: ilk bağlantı iki kullanıcı satırını kilitler, iki istek kendi
 bağlantısında bekler. Her istek önce kendi rollerini okur (`get_current_user` gibi), yani
@@ -96,3 +97,49 @@ def test_two_admins_removing_each_other_leave_one(
     with Session(db_engine) as s:
         users = [get_user(s, user_id) for user_id in two_admins]
         assert sum(Role.ADMIN in u.role_set and not u.is_suspended for u in users) == 1
+
+
+def test_admin_removed_while_marking_a_demo_account_is_refused(
+    db_engine: Engine, two_admins: tuple[int, int]
+) -> None:
+    """#190: Admin'liği kaldırılırken demo işareti koyan yönetici kilitte bekler, sonra 403 alır."""
+    from app.modules.admin import service
+    from app.modules.users.models import UserRole
+
+    remover, removed = two_admins
+    with Session(db_engine, expire_on_commit=False) as s:
+        target = get_user(s, remover)  # işaretlenecek hesap: herhangi biri olabilir
+        target_id = target.id
+    outcome: dict[str, object] = {}
+    ready = threading.Event()
+
+    def mark() -> None:
+        with Session(db_engine, autoflush=False, expire_on_commit=False) as own:
+            try:
+                assert Role.ADMIN in get_user(own, removed).role_set  # istek başı görüntüsü
+                ready.set()
+                outcome["result"] = service.set_demo_account(own, removed, target_id, True)
+            except Exception as exc:  # noqa: BLE001 — sonucu karşılaştırmak için saklanır
+                own.rollback()
+                outcome["result"] = exc
+
+    with Session(db_engine) as first:
+        # Diğer yönetici `removed`'ın admin rolünü kaldırıyor, henüz commit etmedi.
+        first.scalars(
+            select(User.id).where(User.id.in_(two_admins)).order_by(User.id).with_for_update()
+        ).all()
+        first.execute(
+            delete(UserRole).where(UserRole.user_id == removed, UserRole.role == Role.ADMIN.value)
+        )
+        thread = threading.Thread(target=mark)
+        thread.start()
+        assert ready.wait(30), outcome
+        time.sleep(1.0)
+        assert thread.is_alive(), outcome  # kilitte bekliyor
+        first.commit()
+    thread.join(30)
+    assert not thread.is_alive(), outcome
+
+    assert isinstance(outcome["result"], ForbiddenError), outcome
+    with Session(db_engine) as s:
+        assert get_user(s, target_id).is_demo is False

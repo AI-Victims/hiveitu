@@ -20,6 +20,7 @@ class AdminUserOut(BaseModel):
     roles: list[str] = Field(examples=[["community_moderator", "student"]])
     status: UserStatus
     email_verified: bool
+    is_demo: bool = Field(description="Demo hesabı: konumsuz check-in yapabilir (FR-35).")
 
 
 class UserRolesIn(BaseModel):
@@ -34,6 +35,12 @@ class UserStatusIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     status: UserStatus
+
+
+class DemoAccountIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    is_demo: bool = Field(strict=True, description="`true`: demo hesabı; `false`: işaret kalkar.")
 
 
 class CurrentTermIn(BaseModel):
