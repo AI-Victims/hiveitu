@@ -39,7 +39,7 @@
 3. A **periodic job inside the API process** (about every 10 minutes) retries `unchecked` items, **oldest first**, with a **limited number per run**. It also retries items that have been `pending` for longer than a few minutes (by a `check_started_at` time), because a background task is lost if the process restarts.
 4. While the budget is used up, retries **stop until the start of the next month**.
 5. **Claiming:** more than one API process can run at the same time; for example, during a Railway deploy the old and the new container overlap for a short time. Before calling the AI, the job therefore claims each item with a conditional update: `UPDATE ... SET check_status = 'pending', check_started_at = now() WHERE id = ? AND check_status = 'unchecked'` (for a stuck `pending` item: `WHERE id = ? AND check_status = 'pending' AND check_started_at < ?`). Only the process whose update changed a row calls the AI; the others skip the item. `SELECT ... FOR UPDATE SKIP LOCKED` (MySQL 8) is an equivalent way to claim. The result is then written with the `content_version` rule of Section 2.7.
-6. **Scheduling:** the job is an `asyncio` loop started and stopped in the FastAPI `lifespan`; **no new package** is added. Periodic jobs use one mechanism in this project: this job uses the same one as the auth session cleanup of ADR-0007 (`delete_finished_sessions`, #79), which ADR-0012 open question 9 (#80) is deciding. If ADR-0012 chooses another mechanism (for example a Railway cron service), this job follows it. Because of the claiming in 5, the job is safe with more than one process.
+6. **Scheduling:** the job is an `asyncio` loop started and stopped in the FastAPI `lifespan`; **no new package** is added. Periodic jobs use one mechanism in this project: this job uses the same one as the auth session cleanup of ADR-0007 (`delete_finished_sessions`, #79). ADR-0012 §2.7 (answer to its open question 9, PR #198) chose this `lifespan` loop on 2026-12-13; if the API is scaled to more than one instance, ADR-0012 reviews the choice and this job follows it. Because of the claiming in 5, the job is safe with more than one process.
 
 ### 4. No pre-filter
 
@@ -87,7 +87,7 @@
 | Option | For | Against | Result |
 |---|---|---|---|
 | APScheduler (or a similar scheduler package) | Ready-made intervals, cron syntax, missed-run handling | Needs a new dependency (`AGENTS.md` golden rule 9); more than one or two simple interval jobs need | Rejected |
-| Cron outside the app or a separate Railway cron service | Runs independently of API restarts | Another service to set up and pay for; still open in ADR-0012 question 9 | Not chosen now; adopted if ADR-0012 decides so |
+| Cron outside the app or a separate Railway cron service | Runs independently of API restarts | Another service to set up and pay for | Not chosen (ADR-0012 §2.7); the alternative if the API is scaled to more than one instance |
 | **`asyncio` loop in the FastAPI `lifespan`, items claimed with a conditional update** | No new package; same mechanism as the session cleanup (ADR-0007); safe with overlapping containers | Runs only while the API runs; the loop must handle its own errors | **Chosen** |
 
 ### AI answer
@@ -125,7 +125,7 @@
 
 ## Open questions for the review
 
-1. ~~The periodic job assumes **one API process**. Is that true for the deployment of ADR-0012 (Cenk)?~~ Answered in the review of PR #72: the job no longer assumes one process. Items are claimed with a conditional update (Section 3.5) and the job is scheduled like the session cleanup (Section 3.6, ADR-0012 question 9).
+1. ~~The periodic job assumes **one API process**. Is that true for the deployment of ADR-0012 (Cenk)?~~ Answered in the review of PR #72: the job no longer assumes one process. Items are claimed with a conditional update (Section 3.5) and the job is scheduled like the session cleanup (Section 3.6, ADR-0012 §2.7).
 2. ~~Is 0.5 a reasonable starting threshold, or should it start higher until #36 measures it?~~ Answered in the review of PR #72: 0.5 is kept as the starting value; #36 tunes it.
 3. ~~Should moderators also see `unchecked` items, so content posted during an outage can be reviewed by hand?~~ Answered in the review of PR #72: yes, through a separate filter in the queue (Section 6.7).
 
