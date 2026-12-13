@@ -1388,6 +1388,11 @@ export interface components {
         AnswerOut: {
             /** Answer Text */
             answer_text: string;
+            /**
+             * Answer Version
+             * @description Cevabı bildirirken `answer_version`. `qa_id` ile birlikte dolu ya da boştur.
+             */
+            answer_version: number | null;
             /** Document Id */
             document_id: number;
             /** Document Version */
@@ -1402,6 +1407,11 @@ export interface components {
              * @description Cevabın dayandığı slayt/sayfa numaraları.
              */
             page_refs: number[];
+            /**
+             * Qa Id
+             * @description Cevabı bildirirken `item_id` (`POST /reports`, `item_type: answer`). Cevap saklanmadıysa (soru yalnızca noktalama) boştur ve bildirilemez.
+             */
+            qa_id: number | null;
         };
         /** AuthorOut */
         AuthorOut: {

@@ -142,6 +142,18 @@
             "title": "Answer Text",
             "type": "string"
           },
+          "answer_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cevabı bildirirken `answer_version`. `qa_id` ile birlikte dolu ya da boştur.",
+            "title": "Answer Version"
+          },
           "document_id": {
             "title": "Document Id",
             "type": "integer"
@@ -162,6 +174,18 @@
             },
             "title": "Page Refs",
             "type": "array"
+          },
+          "qa_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cevabı bildirirken `item_id` (`POST /reports`, `item_type: answer`). Cevap saklanmadıysa (soru yalnızca noktalama) boştur ve bildirilemez.",
+            "title": "Qa Id"
           }
         },
         "required": [
@@ -169,7 +193,9 @@
           "document_version",
           "answer_text",
           "page_refs",
-          "is_not_covered"
+          "is_not_covered",
+          "qa_id",
+          "answer_version"
         ],
         "title": "AnswerOut",
         "type": "object"

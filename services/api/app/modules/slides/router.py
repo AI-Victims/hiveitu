@@ -206,4 +206,6 @@ def ask_document_question(
         answer_text=result.answer_text,
         page_refs=result.page_refs,
         is_not_covered=result.is_not_covered,
+        qa_id=result.qa_id,
+        answer_version=result.answer_version,
     )
