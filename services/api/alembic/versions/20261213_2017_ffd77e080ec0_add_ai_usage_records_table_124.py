@@ -1,7 +1,7 @@
 """add ai_usage_records table (#124)
 
 Revision ID: ffd77e080ec0
-Revises: 9a7e913f148f
+Revises: 545095814ea3
 Create Date: 2026-12-13 20:17:55.116813
 
 Kural: Her migration geri alınabilir olmalı (downgrade dolu). CI upgrade → downgrade → upgrade çalıştırır.
@@ -14,7 +14,7 @@ from alembic import op
 
 
 revision: str = 'ffd77e080ec0'
-down_revision: str | None = '9a7e913f148f'
+down_revision: str | None = '545095814ea3'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
