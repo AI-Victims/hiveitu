@@ -1,0 +1,111 @@
+"""AI kullanım kaydı ve aylık toplam (#124, NFR-12).
+
+`record_usage` satırı bir savepoint içinde ekler ve **commit etmez**: kendi commit'i çağıranın
+yarım işini de commit ederdi. Çağıran, LLM çağrısından hemen sonra commit eder; böylece sonraki
+bir hata (ör. cevap saklanırken doküman kaldırıldı) kaydı geri almaz. Ekleme hatası loglanır ve
+fırlatılmaz: kayıt yazılamadı diye kullanıcının isteği bozulmaz.
+"""
+
+import logging
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.core.llm import LLMResult
+
+from .models import AIUsageRecord
+
+logger = logging.getLogger(__name__)
+
+
+def _now() -> datetime:
+    """Naive UTC (MySQL DATETIME). Testler bunu değiştirir."""
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
+@dataclass(frozen=True)
+class UsageTotal:
+    """Bir ayda bir modülün bir sağlayıcı ve modelle yaptığı çağrıların toplamı."""
+
+    module: str
+    provider: str
+    model: str
+    calls: int
+    input_tokens: int
+    output_tokens: int
+
+
+def record_usage(
+    db: Session,
+    result: LLMResult,
+    *,
+    module: str,
+    operation: str,
+    subject_type: str | None = None,
+    subject_id: int | None = None,
+) -> None:
+    """Bir LLM çağrısının kullanımını ekler; commit etmez (modül açıklamasına bakın)."""
+    try:
+        with db.begin_nested():
+            db.add(
+                AIUsageRecord(
+                    created_at=_now(),
+                    module=module,
+                    operation=operation,
+                    provider=result.provider,
+                    model=result.model,
+                    input_tokens=result.input_tokens,
+                    output_tokens=result.output_tokens,
+                    subject_type=subject_type,
+                    subject_id=subject_id,
+                )
+            )
+    except Exception as exc:
+        # Yalnızca bağlam ve hata türü: istisna mesajı değerleri içerebilir.
+        logger.error(
+            "AI kullanım kaydı yazılamadı: module=%s provider=%s model=%s input_tokens=%d "
+            "output_tokens=%d error=%s",
+            module,
+            result.provider,
+            result.model,
+            result.input_tokens,
+            result.output_tokens,
+            type(exc).__name__,
+        )
+
+
+def _month_start(year: int, month: int) -> datetime:
+    if not 1 <= month <= 12:
+        raise ValueError(f"Geçersiz ay: {month}")
+    return datetime(year, month, 1)
+
+
+def monthly_usage(db: Session, *, year: int, month: int) -> list[UsageTotal]:
+    """UTC takvim ayındaki çağrılar; modül, sağlayıcı ve modele göre sıralı toplamlar."""
+    start = _month_start(year, month)
+    end = _month_start(year + 1, 1) if month == 12 else _month_start(year, month + 1)
+    key = (AIUsageRecord.module, AIUsageRecord.provider, AIUsageRecord.model)
+    rows = db.execute(
+        select(
+            *key,
+            func.count(),
+            func.sum(AIUsageRecord.input_tokens),
+            func.sum(AIUsageRecord.output_tokens),
+        )
+        .where(AIUsageRecord.created_at >= start, AIUsageRecord.created_at < end)
+        .group_by(*key)
+        .order_by(*key)
+    ).all()
+    return [
+        UsageTotal(
+            module=module,
+            provider=provider,
+            model=model,
+            calls=calls,
+            input_tokens=int(input_tokens),
+            output_tokens=int(output_tokens),
+        )
+        for module, provider, model, calls, input_tokens, output_tokens in rows
+    ]
