@@ -59,6 +59,7 @@ def test_concurrent_answers_to_one_invitation_apply_once(
         )
 
     outcome: dict[str, object] = {}
+    thread = threading.Thread()  # başlamadıysa temizlikte beklenmez
 
     def second_answer() -> None:
         with Session(db_engine) as own:
@@ -94,6 +95,8 @@ def test_concurrent_answers_to_one_invitation_apply_once(
             assert thread.is_alive(), outcome
             first.commit()
         thread.join(30)
+        # Takılan thread KeyError yerine burada, toplanan sonuçla görünsün (ADR-0014 §4.2).
+        assert not thread.is_alive(), outcome
 
         assert isinstance(outcome["second"], NotFoundError), outcome
         assert outcome["second"].code == "INVITATION_NOT_FOUND"
@@ -105,6 +108,8 @@ def test_concurrent_answers_to_one_invitation_apply_once(
             )
             assert members == (1 if first_accepts else 0)
     finally:
+        if thread.ident is not None:
+            thread.join(30)  # temizlik, ikinci yanıt DB'yi kullanırken çalışmasın
         with Session(db_engine) as cleanup:
             cleanup.execute(delete(StudyGroup).where(StudyGroup.community_id == community_id))
             cleanup.execute(

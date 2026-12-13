@@ -253,6 +253,13 @@ def test_refresh_does_not_renew_a_session_closed_meanwhile(auth, db: Session, mo
     assert auth.code(auth.refresh(tokens["refresh_token"])) == "SESSION_EXPIRED"
 
 
+def _join_started(*threads: threading.Thread) -> None:
+    """Başlamış thread'leri bekler; temizlik, thread'ler DB'yi kullanırken çalışmasın."""
+    for thread in threads:
+        if thread.ident is not None:
+            thread.join(30)
+
+
 def test_concurrent_refreshes_on_separate_connections_only_one_wins(
     db_engine: Engine, monkeypatch
 ) -> None:
@@ -272,6 +279,8 @@ def test_concurrent_refreshes_on_separate_connections_only_one_wins(
         mark_email_verified(setup, user, at=clock.utcnow())
         setup.commit()
         user_id = user.id
+    second_is_done = threading.Event()
+    threads: list[threading.Thread] = []
     try:
         with Session(db_engine) as login_db:
             tokens = service.login(
@@ -279,7 +288,6 @@ def test_concurrent_refreshes_on_separate_connections_only_one_wins(
             )
 
         first_has_read = threading.Event()
-        second_is_done = threading.Event()
         real_new_token = service.new_token
 
         def new_token_waiting_in_first() -> str:
@@ -299,13 +307,18 @@ def test_concurrent_refreshes_on_separate_connections_only_one_wins(
                     outcomes[name] = exc
 
         first = threading.Thread(target=refresh_in_own_connection, args=("first",), name="first")
+        threads.append(first)
         first.start()
-        assert first_has_read.wait(10)
+        assert first_has_read.wait(10), outcomes
         second = threading.Thread(target=refresh_in_own_connection, args=("second",), name="second")
+        threads.append(second)
         second.start()
         second.join(10)
+        # Takılan thread KeyError yerine burada, toplanan sonuçlarla görünsün (ADR-0014 §4.2).
+        assert not second.is_alive(), outcomes
         second_is_done.set()
         first.join(10)
+        assert not first.is_alive(), outcomes
 
         assert isinstance(outcomes["second"], schemas.TokenOut)
         assert isinstance(outcomes["first"], AppError)
@@ -314,6 +327,8 @@ def test_concurrent_refreshes_on_separate_connections_only_one_wins(
             winner = outcomes["second"].refresh_token
             assert isinstance(service.refresh(check_db, winner), schemas.TokenOut)
     finally:
+        second_is_done.set()  # bir kontrol düşerse ilk thread beklemede kalmasın
+        _join_started(*threads)
         with Session(db_engine) as cleanup:
             cleanup.execute(delete(User).where(User.id == user_id))
             cleanup.commit()
