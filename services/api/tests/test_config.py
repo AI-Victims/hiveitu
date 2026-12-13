@@ -231,7 +231,7 @@ def test_env_example_lists_the_moderation_defaults() -> None:
         assert f"{field.upper()}={default}" in lines
 
 
-# --- Periyodik işler ve aylık AI token bütçesi (#205; ADR-0012 §2.7, ADR-0013 §3.2, §3.4; NFR-12) ---
+# --- Periyodik işler ve AI token bütçesi (#205; ADR-0012 §2.7, ADR-0013 §3.2, §3.4; NFR-12) ---
 PERIODIC_DEFAULTS = {
     "periodic_jobs_enabled": True,
     "session_cleanup_interval_seconds": 86400,
