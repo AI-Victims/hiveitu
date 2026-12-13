@@ -903,6 +903,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/petitions/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * AI destekli dilekçe taslağı
+         * @description Tür, ders ve gerekçeden düzenlenebilir bir taslak üretir. Taslak saklanmaz; yayımlamak için düzenlenmiş metin `POST /petitions` ile gönderilir (FR-15, UC-05 A1). Aynı kodla açılmayan ders dilekçesi varsa 409 `PETITION_DUPLICATE_COURSE`. Yapay zekâ kullanılamıyorsa 503 `LLM_UNAVAILABLE`; dilekçe elle yazılabilir. Yanıt ~60 sn sürebilir.
+         */
+        post: operations["petitions_draft_petition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/petitions/{petition_id}": {
         parameters: {
             query?: never;
@@ -2547,6 +2567,47 @@ export interface components {
              * @enum {string}
              */
             type: "quota_increase" | "new_section" | "unoffered_course";
+        };
+        /** PetitionDraftIn */
+        PetitionDraftIn: {
+            /**
+             * Course Code
+             * @description Yalnızca açılmayan ders dilekçesinde; normalize edilir (`blg999e` → `BLG 999E`).
+             * @example BLG 999E
+             */
+            course_code?: string | null;
+            /**
+             * Course Id
+             * @description Yalnızca katalog dilekçelerinde.
+             */
+            course_id?: number | null;
+            /**
+             * Course Name
+             * @description Yalnızca açılmayan ders dilekçesinde.
+             */
+            course_name?: string | null;
+            /**
+             * Reason
+             * @description Talebin gerekçesi; taslak yalnızca bu bilgilerle yazılır.
+             * @example Kontenjan ilk gün doldu; mezuniyet için bu ders gerekli.
+             */
+            reason: string;
+            /**
+             * Type
+             * @description `quota_increase` ve `new_section`: katalog dersi (`course_id`). `unoffered_course`: katalogda olmayan ders (`course_code` ve `course_name`).
+             * @enum {string}
+             */
+            type: "quota_increase" | "new_section" | "unoffered_course";
+        };
+        /**
+         * PetitionDraftOut
+         * @description Düzenlenebilir taslak; saklanmaz. Sınırlar `PetitionCreate` ile aynıdır.
+         */
+        PetitionDraftOut: {
+            /** Body */
+            body: string;
+            /** Title */
+            title: string;
         };
         /**
          * PetitionOut
@@ -6063,6 +6124,84 @@ export interface operations {
             };
             /** @description Gönderilen veriler geçersiz. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    petitions_draft_petition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PetitionDraftIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PetitionDraftOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description İstek mevcut durumla çakışıyor. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Servis şu anda kullanılamıyor. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

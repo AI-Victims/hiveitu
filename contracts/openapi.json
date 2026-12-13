@@ -2600,6 +2600,99 @@
         "title": "PetitionCreate",
         "type": "object"
       },
+      "PetitionDraftIn": {
+        "properties": {
+          "course_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Yalnızca açılmayan ders dilekçesinde; normalize edilir (`blg999e` → `BLG 999E`).",
+            "examples": [
+              "BLG 999E"
+            ],
+            "title": "Course Code"
+          },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Yalnızca katalog dilekçelerinde.",
+            "title": "Course Id"
+          },
+          "course_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Yalnızca açılmayan ders dilekçesinde.",
+            "title": "Course Name"
+          },
+          "reason": {
+            "description": "Talebin gerekçesi; taslak yalnızca bu bilgilerle yazılır.",
+            "examples": [
+              "Kontenjan ilk gün doldu; mezuniyet için bu ders gerekli."
+            ],
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "type": {
+            "description": "`quota_increase` ve `new_section`: katalog dersi (`course_id`). `unoffered_course`: katalogda olmayan ders (`course_code` ve `course_name`).",
+            "enum": [
+              "quota_increase",
+              "new_section",
+              "unoffered_course"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "reason"
+        ],
+        "title": "PetitionDraftIn",
+        "type": "object"
+      },
+      "PetitionDraftOut": {
+        "description": "Düzenlenebilir taslak; saklanmaz. Sınırlar `PetitionCreate` ile aynıdır.",
+        "properties": {
+          "body": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "body"
+        ],
+        "title": "PetitionDraftOut",
+        "type": "object"
+      },
       "PetitionOut": {
         "description": "Dilekçe ve isteği yapan kullanıcının imzası.",
         "properties": {
@@ -8056,6 +8149,103 @@
           }
         ],
         "summary": "Dilekçe aç",
+        "tags": [
+          "petitions"
+        ]
+      }
+    },
+    "/api/v1/petitions/draft": {
+      "post": {
+        "description": "Tür, ders ve gerekçeden düzenlenebilir bir taslak üretir. Taslak saklanmaz; yayımlamak için düzenlenmiş metin `POST /petitions` ile gönderilir (FR-15, UC-05 A1). Aynı kodla açılmayan ders dilekçesi varsa 409 `PETITION_DUPLICATE_COURSE`. Yapay zekâ kullanılamıyorsa 503 `LLM_UNAVAILABLE`; dilekçe elle yazılabilir. Yanıt ~60 sn sürebilir.",
+        "operationId": "petitions_draft_petition",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PetitionDraftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetitionDraftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "İstek mevcut durumla çakışıyor."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Servis şu anda kullanılamıyor."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "AI destekli dilekçe taslağı",
         "tags": [
           "petitions"
         ]
