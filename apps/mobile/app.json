@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "HiveITU",
+    "slug": "hiveitu",
+    "scheme": "hiveitu",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "tr.edu.itu.hiveitu"
+    },
+    "android": {
+      "package": "tr.edu.itu.hiveitu",
+      "adaptiveIcon": {
+        "backgroundColor": "#002855",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": ["expo-router", "expo-secure-store"],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
