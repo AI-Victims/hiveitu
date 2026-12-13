@@ -33,6 +33,9 @@ PROMPT_PATH = Path(__file__).parent / "prompts" / "v1_check.md"
 # Kullanıcı metni prompt'taki sınır etiketini kapatıp açamasın; `>` olmadan yazılanı da kapsar.
 _DELIMITER_TAG = re.compile(r"<\s*/?\s*icerik\b[^<>]*>?", re.IGNORECASE)
 
+# Yanıtın tamamını saran tek kod bloğu (```json … ``` ya da ``` … ```).
+_CODE_FENCE = re.compile(r"\s*```(?:json)?[ \t]*\r?\n(.*)\n[ \t]*```\s*", re.DOTALL)
+
 
 def _now() -> datetime:
     """Naive UTC, saniyeye kesilmiş (MySQL DATETIME kesirli saniyeyi yuvarlar). Testler
@@ -56,8 +59,13 @@ class Verdict(BaseModel):
 
 
 def parse_verdict(reply: str) -> Verdict:
-    """Geçersiz yanıtta `ValidationError` (bir `ValueError`) fırlatır."""
-    return Verdict.model_validate_json(reply)
+    """Geçersiz yanıtta `ValidationError` (bir `ValueError`) fırlatır.
+
+    Prompt yasaklasa da model JSON'u kod bloğuna sarabilir. Yanıtın tamamını saran tek blok soyulur;
+    içi aynı sıkılıkla doğrulanır. Bloğun dışında metin varsa yanıt geçersizdir.
+    """
+    fenced = _CODE_FENCE.fullmatch(reply)
+    return Verdict.model_validate_json(fenced.group(1) if fenced else reply)
 
 
 @lru_cache
