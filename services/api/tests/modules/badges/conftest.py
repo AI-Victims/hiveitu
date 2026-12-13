@@ -76,14 +76,18 @@ def make_place(db: Session) -> MakePlace:
     """Yeni bir test lokasyonu ekler; her çağrıda kodu ve adı farklıdır."""
 
     def _make(
-        *, latitude: float = 41.105, longitude: float = 29.025, radius: int = 50
+        *,
+        latitude: float = 41.105,
+        longitude: float = 29.025,
+        radius: int = 50,
+        category: str = "social",
     ) -> LocationOut:
         number = next(_codes)
         place = create_location(
             db,
             code=f"test-rozet-{number}",
             name=f"Test Noktası {number}",
-            category="social",
+            category=category,
             latitude=latitude,
             longitude=longitude,
             checkin_radius_m=radius,
@@ -98,8 +102,12 @@ def make_place(db: Session) -> MakePlace:
 def places(make_place: MakePlace) -> dict[str, LocationOut]:
     """İki test lokasyonu: `kutuphane` (60 m) ve `stadyum` (120 m)."""
     return {
-        "kutuphane": make_place(latitude=41.103665, longitude=29.021151, radius=60),
-        "stadyum": make_place(latitude=41.101483, longitude=29.023341, radius=120),
+        "kutuphane": make_place(
+            latitude=41.103665, longitude=29.021151, radius=60, category="library"
+        ),
+        "stadyum": make_place(
+            latitude=41.101483, longitude=29.023341, radius=120, category="sports"
+        ),
     }
 
 

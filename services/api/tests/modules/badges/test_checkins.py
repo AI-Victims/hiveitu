@@ -80,10 +80,11 @@ def test_check_in_inside_the_radius_earns_the_location_and_first_activity_badge(
     assert data["is_repeat"] is False
     assert data["checked_in_at"] == "2027-03-10T12:00:00Z"
     assert [
-        (b["kind"], b["location_id"], b["threshold"], b["name"]) for b in data["new_badges"]
+        (b["kind"], b["location_id"], b["threshold"], b["name"], b["category"])
+        for b in data["new_badges"]
     ] == [
-        ("location", library.id, None, library.name),
-        ("activity", None, 1, "İlk Adım"),
+        ("location", library.id, None, library.name, "library"),
+        ("activity", None, 1, "İlk Adım", None),
     ]
     assert all(b["earned_at"] == "2027-03-10T12:00:00Z" for b in data["new_badges"])
     assert _count(db, CheckIn, student) == 1
@@ -385,6 +386,8 @@ def test_collection_lists_locations_and_activity_badges_with_progress(
     assert mine[library.id]["earned_at"] == "2027-03-10T12:00:00Z"
     assert mine[library.id]["name"] == library.name
     assert mine[stadium.id]["earned_at"] is None
+    assert (mine[library.id]["category"], mine[stadium.id]["category"]) == ("library", "sports")
+    assert all(b["category"] is None for b in data["activity_badges"])
     assert [b["threshold"] for b in data["activity_badges"]] == ACTIVITY_THRESHOLDS
     assert [b["earned_at"] is not None for b in data["activity_badges"]] == [
         True,
@@ -416,6 +419,10 @@ def test_collection_keeps_an_earned_badge_of_a_removed_location(
     ids = [b["location_id"] for b in api.get(BADGES_API).json()["location_badges"]]
 
     assert library.id in ids  # kazanılmış: kalır
+    kept = next(
+        b for b in api.get(BADGES_API).json()["location_badges"] if b["location_id"] == library.id
+    )
+    assert (kept["name"], kept["category"]) == (library.name, "library")
     assert stadium.id not in ids  # kazanılmamış ve kaldırılmış: listede yok
 
 
@@ -446,6 +453,7 @@ def test_list_user_badges_can_hide_location_badges(
     every = list_user_badges(db, student.id, include_location_badges=True)
     hidden = list_user_badges(db, student.id, include_location_badges=False)
 
+    assert [b.category for b in every] == ["library", None]
     assert [(b.kind, b.name) for b in every] == [
         ("location", places["kutuphane"].name),
         ("activity", "İlk Adım"),
