@@ -2,7 +2,7 @@
 
 Moderasyon, dilekçe taslağı ve doküman asistanının yanıt kalitesini ölçen setler, rubrik ve araçlar. Kod: [`services/api/tests/evaluation/`](../../services/api/tests/evaluation/).
 
-**Durum:** Gerçek modelle ölçüm henüz yapılmadı. Moderasyon etiketleri insan onayı, asistan seti ders seçimi bekliyor.
+**Durum:** Gerçek modelle ölçüm henüz yapılmadı. Moderasyon setinde Hamza'nın etiketleri var. Furkan'ın etiketleri henüz yok, gelince ayrı commit ile eklenecek. Asistan seti ders seçimi bekliyor.
 
 ## Hedefler
 
