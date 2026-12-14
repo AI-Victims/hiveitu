@@ -12,7 +12,6 @@ satırını, sonra içeriği kilitlediği için ters sıra deadlock olurdu.
 
 import logging
 import re
-import threading
 import traceback
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -26,7 +25,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.core.config import get_settings
-from app.core.llm import LLMResult, LLMUnavailableError, get_llm_service
+from app.core.llm import LLMResult, LLMSlots, LLMUnavailableError, get_llm_service
 from app.db.session import get_sessionmaker
 from app.modules.ai_usage.public import budget_exhausted, record_usage
 
@@ -45,7 +44,7 @@ _CODE_FENCE = re.compile(r"\s*```(?:json)?[ \t]*\r?\n(.*)\n[ \t]*```\s*", re.DOT
 # (40 iş parçacığı) paylaşır ve bir kontrol en kötü durumda ~60 sn sürer: sınır olmasa yavaş bir AI
 # bütün API'yi bekletirdi (NFR-09). Fazlası `pending` kalır; `retry_checks_once` onu sonra alır.
 MAX_CONCURRENT_CHECKS = 4
-_check_slots = threading.BoundedSemaphore(MAX_CONCURRENT_CHECKS)
+_check_slots = LLMSlots("moderation.check", MAX_CONCURRENT_CHECKS)
 
 # Bu kadar geçersiz yanıttan sonra öğe yeniden denenmez: aynı metin büyük olasılıkla hep aynı
 # sonucu verir ve her deneme ücretlidir. Öğe `unchecked` kalır; moderatör listede görür.
@@ -157,19 +156,18 @@ def check_and_flag_content(item_type: ItemType, item_id: int) -> None:
     ve en kötü durumda ~60 sn sürer. Hata fırlatmaz. `MAX_CONCURRENT_CHECKS` kontrol zaten
     çalışıyorsa AI'ı çağırmadan döner ve öğe `pending` kalır.
     """
-    if not _check_slots.acquire(blocking=False):
-        logger.warning(
-            "İçerik kontrolü ertelendi, eşzamanlı kontrol sınırı dolu: item_type=%s item_id=%d",
-            item_type,
-            item_id,
-        )
-        return
-    try:
-        _check(item_type, item_id)
-    except Exception as exc:
-        _log_unexpected(item_type, item_id, exc)
-    finally:
-        _check_slots.release()
+    with _check_slots.try_slot() as free:
+        if not free:
+            logger.warning(
+                "İçerik kontrolü ertelendi, eşzamanlı kontrol sınırı dolu: item_type=%s item_id=%d",
+                item_type,
+                item_id,
+            )
+            return
+        try:
+            _check(item_type, item_id)
+        except Exception as exc:
+            _log_unexpected(item_type, item_id, exc)
 
 
 def _error_location(exc: BaseException) -> str:
@@ -412,20 +410,21 @@ def retry_checks_once(
 
     retried = 0
     for check_id, item_type, item_id in candidates:
-        # Yer sahiplenmeden önce alınır: yoksa sahiplenilen öğe boşuna `pending` beklerdi.
-        if should_stop() or not _check_slots.acquire(blocking=False):
+        if should_stop():
             break
-        try:
-            with get_sessionmaker()() as db:
-                if budget_exhausted(db):
-                    break
-                if not _claim(db, check_id, stuck_before=stuck_before):
-                    continue
-            retried += 1
-            if not _check(ItemType(item_type), item_id):
+        # Yer sahiplenmeden önce alınır: yoksa sahiplenilen öğe boşuna `pending` beklerdi.
+        with _check_slots.try_slot() as free:
+            if not free:
                 break
-        except Exception as exc:
-            _log_unexpected(item_type, item_id, exc)
-        finally:
-            _check_slots.release()
+            try:
+                with get_sessionmaker()() as db:
+                    if budget_exhausted(db):
+                        break
+                    if not _claim(db, check_id, stuck_before=stuck_before):
+                        continue
+                retried += 1
+                if not _check(ItemType(item_type), item_id):
+                    break
+            except Exception as exc:
+                _log_unexpected(item_type, item_id, exc)
     return retried

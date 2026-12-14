@@ -7,14 +7,13 @@ metin ve AI'ın yanıtı loglanmaz.
 
 import logging
 import re
-import threading
 from functools import lru_cache
 from pathlib import Path
 
 from pydantic import ConfigDict, ValidationError
 from sqlalchemy.orm import Session
 
-from app.core.llm import LLMResult, LLMUnavailableError, get_llm_service
+from app.core.llm import LLMResult, LLMSlots, LLMUnavailableError, get_llm_service
 from app.modules.ai_usage.public import record_usage
 
 from . import service
@@ -33,7 +32,7 @@ MAX_TOKENS = 3000
 # paylaşır ve bir AI çağrısı en kötü durumda ~60 sn sürer: sınır olmasa yavaş bir AI bütün API'yi
 # bekletirdi (NFR-09). Fazlası beklemez, 503 alır. Sınır süreç başınadır.
 MAX_CONCURRENT_DRAFTS = 4
-_draft_slots = threading.BoundedSemaphore(MAX_CONCURRENT_DRAFTS)
+_draft_slots = LLMSlots("petitions.draft", MAX_CONCURRENT_DRAFTS)
 
 # Kullanıcı metni prompt'taki sınır etiketlerini kapatıp açamasın; `>` olmadan yazılanı da kapsar.
 _DELIMITER_TAG = re.compile(r"<\s*/?\s*(?:gerekce|ders_adi)\b(?:[^<>]*>)?", re.IGNORECASE)
@@ -81,13 +80,8 @@ def draft_petition(db: Session, payload: PetitionDraftIn) -> PetitionDraftOut:
 
 
 def _ask(system: str, user: str) -> LLMResult:
-    if not _draft_slots.acquire(blocking=False):
-        logger.warning("Dilekçe taslağı reddedildi: eşzamanlı taslak sınırı dolu")
-        raise LLMUnavailableError()
-    try:
+    with _draft_slots.slot():
         return get_llm_service().complete(user, system=system, max_tokens=MAX_TOKENS)
-    finally:
-        _draft_slots.release()
 
 
 # ---------------------------------------------------------------------------

@@ -12,7 +12,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Protocol
 
-from app.core.llm import LLMResult, get_llm_service
+from app.core.llm import LLMResult, LLMSlots, get_llm_service
 
 from .chunking import Chunk, chunk_pages
 from .embedding import Embedder, SentenceTransformerEmbedder
@@ -24,6 +24,11 @@ logger = logging.getLogger(__name__)
 # Başlangıç değerleri; WBS-6.5 değerlendirme setinde ayarlanır.
 SIMILARITY_THRESHOLD = 0.35  # kosinüs benzerliği; altı "not covered" (ADR-0005 §3)
 TOP_K = 5
+
+# Aynı anda AI'ı bekleyen soru sayısı (NFR-09, `LLMSlots`). Fazlası beklemez, 503 alır. Saklanan
+# cevaplar ve eşik altı sorular AI çağırmaz, yer de harcamaz.
+MAX_CONCURRENT_ANSWERS = 8
+_answer_slots = LLMSlots("slides.answer", MAX_CONCURRENT_ANSWERS)
 
 # ADR-0005 §3: eşik altında LLM çağrılmadan dönen sabit yanıt.
 NOT_COVERED_ANSWER = "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı."
@@ -240,7 +245,8 @@ def answer(question: str, retrieval: Retrieval, *, llm: LLM | None = None) -> An
 
     Eşik üstü parça yoksa LLM çağrılmaz. `page_refs`, cevaptaki `[Slayt #S]` referanslarından
     getirilen parçalara ait olanlardır; diğer referanslar cevap metninden de çıkarılır.
-    `LLMUnavailableError` çağırana olduğu gibi yükselir.
+    `LLMUnavailableError` çağırana olduğu gibi yükselir; `MAX_CONCURRENT_ANSWERS` soru zaten AI'ı
+    bekliyorsa AI çağrılmadan da yükselir.
     """
     if retrieval.is_not_covered:
         return AnswerResult(
@@ -252,7 +258,8 @@ def answer(question: str, retrieval: Retrieval, *, llm: LLM | None = None) -> An
         )
 
     system, user = build_prompt(question, retrieval)
-    result = (llm or get_llm_service()).complete(user, system=system)
+    with _answer_slots.slot():
+        result = (llm or get_llm_service()).complete(user, system=system)
     usage = {
         "provider": result.provider,
         "model": result.model,
