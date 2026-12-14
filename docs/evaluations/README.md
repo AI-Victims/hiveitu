@@ -2,7 +2,7 @@
 
 Moderasyon, dilekçe taslağı ve doküman asistanının yanıt kalitesini ölçen setler, rubrik ve araçlar. Kod: [`services/api/tests/evaluation/`](../../services/api/tests/evaluation/).
 
-**Durum:** Gerçek modelle ölçüm henüz yapılmadı. Moderasyon setinde Hamza'nın etiketleri var. Furkan'ın etiketleri henüz yok, gelince ayrı commit ile eklenecek. Asistan seti ders seçimi bekliyor.
+**Durum:** Gerçek modelle ölçüm henüz yapılmadı. Moderasyon setinde Hamza'nın ve Furkan'ın etiketleri tamam (120'şer), uyuşmazlık yok. Asistan seti ders seçimi bekliyor.
 
 ## Hedefler
 
@@ -85,6 +85,8 @@ Excel `+1` gibi kısa metinleri sayıya çevirip `1` diye kaydedebilir (mod-062)
 > **Dikkat:** Hamza, CSV'yi doldurmadan önce Claude Code çıktısında ilk ~40 öğenin intended_label ve notlarını gördü; bu öğelerde label_hamza tam kör değil. label_furkan kör.
 
 Metin değişirse CSV'ler silinip `labels export --rater <ad>` ile yeniden üretilir; dolu dosyanın üzerine yazılmaz.
+
+**Sonuç (2026-12-14):** 120 öğenin hepsinde iki etiket aynı (uyuşma %100, Cohen's kappa 1.00), bu yüzden `label_final` boş. İki kişinin etiketleri de AI'ın önerisiyle (`intended_label`) %100 aynı. Altın etiket bu nedenle AI önerisinden hiçbir öğede ayrılmıyor; ölçüm sonucu okunurken bu göz önünde tutulmalı.
 
 ### Ölçüm
 
