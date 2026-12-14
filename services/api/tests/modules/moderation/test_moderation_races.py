@@ -462,3 +462,71 @@ def test_report_during_an_uncommitted_queueing_uses_the_same_item(world: World) 
 
     assert world.outcome == {"ilk": "ok", "ikinci": "ok"}
     assert world.items() == [("open", 1)]
+
+
+# --- Ücreti ödenen yanıt sınırı (#227) ------------------------------------------------------------
+LONG_AGO = datetime(2000, 1, 1)
+STUCK_BEFORE = datetime(2020, 1, 1)
+
+
+def _make_stuck(world: World, paid_answers: int) -> int:
+    """Kontrol uzun süredir `pending`; bu kadar yanıtın ücreti ödendi. Kontrolün kimliğini döner."""
+    with Session(world.engine) as db:
+        check = db.scalars(
+            select(ModerationCheck).filter_by(item_type=ItemType.THREAD, item_id=world.thread_id)
+        ).one()
+        check.check_started_at = LONG_AGO
+        check.paid_answers = paid_answers
+        db.commit()
+        return check.id
+
+
+def _paid(world: World) -> int:
+    with Session(world.engine) as db:
+        return db.scalars(
+            select(ModerationCheck.paid_answers).filter_by(
+                item_type=ItemType.THREAD, item_id=world.thread_id
+            )
+        ).one()
+
+
+def _count(world: World) -> Action:
+    def count(db: Session) -> None:
+        checks._count_paid_answer(db, ItemType.THREAD, world.thread_id, content_version=1)
+        db.commit()
+
+    return count
+
+
+def test_two_paid_answers_at_once_are_both_counted(world: World) -> None:
+    _make_stuck(world, paid_answers=0)
+
+    world.race(_count(world), _count(world))
+
+    assert world.outcome == {"ilk": "ok", "ikinci": "ok"}
+    assert _paid(world) == 2
+
+
+def test_claim_during_the_uncommitted_fifth_count_loses(world: World) -> None:
+    """Öbür API kopyası beşinci yanıtı sayarken yeniden deneme altıncı çağrıyı başlatmaz."""
+    check_id = _make_stuck(world, paid_answers=4)
+    won: list[bool] = []
+
+    world.race(
+        _count(world),
+        lambda db: won.append(checks._claim(db, check_id, stuck_before=STUCK_BEFORE)),
+    )
+
+    assert world.outcome == {"ilk": "ok", "ikinci": "ok"}
+    assert won == [False]
+    assert _paid(world) == 5
+
+
+def test_giving_up_during_an_uncommitted_result_keeps_the_result(world: World) -> None:
+    check_id = _make_stuck(world, paid_answers=5)
+
+    world.race(world.flag(), lambda db: checks._give_up(db, check_id, stuck_before=STUCK_BEFORE))
+
+    assert world.outcome == {"ilk": "ok", "ikinci": "ok"}
+    assert world.check() == ("checked", 0.9)
+    assert world.items() == [("open", 0)]

@@ -6,11 +6,20 @@ Saat `clock`'tur (T0 = 10:00:00). `pending` varsayılan olarak 300 saniye sonra 
 import logging
 
 import pytest
-from moderation_testdata import Target, dismissed, queue, removed, reported, row_of, verdict
+from moderation_testdata import (
+    API,
+    Target,
+    dismissed,
+    queue,
+    removed,
+    reported,
+    row_of,
+    verdict,
+)
 from sqlalchemy import update
 
 from app.core.config import get_settings
-from app.modules.moderation import checks
+from app.modules.moderation import checks, service
 from app.modules.moderation.models import ModerationCheck
 from app.modules.moderation.public import retry_checks_once
 
@@ -25,13 +34,18 @@ def threads(no_task, clock, as_author, community_id, make_thread) -> list[Target
 def put(db, clock):
     """Kontrol satırını istenen duruma getirir; `started` T0'a göre saniyedir. Saat 11:00 olur."""
 
-    def _put(target: Target, status: str, started: int = 0, invalid_answers: int = 0) -> None:
+    def _put(
+        target: Target, status: str, started: int = 0, invalid_answers: int = 0, **values: int
+    ) -> None:
         clock.at(started)
         db.execute(
             update(ModerationCheck)
             .filter_by(item_type=target.item_type, item_id=target.item_id)
             .values(
-                check_status=status, check_started_at=clock.now, invalid_answers=invalid_answers
+                check_status=status,
+                check_started_at=clock.now,
+                invalid_answers=invalid_answers,
+                **values,
             )
         )
         db.commit()
@@ -276,3 +290,113 @@ def test_run_stops_between_items_on_shutdown(threads, put, check_llm, check_of) 
 def test_nothing_to_retry(as_moderator, check_llm) -> None:
     assert retry_checks_once() == 0
     assert queue(as_moderator)["items"] == []
+
+
+# --- Ücreti ödenen ama sonucu yazılamayan denemeler (#227) ----------------------------------------
+@pytest.fixture
+def only_first(threads, put) -> Target:
+    """İlk başlık denenmeyi bekler; diğerlerinin kontrolü bitmiştir."""
+    put(threads[0], "unchecked")
+    for other in threads[1:]:
+        put(other, "checked")
+    return threads[0]
+
+
+@pytest.fixture
+def saving_fails(monkeypatch):
+    """Kontrol satırı güncellendikten sonra hata olur; dönen fonksiyon hatayı giderir."""
+
+    def fail(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("kalıcı hata")
+
+    lock_item = service._lock_or_create_item
+    monkeypatch.setattr(service, "_lock_or_create_item", fail)
+    return lambda: monkeypatch.setattr(service, "_lock_or_create_item", lock_item)
+
+
+def test_item_is_given_up_after_five_answers_that_cannot_be_saved(
+    only_first, saving_fails, check_llm, check_of, as_moderator, clock
+) -> None:
+    check_llm.reply = verdict(0.9)
+
+    retried = []
+    for hour in range(1, 8):
+        clock.at(3600 * hour)
+        retried.append(retry_checks_once())
+
+    assert retried == [1, 1, 1, 1, 1, 0, 0]
+    assert len(check_llm.prompts) == 5
+    check = check_of(only_first)
+    # AI'ın yanıtları geçerliydi: geçersiz yanıt sayısı artmaz.
+    assert (check.check_status, check.invalid_answers, check.paid_answers) == ("unchecked", 0, 5)
+    listed = as_moderator.get(f"{API}/moderation/unchecked").json()["items"]
+    assert [(i["item_id"], i["invalid_answers"]) for i in listed] == [(only_first.item_id, 0)]
+
+
+def test_temporary_error_does_not_give_the_item_up(
+    only_first, saving_fails, check_llm, check_of, as_moderator, clock
+) -> None:
+    check_llm.reply = verdict(0.9, "hate", "Nefret")
+    assert retry_checks_once() == 1
+    assert check_of(only_first).check_status == "pending"
+
+    saving_fails()
+    clock.at(7200)
+    assert retry_checks_once() == 1
+
+    check = check_of(only_first)
+    assert (check.check_status, check.score, check.invalid_answers) == ("checked", 0.9, 0)
+    assert row_of(as_moderator, only_first)["ai_category"] == "hate"
+
+
+def test_last_attempt_can_still_succeed(only_first, put, check_llm, check_of) -> None:
+    put(only_first, "unchecked", paid_answers=4)
+    check_llm.reply = verdict(0.9)
+
+    assert retry_checks_once() == 1
+
+    assert check_of(only_first).check_status == "checked"
+
+
+@pytest.mark.parametrize("status", ["unchecked", "pending"])
+def test_item_at_the_limit_is_not_sent_again(only_first, put, check_llm, check_of, status) -> None:
+    """Sınır, geçersiz yanıtlarla sonucu yazılamayanları birlikte sayar."""
+    put(only_first, status, invalid_answers=2, paid_answers=5)
+
+    assert retry_checks_once() == 0
+
+    check = check_of(only_first)
+    assert (check.check_status, check.invalid_answers) == ("unchecked", 2)
+    assert check_llm.prompts == []
+
+
+def test_running_last_check_is_not_given_up(only_first, put, check_of) -> None:
+    """Beşinci yanıt sayılmış, sonucu henüz yazılmamış olabilir: takılı sayılana kadar beklenir."""
+    put(only_first, "pending", started=3600 - 300, paid_answers=5)
+    retry_checks_once()
+    assert check_of(only_first).check_status == "pending"
+
+    put(only_first, "pending", started=3600 - 301, paid_answers=5)
+    retry_checks_once()
+    assert check_of(only_first).check_status == "unchecked"
+
+
+def test_item_is_given_up_even_when_the_budget_is_used_up(
+    only_first, put, check_of, monkeypatch
+) -> None:
+    put(only_first, "pending", paid_answers=5)
+    monkeypatch.setattr(checks, "budget_exhausted", lambda _db: True)
+
+    assert retry_checks_once() == 0
+
+    assert check_of(only_first).check_status == "unchecked"
+
+
+def test_outage_is_not_a_paid_answer(only_first, put, check_llm, check_of) -> None:
+    put(only_first, "unchecked", paid_answers=4)
+    check_llm.fails = True
+
+    assert [retry_checks_once() for _ in range(3)] == [1, 1, 1]
+
+    check = check_of(only_first)
+    assert (check.check_status, check.paid_answers) == ("unchecked", 4)
