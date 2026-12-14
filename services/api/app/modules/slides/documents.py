@@ -21,13 +21,19 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.errors import AppError, ForbiddenError, NotFoundError
+from app.core.errors import AppError, BadRequestError, ForbiddenError, NotFoundError
 from app.core.llm import LLMResult
-from app.core.pagination import CursorPage, CursorParams, paginate
+from app.core.pagination import (
+    CursorPage,
+    CursorParams,
+    decode_cursor,
+    encode_cursor,
+    paginate,
+)
 from app.modules.ai_usage.public import record_usage
 from app.modules.communities.public import can_moderate, is_member
 from app.modules.courses.public import get_course
@@ -35,7 +41,7 @@ from app.modules.courses.public import get_course
 from . import qcache
 from .chunking import Chunk, chunk_pages
 from .embedding import Embedder
-from .models import FILENAME_MAX, CourseDocument, utcnow
+from .models import FILENAME_MAX, CourseDocument, DocumentQA, utcnow
 from .normalize import normalize_question, question_hash
 from .pdf import PdfUnreadableError, ReaderFactory, pages
 from .service import LLM, AnswerResult, answer, index_chunks, retrieve
@@ -219,6 +225,52 @@ def list_documents(
         CourseDocument.course_id == course_id, CourseDocument.removed_at.is_(None)
     )
     return paginate(db, stmt, params, order_by=(CourseDocument.created_at, CourseDocument.id))
+
+
+def _question_cursor(cursor: str) -> tuple[bool, int, int]:
+    """`(is_stale, -ask_count, -qa_id)` üçlüsü; bozuksa 400 `INVALID_CURSOR`."""
+    values = decode_cursor(cursor, expected_len=3)
+    if type(values[0]) is not bool or type(values[1]) is not int or type(values[2]) is not int:
+        raise BadRequestError("INVALID_CURSOR", "Sayfa imleci geçersiz.")
+    return values[0], values[1], values[2]
+
+
+def list_questions(
+    db: Session, user_id: int, document_id: int, params: CursorParams
+) -> CursorPage[DocumentQA]:
+    """Dokümanda paylaşılan sorular (FR-25–FR-27, ADR-0006 §5).
+
+    Güncel sürüm önce, her bölümde en çok sorulan önce. Önceki sürümler `is_stale=true`
+    ile güncel soruların ardından gelir; kaldırılan cevaplar da listede kalır (metni
+    gönderilmez, istemci yer tutucu gösterir).
+    """
+    document = _active_document(db, document_id)
+    if not _can_read(db, user_id, document.course_id):
+        raise _not_member()
+
+    stmt = select(DocumentQA).where(DocumentQA.document_id == document_id)
+    if params.cursor is not None:
+        is_stale, negative_ask_count, negative_qa_id = _question_cursor(params.cursor)
+        stmt = stmt.where(
+            tuple_(DocumentQA.is_stale, -DocumentQA.ask_count, -DocumentQA.qa_id)
+            > tuple_(is_stale, negative_ask_count, negative_qa_id)
+        )
+    rows = list(
+        db.scalars(
+            stmt.order_by(
+                DocumentQA.is_stale.asc(),
+                DocumentQA.ask_count.desc(),
+                DocumentQA.qa_id.desc(),
+            ).limit(params.limit + 1)
+        )
+    )
+    has_more = len(rows) > params.limit
+    items = rows[: params.limit]
+    next_cursor = None
+    if has_more:
+        last = items[-1]
+        next_cursor = encode_cursor([last.is_stale, -last.ask_count, -last.qa_id])
+    return CursorPage(items=items, next_cursor=next_cursor)
 
 
 def add_document(

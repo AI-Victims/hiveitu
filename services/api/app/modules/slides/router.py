@@ -24,7 +24,7 @@ from .documents import MAX_DOCUMENT_BYTES, DocumentTooLargeError, Index, Uploade
 from .embedding import Embedder
 from .models import TITLE_MAX
 from .pdf import ReaderFactory
-from .schemas import AnswerOut, DocumentOut, QuestionIn
+from .schemas import AnswerOut, DocumentOut, QuestionIn, QuestionOut
 from .service import LLM, get_embedder, get_vector_store
 from .vector_store import VectorStore
 
@@ -175,6 +175,49 @@ def remove_document(
 ) -> Response:
     documents.remove_document(db, user.id, document_id, store=store)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/documents/{document_id}/questions",
+    response_model=Page[QuestionOut],
+    responses=error_responses(400, 401, 403, 404, 422),
+    summary="Dokümanın paylaşılan soruları",
+    description=(
+        "Dersin topluluğu üyelerine, moderatörlerine ve yöneticilere açıktır (FR-27). "
+        "Güncel sürümün soruları en çok sorulan önce gelir; önceki sürümler "
+        "`is_stale: true` ile onların ardından listelenir (FR-26). Kaldırılan cevabın "
+        "metni gönderilmez (`answer_text: null`), `can_report: false` olur."
+    ),
+)
+def list_document_questions(
+    document_id: int,
+    params: CursorParams = Depends(),
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Page[QuestionOut]:
+    page = documents.list_questions(db, user.id, document_id, params)
+    return Page[QuestionOut](
+        items=[
+            QuestionOut(
+                qa_id=row.qa_id,
+                document_id=row.document_id,
+                document_version=row.document_version,
+                question_text=row.question_text,
+                answer_text=None if row.is_removed else row.answer_text,
+                page_refs=[] if row.is_removed else list(row.page_refs),
+                is_not_covered=row.is_not_covered,
+                is_removed=row.is_removed,
+                is_stale=row.is_stale,
+                answer_version=row.answer_version,
+                ask_count=row.ask_count,
+                can_report=not row.is_removed,
+                created_at=row.created_at,
+                last_asked_at=row.last_asked_at,
+            )
+            for row in page.items
+        ],
+        next_cursor=page.next_cursor,
+    )
 
 
 @router.post(

@@ -2451,6 +2451,33 @@
         "title": "Page[PetitionOut]",
         "type": "object"
       },
+      "Page_QuestionOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[QuestionOut]",
+        "type": "object"
+      },
       "Page_QueueItemOut_": {
         "properties": {
           "items": {
@@ -2920,6 +2947,106 @@
           "question"
         ],
         "title": "QuestionIn",
+        "type": "object"
+      },
+      "QuestionOut": {
+        "description": "Dokümanda paylaşılan bir soru ve cevabı (FR-25–FR-27, ADR-0006 §5).\n\nGüncel sürümün soruları en çok sorulan önce gelir; önceki sürümler `is_stale=true`\nile onların ardından listelenir. Kaldırılan cevabın metni gönderilmez; istemci\n`is_removed` ile \"moderatör tarafından kaldırıldı\" gösterir.",
+        "properties": {
+          "answer_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Kaldırılmış cevapta `null`; cevabın metni moderasyon kaydındadır.",
+            "title": "Answer Text"
+          },
+          "answer_version": {
+            "description": "Bildirimde `answer_version`.",
+            "title": "Answer Version",
+            "type": "integer"
+          },
+          "ask_count": {
+            "description": "Sorunun kaç kez sorulduğu (FR-25).",
+            "title": "Ask Count",
+            "type": "integer"
+          },
+          "can_report": {
+            "description": "Cevap bildirilebilir mi; kaldırılmışsa `false`.",
+            "title": "Can Report",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "document_version": {
+            "description": "Sorunun sorulduğu doküman sürümü.",
+            "title": "Document Version",
+            "type": "integer"
+          },
+          "is_not_covered": {
+            "title": "Is Not Covered",
+            "type": "boolean"
+          },
+          "is_removed": {
+            "description": "Moderatör cevabı kaldırdıysa `true`.",
+            "title": "Is Removed",
+            "type": "boolean"
+          },
+          "is_stale": {
+            "description": "Doküman değiştirildikten sonra kalan önceki sürüm sorusuysa `true`.",
+            "title": "Is Stale",
+            "type": "boolean"
+          },
+          "last_asked_at": {
+            "format": "date-time",
+            "title": "Last Asked At",
+            "type": "string"
+          },
+          "page_refs": {
+            "description": "Cevabın dayandığı slayt/sayfa numaraları; kaldırılmış cevapta boş.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Page Refs",
+            "type": "array"
+          },
+          "qa_id": {
+            "description": "Bildirimde `item_id` (`item_type: answer`).",
+            "title": "Qa Id",
+            "type": "integer"
+          },
+          "question_text": {
+            "title": "Question Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "qa_id",
+          "document_id",
+          "document_version",
+          "question_text",
+          "answer_text",
+          "page_refs",
+          "is_not_covered",
+          "is_removed",
+          "is_stale",
+          "answer_version",
+          "ask_count",
+          "can_report",
+          "created_at",
+          "last_asked_at"
+        ],
+        "title": "QuestionOut",
         "type": "object"
       },
       "QueueItemOut": {
@@ -9341,6 +9468,124 @@
       }
     },
     "/api/v1/slides/documents/{document_id}/questions": {
+      "get": {
+        "description": "Dersin topluluğu üyelerine, moderatörlerine ve yöneticilere açıktır (FR-27). Güncel sürümün soruları en çok sorulan önce gelir; önceki sürümler `is_stale: true` ile onların ardından listelenir (FR-26). Kaldırılan cevabın metni gönderilmez (`answer_text: null`), `can_report: false` olur.",
+        "operationId": "slides_list_document_questions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Sayfa başına öğe sayısı (en fazla 100).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Sayfa başına öğe sayısı (en fazla 100).",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_QuestionOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "İstek geçersiz."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dokümanın paylaşılan soruları",
+        "tags": [
+          "slides"
+        ]
+      },
       "post": {
         "description": "Cevap yalnızca açılan dokümanın güncel sürümünden gelir (FR-23); dokümanda yoksa yapay zekâ çağrılmadan `is_not_covered: true` döner. Yapay zekâ servisi yoksa 503 `LLM_UNAVAILABLE`.",
         "operationId": "slides_ask_document_question",
