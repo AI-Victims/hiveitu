@@ -5,7 +5,7 @@ import {
   getAccessToken,
   getRefreshToken,
   setTokens,
-} from "../features/auth/storage";
+} from "../features/auth";
 
 const configuredBaseUrl = import.meta.env.VITE_API_URL;
 if (import.meta.env.PROD && !configuredBaseUrl) {
