@@ -132,9 +132,15 @@ def eval_database() -> Iterator[Sessions]:
 @contextmanager
 def open_index() -> Iterator[Index]:
     """Gerçek gömme modeli ve geçici klasörde Chroma."""
-    # Windows: Chroma dosyaları süreç bitene kadar açık kalabilir.
+    # Silme hatası ölçümü düşürmez, ama klasörde slayt metni olduğu için bildirilir.
     with tempfile.TemporaryDirectory(prefix="hiveitu-eval-", ignore_cleanup_errors=True) as path:
-        yield Index(embedder=SentenceTransformerEmbedder(), store=ChromaStore(path))
+        store = ChromaStore(path)
+        try:
+            yield Index(embedder=SentenceTransformerEmbedder(), store=store)
+        finally:
+            store.client().close()  # kapanmazsa Windows açık dosyaları sildirmez
+    if Path(path).exists():
+        print(f"UYARI: slayt metni içeren geçici klasör silinemedi, elle silin: {path}")
 
 
 # ---------------------------------------------------------------------------

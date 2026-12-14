@@ -318,6 +318,8 @@ def _nfr13_lines(found: dict) -> list[str]:
         "",
     ]
     at, best = found["at_app_threshold"], found["best"]
+    if not found["pairs"]:
+        return [*lines, "Puanlanacak çift yok: hiçbir aday sayfa kontrolünü geçmedi.", ""]
     if at is None:
         return [*lines, "Puanlama bitmedi, oran hesaplanmadı.", ""]
     lines.append(

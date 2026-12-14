@@ -268,6 +268,25 @@ def test_database_is_rebuilt_and_dropped_even_after_an_error(
     assert all("`hiveitu_eval_test`" in line for line in sql if "DATABASE" in line)
 
 
+def test_index_folder_is_closed_and_deleted(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Klasörde slayt metni vardır; istemci kapanmazsa Windows'ta silinemez."""
+    folders: list[Path] = []
+    closed: list[bool] = []
+
+    class Store:
+        def __init__(self, path: str) -> None:
+            folders.append(Path(path))
+
+        def client(self) -> SimpleNamespace:
+            return SimpleNamespace(close=lambda: closed.append(folders[0].exists()))
+
+    monkeypatch.setattr(run_assistant, "ChromaStore", Store)
+    with pytest.raises(KeyError), run_assistant.open_index():
+        raise KeyError
+    assert closed == [True]
+    assert not folders[0].exists()
+
+
 # ---------------------------------------------------------------------------
 # Ölçüm
 # ---------------------------------------------------------------------------
@@ -631,6 +650,14 @@ def test_best_threshold_is_never_below_the_recorded_range(measured: dict, tmp_pa
     measured["pairs"][0]["similarity"] = 0.55
     found = _report(measured, tmp_path / "out", {}, {})["nfr13"]
     assert found["best"] is None
+
+
+def test_no_pair_is_not_reported_as_a_failed_threshold(measured: dict, tmp_path: Path) -> None:
+    measured["pairs"] = []
+    report = _report(measured, tmp_path / "out", None, None)
+    text = assistant_report.render_markdown(report)
+    assert "Puanlanacak çift yok" in text
+    assert "eşik bulunamadı" not in text
 
 
 # ---------------------------------------------------------------------------
