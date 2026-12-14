@@ -94,17 +94,19 @@ Strateji `docs/qa/test-strategy.md` dosyasındadır (#45, PR #58). Bu bölüm ya
 o adım) kayıtta "çalıştırılamaz (merge edilmedi)" olarak işaretlenir ve çıkış kriterine sayılmaz.
 
 Aşağıdaki tablo, `manual-test-cases.md` dosyasındaki (`main` `c2262ba`) tüm ⏳ işaretlerini senaryo bazında
-listeler. "Bağlı işin durumu" sütunu 2026-12-14 tarihinde GitHub'dan okunmuştur.
+listeler. "Bağlı işin durumu" sütunu 2026-12-14 tarihinde GitHub'dan okunmuştur. Eskimiş işaretler #240 (PR #245)
+ile kaldırıldı; bu senaryoların API adımları ve beklenen yanıtları `manual-test-cases.md` §8'e `main`'deki uçlardan
+yazıldı.
 
 | Senaryo | Başlık | Öncelik | ⏳ kapsamı | Bağlı iş | Bağlı işin durumu (2026-12-14) |
 |---|---|---|---|---|---|
-| MT-US05-02 | AI taslağı düzenlenerek yayımlanır | P1 | Senaryonun tamamı | #154 | Kapandı: PR #209 merge edildi (2026-12-14). İşaret eskidi |
-| MT-US05-04 | Açılmayan ders dilekçesi eşiğe ulaşınca topluluk açılır | P1 | Eşik ekranı / ucu (ön koşul) | #34 | Kapandı: eşik ucu PR #177 ile merge edildi (`f77922c`, 2026-12-12). İşaret eskidi |
-| MT-US05-05 | Eşiğe ulaşmayan dilekçe açık kalır; geri çekilen imza sayılmaz | P1 | Eşik ön koşulu | #34 | Kapandı (PR #177). İşaret eskidi |
-| MT-US08-03 | Doküman değiştirilince eski cevaplar kullanılmaz ve işaretlenir | P1 | 2. adım (soru listesi); 3. adım (saklanan cevap) | #42; PR #147 | #42 açık, PR #230 incelemede. PR #147 merge edildi (`c283147`, 2026-12-12) |
+| MT-US05-02 | AI taslağı düzenlenerek yayımlanır | P1 | Senaryonun tamamı | #154 | Kapandı: PR #209 merge edildi (2026-12-14). İşaret #240'ta kaldırıldı (PR #245); API adımı `manual-test-cases.md` §8'de: `POST /petitions/draft` → 200 `{title, body}` |
+| MT-US05-04 | Açılmayan ders dilekçesi eşiğe ulaşınca topluluk açılır | P1 | Eşik ekranı / ucu (ön koşul) | #34 | Kapandı: eşik ucu PR #177 ile merge edildi (`f77922c`, 2026-12-12). İşaret #240'ta kaldırıldı (PR #245); API adımı `manual-test-cases.md` §8'de: `GET`/`PUT /admin/petition-threshold` |
+| MT-US05-05 | Eşiğe ulaşmayan dilekçe açık kalır; geri çekilen imza sayılmaz | P1 | Eşik ön koşulu | #34 | Kapandı (PR #177). İşaret #240'ta kaldırıldı (PR #245); API adımı `manual-test-cases.md` §8'de: `PUT /admin/petition-threshold` |
+| MT-US08-03 | Doküman değiştirilince eski cevaplar kullanılmaz ve işaretlenir | P1 | 2. adım (soru listesi); 3. adım (saklanan cevap) | #42; PR #147 | #42 açık, PR #230 incelemede (2. adım bekler). PR #147 merge edildi (`c283147`, 2026-12-12); 3. adımın işareti #240'ta kaldırıldı (PR #245): yeni sürümde yeni `qa_id`, `qcache hit` yok |
 | MT-US09-01 | Dokümana sorulan soru sayfa referanslı cevap alır | P1 | Soru listesine ekleme | #42 | Açık; PR #230 incelemede |
-| MT-US09-02 | Dokümanda olmayan soru "kapsanmıyor" cevabı alır | P1 | 2. adım (saklanan cevap) | PR #147 | Merge edildi (`c283147`). İşaret eskidi |
-| MT-US09-03 | Aynı soru tekrar sorulunca saklanan cevap anında döner | P1 | Senaryonun tamamı | PR #147 | Merge edildi (`c283147`). İşaret eskidi |
+| MT-US09-02 | Dokümanda olmayan soru "kapsanmıyor" cevabı alır | P1 | 2. adım (saklanan cevap) | PR #147 | Merge edildi (`c283147`). İşaret #240'ta kaldırıldı (PR #245); API adımı `manual-test-cases.md` §8'de: aynı `qa_id`, logda `qcache hit kind=exact` |
+| MT-US09-03 | Aynı soru tekrar sorulunca saklanan cevap anında döner | P1 | Senaryonun tamamı | PR #147 | Merge edildi (`c283147`). İşaret #240'ta kaldırıldı (PR #245); API adımı `manual-test-cases.md` §8'de: aynı `qa_id`, yeni `AI kullanımı` satırı yok |
 | MT-US10-01 | Başkasının sorusu listede görünür; tekrar sorulan soru yukarı çıkar | P1 | Senaryonun tamamı | #42 | Açık; PR #230 incelemede |
 | MT-US10-02 | Bildirilen cevap moderatörce kaldırılınca aynı soru yeni cevap alır | P1 | "Kaldırıldı" görünümü (soru listesi) | #42 | Açık; PR #230 incelemede |
 | MT-US11-01 | Kapasitesi dolan ilana katılım reddedilir; ayrılan kişinin yeri açılır | P1 | Senaryonun tamamı | #23 | Açık; PR yok |
@@ -116,15 +118,17 @@ listeler. "Bağlı işin durumu" sütunu 2026-12-14 tarihinde GitHub'dan okunmu�
 | MT-US15-01 | Ders özellikleri uygulamada aynı hesap ve verilerle açılır | P1 | Senaryonun tamamı | #12 | Açık; PR yok (mobil iskelet #6, PR #199 incelemede) |
 | MT-US15-02 | Bağlantı yokken ders özelliği yeniden denemeyi önerir | P1 | Senaryonun tamamı | #12 | Açık; PR yok (mobil iskelet #6, PR #199 incelemede) |
 | MT-US16-02 | Bildirilen ilan yalnızca admin kuyruğuna düşer | P1 | Senaryonun tamamı | #23 | Açık; PR yok |
-| MT-US16-04 | Otomatik kontrol uygunsuz yorumu işaretler; yorum görünür kalır | P1 | Senaryonun tamamı | #34 | Kapandı: PR #202 (`07d7534`) ve #222 (`128fe87`) merge edildi. İşaret eskidi |
-| MT-US17-01 | Ders listesi CSV'si yüklenir; hatalı satırlar nedenleriyle listelenir | P1 | Senaryonun tamamı | #34 | Kapandı: CSV ucu PR #177 ile merge edildi (`f77922c`). İşaret eskidi |
-| MT-US17-02 | Sütunları yanlış CSV tamamen reddedilir | P1 | Senaryonun tamamı | #34 | Kapandı (PR #177). İşaret eskidi |
+| MT-US16-04 | Otomatik kontrol uygunsuz yorumu işaretler; yorum görünür kalır | P1 | Senaryonun tamamı | #34 | Kapandı: PR #202 (`07d7534`) ve #222 (`128fe87`) merge edildi. İşaret #240'ta kaldırıldı (PR #245); API adımı `manual-test-cases.md` §8'de: kuyrukta `report_count: 0`, `ai_score` ≥ eşik |
+| MT-US17-01 | Ders listesi CSV'si yüklenir; hatalı satırlar nedenleriyle listelenir | P1 | Senaryonun tamamı | #34 | Kapandı: CSV ucu PR #177 ile merge edildi (`f77922c`). İşaret #240'ta kaldırıldı (PR #245); API adımı `manual-test-cases.md` §8'de: `POST /admin/courses/import` → 200, `skipped_rows` |
+| MT-US17-02 | Sütunları yanlış CSV tamamen reddedilir | P1 | Senaryonun tamamı | #34 | Kapandı (PR #177). İşaret #240'ta kaldırıldı (PR #245); API adımı `manual-test-cases.md` §8'de: 422 `CSV_INVALID`, `details.expected_columns` |
 
-**Özet (2026-12-14):** 21 senaryoda ⏳ işareti var (19 P1, 2 P2).
+**Özet (2026-12-14):** `c2262ba`'da 21 senaryoda ⏳ işareti vardı (19 P1, 2 P2). #240 (PR #245) sonrası 13 senaryoda
+kalır (11 P1, 2 P2).
 
-- **İşareti eskimiş, çalıştırılabilir:** 8 senaryo ve bir adım (MT-US05-02, MT-US05-04, MT-US05-05, MT-US09-02, MT-US09-03,
+- **İşareti kaldırıldı, çalıştırılabilir:** 8 senaryo ve bir adım (MT-US05-02, MT-US05-04, MT-US05-05, MT-US09-02, MT-US09-03,
   MT-US16-04, MT-US17-01, MT-US17-02 ve MT-US08-03'ün 3. adımı). Bağlı işler (#154, #34, PR #147) `main`'de; işaretler
-  `manual-test-cases.md`'de henüz kaldırılmadı. Bu dosya #47'nin kapsamındadır; güncelleme ayrı bir issue ister.
+  #240 (PR #245) ile kaldırıldı ve §8'e API adımları eklendi. Ekran olmadığı için regresyonda API düzeyinde
+  çalıştırılırlar (`manual-test-cases.md` §1).
 - **Hâlâ bekleyen işler:** #42 (PR #230 incelemede: 4 senaryo), #23 (PR yok: 3 senaryo), #30 (PR yok: 4 senaryo),
   #12 (PR yok: 2 senaryo). Bu işler regresyondan önce merge edilmezse senaryolar "çalıştırılamaz (merge edilmedi)"
   olarak kaydedilir.
