@@ -1115,7 +1115,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Dokümanın paylaşılan soruları
+         * @description Dersin topluluğu üyelerine, moderatörlerine ve yöneticilere açıktır (FR-27). Güncel sürümün soruları en çok sorulan önce gelir; önceki sürümler `is_stale: true` ile onların ardından listelenir (FR-26). Kaldırılan cevabın metni gönderilmez (`answer_text: null`), `can_report: false` olur.
+         */
+        get: operations["slides_list_document_questions"];
         put?: never;
         /**
          * Dokümana soru sor
@@ -2552,6 +2556,13 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /** Page[QuestionOut] */
+        Page_QuestionOut_: {
+            /** Items */
+            items: components["schemas"]["QuestionOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
         /** Page[QueueItemOut] */
         Page_QueueItemOut_: {
             /** Items */
@@ -2747,6 +2758,77 @@ export interface components {
              * @example TCP bağlantısı nasıl kurulur?
              */
             question: string;
+        };
+        /**
+         * QuestionOut
+         * @description Dokümanda paylaşılan bir soru ve cevabı (FR-25–FR-27, ADR-0006 §5).
+         *
+         *     Güncel sürümün soruları en çok sorulan önce gelir; önceki sürümler `is_stale=true`
+         *     ile onların ardından listelenir. Kaldırılan cevabın metni gönderilmez; istemci
+         *     `is_removed` ile "moderatör tarafından kaldırıldı" gösterir.
+         */
+        QuestionOut: {
+            /**
+             * Answer Text
+             * @description Kaldırılmış cevapta `null`; cevabın metni moderasyon kaydındadır.
+             */
+            answer_text: string | null;
+            /**
+             * Answer Version
+             * @description Bildirimde `answer_version`.
+             */
+            answer_version: number;
+            /**
+             * Ask Count
+             * @description Sorunun kaç kez sorulduğu (FR-25).
+             */
+            ask_count: number;
+            /**
+             * Can Report
+             * @description Cevap bildirilebilir mi; kaldırılmışsa `false`.
+             */
+            can_report: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Document Id */
+            document_id: number;
+            /**
+             * Document Version
+             * @description Sorunun sorulduğu doküman sürümü.
+             */
+            document_version: number;
+            /** Is Not Covered */
+            is_not_covered: boolean;
+            /**
+             * Is Removed
+             * @description Moderatör cevabı kaldırdıysa `true`.
+             */
+            is_removed: boolean;
+            /**
+             * Is Stale
+             * @description Doküman değiştirildikten sonra kalan önceki sürüm sorusuysa `true`.
+             */
+            is_stale: boolean;
+            /**
+             * Last Asked At
+             * Format: date-time
+             */
+            last_asked_at: string;
+            /**
+             * Page Refs
+             * @description Cevabın dayandığı slayt/sayfa numaraları; kaldırılmış cevapta boş.
+             */
+            page_refs: number[];
+            /**
+             * Qa Id
+             * @description Bildirimde `item_id` (`item_type: answer`).
+             */
+            qa_id: number;
+            /** Question Text */
+            question_text: string;
         };
         /**
          * QueueItemOut
@@ -6997,6 +7079,78 @@ export interface operations {
             };
             /** @description Servis şu anda kullanılamıyor. */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    slides_list_document_questions: {
+        parameters: {
+            query?: {
+                /** @description Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın. */
+                cursor?: string | null;
+                /** @description Sayfa başına öğe sayısı (en fazla 100). */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                document_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_QuestionOut_"];
+                };
+            };
+            /** @description İstek geçersiz. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
