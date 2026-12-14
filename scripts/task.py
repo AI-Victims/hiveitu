@@ -171,6 +171,19 @@ def cmd_status() -> int:
 
 
 def cmd_start(issue_ref: str, use_worktree: bool, force: bool) -> int:
+    # Branch `origin/main`'den açıldığı için değişiklikler yeni branch'e taşınamayabilir (#217).
+    # Issue sahiplenilmeden önce durulur.
+    dirty = _uncommitted_tracked_files()
+    if dirty:
+        shown = "\n".join(f"  {line}" for line in dirty[:5])
+        more = f"\n  … ve {len(dirty) - 5} dosya daha" if len(dirty) > 5 else ""
+        print(
+            "[DUR] Çalışma ağacında commit'lenmemiş değişiklik var; commit edin ya da "
+            f"'git stash' ile saklayın.\n{shown}{more}",
+            file=sys.stderr,
+        )
+        return 1
+
     slug = _slugify(issue_ref)
     branch = f"feat/{slug}"
 
@@ -228,11 +241,13 @@ def cmd_start(issue_ref: str, use_worktree: bool, force: bool) -> int:
     wt_dir = ROOT / ".worktrees" / branch.replace("/", "-") if use_worktree else None
     if wt_dir is not None:
         wt_dir.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(
-        branch_commands(branch, local=local, remote=remote, worktree_dir=wt_dir),
-        cwd=ROOT,
-        check=True,
-    )
+    command = branch_commands(branch, local=local, remote=remote, worktree_dir=wt_dir)
+    if subprocess.run(command, cwd=ROOT, check=False).returncode != 0:
+        print(
+            f"[HATA] Branch açılamadı (git'in mesajı yukarıda): {' '.join(command)}",
+            file=sys.stderr,
+        )
+        return 1
     if local:
         origin_note = "yereldeki branch'ten devam (sıfırlanmadı)"
     elif remote:
@@ -245,6 +260,18 @@ def cmd_start(issue_ref: str, use_worktree: bool, force: bool) -> int:
         print(f"✅ Branch hazır: {branch} ({origin_note})")
 
     return 0
+
+
+def _uncommitted_tracked_files() -> list[str]:
+    """Takip edilen dosyalardaki commit'lenmemiş değişiklikler (`git status --porcelain`)."""
+    res = subprocess.run(
+        ["git", "status", "--porcelain", "--untracked-files=no"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return [line for line in res.stdout.splitlines() if line.strip()]
 
 
 def _ref_exists(ref: str) -> bool:
