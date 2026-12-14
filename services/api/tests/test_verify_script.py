@@ -107,3 +107,47 @@ def test_without_db_mode_dev_database_is_not_blocked(
     verify.verify_backend(run_db=False)
     assert _alembic(commands) == []
     assert any("pytest" in cmd for cmd in commands)
+
+
+# --- Coverage eşiği yalnızca `--db` ile (#220) -----------------------------------------------
+# DB testleri atlanınca coverage `fail_under`'ın altına düşer; eşik orada uygulanmaz, `--db` ile
+# ve CI'da (`pytest --cov`, filtresiz) aynen uygulanır.
+
+
+def _pytest(commands: list[list[str]]) -> list[str]:
+    [cmd] = [cmd for cmd in commands if "pytest" in cmd]
+    return cmd
+
+
+def test_without_db_mode_coverage_threshold_is_not_applied(
+    verify: ModuleType,
+    commands: list[list[str]],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", "mysql+pymysql://hive:hive@localhost:3306/hiveitu")
+    verify.verify_backend(run_db=False)
+
+    cmd = _pytest(commands)
+    assert "--cov-fail-under=0" in cmd
+    assert cmd[cmd.index("not db") - 1] == "-m"
+    out = capsys.readouterr().out
+    assert "Coverage eşiği" in out
+    assert "--db ile ve CI'da" in out
+
+
+def test_db_mode_keeps_coverage_threshold(
+    verify: ModuleType,
+    commands: list[list[str]],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv(
+        "DATABASE_URL", "mysql+pymysql://hive:hive@localhost:3306/hiveitu_verify_test"
+    )
+    verify.verify_backend(run_db=True)
+
+    cmd = _pytest(commands)
+    assert not any(arg.startswith("--cov-fail-under") for arg in cmd)
+    assert "not db" not in cmd
+    assert "Coverage eşiği" not in capsys.readouterr().out
