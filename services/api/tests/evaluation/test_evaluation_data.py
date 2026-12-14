@@ -1,5 +1,8 @@
 """`docs/evaluations/` dosyalarının biçimi ve bu biçimi denetleyen kurallar."""
 
+import subprocess
+from pathlib import Path
+
 import pytest
 
 from tests.evaluation import dataset, labels
@@ -138,6 +141,78 @@ def test_harmless_numbers_and_example_links_pass(text: str) -> None:
     assert dataset.find_pii(text) == []
 
 
+def _assistant_set(inside: int = 40, outside: int = 10, **changes: object) -> list[dict]:
+    """Geçerli bir asistan seti, son öğesi `asst-000`'ın benzeri; `changes` ilk öğeye uygulanır."""
+    base = {"course": "Ders", "document": "ders.pdf", "note": ""}
+    empty = {"expected_answer": "", "expected_pages": []}
+    items = [
+        base
+        | {"id": f"asst-{n:03}", "question": f"Soru {n}?"}
+        | (
+            {"kind": "in_scope", "expected_answer": "Cevap", "expected_pages": [n + 1]}
+            if n < inside
+            else {"kind": "out_of_scope"} | empty
+        )
+        for n in range(inside + outside)
+    ]
+    items.append(
+        base | {"id": "asst-900", "question": "Benzer?", "kind": "paraphrase_of:asst-000"} | empty
+    )
+    items[0] |= changes
+    return items
+
+
+def test_valid_assistant_set_has_no_errors() -> None:
+    assert dataset.assistant_errors(_assistant_set()) == []
+
+
+@pytest.mark.parametrize(("inside", "outside"), [(38, 10), (41, 9)])
+def test_assistant_set_needs_50_questions_and_10_out_of_scope(inside: int, outside: int) -> None:
+    assert len(dataset.assistant_errors(_assistant_set(inside, outside))) == 1
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"id": "asst-001"},
+        {"question": " "},
+        {"question": "SORU 1"},  # normalize hâli asst-001 ile aynı: birebir önbellek isabeti olur
+        {"kind": "maybe"},
+        {"expected_answer": ""},
+        {"expected_pages": []},
+        {"expected_pages": [0]},
+        {"expected_pages": [-2]},
+        {"expected_pages": ["4"]},
+        {"expected_pages": [True]},
+        {"expected_pages": [1.5]},
+        {"expected_pages": "4"},
+        {"document": "baska.pdf"},  # aynı derste ikinci doküman
+        {"kind": "out_of_scope"},  # cevap ve sayfa dolu kaldı
+        {"note": "ornek@mail.example"},
+        {"note": None},
+        {"extra": "x"},
+    ],
+)
+def test_invalid_assistant_item_is_reported(changes: dict) -> None:
+    assert dataset.assistant_errors(_assistant_set(**changes))
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"kind": "paraphrase_of:asst-999"},  # yok
+        {"kind": "paraphrase_of:asst-045"},  # kapsam dışı
+        {"kind": "paraphrase_of:asst-900"},  # kendisi
+        {"course": "Öbür ders", "document": "obur.pdf"},  # asıl soru başka dokümanda
+        {"expected_pages": [3]},
+    ],
+)
+def test_paraphrase_must_point_to_an_in_scope_question_of_the_same_document(changes: dict) -> None:
+    items = _assistant_set()
+    items[-1] |= changes
+    assert dataset.assistant_errors(items)
+
+
 # ---------------------------------------------------------------------------
 # Repodaki dosyalar
 # ---------------------------------------------------------------------------
@@ -169,6 +244,35 @@ def test_assistant_template_has_the_fields_but_no_question() -> None:
     for item in items:
         assert set(item) == dataset.ASSISTANT_FIELDS
         assert item["question"] == ""
+
+
+def test_assistant_set_is_valid() -> None:
+    items = dataset.load_jsonl(dataset.ASSISTANT_SET)
+
+    assert dataset.assistant_errors(items) == []
+    assert len({item["document"] for item in items}) == 2
+    kinds = [item["kind"].split(":")[0] for item in items]
+    assert [kinds.count(k) for k in ("in_scope", "out_of_scope", "paraphrase_of")] == [37, 10, 7]
+
+
+def test_questions_on_pages_with_lost_spaces() -> None:
+    items = dataset.load_jsonl(dataset.ASSISTANT_SET)
+
+    found = [item["id"] for item in items if dataset.has_lost_spaces(item)]
+    assert found == ["asst-003", "asst-021", "asst-023"]
+
+
+def test_no_pdf_is_committed() -> None:
+    """Ders slaytları telifli: ne değerlendirme klasörlerinde ne de repoda PDF bulunur."""
+    root = Path(dataset.EVALUATIONS_DIR).parents[1]
+    command = ["git", "-C", str(root), "ls-files", "-z"]
+    result = subprocess.run(command, check=True, capture_output=True, encoding="utf-8")  # noqa: S603
+    tracked = result.stdout.split("\0")
+
+    assert "docs/evaluations/README.md" in tracked
+    assert [name for name in tracked if name.lower().endswith(".pdf")] == []
+    for folder in (dataset.EVALUATIONS_DIR, Path(__file__).parent):
+        assert [p for p in folder.rglob("*") if p.suffix.lower() == ".pdf"] == []
 
 
 @pytest.mark.parametrize("rater", labels.RATERS)

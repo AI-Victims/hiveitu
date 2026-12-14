@@ -9,7 +9,7 @@ import pytest
 
 from app.core.llm import LLMResult, LLMUnavailableError
 from app.modules.moderation import checks
-from tests.evaluation import dataset, labels, run_assistant, run_moderation
+from tests.evaluation import dataset, labels, run_moderation
 from tests.evaluation.metrics import disagreements
 
 ITEMS = [
@@ -553,8 +553,3 @@ def test_rater_and_final_are_exclusive(small_set: Path) -> None:
     for choice in ([], ["--rater", "furkan", "--final"]):
         with pytest.raises(SystemExit):
             labels.main(["import", "--set", str(small_set), *choice])
-
-
-def test_assistant_runner_stops_until_the_set_exists() -> None:
-    with pytest.raises(SystemExit, match="asistan seti"):
-        run_assistant.main([])
