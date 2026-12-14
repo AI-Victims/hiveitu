@@ -18,12 +18,14 @@ MIN_SECRET_BYTES = 32  # HS256 için RFC 7518 §3.2
 
 PROD_WEB_BASE_URL = "https://hiveitu.up.railway.app"
 PROD_SECRET = "x" * MIN_SECRET_BYTES
+PROD_TOKEN_BUDGET = 4_000_000
 
 
 def _prod(
     secret: str = PROD_SECRET,
     web_base_url: str = PROD_WEB_BASE_URL,
     llm_primary_provider: str = "anthropic",
+    ai_monthly_token_budget: int | None = PROD_TOKEN_BUDGET,
 ) -> Settings:
     # Sağlayıcı açıkça verilir: testlerin `conftest`'i `LLM_PRIMARY_PROVIDER=fake` ayarlar (#84).
     return Settings(
@@ -32,6 +34,7 @@ def _prod(
         jwt_secret=secret,
         web_base_url=web_base_url,
         llm_primary_provider=llm_primary_provider,
+        ai_monthly_token_budget=ai_monthly_token_budget,
     )
 
 
@@ -123,6 +126,43 @@ def test_prod_rejects_an_unset_llm_provider(monkeypatch: pytest.MonkeyPatch) -> 
 @pytest.mark.parametrize("provider", ["anthropic", "gemini"])
 def test_prod_accepts_a_real_llm_provider(provider: str) -> None:
     assert _prod(llm_primary_provider=provider).llm_primary_provider == provider
+
+
+def test_prod_rejects_a_missing_token_budget() -> None:
+    """Bütçe unutulursa gerçek sağlayıcı sınırsız harcar (NFR-12, 20 USD)."""
+    with pytest.raises(ValidationError, match="AI_MONTHLY_TOKEN_BUDGET ayarlanmalı"):
+        _prod(ai_monthly_token_budget=None)
+
+
+@pytest.mark.parametrize("value", [None, ""])
+def test_prod_rejects_an_unset_or_empty_token_budget_from_env(
+    monkeypatch: pytest.MonkeyPatch, value: str | None
+) -> None:
+    """`.env.example`'daki boş satır (`AI_MONTHLY_TOKEN_BUDGET=`) prod'da da bütçesiz demektir."""
+    monkeypatch.setenv("ENV", "prod")
+    monkeypatch.setenv("JWT_SECRET", PROD_SECRET)
+    monkeypatch.setenv("WEB_BASE_URL", PROD_WEB_BASE_URL)
+    monkeypatch.setenv("LLM_PRIMARY_PROVIDER", "anthropic")
+    if value is None:
+        monkeypatch.delenv("AI_MONTHLY_TOKEN_BUDGET", raising=False)
+    else:
+        monkeypatch.setenv("AI_MONTHLY_TOKEN_BUDGET", value)
+
+    with pytest.raises(ValidationError, match="AI_MONTHLY_TOKEN_BUDGET ayarlanmalı"):
+        Settings(_env_file=None)
+
+
+def test_prod_accepts_a_token_budget() -> None:
+    assert _prod().ai_monthly_token_budget == PROD_TOKEN_BUDGET
+
+
+@pytest.mark.parametrize("env", ["dev", "test"])
+def test_token_budget_is_optional_outside_prod(env: str) -> None:
+    settings = Settings(
+        _env_file=None, env=env, llm_primary_provider="anthropic", ai_monthly_token_budget=None
+    )
+
+    assert settings.ai_monthly_token_budget is None
 
 
 @pytest.mark.parametrize("env", ["dev", "test"])
