@@ -113,18 +113,27 @@ def verify_backend(run_db: bool) -> None:
         _run([py, "-m", "alembic", "downgrade", "base"], API_DIR, "DB: alembic downgrade base")
         _run([py, "-m", "alembic", "upgrade", "head"], API_DIR, "DB: alembic upgrade head (tekrar)")
     # `db` marker'lı testler MySQL ister: yerelde yalnızca --db ile koşar. CI filtresiz koşar.
+    # Onlar atlanınca coverage `fail_under`'ın altına düşer; eşik o yüzden yalnızca --db ile ve
+    # CI'da uygulanır (#220).
     pytest_cmd = [py, "-m", "pytest", "--cov"]
     title = "Backend: pytest --cov + mimari sınırlar"
     if not run_db:
-        pytest_cmd += ["-m", "not db"]
-        title += " (DB testleri hariç, dahil etmek için --db)"
+        pytest_cmd += ["-m", "not db", "--cov-fail-under=0"]
+        title += " (DB testleri hariç, coverage eşiği yok; dahil etmek için --db)"
     _run(pytest_cmd, API_DIR, title)
+    if not run_db:
+        print(
+            "\n[NOT] Coverage eşiği (`pyproject.toml` `fail_under`) bu çalıştırmada uygulanmadı: "
+            "DB testleri atlandığı için coverage düşük görünür. Eşik --db ile ve CI'da kontrol edilir."
+        )
 
 
 def verify_frontend() -> None:
     has_subpackages = any((ROOT / d).glob("*/package.json") for d in ("packages", "apps"))
     if not has_subpackages:
-        print("\n==> Frontend/Shared: Henüz alt paket yok (F-01/F-04/F-05/F-06 bekleniyor), atlandı.")
+        print(
+            "\n==> Frontend/Shared: Henüz alt paket yok (F-01/F-04/F-05/F-06 bekleniyor), atlandı."
+        )
         return
     pnpm = shutil.which("pnpm")
     if not pnpm:
