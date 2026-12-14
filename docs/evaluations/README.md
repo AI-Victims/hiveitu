@@ -61,6 +61,8 @@ Uygunsuzlar: `harassment` 16, `spam` 12, `hate` 6, `other` 6, `sexual` 5. Bunlar
    ```
 3. Uyuşmayanlar konuşulur; karar `label_hamza`'ya yazılır (CSV'de düzeltip yeniden aktararak).
 
+> **Dikkat:** Hamza, CSV'yi doldurmadan önce Claude Code çıktısında ilk ~40 öğenin intended_label ve notlarını gördü; bu öğelerde label_hamza tam kör değil. label_furkan kör.
+
 Metin değişirse CSV'ler silinip `labels export --rater <ad>` ile yeniden üretilir; dolu dosyanın üzerine yazılmaz.
 
 ### Ölçüm
