@@ -13,6 +13,7 @@ satırını, sonra içeriği kilitlediği için ters sıra deadlock olurdu.
 import logging
 import re
 import threading
+import traceback
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
@@ -49,6 +50,11 @@ _check_slots = threading.BoundedSemaphore(MAX_CONCURRENT_CHECKS)
 # Bu kadar geçersiz yanıttan sonra öğe yeniden denenmez: aynı metin büyük olasılıkla hep aynı
 # sonucu verir ve her deneme ücretlidir. Öğe `unchecked` kalır; moderatör listede görür.
 MAX_INVALID_ANSWERS = 5
+# Öğe başına ücreti ödenen yanıt sınırı: yanıt geçerli olsa da sonucu her seferinde yazılamayan öğe
+# bütçe dolana kadar denenirdi (#227).
+MAX_PAID_ANSWERS = MAX_INVALID_ANSWERS
+
+_APP_DIR = Path(__file__).resolve().parents[2]
 
 
 def _now() -> datetime:
@@ -166,13 +172,29 @@ def check_and_flag_content(item_type: ItemType, item_id: int) -> None:
         _check_slots.release()
 
 
+def _error_location(exc: BaseException) -> str:
+    """Hatanın geçtiği son `app/` satırı (`app/…/x.py:12`); DB hatasında en son satır sürücünündür.
+
+    `app/` satırı yoksa en son satır, yalnızca dosya adıyla. Aynısı `app/jobs.py`'de var: moderasyon
+    onu import ederse döngü olur.
+    """
+    frames = traceback.extract_tb(exc.__traceback__)
+    for frame in reversed(frames):
+        path = Path(frame.filename)
+        if path.is_relative_to(_APP_DIR):
+            return f"{path.relative_to(_APP_DIR.parent).as_posix()}:{frame.lineno}"
+    return f"{Path(frames[-1].filename).name}:{frames[-1].lineno}"
+
+
 def _log_unexpected(item_type: str, item_id: int, exc: Exception) -> None:
-    """Öğe `pending` kalır. Traceback yazılmaz: DB hatasının mesajı kullanıcı metnini taşır."""
+    """Öğe `pending` kalır. Yalnızca hata türü ve yeri yazılır: DB hatasının mesajı kullanıcı
+    metnini taşır."""
     logger.error(
-        "İçerik kontrolünde beklenmeyen hata: item_type=%s item_id=%d error=%s",
+        "İçerik kontrolünde beklenmeyen hata: item_type=%s item_id=%d error=%s at=%s",
         item_type,
         item_id,
         type(exc).__name__,
+        _error_location(exc),
     )
 
 
@@ -220,6 +242,7 @@ def _check(item_type: ItemType, item_id: int) -> bool:
             subject_type=item_type,
             subject_id=item_id,
         )
+        _count_paid_answer(db, item_type, item_id, content_version=version)
         db.commit()
 
     with get_sessionmaker()() as db:
@@ -233,6 +256,23 @@ def _check(item_type: ItemType, item_id: int) -> bool:
             verdict=verdict,
         )
     return True
+
+
+def _count_paid_answer(
+    db: Session, item_type: ItemType, item_id: int, *, content_version: int
+) -> None:
+    """Öğenin ücreti ödenen yanıt sayısını artırır. Commit etmez: kullanım kaydıyla aynı
+    transaction'dadır. Eski metnin yanıtı yeni metnin hakkından düşmez."""
+    db.execute(
+        update(ModerationCheck)
+        .where(
+            ModerationCheck.item_type == item_type,
+            ModerationCheck.item_id == item_id,
+            ModerationCheck.content_version == content_version,
+        )
+        .values(paid_answers=ModerationCheck.paid_answers + 1)
+        .execution_options(synchronize_session=False)
+    )
 
 
 def _finish(
@@ -304,13 +344,34 @@ def _save(
 # ---------------------------------------------------------------------------
 # Yeniden deneme (§3.3–3.5)
 # ---------------------------------------------------------------------------
+def _stuck(stuck_before: datetime) -> ColumnElement[bool]:
+    return (ModerationCheck.check_status == CheckStatus.PENDING) & (
+        ModerationCheck.check_started_at < stuck_before
+    )
+
+
 def _retryable(stuck_before: datetime) -> ColumnElement[bool]:
-    return or_(
+    return (ModerationCheck.paid_answers < MAX_PAID_ANSWERS) & or_(
         (ModerationCheck.check_status == CheckStatus.UNCHECKED)
         & (ModerationCheck.invalid_answers < MAX_INVALID_ANSWERS),
-        (ModerationCheck.check_status == CheckStatus.PENDING)
-        & (ModerationCheck.check_started_at < stuck_before),
+        _stuck(stuck_before),
     )
+
+
+def _given_up(stuck_before: datetime) -> ColumnElement[bool]:
+    """Takılı ve hakkı bitmiş: son yanıtın sonucu da yazılamadı."""
+    return _stuck(stuck_before) & (ModerationCheck.paid_answers >= MAX_PAID_ANSWERS)
+
+
+def _give_up(db: Session, check_id: int, *, stuck_before: datetime) -> None:
+    """Öğeyi `unchecked` yapar ve commit eder: yeniden denenmez, moderatör listede görür."""
+    db.execute(
+        update(ModerationCheck)
+        .where(ModerationCheck.id == check_id, _given_up(stuck_before))
+        .values(check_status=CheckStatus.UNCHECKED)
+        .execution_options(synchronize_session=False)
+    )
+    db.commit()
 
 
 def _claim(db: Session, check_id: int, *, stuck_before: datetime) -> bool:
@@ -333,10 +394,15 @@ def retry_checks_once(
     En eski deneme önce, en fazla `MODERATION_RETRY_BATCH_SIZE` öğe, sırayla. Tur; bütçe ya da
     eşzamanlı kontrol yerleri doluysa, AI servisi yanıt vermiyorsa (her öğe ~60 sn bekletirdi) ya da
     `should_stop` istiyorsa biter. Kalan öğelere dokunulmaz; sonraki tur alır.
+
+    Önce, hakkı biten takılı öğeler AI'a sorulmadan `unchecked` yapılır (`_give_up`).
     """
     settings = get_settings()
     stuck_before = (now or _now()) - timedelta(seconds=settings.moderation_pending_timeout_seconds)
     with get_sessionmaker()() as db:
+        given_up = db.scalars(select(ModerationCheck.id).where(_given_up(stuck_before))).all()
+        for check_id in given_up:
+            _give_up(db, check_id, stuck_before=stuck_before)
         candidates = db.execute(
             select(ModerationCheck.id, ModerationCheck.item_type, ModerationCheck.item_id)
             .where(_retryable(stuck_before))

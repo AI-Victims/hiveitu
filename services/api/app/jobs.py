@@ -10,9 +10,11 @@ işi ayrı bir iş parçacığında çalıştırır. Deploy sırasında eski ve 
 import asyncio
 import logging
 import threading
+import traceback
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from pathlib import Path
 
 from fastapi import FastAPI
 
@@ -22,6 +24,8 @@ from app.modules.auth.public import delete_finished_sessions
 from app.modules.moderation.public import retry_checks_once
 
 logger = logging.getLogger(__name__)
+
+_APP_DIR = Path(__file__).resolve().parent
 
 # Uygulama kapanıyorsa `True` döner; uzun süren iş buna bakıp erken biter.
 ShouldStop = Callable[[], bool]
@@ -60,14 +64,32 @@ def periodic_jobs(settings: Settings) -> list[PeriodicJob]:
     return jobs
 
 
+def _error_location(exc: BaseException) -> str:
+    """Hatanın geçtiği son `app/` satırı (`app/…/x.py:12`); DB hatasında en son satır sürücünündür.
+
+    `app/` satırı yoksa en son satır, yalnızca dosya adıyla. Aynısı `moderation/checks.py`'de var.
+    """
+    frames = traceback.extract_tb(exc.__traceback__)
+    for frame in reversed(frames):
+        path = Path(frame.filename)
+        if path.is_relative_to(_APP_DIR):
+            return f"{path.relative_to(_APP_DIR.parent).as_posix()}:{frame.lineno}"
+    return f"{Path(frames[-1].filename).name}:{frames[-1].lineno}"
+
+
 async def _loop(job: PeriodicJob, should_stop: ShouldStop) -> None:
     while True:
         await asyncio.sleep(job.interval_seconds)
         try:
             await asyncio.to_thread(job.run, should_stop)
         except Exception as exc:
-            # Yalnızca hata türü: DB hatasının mesajı parametreleri taşır.
-            logger.error("Periyodik iş başarısız: job=%s error=%s", job.name, type(exc).__name__)
+            # Yalnızca hata türü ve yeri: DB hatasının mesajı parametreleri taşır.
+            logger.error(
+                "Periyodik iş başarısız: job=%s error=%s at=%s",
+                job.name,
+                type(exc).__name__,
+                _error_location(exc),
+            )
 
 
 @asynccontextmanager

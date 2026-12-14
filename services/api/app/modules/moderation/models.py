@@ -166,6 +166,9 @@ class ModerationCheck(Base):
     # AI'ın geçersiz yanıt sayısı; sınıra ulaşan öğe yeniden denenmez. Kesintiler sayılmaz.
     # `server_default`: deploy sırasında eski sürüm bu sütunu bilmeden satır ekler.
     invalid_answers: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Ücreti ödenen AI yanıtı sayısı (geçerli ya da geçersiz). Sonucu yazılamayan öğenin de sınırı
+    # olsun diye sonuçtan önce artar; hiç azalmaz (#227).
+    paid_answers: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # İçerik düzenleme henüz yok: hep 1. Sonuç yalnızca kontrol edilen sürüme yazılır (§2.7).
     content_version: Mapped[int] = mapped_column(Integer, default=1)
     score: Mapped[float | None] = mapped_column(Numeric(5, 4, asdecimal=False))
