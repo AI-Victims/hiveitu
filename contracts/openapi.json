@@ -2505,6 +2505,33 @@
         "title": "Page[ThreadOut]",
         "type": "object"
       },
+      "Page_UncheckedItemOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UncheckedItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[UncheckedItemOut]",
+        "type": "object"
+      },
       "PersonOut": {
         "properties": {
           "full_name": {
@@ -2982,7 +3009,7 @@
             "$ref": "#/components/schemas/ItemType"
           },
           "last_reported_at": {
-            "description": "Son bildirim; hiç bildirilmemiş öğede AI'ın işaretlediği an.",
+            "description": "Son bildirim; hiç bildirilmemiş öğede AI'ın işaretlediği ya da moderatörün kuyruğa aldığı an.",
             "format": "date-time",
             "title": "Last Reported At",
             "type": "string"
@@ -3022,7 +3049,7 @@
             "title": "Removed Text"
           },
           "report_count": {
-            "description": "Öğeyi yalnızca AI işaretlediyse 0.",
+            "description": "Öğeyi yalnızca AI işaretlediyse ya da bir moderatör kuyruğa aldıysa 0.",
             "title": "Report Count",
             "type": "integer"
           },
@@ -3504,6 +3531,68 @@
           "session_expires_at"
         ],
         "title": "TokenOut",
+        "type": "object"
+      },
+      "UncheckedItemOut": {
+        "description": "AI'ın kontrol edemediği ve kuyrukta olmayan içerik (ADR-0013 §6.7).",
+        "properties": {
+          "check_started_at": {
+            "description": "Son denemenin başladığı an.",
+            "format": "date-time",
+            "title": "Check Started At",
+            "type": "string"
+          },
+          "community_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Community Id"
+          },
+          "current_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "İçerik kaldırıldıysa ya da silindiyse boş.",
+            "title": "Current Text"
+          },
+          "id": {
+            "description": "Kontrolün kimliği; kuyruğa alma ucunda kullanılır.",
+            "title": "Id",
+            "type": "integer"
+          },
+          "invalid_answers": {
+            "description": "AI'ın geçersiz yanıt sayısı. 5 olunca içerik yeniden denenmez; AI kesintileri sayılmaz.",
+            "title": "Invalid Answers",
+            "type": "integer"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "item_type": {
+            "$ref": "#/components/schemas/ItemType"
+          }
+        },
+        "required": [
+          "id",
+          "item_type",
+          "item_id",
+          "community_id",
+          "current_text",
+          "check_started_at",
+          "invalid_answers"
+        ],
+        "title": "UncheckedItemOut",
         "type": "object"
       },
       "UnreadCount": {
@@ -7715,6 +7804,211 @@
           }
         ],
         "summary": "Moderasyon kuyruğu",
+        "tags": [
+          "moderation"
+        ]
+      }
+    },
+    "/api/v1/moderation/unchecked": {
+      "get": {
+        "description": "AI'ın kontrol edemediği (kesinti, dolu bütçe, geçersiz yanıt) ve kuyrukta olmayan içerik; en eski önce. Moderatör yalnızca atandığı toplulukların öğelerini, admin hepsini görür.",
+        "operationId": "moderation_list_unchecked",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "community_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Community Id"
+            }
+          },
+          {
+            "description": "Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Sayfa başına öğe sayısı (en fazla 100).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Sayfa başına öğe sayısı (en fazla 100).",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_UncheckedItemOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "İstek geçersiz."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Kontrol edilemeyen içerik",
+        "tags": [
+          "moderation"
+        ]
+      }
+    },
+    "/api/v1/moderation/unchecked/{check_id}/queue": {
+      "post": {
+        "description": "Öğe açık ve bildirimsiz olarak kuyruğa girer; kaldırma ve reddetme kuyruk uçlarıyla yapılır. Tekrarlanabilir: kuyrukta satırı varsa (reddedilmiş ya da kaldırılmış olsa da) değişmeden döner. 409 kodları: `CHECK_NOT_UNCHECKED` (kontrol bu arada bitti), `ITEM_REMOVED` (içerik kaldırılmış ya da silinmiş).",
+        "operationId": "moderation_queue_unchecked_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "title": "Check Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "İstek mevcut durumla çakışıyor."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Kontrol edilemeyen içeriği kuyruğa al",
         "tags": [
           "moderation"
         ]

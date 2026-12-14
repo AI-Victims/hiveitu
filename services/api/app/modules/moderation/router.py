@@ -11,7 +11,7 @@ from app.modules.users.public import Role
 
 from . import service
 from .models import ItemState
-from .schemas import QueueItemOut, ReportIn, ReportOut
+from .schemas import QueueItemOut, ReportIn, ReportOut, UncheckedItemOut
 
 # Prefix yok: bildirme `/reports`, kuyruk `/moderation/...` altındadır.
 router = APIRouter(tags=["moderation"])
@@ -59,6 +59,46 @@ def list_queue(
 ) -> Page[QueueItemOut]:
     page = service.list_queue(db, user, params, state=state, community_id=community_id)
     return Page[QueueItemOut](items=page.items, next_cursor=page.next_cursor)
+
+
+@router.get(
+    "/moderation/unchecked",
+    response_model=Page[UncheckedItemOut],
+    responses=error_responses(400, 401, 403, 422),
+    summary="Kontrol edilemeyen içerik",
+    description=(
+        "AI'ın kontrol edemediği (kesinti, dolu bütçe, geçersiz yanıt) ve kuyrukta olmayan içerik; "
+        "en eski önce. Moderatör yalnızca atandığı toplulukların öğelerini, admin hepsini görür."
+    ),
+)
+def list_unchecked(
+    community_id: int | None = Query(default=None),
+    params: CursorParams = Depends(),
+    user: CurrentUser = Depends(_moderators),
+    db: Session = Depends(get_db),
+) -> Page[UncheckedItemOut]:
+    page = service.list_unchecked(db, user, params, community_id=community_id)
+    return Page[UncheckedItemOut](items=page.items, next_cursor=page.next_cursor)
+
+
+@router.post(
+    "/moderation/unchecked/{check_id}/queue",
+    response_model=QueueItemOut,
+    responses=error_responses(401, 403, 404, 409, 422),
+    summary="Kontrol edilemeyen içeriği kuyruğa al",
+    description=(
+        "Öğe açık ve bildirimsiz olarak kuyruğa girer; kaldırma ve reddetme kuyruk uçlarıyla "
+        "yapılır. Tekrarlanabilir: kuyrukta satırı varsa (reddedilmiş ya da kaldırılmış olsa da) "
+        "değişmeden döner. 409 kodları: `CHECK_NOT_UNCHECKED` (kontrol bu arada bitti), "
+        "`ITEM_REMOVED` (içerik kaldırılmış ya da silinmiş)."
+    ),
+)
+def queue_unchecked_item(
+    check_id: int,
+    user: CurrentUser = Depends(_moderators),
+    db: Session = Depends(get_db),
+) -> QueueItemOut:
+    return service.queue_unchecked(db, user, check_id)
 
 
 @router.post(

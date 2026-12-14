@@ -1,8 +1,9 @@
-"""Yeni başlık ve yorumların AI kontrolü (FR-41; ADR-0013 §2, §3.1–3.2, §4).
+"""Yeni başlık ve yorumların AI kontrolü (FR-41; ADR-0013 §2–§4).
 
 İçerik önce yayımlanır: sahibi modül aynı transaction'da `register_check`'i, commit'ten sonra da
 arka planda `check_and_flag_content`'i çağırır. Kontrol başarısız olursa içerik yayında kalır ve
-`unchecked` olur (NFR-09).
+`unchecked` olur (NFR-09); `retry_checks_once` onu ve görevi kaybolan `pending` öğeyi sonra
+yeniden dener.
 
 Kilitler (ADR-0014 §3): AI çağrısı sırasında kilit ya da bağlantı tutulmaz. İşaretleme,
 içeriğinkinden ayrı bir transaction'dadır ve başlık/yorum satırını kilitlemez; kaldırma önce öğe
@@ -12,19 +13,21 @@ satırını, sonra içeriği kilitlediği için ters sıra deadlock olurdu.
 import logging
 import re
 import threading
-from datetime import UTC, datetime
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
-from sqlalchemy import insert, select, update
+from sqlalchemy import insert, or_, select, update
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.core.config import get_settings
 from app.core.llm import LLMResult, LLMUnavailableError, get_llm_service
 from app.db.session import get_sessionmaker
-from app.modules.ai_usage.public import record_usage
+from app.modules.ai_usage.public import budget_exhausted, record_usage
 
 from .models import NO_VERSION, REASON_MAX, CheckCategory, CheckStatus, ItemType, ModerationCheck
 
@@ -39,10 +42,13 @@ _CODE_FENCE = re.compile(r"\s*```(?:json)?[ \t]*\r?\n(.*)\n[ \t]*```\s*", re.DOT
 
 # Aynı anda çalışan kontrol sayısı. Senkron arka plan görevleri senkron uçlarla aynı anyio havuzunu
 # (40 iş parçacığı) paylaşır ve bir kontrol en kötü durumda ~60 sn sürer: sınır olmasa yavaş bir AI
-# bütün API'yi bekletirdi (NFR-09). Fazlası `pending` kalır; takılı `pending` yeniden denemesi
-# (ADR-0013 §3.3, `MODERATION_PENDING_TIMEOUT_SECONDS`) onu sonra alır.
+# bütün API'yi bekletirdi (NFR-09). Fazlası `pending` kalır; `retry_checks_once` onu sonra alır.
 MAX_CONCURRENT_CHECKS = 4
 _check_slots = threading.BoundedSemaphore(MAX_CONCURRENT_CHECKS)
+
+# Bu kadar geçersiz yanıttan sonra öğe yeniden denenmez: aynı metin büyük olasılıkla hep aynı
+# sonucu verir ve her deneme ücretlidir. Öğe `unchecked` kalır; moderatör listede görür.
+MAX_INVALID_ANSWERS = 5
 
 
 def _now() -> datetime:
@@ -83,12 +89,19 @@ def _prompt_sections() -> dict[str, str]:
     return {name: body.strip() for name, body in zip(parts[1::2], parts[2::2], strict=True)}
 
 
+def _without_delimiters(text: str) -> str:
+    # Etiketin yerine boşluk: silinseydi iki yanındaki parçalar birleşip yeni etiket olabilirdi.
+    # Boşluk da `< /icerik>` bırakabilir (`<</icerik>/icerik>`): değişmeyene kadar sürer. Her
+    # geçişte bir etiket adı gider, döngü biter.
+    while (cleaned := _DELIMITER_TAG.sub(" ", text)) != text:
+        text = cleaned
+    return text.strip()
+
+
 def build_prompt(text: str) -> tuple[str, str]:
     """`(system, user)` mesajları. Kullanıcı metni yalnızca `<icerik>` etiketleri arasındadır."""
     sections = _prompt_sections()
-    # Etiketin yerine boşluk: silinseydi iki yanındaki parçalar birleşip yeni etiket olabilirdi.
-    data = _DELIMITER_TAG.sub(" ", text).strip()
-    return sections["system"], sections["user"].replace("{{text}}", data)
+    return sections["system"], sections["user"].replace("{{text}}", _without_delimiters(text))
 
 
 def _ask(item_type: str, item_id: int, text: str) -> tuple[LLMResult | None, Verdict | None]:
@@ -148,19 +161,23 @@ def check_and_flag_content(item_type: ItemType, item_id: int) -> None:
     try:
         _check(item_type, item_id)
     except Exception as exc:
-        # Traceback yazılmaz: DB hatasının mesajı parametreleri, yani kullanıcı metnini taşır.
-        # Öğe `pending` kalır.
-        logger.error(
-            "İçerik kontrolünde beklenmeyen hata: item_type=%s item_id=%d error=%s",
-            item_type,
-            item_id,
-            type(exc).__name__,
-        )
+        _log_unexpected(item_type, item_id, exc)
     finally:
         _check_slots.release()
 
 
-def _check(item_type: ItemType, item_id: int) -> None:
+def _log_unexpected(item_type: str, item_id: int, exc: Exception) -> None:
+    """Öğe `pending` kalır. Traceback yazılmaz: DB hatasının mesajı kullanıcı metnini taşır."""
+    logger.error(
+        "İçerik kontrolünde beklenmeyen hata: item_type=%s item_id=%d error=%s",
+        item_type,
+        item_id,
+        type(exc).__name__,
+    )
+
+
+def _check(item_type: ItemType, item_id: int) -> bool:
+    """`pending` öğeyi kontrol eder. Yalnızca AI servisi yanıt vermediyse `False` döner."""
     # Bu import dosyanın başına TAŞINMAZ, yoksa uygulama açılmaz: `communities.service` →
     # `moderation.public` → bu dosya → `moderation.service` → `communities.public` → henüz
     # yüklenmekte olan `communities.service`. `test_moderation_imports.py` bunu korur.
@@ -174,35 +191,70 @@ def _check(item_type: ItemType, item_id: int) -> None:
                 ModerationCheck.check_status == CheckStatus.PENDING,
             )
         ).one_or_none()
-        content = _contents(db, item_type, [item_id]).get(item_id) if pending else None
-    if pending is None or content is None:
-        return
+        if pending is None:
+            return True
+        version = pending.content_version
+        content = _contents(db, item_type, [item_id]).get(item_id)
+        if content is None or content.is_removed:
+            _finish(db, item_type, item_id, version, check_status=CheckStatus.SKIPPED)
+            db.commit()
+            return True
+        if budget_exhausted(db):
+            _finish(db, item_type, item_id, version, check_status=CheckStatus.UNCHECKED)
+            db.commit()
+            return True
 
     result, verdict = _ask(item_type, item_id, content.text)
 
-    if result is not None:
-        # Hemen ve ayrı commit: sonuç aşağıda yazılamasa da çağrı yapıldı ve ödendi (NFR-12).
-        with get_sessionmaker()() as db:
-            record_usage(
-                db,
-                result,
-                module="moderation",
-                operation="check",
-                subject_type=item_type,
-                subject_id=item_id,
-            )
+    with get_sessionmaker()() as db:
+        if result is None:
+            _finish(db, item_type, item_id, version, check_status=CheckStatus.UNCHECKED)
             db.commit()
+            return False
+        # Hemen ve ayrı commit: sonuç aşağıda yazılamasa da çağrı yapıldı ve ödendi (NFR-12).
+        record_usage(
+            db,
+            result,
+            module="moderation",
+            operation="check",
+            subject_type=item_type,
+            subject_id=item_id,
+        )
+        db.commit()
 
     with get_sessionmaker()() as db:
         _save(
             db,
             item_type,
             item_id,
-            content_version=pending.content_version,
+            content_version=version,
             community_id=pending.community_id,
             text=content.text,
             verdict=verdict,
         )
+    return True
+
+
+def _finish(
+    db: Session, item_type: ItemType, item_id: int, content_version: int, **values: object
+) -> bool:
+    """`pending` satırı, yalnızca kontrol edilen sürümse kapatır (§2.7). Commit etmez.
+
+    `False`: başka bir kontrol bitirdi ya da metin değişti; bu sonuç yazılmaz.
+    """
+    return bool(
+        db.execute(
+            update(ModerationCheck)
+            .where(
+                ModerationCheck.item_type == item_type,
+                ModerationCheck.item_id == item_id,
+                ModerationCheck.check_status == CheckStatus.PENDING,
+                ModerationCheck.content_version == content_version,
+            )
+            .values(**values)
+            .execution_options(synchronize_session=False)
+        ).rowcount
+    )
 
 
 def _save(
@@ -215,11 +267,15 @@ def _save(
     text: str,
     verdict: Verdict | None,
 ) -> None:
-    """Sonucu yalnızca kontrol edilen sürüme yazar (§2.7) ve gerekiyorsa öğeyi işaretler."""
+    """AI yanıtının sonucunu yazar ve gerekiyorsa öğeyi işaretler. `verdict` yoksa yanıt
+    geçersizdir."""
     from .service import _lock_or_create_item  # döngü: `_check`'teki açıklama
 
     now = _now()
-    values: dict[str, object] = {"check_status": CheckStatus.UNCHECKED}
+    values: dict[str, object] = {
+        "check_status": CheckStatus.UNCHECKED,
+        "invalid_answers": ModerationCheck.invalid_answers + 1,
+    }
     if verdict is not None:
         values = {
             "check_status": CheckStatus.CHECKED,
@@ -229,19 +285,7 @@ def _save(
             "checked_text": text,
             "checked_at": now,
         }
-    written = db.execute(
-        update(ModerationCheck)
-        .where(
-            ModerationCheck.item_type == item_type,
-            ModerationCheck.item_id == item_id,
-            ModerationCheck.check_status == CheckStatus.PENDING,
-            ModerationCheck.content_version == content_version,
-        )
-        .values(**values)
-        .execution_options(synchronize_session=False)
-    ).rowcount
-    if not written:
-        # Başka bir kontrol bitirdi ya da metin değişti: bu sonuç yazılmaz.
+    if not _finish(db, item_type, item_id, content_version, **values):
         return
     if verdict is not None and verdict.score >= get_settings().moderation_flag_threshold:
         # Satır varsa hiçbir değeri değişmez: kaldırılmış ya da reddedilmiş öğe yeniden açılmaz,
@@ -255,3 +299,67 @@ def _save(
             now=now,
         )
     db.commit()
+
+
+# ---------------------------------------------------------------------------
+# Yeniden deneme (§3.3–3.5)
+# ---------------------------------------------------------------------------
+def _retryable(stuck_before: datetime) -> ColumnElement[bool]:
+    return or_(
+        (ModerationCheck.check_status == CheckStatus.UNCHECKED)
+        & (ModerationCheck.invalid_answers < MAX_INVALID_ANSWERS),
+        (ModerationCheck.check_status == CheckStatus.PENDING)
+        & (ModerationCheck.check_started_at < stuck_before),
+    )
+
+
+def _claim(db: Session, check_id: int, *, stuck_before: datetime) -> bool:
+    """Öğeyi bu tur için sahiplenir ve commit eder (§3.5). `False`: başka bir süreç aldı."""
+    claimed = db.execute(
+        update(ModerationCheck)
+        .where(ModerationCheck.id == check_id, _retryable(stuck_before))
+        .values(check_status=CheckStatus.PENDING, check_started_at=_now())
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    db.commit()
+    return bool(claimed)
+
+
+def retry_checks_once(
+    *, now: datetime | None = None, should_stop: Callable[[], bool] = lambda: False
+) -> int:
+    """Kontrol edilemeyen ve takılı öğeleri bir tur yeniden dener; denenen öğe sayısını döner.
+
+    En eski deneme önce, en fazla `MODERATION_RETRY_BATCH_SIZE` öğe, sırayla. Tur; bütçe ya da
+    eşzamanlı kontrol yerleri doluysa, AI servisi yanıt vermiyorsa (her öğe ~60 sn bekletirdi) ya da
+    `should_stop` istiyorsa biter. Kalan öğelere dokunulmaz; sonraki tur alır.
+    """
+    settings = get_settings()
+    stuck_before = (now or _now()) - timedelta(seconds=settings.moderation_pending_timeout_seconds)
+    with get_sessionmaker()() as db:
+        candidates = db.execute(
+            select(ModerationCheck.id, ModerationCheck.item_type, ModerationCheck.item_id)
+            .where(_retryable(stuck_before))
+            .order_by(ModerationCheck.check_started_at, ModerationCheck.id)
+            .limit(settings.moderation_retry_batch_size)
+        ).all()
+
+    retried = 0
+    for check_id, item_type, item_id in candidates:
+        # Yer sahiplenmeden önce alınır: yoksa sahiplenilen öğe boşuna `pending` beklerdi.
+        if should_stop() or not _check_slots.acquire(blocking=False):
+            break
+        try:
+            with get_sessionmaker()() as db:
+                if budget_exhausted(db):
+                    break
+                if not _claim(db, check_id, stuck_before=stuck_before):
+                    continue
+            retried += 1
+            if not _check(ItemType(item_type), item_id):
+                break
+        except Exception as exc:
+            _log_unexpected(item_type, item_id, exc)
+        finally:
+            _check_slots.release()
+    return retried

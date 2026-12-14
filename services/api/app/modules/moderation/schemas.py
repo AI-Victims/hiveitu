@@ -103,9 +103,12 @@ class QueueItemOut(BaseModel):
     answer_version: AnswerVersion
     community_id: int | None
     state: ItemState
-    report_count: int = Field(description="Öğeyi yalnızca AI işaretlediyse 0.")
+    report_count: int = Field(
+        description="Öğeyi yalnızca AI işaretlediyse ya da bir moderatör kuyruğa aldıysa 0."
+    )
     last_reported_at: UtcDatetime = Field(
-        description="Son bildirim; hiç bildirilmemiş öğede AI'ın işaretlediği an."
+        description="Son bildirim; hiç bildirilmemiş öğede AI'ın işaretlediği ya da "
+        "moderatörün kuyruğa aldığı an."
     )
     reports: list[QueueReportOut] = Field(description="Eskiden yeniye.")
     reported_texts: list[ReportedTextOut] = Field(
@@ -130,4 +133,19 @@ class QueueItemOut(BaseModel):
     )
     ai_reason: str | None = Field(
         default=None, description="AI'ın kısa Türkçe gerekçesi; `ai_score` boşsa boş."
+    )
+
+
+class UncheckedItemOut(BaseModel):
+    """AI'ın kontrol edemediği ve kuyrukta olmayan içerik (ADR-0013 §6.7)."""
+
+    id: int = Field(description="Kontrolün kimliği; kuyruğa alma ucunda kullanılır.")
+    item_type: ItemType
+    item_id: int
+    community_id: int | None
+    current_text: str | None = Field(description="İçerik kaldırıldıysa ya da silindiyse boş.")
+    check_started_at: UtcDatetime = Field(description="Son denemenin başladığı an.")
+    invalid_answers: int = Field(
+        description="AI'ın geçersiz yanıt sayısı. 5 olunca içerik yeniden denenmez; "
+        "AI kesintileri sayılmaz."
     )

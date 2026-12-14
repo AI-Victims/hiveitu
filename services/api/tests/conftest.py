@@ -3,6 +3,8 @@ import os
 # Testler her zaman test ortamında ve sahte AI sağlayıcıyla çalışır (ağ erişimi yok).
 os.environ.setdefault("ENV", "test")
 os.environ.setdefault("LLM_PRIMARY_PROVIDER", "fake")
+# `with TestClient(...)` `lifespan`'i de çalıştırır: periyodik işler testte DB'ye yazmasın.
+os.environ.setdefault("PERIODIC_JOBS_ENABLED", "false")
 
 from collections.abc import Iterator  # noqa: E402
 from pathlib import Path  # noqa: E402

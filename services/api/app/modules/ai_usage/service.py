@@ -13,11 +13,14 @@ from datetime import UTC, datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.llm import LLMResult
 
 from .models import AIUsageRecord
 
 logger = logging.getLogger(__name__)
+
+_FAKE_PROVIDER = "fake"
 
 
 def _now() -> datetime:
@@ -110,3 +113,20 @@ def monthly_usage(db: Session, *, year: int, month: int) -> list[UsageTotal]:
         )
         for module, provider, model, calls, input_tokens, output_tokens in rows
     ]
+
+
+def budget_exhausted(db: Session) -> bool:
+    """Bu UTC ayında bütün modüllerin token toplamı `AI_MONTHLY_TOKEN_BUDGET`'a ulaştı mı?
+
+    Sahte sağlayıcının kayıtları sayılmaz: ücretsizdir. Ayar boşsa sınır yoktur.
+    """
+    budget = get_settings().ai_monthly_token_budget
+    if budget is None:
+        return False
+    now = _now()
+    used = sum(
+        total.input_tokens + total.output_tokens
+        for total in monthly_usage(db, year=now.year, month=now.month)
+        if total.provider != _FAKE_PROVIDER
+    )
+    return used >= budget

@@ -12,10 +12,16 @@ from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.llm import LLMResult
 from app.modules.ai_usage import service
 from app.modules.ai_usage.models import AIUsageRecord
-from app.modules.ai_usage.public import UsageTotal, monthly_usage, record_usage
+from app.modules.ai_usage.public import (
+    UsageTotal,
+    budget_exhausted,
+    monthly_usage,
+    record_usage,
+)
 
 SECRET = "kullanıcının gizli sorusu ve cevabı"
 RESULT = LLMResult(
@@ -218,3 +224,43 @@ def test_monthly_usage_of_a_month_without_calls_is_empty(db: Session) -> None:
 def test_monthly_usage_rejects_an_invalid_month(db: Session, month: int) -> None:
     with pytest.raises(ValueError):
         monthly_usage(db, year=2026, month=month)
+
+
+# --- budget_exhausted (NFR-12, ADR-0013 §3) -------------------------------------------------------
+NOW = datetime(2026, 12, 15, 12, 0, 0)
+
+
+@pytest.mark.parametrize(
+    ("budget", "exhausted"), [(None, False), (101, False), (100, True), (99, True)]
+)
+def test_budget_counts_the_tokens_of_every_module(
+    db: Session, monkeypatch: pytest.MonkeyPatch, budget: int | None, exhausted: bool
+) -> None:
+    monkeypatch.setattr(get_settings(), "ai_monthly_token_budget", budget)
+    _record(db, monkeypatch, NOW, _result("anthropic", "claude-haiku-5-5", 40, 10), "slides")
+    _record(db, monkeypatch, NOW, _result("gemini", "gemini-x", 20, 30), "moderation")
+
+    assert budget_exhausted(db) is exhausted
+
+
+def test_fake_provider_does_not_use_the_budget(
+    db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "ai_monthly_token_budget", 100)
+    _record(db, monkeypatch, NOW, _result("fake", "fake-1", 500, 500), "moderation")
+    assert budget_exhausted(db) is False
+
+    _record(db, monkeypatch, NOW, _result("anthropic", "claude-haiku-5-5", 100, 0), "slides")
+    assert budget_exhausted(db) is True
+
+
+def test_budget_starts_again_with_the_next_utc_month(
+    db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "ai_monthly_token_budget", 100)
+    last_second = datetime(2026, 12, 31, 23, 59, 59)
+    _record(db, monkeypatch, last_second, _result("anthropic", "m", 100, 0), "slides")
+    assert budget_exhausted(db) is True
+
+    _at(monkeypatch, datetime(2027, 1, 1, 0, 0, 0))
+    assert budget_exhausted(db) is False

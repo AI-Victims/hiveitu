@@ -50,11 +50,15 @@ class ItemState(StrEnum):
 
 
 class CheckStatus(StrEnum):
-    """AI kontrolünün durumu (ADR-0013 §3.1)."""
+    """AI kontrolünün durumu (ADR-0013 §3.1).
+
+    `skipped`: içerik kontrol edilmeden kaldırılmış ya da silinmiş; AI'a sorulmaz.
+    """
 
     PENDING = "pending"
     CHECKED = "checked"
     UNCHECKED = "unchecked"
+    SKIPPED = "skipped"
 
 
 class CheckCategory(StrEnum):
@@ -144,7 +148,11 @@ class ModerationCheck(Base):
     """
 
     __tablename__ = "moderation_checks"
-    __table_args__ = (UniqueConstraint("item_type", "item_id"),)
+    __table_args__ = (
+        UniqueConstraint("item_type", "item_id"),
+        # Yeniden deneme: duruma göre, en eski deneme önce.
+        Index(None, "check_status", "check_started_at"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     item_type: Mapped[str] = mapped_column(String(_TYPE_MAX))
@@ -155,6 +163,9 @@ class ModerationCheck(Base):
     )
     check_status: Mapped[str] = mapped_column(String(_TYPE_MAX), default=CheckStatus.PENDING)
     check_started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # AI'ın geçersiz yanıt sayısı; sınıra ulaşan öğe yeniden denenmez. Kesintiler sayılmaz.
+    # `server_default`: deploy sırasında eski sürüm bu sütunu bilmeden satır ekler.
+    invalid_answers: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # İçerik düzenleme henüz yok: hep 1. Sonuç yalnızca kontrol edilen sürüme yazılır (§2.7).
     content_version: Mapped[int] = mapped_column(Integer, default=1)
     score: Mapped[float | None] = mapped_column(Numeric(5, 4, asdecimal=False))

@@ -20,6 +20,7 @@ from moderation_testdata import CheckLLM, verdict
 from sqlalchemy import Engine, delete, event, func, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.core.config import get_settings
 from app.core.errors import AppError
 from app.modules.ai_usage.models import AIUsageRecord
 from app.modules.auth.public import CurrentUser
@@ -377,3 +378,87 @@ def test_flag_holds_no_lock_the_removal_needs(
     assert world.outcome == {"isaretleme": "ok", "kaldirma": "ok"}
     assert world.items() == [("removed", 1)]
     assert world.check() == ("checked", 0.9)
+
+
+# --- Yeniden deneme ve kuyruğa alma (PR 3b) -------------------------------------------------------
+def _make_unchecked(world: World) -> int:
+    """Kontrolü `unchecked` yapar; eski tarih onu ilk aday yapar. Kontrolün kimliğini döner."""
+    with Session(world.engine) as db:
+        check = db.scalars(
+            select(ModerationCheck).filter_by(item_type=ItemType.THREAD, item_id=world.thread_id)
+        ).one()
+        check.check_status = "unchecked"
+        check.check_started_at = datetime(2000, 1, 1)
+        db.commit()
+        return check.id
+
+
+def test_two_retry_runs_send_the_item_to_the_ai_once(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR-0013 §3.5: iki tur da öğeyi aday görür; sahiplenmeyi kaybeden AI'ı çağırmaz."""
+    _make_unchecked(world)
+    llm = CheckLLM(verdict(0.9))
+    both_selected = threading.Barrier(2)
+    claim = checks._claim
+
+    def claim_together(*args: object, **kwargs: object) -> bool:
+        both_selected.wait(30)
+        return claim(*args, **kwargs)
+
+    monkeypatch.setattr(checks, "_claim", claim_together)
+    monkeypatch.setattr(checks, "get_llm_service", lambda: llm)
+    monkeypatch.setattr(get_settings(), "moderation_retry_batch_size", 1)
+    monkeypatch.setattr(
+        checks, "get_sessionmaker", lambda: sessionmaker(bind=world.engine, autoflush=False)
+    )
+    counts: list[int] = []
+    threads = [
+        threading.Thread(target=lambda: counts.append(checks.retry_checks_once())) for _ in range(2)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(60)
+
+    assert not any(thread.is_alive() for thread in threads), counts
+    assert sorted(counts) == [0, 1]
+    assert len(llm.prompts) == 1
+    assert world.check() == ("checked", 0.9)
+
+
+def test_claim_waits_for_an_uncommitted_claim_and_loses(world: World) -> None:
+    check_id = _make_unchecked(world)
+    won: list[bool] = []
+
+    def claim(db: Session) -> None:
+        won.append(checks._claim(db, check_id, stuck_before=datetime(2020, 1, 1)))
+
+    world.race(claim, claim)
+
+    assert world.outcome == {"ilk": "ok", "ikinci": "ok"}
+    assert sorted(won) == [False, True]
+
+
+def test_two_moderators_queue_an_unchecked_item_once(world: World) -> None:
+    check_id = _make_unchecked(world)
+
+    def queue(db: Session) -> object:
+        return service.queue_unchecked(db, world.users["yonetici"], check_id)
+
+    world.race(queue, queue)
+
+    assert world.outcome == {"ilk": "ok", "ikinci": "ok"}
+    assert world.items() == [("open", 0)]
+
+
+def test_report_during_an_uncommitted_queueing_uses_the_same_item(world: World) -> None:
+    check_id = _make_unchecked(world)
+
+    world.race(
+        lambda db: service.queue_unchecked(db, world.users["yonetici"], check_id),
+        world.report("bir"),
+    )
+
+    assert world.outcome == {"ilk": "ok", "ikinci": "ok"}
+    assert world.items() == [("open", 1)]
