@@ -171,12 +171,12 @@ describe("dersler", () => {
     expect(removed.data!.my_demand).toBeNull();
   });
 
-  it("olmayan ders 404 NOT_FOUND döner", async () => {
+  it("olmayan ders 404 COURSE_NOT_FOUND döner", async () => {
     const { error, response } = await api.GET("/api/v1/courses/{course_id}", {
       params: { path: { course_id: 999999 } },
     });
     expect(response.status).toBe(404);
-    expect(error?.error.code).toBe("NOT_FOUND");
+    expect(error?.error.code).toBe("COURSE_NOT_FOUND");
   });
 });
 
