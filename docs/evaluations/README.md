@@ -133,7 +133,12 @@ python -m tests.evaluation.run_moderation --out ../../docs/evaluations/results/<
 - Kurose & Ross, *Computer Networking: A Top-Down Approach*, 7th ed., Chapter 1 slides, © J.F. Kurose and K.W. Ross
 - HUK 213 İş Sağlığı ve Güvenliği Hukuku ders slaytları, İTÜ
 
-**PDF'ler telifli olduğu için repoda yoktur ve eklenmez**; bir test bunu denetler. Kurose slaytları kitabın yazarlarının sitesinden, HUK 213 slaytları dersin İTÜ sayfasından (kayıtlı öğrenci) ya da Hamza'dan alınır. İkisi de yukarıdaki adlarla repo dışında bir klasöre konur. Sayfa numaraları bu sürümlere aittir; rapor PDF'lerin SHA-256 özetini yazar. Ölçülen dosyalar:
+**PDF'ler telifli olduğu için repoda yoktur ve eklenmez**; bir test bunu denetler. Nereden alınır:
+
+- **Kurose:** Kitabın yayıncı ve yazar sayfasındaki 7. baskı Bölüm 1 slaytları (PowerPoint'ten PDF'e çevrildi). Yeniden çevrilen PDF'in özeti farklı çıkar; 78 sayfa olmalı, yoksa sayfa numaraları tutmaz.
+- **HUK 213:** Dersin Ninova sayfasındaki slaytlar; erişimi olmayan Hamza'dan ister.
+
+İkisi de tablodaki adlarla repo dışında bir klasöre konur. Sayfa numaraları bu sürümlere aittir; rapor PDF'lerin SHA-256 özetini yazar. Ölçülen dosyalar:
 
 | Doküman | SHA-256 |
 |---|---|
@@ -144,10 +149,13 @@ python -m tests.evaluation.run_moderation --out ../../docs/evaluations/results/<
 
 ### Ölçüm
 
-`pip install -e ".[dev,ai]"`, MySQL ve iki PDF gerekir. Araç veritabanını **silip yeniden kurar**, bu yüzden yalnızca adı `_eval_test` ile biten bir veritabanında çalışır. Tek seferlik yetki:
+`pip install -e ".[dev,ai]"`, MySQL ve iki PDF gerekir. Araç veritabanını **silip yeniden kurar**, bu yüzden yalnızca adı `_eval_test` ile biten bir veritabanında çalışır.
+
+**Veritabanı yetkisi (her bilgisayarda bir kez):** Yerel MySQL'deki `hive` kullanıcısının `hiveitu_eval_test` üzerinde yetkisi yoktur; verilmezse araç "Access denied" ile durur. Veritabanını elle oluşturmak gerekmez. Repo kökünden, bash ya da PowerShell'de:
 
 ```bash
-docker compose exec db mysql -uroot -proot -e "GRANT ALL ON \`hiveitu\_eval\_test\`.* TO 'hive'@'%';"
+docker compose up -d db
+docker compose exec db mysql -uroot -proot -e "GRANT ALL ON hiveitu_eval_test.* TO 'hive'@'%';"
 ```
 
 ```bash
