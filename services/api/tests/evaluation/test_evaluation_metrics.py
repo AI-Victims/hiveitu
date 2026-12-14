@@ -1,7 +1,11 @@
 """Metrik fonksiyonları (NFR-04, NFR-05, NFR-06, NFR-13). Beklenen değerler elle hesaplandı."""
 
+import math
+
 import pytest
 
+from app.core.config import get_settings
+from tests.evaluation import metrics
 from tests.evaluation.metrics import (
     AnswerGrade,
     Observation,
@@ -48,6 +52,18 @@ def test_score_equal_to_the_threshold_is_flagged() -> None:
     assert rates(_obs((True, 0.49)), 0.5).tp == 0
 
 
+def test_flag_rule_at_the_application_threshold() -> None:
+    """`is_flagged`, `checks._save`'deki kuralın kopyasıdır; sınır uygulamanın eşiğinde denenir.
+
+    Yalnızca kopyayı korur: `checks._save` değişirse kopya elle güncellenmelidir.
+    """
+    threshold = get_settings().moderation_flag_threshold
+
+    assert metrics.is_flagged(threshold, threshold)
+    assert metrics.is_flagged(math.nextafter(threshold, 1), threshold)
+    assert not metrics.is_flagged(math.nextafter(threshold, 0), threshold)
+
+
 def test_failed_check_counts_as_not_flagged() -> None:
     """Canlıda içerik işaretlenmeden yayında kalır (FR-41); paydadan düşmez."""
     result = rates(_obs((True, 0.9), (True, None), (False, None)), 0.5)
@@ -92,6 +108,53 @@ def test_disagreements_need_both_labels() -> None:
         {"id": "d", "label_hamza": "", "label_furkan": "inappropriate"},
     ]
     assert [item["id"] for item in disagreements(items)] == ["a"]
+
+
+def _pairs(both_bad: int, only_first: int, only_second: int, both_good: int) -> list:
+    """2×2 tablo: iki etiketçinin de uygunsuz, yalnızca birinin uygunsuz, ikisinin uygun dediği."""
+    bad, good = "inappropriate", "appropriate"
+    return (
+        [(bad, bad)] * both_bad
+        + [(bad, good)] * only_first
+        + [(good, bad)] * only_second
+        + [(good, good)] * both_good
+    )
+
+
+@pytest.mark.parametrize(
+    ("table", "rate", "kappa"),
+    [
+        # Po = 35/50 = 0.70; Pe = (25·30 + 25·20)/2500 = 0.50; κ = 0.20/0.50
+        ((20, 5, 10, 15), 0.70, 0.40),
+        # Po = 9/10; Pe = (3·2 + 7·8)/100 = 0.62; κ = 0.28/0.38
+        ((2, 1, 0, 7), 0.90, 14 / 19),
+        ((4, 0, 0, 6), 1.0, 1.0),  # tam uyum
+        ((25, 25, 25, 25), 0.50, 0.0),  # rastlantı düzeyi: Po = Pe = 0.50
+        ((9, 1, 9, 1), 0.50, 0.0),  # Pe = (10·18 + 10·2)/400 = 0.50
+        ((0, 5, 5, 0), 0.0, -1.0),  # tam ters
+        ((0, 0, 1, 9), 0.90, 0.0),  # yüksek uyuşma, sıfır kappa: biri hep aynı etiketi vermiş
+    ],
+)
+def test_agreement_and_kappa(table: tuple, rate: float, kappa: float) -> None:
+    result = metrics.agreement(_pairs(*table))
+
+    assert result.items == sum(table)
+    assert result.rate == pytest.approx(rate)
+    assert result.kappa == pytest.approx(kappa)
+
+
+@pytest.mark.parametrize("table", [(7, 0, 0, 0), (0, 0, 0, 7)])
+def test_kappa_is_undefined_when_both_always_give_the_same_label(table: tuple) -> None:
+    """Beklenen uyuşma 1: payda sıfır. Uyuşma %100'dür ama kappa 1 sayılmaz."""
+    result = metrics.agreement(_pairs(*table))
+
+    assert (result.items, result.rate, result.kappa) == (7, 1.0, None)
+
+
+def test_agreement_without_items_is_none() -> None:
+    result = metrics.agreement([])
+
+    assert (result.items, result.rate, result.kappa) == (0, None, None)
 
 
 def test_share_within_includes_the_limit() -> None:
