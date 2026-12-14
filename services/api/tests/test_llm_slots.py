@@ -224,7 +224,10 @@ def test_only_size_threads_get_in_at_once() -> None:
 
 
 def test_count_stays_exact_under_contention() -> None:
-    """Sayaç yarışta bozulmaz: içeridekiler sınırı aşmaz, sonda hiçbir yer dolu kalmaz."""
+    """Yoğun kullanımda içeridekiler sınırı aşmaz, sonda hiçbir yer dolu kalmaz.
+
+    Kilidin gerekli olduğunu kanıtlamaz: kilit kaldırılınca CPython 3.12'de çoğunlukla yine geçer.
+    """
     slots = llm.LLMSlots("test", 2)
     inside: list[None] = []  # `append`/`pop`/`len` CPython'da atomiktir
     too_many: list[int] = []
