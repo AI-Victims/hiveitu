@@ -1,10 +1,13 @@
 """#34 PR 3b: API içindeki periyodik işler (ADR-0012 §2.7). DB ve ağ yok: işler sahtedir."""
 
 import asyncio
+import inspect
 import logging
+import re
 import threading
 import time
 from collections.abc import Callable
+from contextlib import nullcontext
 
 import pytest
 from fastapi.testclient import TestClient
@@ -158,6 +161,44 @@ def test_failed_run_does_not_stop_the_loop(
     assert "hatalı" in caplog.text
     assert "RuntimeError" in caplog.text
     assert "gizli metin" not in caplog.text
+
+
+def test_failed_run_is_logged_with_our_own_line(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """#227: `app/` içindeki son satır; hata mesajı ve tam yol yok."""
+    runs: list[int] = []
+
+    def fail(_db: object) -> None:
+        runs.append(1)
+        raise RuntimeError("params: gizli metin")
+
+    monkeypatch.setattr(jobs, "get_sessionmaker", lambda: nullcontext)
+    monkeypatch.setattr(jobs, "delete_finished_sessions", fail)
+
+    with caplog.at_level(logging.DEBUG, logger="app"):
+        _run_with(
+            monkeypatch,
+            jobs.PeriodicJob("hatalı", 0.01, jobs._clean_sessions),
+            until=lambda: len(runs) >= 2,
+        )
+
+    lines, start = inspect.getsourcelines(jobs._clean_sessions)
+    [call] = [n for n, line in enumerate(lines, start) if "delete_finished_sessions(" in line]
+    messages = {r.getMessage() for r in caplog.records if "başarısız" in r.getMessage()}
+    assert messages == {
+        f"Periyodik iş başarısız: job=hatalı error=RuntimeError at=app/jobs.py:{call}"
+    }
+    assert "gizli metin" not in caplog.text
+
+
+def test_error_outside_the_app_is_logged_with_the_file_name_only() -> None:
+    try:
+        raise RuntimeError("gizli metin")
+    except RuntimeError as exc:
+        location = jobs._error_location(exc)
+
+    assert re.fullmatch(r"test_jobs\.py:\d+", location)
 
 
 def test_runs_of_a_job_do_not_overlap(monkeypatch: pytest.MonkeyPatch) -> None:

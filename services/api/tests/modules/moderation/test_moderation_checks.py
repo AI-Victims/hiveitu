@@ -1,7 +1,9 @@
 """#34: yeni başlık ve yorumların AI kontrolü (FR-41; ADR-0013 §2, §3.1–3.2, §4, §6)."""
 
+import inspect
 import json
 import logging
+import re
 
 import pytest
 from moderation_testdata import (
@@ -16,7 +18,7 @@ from moderation_testdata import (
     row_of,
     verdict,
 )
-from sqlalchemy import delete, event, func, select, update
+from sqlalchemy import delete, event, func, select, text, update
 
 from app.core.config import get_settings
 from app.modules.ai_usage.models import AIUsageRecord
@@ -285,6 +287,40 @@ def test_unexpected_error_is_logged_without_text_and_stays_pending(
     assert check_of(thread).check_status == "pending"
     assert "RuntimeError" in caplog.text
     assert "Gizli başlık" not in caplog.text
+
+
+def test_unexpected_error_is_logged_with_our_own_line(
+    as_author, community_id, make_thread, check_llm, monkeypatch, caplog
+) -> None:
+    """#227: DB hatasında son satır sürücünün içidir; log `app/` içindeki son satırı gösterir."""
+
+    def bad_query(db, **_kwargs: object) -> None:
+        db.execute(text("SELECT :metin FROM olmayan_tablo"), {"metin": "Gizli başlık"})
+
+    check_llm.reply = verdict(0.9)
+    monkeypatch.setattr(service, "_lock_or_create_item", bad_query)
+
+    with caplog.at_level(logging.DEBUG, logger="app"):
+        target = make_thread(as_author, community_id, "Gizli başlık")
+
+    lines, start = inspect.getsourcelines(checks._save)
+    [call] = [n for n, line in enumerate(lines, start) if line.strip() == "_lock_or_create_item("]
+    [message] = [r.getMessage() for r in caplog.records if "beklenmeyen" in r.getMessage()]
+    assert message == (
+        f"İçerik kontrolünde beklenmeyen hata: item_type=thread item_id={target.item_id} "
+        f"error=ProgrammingError at=app/modules/moderation/checks.py:{call}"
+    )
+    assert "Gizli" not in caplog.text
+    assert "olmayan_tablo" not in caplog.text
+
+
+def test_error_outside_the_app_is_logged_with_the_file_name_only() -> None:
+    try:
+        raise RuntimeError("Gizli başlık")
+    except RuntimeError as exc:
+        location = checks._error_location(exc)
+
+    assert re.fullmatch(r"test_moderation_checks\.py:\d+", location)
 
 
 # --- Atlanan içerik ve aylık bütçe ----------------------------------------------------------------
@@ -686,5 +722,57 @@ def test_usage_is_kept_when_writing_the_result_fails(
 
     run(thread)
 
-    assert check_of(thread).check_status == "pending"
+    check = check_of(thread)
+    assert (check.check_status, check.invalid_answers, check.paid_answers) == ("pending", 0, 1)
+    assert _usage(db) == [_usage_row(thread)]
+
+
+# --- Ücreti ödenen yanıt sayısı (#227) ------------------------------------------------------------
+@pytest.mark.parametrize(
+    ("reply", "expected"),
+    [(verdict(0.9), ("checked", 0, 1)), ("JSON değil", ("unchecked", 1, 1))],
+)
+def test_every_answer_is_counted_as_paid_once(
+    no_task, thread, check_llm, check_of, reply, expected
+) -> None:
+    check_llm.reply = reply
+
+    run(thread)
+
+    check = check_of(thread)
+    assert (check.check_status, check.invalid_answers, check.paid_answers) == expected
+
+
+def test_only_the_checked_item_is_counted(no_task, thread, comment, check_llm, check_of) -> None:
+    run(thread)
+
+    assert (check_of(thread).paid_answers, check_of(comment).paid_answers) == (1, 0)
+
+
+def test_nothing_is_counted_without_an_answer(
+    no_task, thread, comment, check_llm, check_of, full_slots, monkeypatch
+) -> None:
+    """Eşzamanlılık sınırı, kesinti ve bütçe denemeden sayılmaz."""
+    run(thread)
+    full_slots()
+    check_llm.fails = True
+    run(thread)
+    monkeypatch.setattr(checks, "budget_exhausted", lambda _db: True)
+    run(comment)
+
+    assert [check_of(t).check_status for t in (thread, comment)] == ["unchecked", "unchecked"]
+    assert [check_of(t).paid_answers for t in (thread, comment)] == [0, 0]
+
+
+def test_answer_for_an_old_version_is_not_counted_for_the_new_text(
+    db, no_task, thread, check_llm, check_of
+) -> None:
+    def edit() -> None:
+        db.execute(update(ModerationCheck).values(content_version=2))
+        db.commit()
+
+    check_llm.before_reply = edit
+    run(thread)
+
+    assert check_of(thread).paid_answers == 0
     assert _usage(db) == [_usage_row(thread)]
