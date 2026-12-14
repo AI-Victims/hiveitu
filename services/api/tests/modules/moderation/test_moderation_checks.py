@@ -388,6 +388,15 @@ def test_check_is_skipped_when_every_slot_is_taken(
     assert "Kötü başlık" not in caplog.text
 
 
+def test_skipped_check_logs_which_item_was_skipped(no_task, thread, full_slots, caplog) -> None:
+    """Ortak sınırın uyarısı öğeyi bilmez; hangi öğenin `pending` kaldığını bu satır söyler."""
+    with caplog.at_level(logging.WARNING, logger="app.modules.moderation"):
+        run(thread)
+
+    (record,) = [r for r in caplog.records if r.name == checks.__name__]
+    assert f"item_type=thread item_id={thread.item_id}" in record.getMessage()
+
+
 def test_check_runs_again_once_a_slot_is_free(
     no_task, thread, check_llm, check_of, full_slots
 ) -> None:

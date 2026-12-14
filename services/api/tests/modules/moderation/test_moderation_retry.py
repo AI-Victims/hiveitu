@@ -4,6 +4,7 @@ Saat `clock`'tur (T0 = 10:00:00). `pending` varsayılan olarak 300 saniye sonra 
 """
 
 import logging
+from contextlib import ExitStack
 
 import pytest
 from moderation_testdata import (
@@ -270,11 +271,33 @@ def test_slots_are_returned_after_every_kind_of_run(
         put(threads[0], "unchecked")
         assert retry_checks_once() == 0
 
-    held = [checks._check_slots.acquire(blocking=False) for _ in range(4)]
-    for taken in held:
-        if taken:
-            checks._check_slots.release()
-    assert all(held)
+    with ExitStack() as held:
+        taken = [held.enter_context(checks._check_slots.try_slot()) for _ in range(4)]
+    assert all(taken)
+
+
+def test_slot_is_held_while_the_ai_is_asked(threads, put, check_llm) -> None:
+    """Yer `_check` bitmeden bırakılsaydı yeniden deneme turu sınırın dışında kalırdı."""
+    put(threads[0], "unchecked")
+    in_use: list[int] = []
+    check_llm.before_reply = lambda: in_use.append(checks._check_slots.in_use)
+
+    assert retry_checks_once() == 4
+
+    assert in_use == [1] * 4
+    assert checks._check_slots.in_use == 0
+
+
+def test_run_without_a_free_slot_logs_one_warning(threads, put, full_slots, caplog) -> None:
+    for target in threads:
+        put(target, "unchecked")
+
+    with caplog.at_level(logging.DEBUG, logger="app"):
+        assert retry_checks_once() == 0
+
+    assert [(r.levelno, r.getMessage()) for r in caplog.records] == [
+        (logging.WARNING, "AI eşzamanlılık sınırı dolu: limit=moderation.check size=4")
+    ]
 
 
 def test_run_stops_between_items_on_shutdown(threads, put, check_llm, check_of) -> None:

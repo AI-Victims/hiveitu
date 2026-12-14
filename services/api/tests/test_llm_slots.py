@@ -186,6 +186,33 @@ def test_taking_a_free_slot_logs_nothing(
     assert caplog.records == []
 
 
+# --- Kilit ---------------------------------------------------------------------------------------
+def _waits_for_lock(slots: "llm.LLMSlots", action: Callable[[], object]) -> bool:
+    """Kilit testte tutulurken `action` ayrı iş parçacığında bitemiyorsa True."""
+    with slots._lock:
+        thread = threading.Thread(target=action, daemon=True)
+        thread.start()
+        thread.join(0.2)
+        waited = thread.is_alive()
+    thread.join(JOIN_SECONDS)
+    assert not thread.is_alive()
+    return waited
+
+
+def test_taking_a_slot_waits_for_the_lock() -> None:
+    slots = llm.LLMSlots("test", 1)
+    assert _waits_for_lock(slots, slots._take)
+    assert slots.in_use == 1
+
+
+def test_giving_back_a_slot_waits_for_the_lock() -> None:
+    slots = llm.LLMSlots("test", 1)
+    held = slots.try_slot()
+    assert held.__enter__() is True
+    assert _waits_for_lock(slots, lambda: held.__exit__(None, None, None))
+    assert slots.in_use == 0
+
+
 # --- Gerçek iş parçacıkları ----------------------------------------------------------------------
 def test_only_size_threads_get_in_at_once() -> None:
     """Yer alanlar içerideyken ötekiler beklemeden döner; sonra bütün yerler boşalır."""
@@ -227,6 +254,7 @@ def test_count_stays_exact_under_contention() -> None:
     """Yoğun kullanımda içeridekiler sınırı aşmaz, sonda hiçbir yer dolu kalmaz.
 
     Kilidin gerekli olduğunu kanıtlamaz: kilit kaldırılınca CPython 3.12'de çoğunlukla yine geçer.
+    Kilidi yukarıdaki iki `…_waits_for_the_lock` testi korur.
     """
     slots = llm.LLMSlots("test", 2)
     inside: list[None] = []  # `append`/`pop`/`len` CPython'da atomiktir

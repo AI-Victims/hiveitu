@@ -7,6 +7,7 @@ Taslak saklanmaz; uç yalnızca başlık ve metin döner. Gerçek JSON yolu `Stu
 import json
 import logging
 import re
+from contextlib import ExitStack
 
 import pytest
 from petitions_testdata import API, ClientFor, MakeUser, catalog, create, error_code, unoffered
@@ -270,12 +271,10 @@ def test_answer_at_the_limits_is_accepted(as_creator, llm) -> None:
 
 # --- Eşzamanlılık sınırı (NFR-09) --------------------------------------------------------------
 def test_no_free_slot_returns_503_without_asking_the_ai(as_creator, llm, db: Session) -> None:
-    for _ in range(drafts.MAX_CONCURRENT_DRAFTS):
-        assert drafts._draft_slots.acquire(blocking=False)
-    try:
+    with ExitStack() as held:
+        for _ in range(drafts.MAX_CONCURRENT_DRAFTS):
+            assert held.enter_context(drafts._draft_slots.try_slot())
         _assert_unavailable(as_creator.post(DRAFT, json=_for_unoffered()))
-    finally:
-        drafts._draft_slots.release(drafts.MAX_CONCURRENT_DRAFTS)
 
     assert llm.prompts == []
     assert _usage(db) == []
