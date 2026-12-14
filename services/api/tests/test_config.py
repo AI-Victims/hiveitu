@@ -20,8 +20,19 @@ PROD_WEB_BASE_URL = "https://hiveitu.up.railway.app"
 PROD_SECRET = "x" * MIN_SECRET_BYTES
 
 
-def _prod(secret: str = PROD_SECRET, web_base_url: str = PROD_WEB_BASE_URL) -> Settings:
-    return Settings(_env_file=None, env="prod", jwt_secret=secret, web_base_url=web_base_url)
+def _prod(
+    secret: str = PROD_SECRET,
+    web_base_url: str = PROD_WEB_BASE_URL,
+    llm_primary_provider: str = "anthropic",
+) -> Settings:
+    # Sağlayıcı açıkça verilir: testlerin `conftest`'i `LLM_PRIMARY_PROVIDER=fake` ayarlar (#84).
+    return Settings(
+        _env_file=None,
+        env="prod",
+        jwt_secret=secret,
+        web_base_url=web_base_url,
+        llm_primary_provider=llm_primary_provider,
+    )
 
 
 def test_prod_rejects_secret_shorter_than_32_bytes() -> None:
@@ -90,6 +101,35 @@ def test_prod_accepts_https_web_base_url() -> None:
 @pytest.mark.parametrize("env", ["dev", "test"])
 def test_local_web_base_url_is_fine_outside_prod(env: str) -> None:
     assert Settings(_env_file=None, env=env).web_base_url == "http://localhost:5173"
+
+
+# --- LLM_PRIMARY_PROVIDER (#84): prod sahte LLM ile açılmaz ------------------------------------
+def test_prod_rejects_the_fake_llm_provider() -> None:
+    with pytest.raises(ValidationError, match="LLM_PRIMARY_PROVIDER ayarlanmalı"):
+        _prod(llm_primary_provider="fake")
+
+
+def test_prod_rejects_an_unset_llm_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Railway'de değişken hiç tanımlanmazsa varsayılan `fake`'tir; uygulama açılmamalı."""
+    monkeypatch.delenv("LLM_PRIMARY_PROVIDER", raising=False)
+    monkeypatch.setenv("ENV", "prod")
+    monkeypatch.setenv("JWT_SECRET", PROD_SECRET)
+    monkeypatch.setenv("WEB_BASE_URL", PROD_WEB_BASE_URL)
+
+    with pytest.raises(ValidationError, match="LLM_PRIMARY_PROVIDER ayarlanmalı"):
+        Settings(_env_file=None)
+
+
+@pytest.mark.parametrize("provider", ["anthropic", "gemini"])
+def test_prod_accepts_a_real_llm_provider(provider: str) -> None:
+    assert _prod(llm_primary_provider=provider).llm_primary_provider == provider
+
+
+@pytest.mark.parametrize("env", ["dev", "test"])
+def test_fake_llm_provider_is_fine_outside_prod(env: str) -> None:
+    settings = Settings(_env_file=None, env=env, llm_primary_provider="fake")
+
+    assert settings.llm_primary_provider == "fake"
 
 
 # --- Soru önbelleği (#143, ADR-0006 §7): sabit değil ayar ---------------------------
