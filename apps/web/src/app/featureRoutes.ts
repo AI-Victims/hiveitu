@@ -11,3 +11,8 @@ const modules = import.meta.glob<{ default: FeatureRoute[] }>("../features/*/rou
 export const featureRoutes: FeatureRoute[] = Object.values(modules).flatMap(
   (module) => module.default,
 );
+
+/** Embed modunda açılacak feature route'ları; router /embed altına otomatik ekler. */
+export function embedRoutes(routes: FeatureRoute[]): FeatureRoute[] {
+  return routes.filter((route) => route.embed);
+}

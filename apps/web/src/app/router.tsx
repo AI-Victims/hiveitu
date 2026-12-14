@@ -3,7 +3,7 @@ import { Navigate, createBrowserRouter } from "react-router-dom";
 import { EmbedHome } from "../embed/EmbedHome";
 import { EmbedLayout } from "../embed/EmbedLayout";
 import { AppShell } from "./AppShell";
-import { featureRoutes } from "./featureRoutes";
+import { embedRoutes, featureRoutes } from "./featureRoutes";
 import { NotFound } from "./NotFound";
 
 export const router = createBrowserRouter([
@@ -12,7 +12,11 @@ export const router = createBrowserRouter([
     element: <EmbedLayout />,
     children: [
       { index: true, element: <EmbedHome /> },
-      { path: "*", element: <EmbedHome /> },
+      ...embedRoutes(featureRoutes).map((route) => ({
+        path: route.path,
+        element: route.element,
+      })),
+      { path: "*", element: <NotFound /> },
     ],
   },
   {

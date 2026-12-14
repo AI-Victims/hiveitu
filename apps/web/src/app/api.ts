@@ -1,6 +1,10 @@
 import { createApiClient } from "@hiveitu/shared";
 
-const baseUrl = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+const configuredBaseUrl = import.meta.env.VITE_API_URL;
+if (import.meta.env.PROD && !configuredBaseUrl) {
+  throw new Error("VITE_API_URL is required for production builds.");
+}
+const baseUrl = configuredBaseUrl ?? "http://localhost:8000";
 
 /**
  * #5 iskeleti için ortak API istemcisi. Token deposu ve oturum kapısı #8'de bağlanacak.
