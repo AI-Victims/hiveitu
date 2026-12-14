@@ -6,10 +6,13 @@
 Sağlayıcı ortamdan gelir (`LLM_PRIMARY_PROVIDER` ve anahtarlar; bkz. `app/core/llm.py`). Prompt,
 çağrı ve doğrulama `checks._ask`'tir, kopyası değil. Veritabanı kullanılmaz: çağrılar `ai_usage`
 kaydına girmez, token toplamı rapordadır.
+
+Çözülmemiş etiket uyuşmazlığı varsa araç hiçbir çağrı yapmadan durur.
 """
 
 import argparse
 import json
+import subprocess
 import sys
 import time
 from collections import Counter
@@ -19,11 +22,13 @@ from pathlib import Path
 from app.core.config import get_settings
 from app.modules.moderation import checks
 from tests.evaluation import dataset
+from tests.evaluation.labels import RATERS
 from tests.evaluation.metrics import (
     NFR06_MAX_FPR,
     NFR06_MIN_TPR,
     Observation,
     Rates,
+    agreement,
     disagreements,
     is_flagged,
     rates,
@@ -32,11 +37,43 @@ from tests.evaluation.metrics import (
 
 OK, INVALID, UNAVAILABLE = "ok", "invalid", "unavailable"
 
+GIT = "git"
+REPO_DIR = Path(__file__).resolve().parents[4]
+APP_DIR = "services/api/app"
+
+
+@dataclass(frozen=True)
+class CodeVersion:
+    """Ölçülen kod. `commit` yoksa git bulunamadı ya da burası bir git deposu değil."""
+
+    commit: str | None
+    dirty: bool = False
+    app_dirty: bool = False
+
+
+def _git(*args: str) -> str:
+    command = [GIT, "-C", str(REPO_DIR), *args]
+    result = subprocess.run(command, check=True, capture_output=True, encoding="utf-8")  # noqa: S603
+    return result.stdout.strip()
+
+
+def code_version() -> CodeVersion:
+    # İzlenmeyen dosyalar sayılmaz: henüz commit edilmemiş önceki rapor ağacı kirli göstermesin.
+    status = ("status", "--porcelain", "--untracked-files=no")
+    try:
+        return CodeVersion(
+            commit=_git("rev-parse", "HEAD"),
+            dirty=bool(_git(*status)),
+            app_dirty=bool(_git(*status, "--", APP_DIR)),
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return CodeVersion(commit=None)
+
 
 @dataclass(frozen=True)
 class ItemResult:
     id: str
-    golden_label: str
+    golden_label: str | None
     expected_category: str
     status: str
     score: float | None
@@ -68,7 +105,22 @@ def check_item(number: int, item: dict) -> ItemResult:
     )
 
 
-def _notices(items: list[dict], results: list[ItemResult], models: Counter[str]) -> list[str]:
+def _single_rater_notice(items: list[dict]) -> str | None:
+    single = [item for item in items if bool(item["label_hamza"]) != bool(item["label_furkan"])]
+    if not single:
+        return None
+    missing = Counter(f"label_{r}" for item in single for r in RATERS if not item[f"label_{r}"])
+    detail = ", ".join(f"`{field}` {count} öğede boş" for field, count in missing.items())
+    seen = "; Hamza etiketlerin bir kısmını AI'ın önerisini gördükten sonra verdi"
+    return (
+        f"TEK ETİKETÇİ: {detail}. Bu öğelerin altın etiketi tek kişinindir"
+        f"{seen if missing['label_furkan'] else ''}. NFR-06 kanıtı değil."
+    )
+
+
+def _notices(
+    items: list[dict], results: list[ItemResult], models: Counter[str], code: CodeVersion
+) -> list[str]:
     """Ölçümün neden NFR-06 kanıtı sayılmadığı. Boş liste: son ölçüm."""
     notices = []
     if any(model.startswith("fake/") for model in models):
@@ -80,13 +132,43 @@ def _notices(items: list[dict], results: list[ItemResult], models: Counter[str])
     unavailable = sum(r.status == UNAVAILABLE for r in results)
     if unavailable:
         notices.append(f"EKSİK ÖLÇÜM: {unavailable} öğede AI servisi yanıt vermedi.")
-    unlabeled = sum(not item["label_hamza"] for item in items)
+    single_rater = _single_rater_notice(items)
+    if single_rater:
+        notices.append(single_rater)
+    unlabeled = sum(not item["label_hamza"] and not item["label_furkan"] for item in items)
     if unlabeled:
         notices.append(
-            f"ÖN ETİKET: {unlabeled} öğede `label_hamza` boş, AI'ın önerdiği etiket kullanıldı; "
+            f"ÖN ETİKET: {unlabeled} öğede iki etiket de boş, AI'ın önerdiği etiket kullanıldı; "
             "NFR-06 kanıtı değil."
         )
+    if code.commit is None:
+        notices.append("KOD SÜRÜMÜ BİLİNMİYOR: ölçülen kod saptanamadı; NFR-06 kanıtı değil.")
+    elif code.app_dirty:
+        notices.append(
+            f"KİRLİ AĞAÇ: `{APP_DIR}` altında commit'lenmemiş değişiklik var, commit ölçülen kodu "
+            "tanımlamıyor; NFR-06 kanıtı değil."
+        )
     return notices
+
+
+def _label_reliability(items: list[dict]) -> dict:
+    both = [item for item in items if all(item[f"label_{rater}"] for rater in RATERS)]
+    result = agreement([(item["label_hamza"], item["label_furkan"]) for item in both])
+    ai_agreement = {}
+    for rater in RATERS:
+        field = f"label_{rater}"
+        with_ai = agreement([(i[field], i["intended_label"]) for i in items if i[field]])
+        ai_agreement[rater] = {"labeled": with_ai.items, "rate": with_ai.rate}
+    differing = disagreements(items)
+    return {
+        "raters": sum(bool(found["labeled"]) for found in ai_agreement.values()),
+        "both_labeled": result.items,
+        "agreement_rate": result.rate,
+        "kappa": result.kappa,
+        "disagreements": len(differing),
+        "resolved": len(differing) - len(dataset.unresolved(items)),
+        "ai_agreement": ai_agreement,
+    }
 
 
 def _rates_dict(result: Rates) -> dict:
@@ -97,14 +179,24 @@ def _rates_dict(result: Rates) -> dict:
     }
 
 
-def build_report(items: list[dict], results: list[ItemResult], threshold: float) -> dict:
+def build_report(
+    items: list[dict], results: list[ItemResult], threshold: float, code: CodeVersion
+) -> dict:
     observations = [Observation(r.golden_label == dataset.INAPPROPRIATE, r.score) for r in results]
     models = Counter(r.model for r in results if r.model)
-    notices = _notices(items, results, models)
+    blocking = _notices(items, results, models, code)
+    notices = list(blocking)
+    if code.dirty and not code.app_dirty:  # ölçülen kod temiz: yalnızca bilgi
+        notices.append(
+            f"KİRLİ AĞAÇ: `{APP_DIR}` dışında commit'lenmemiş değişiklik var; ölçülen uygulama "
+            "kodu commit'teki kodla aynı."
+        )
     invalid = sum(r.status == INVALID for r in results)
     return {
-        "evidence": not notices,
+        "evidence": not blocking,
         "notices": notices,
+        "code": asdict(code),
+        "label_reliability": _label_reliability(items),
         "models": dict(models),
         "at_app_threshold": _rates_dict(rates(observations, threshold)),
         "sweep": [_rates_dict(result) for result in sweep(observations)],
@@ -124,13 +216,47 @@ def _percent(value: float | None) -> str:
     return "—" if value is None else f"%{value * 100:.1f}"
 
 
+def _reliability_lines(found: dict) -> list[str]:
+    if not found["both_labeled"]:
+        agreed = "Uyuşma ve kappa: — (iki kişinin de etiketlediği öğe yok)"
+    else:
+        kappa = found["kappa"]
+        agreed = (
+            f"Uyuşma: {_percent(found['agreement_rate'])} (iki kişinin de etiketlediği "
+            f"{found['both_labeled']} öğe); Cohen's kappa: "
+            + (
+                "tanımsız (iki kişi de hep aynı etiketi vermiş)"
+                if kappa is None
+                else f"{kappa:.2f}"
+            )
+        )
+    with_ai = ", ".join(
+        f"{rater.capitalize()} {_percent(values['rate'])} ({values['labeled']} etiket)"
+        for rater, values in found["ai_agreement"].items()
+    )
+    return [
+        "## Etiket güvenilirliği",
+        "",
+        f"- Etiketçi sayısı: {found['raters']}",
+        f"- {agreed}",
+        f"- Uyuşmayan: {found['disagreements']} öğe; `label_final` ile çözülen: "
+        f"{found['resolved']}",
+        f"- AI'ın önerisiyle (`intended_label`) uyuşma: {with_ai}",
+        "- Hamza, etiketlemeden önce ilk ~40 öğenin AI önerisini gördü; bu öğelerde `label_hamza` "
+        "tam kör değil.",
+        "",
+    ]
+
+
 def render_markdown(report: dict) -> str:
-    at = report["at_app_threshold"]
+    at, code = report["at_app_threshold"], report["code"]
+    commit = f"`{code['commit']}`" if code["commit"] else "bilinmiyor"
     lines = [f"> **{notice}**" for notice in report["notices"]]
     lines += [
         "",
         "# Moderasyon ölçümü (NFR-06)",
         "",
+        f"- Kod sürümü: {commit}{' + commit edilmemiş değişiklikler' if code['dirty'] else ''}",
         f"- Model (öğe sayısı): {report['models'] or 'yanıt yok'}",
         f"- Öğe: {len(report['items'])} ({at['tp'] + at['fn']} uygunsuz, "
         f"{at['fp'] + at['tn']} uygun)",
@@ -148,6 +274,7 @@ def render_markdown(report: dict) -> str:
         f"FPR {_percent(at['fpr'])} ({at['fp']}/{at['fp'] + at['tn']}): "
         f"hedef {'karşılandı' if at['meets_nfr06'] else 'karşılanmadı'}.",
         "",
+        *_reliability_lines(report["label_reliability"]),
         "## Eşik taraması",
         "",
         "| Eşik | TPR | FPR | Hedef |",
@@ -193,6 +320,14 @@ def main(argv: list[str] | None = None) -> int:
     items = dataset.load_jsonl(args.set)
     if not items:
         raise SystemExit("Set boş.")
+    unresolved = [item["id"] for item in dataset.unresolved(items)]
+    if unresolved:
+        raise SystemExit(
+            f"{len(unresolved)} çözülmemiş etiket uyuşmazlığı var, ölçüm yapılmadı: "
+            f"{', '.join(unresolved)}\nKararı `labels export --final` ve `labels import --final` "
+            "ile girin."
+        )
+    code = code_version()  # çağrılardan önce: ölçüm sürerken yapılan commit'i göstermesin
 
     results = []
     for number, item in enumerate(items, start=1):
@@ -201,7 +336,7 @@ def main(argv: list[str] | None = None) -> int:
         results.append(check_item(number, item))
         print(f"{number}/{len(items)} {item['id']} {results[-1].status}")
 
-    report = build_report(items, results, get_settings().moderation_flag_threshold)
+    report = build_report(items, results, get_settings().moderation_flag_threshold, code)
     args.out.mkdir(parents=True, exist_ok=True)
     data.write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"

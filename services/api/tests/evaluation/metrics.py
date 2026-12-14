@@ -3,6 +3,7 @@
 Bir oranın paydası boşsa sonuç `None`'dır: "ölçülmedi" ile "%0" karışmasın.
 """
 
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
@@ -55,7 +56,13 @@ class Rates:
 
 
 def is_flagged(score: float | None, threshold: float) -> bool:
-    """Uygulamadaki kural (`checks._save`). Başarısız kontrol işaretlemez (FR-41)."""
+    """Başarısız kontrol işaretlemez (FR-41).
+
+    KOPYA: asıl kural `app/modules/moderation/checks.py` içindeki `_save`'dedir
+    (`verdict.score >= get_settings().moderation_flag_threshold`). Orada ayrı bir fonksiyon değil,
+    veritabanına yazan kodun parçasıdır; ölçüm veritabanı kullanmadığı ve birçok eşiği denediği
+    için kural burada yinelenir. `_save` değişirse burası da değişmelidir, testler bunu yakalamaz.
+    """
     return score is not None and score >= threshold
 
 
@@ -85,6 +92,34 @@ def disagreements(items: Iterable[dict]) -> list[dict]:
         and item["label_furkan"]
         and item["label_hamza"] != item["label_furkan"]
     ]
+
+
+@dataclass(frozen=True)
+class Agreement:
+    """İki etiketçinin uyuşması. Öğe varken `kappa` `None` ise tanımsızdır."""
+
+    items: int
+    agreed: int
+    kappa: float | None
+
+    @property
+    def rate(self) -> float | None:
+        return _ratio(self.agreed, self.items)
+
+
+def agreement(pairs: Sequence[tuple[str, str]]) -> Agreement:
+    """Yüzde uyuşma ve Cohen's kappa: κ = (Po − Pe) / (1 − Pe).
+
+    Pe, iki etiketçinin kendi etiket dağılımlarıyla rastlantıyla uyuşma olasılığıdır. İkisi de hep
+    aynı etiketi verdiyse Pe = 1 olur ve κ tanımsızdır (0/0); uyuşma %100 olsa da 1 sayılmaz.
+    """
+    n = len(pairs)
+    agreed = sum(first == second for first, second in pairs)
+    first_counts = Counter(first for first, _ in pairs)
+    second_counts = Counter(second for _, second in pairs)
+    # Pay ve payda n² ile çarpılır: tam sayılarda "Pe = 1" yuvarlama hatası olmadan saptanır.
+    chance = sum(count * second_counts[label] for label, count in first_counts.items())
+    return Agreement(n, agreed, _ratio(n * agreed - chance, n * n - chance))
 
 
 # ---------------------------------------------------------------------------
