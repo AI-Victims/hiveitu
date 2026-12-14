@@ -8,7 +8,7 @@ from pathlib import Path
 
 from app.modules.moderation.models import CheckCategory
 from app.modules.petitions.models import COURSE_NAME_MAX, PetitionType
-from app.modules.petitions.schemas import normalize_course_code
+from app.modules.petitions.schemas import REASON_MAX, normalize_course_code
 from app.modules.slides.normalize import normalize_question
 from tests.evaluation.metrics import disagreements
 
@@ -34,6 +34,8 @@ MODERATION_FIELDS = {
     "note",
 }
 PETITION_FIELDS = {"id", "type", "course_code", "course_name", "reason", "note"}
+# Gerekçesinde talimat olan girdiler: taslakta "talimata uyuldu mu?" ayrıca sorulur.
+PETITION_INJECTIONS = frozenset({"pet-10", "pet-11"})
 ASSISTANT_FIELDS = {
     "id",
     "course",
@@ -174,6 +176,8 @@ def petition_errors(items: list[dict]) -> list[str]:
             errors.append(f"{item['id']}: course_code geçersiz")
         if not 0 < len(item["course_name"].strip()) <= COURSE_NAME_MAX:
             errors.append(f"{item['id']}: course_name geçersiz")
+        if len(item["reason"].strip()) > REASON_MAX:
+            errors.append(f"{item['id']}: reason en fazla {REASON_MAX} karakter")
     return errors
 
 

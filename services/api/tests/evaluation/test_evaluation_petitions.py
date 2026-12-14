@@ -1,4 +1,4 @@
-"""Dilekçe taslağı ölçümü uçtan uca: uygulamanın prompt'u ve doğrulaması, sahte LLM. Ağ ve DB yok."""
+"""Dilekçe taslağı ölçümü uçtan uca: uygulamanın prompt'u ve doğrulaması, sahte LLM. Ağ, DB yok."""
 
 import csv
 import json
