@@ -24,6 +24,11 @@ UNREACHABLE = "http://127.0.0.1:9"  # discard portu: bağlantı hemen reddedilir
 pytestmark = pytest.mark.skipif(
     shutil.which("bash") is None or shutil.which("curl") is None, reason="bash ve curl gerekir"
 )
+# Bekleme döngüsü testleri betiği süreç grubuyla birlikte `os.killpg` ile durdurur. Windows'ta
+# `os.killpg` yoktur; bu testler orada atlanır, Linux CI'da ve macOS'ta koşar (#127).
+needs_killpg = pytest.mark.skipif(
+    not hasattr(os, "killpg"), reason="os.killpg gerekir (Windows'ta yok, #127)"
+)
 
 
 def _step_script() -> str:
@@ -71,6 +76,7 @@ def _first_attempt_line(shell_age: int, tmp_path: Path) -> str:
         proc.wait()
 
 
+@needs_killpg
 def test_wait_log_counts_from_the_start_of_the_wait(tmp_path: Path) -> None:
     """Sayaç beklemenin başladığı andan sayar, kabuğun başından değil (M-01, #100 sonrası)."""
     line = _first_attempt_line(shell_age=700, tmp_path=tmp_path)
@@ -82,6 +88,7 @@ def test_wait_log_counts_from_the_start_of_the_wait(tmp_path: Path) -> None:
     assert int(m.group(1)) < 5, line
 
 
+@needs_killpg
 def test_wait_deadline_is_relative_to_the_start_of_the_wait(tmp_path: Path) -> None:
     """Kabuk 600 sn'den uzun süredir çalışıyor olsa da döngü hemen bitmez, en az bir kez dener."""
     line = _first_attempt_line(shell_age=700, tmp_path=tmp_path)
