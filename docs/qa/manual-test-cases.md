@@ -1248,8 +1248,8 @@
     görünür; kazanılan bütün rozetlerde `is_demo: true`. Her kazanılan rozet için bir `badge_earned` bildirimi vardır
     (23 lokasyon + 4 aktivite = 27).
   - 7. adımda 200, `is_demo: false`; `GET /badges`'ta `demo_mode: false`. Check-in'ler ve rozetler silinmez (silme ucu
-    yoktur) ve `is_demo: true` kalır; istatistiklerde sayılmazlar. Bu hesapla senaryo yeniden çalıştırılamaz: sonraki
-    turda yeni bir hesap açılır.
+    yoktur) ve `is_demo: true` kalır. Bu hesapla senaryo yeniden çalıştırılamaz: sonraki turda yeni bir hesap
+    açılır.
 
 ### US-14 — Bildirimler ve profil (P2)
 
@@ -1283,7 +1283,7 @@
 | e | Moderatör içeriği kaldırdı | MT-US16-01, MT-US16-11 | Yorumun sahibi (`ogrenci-a`) |
 | f | İlana katılma ve ayrılma | MT-US11-01 | İlan sahibi (`ogrenci-a`) |
 | f | Katılınan ilan düzenlendi ya da iptal edildi | MT-US11-04 | Katılımcı (`ogrenci-b`) |
-| g | Rozet kazanıldı | MT-US13-04, MT-US13-06 | Rozeti kazanan (`ogrenci-a`); kazanılan her rozet için bir bildirim (ilk check-in'de lokasyon rozeti ve "İlk Adım": iki) |
+| g | Rozet kazanıldı | MT-US13-04, MT-US13-06 | Rozeti kazanan (MT-US13-04'te `ogrenci-a`, MT-US13-06'da `ogrenci-d`); kazanılan her rozet için bir bildirim (ilk check-in'de lokasyon rozeti ve "İlk Adım": iki) |
 
 - **Regresyonda çalıştırılabilen olaylar:** Bildirim merkezi #105 ile `main`'de. Bir olayın satırı ancak olayı üreten
   özellik de `main`'deyse çalıştırılır; değilse kayıtta "çalıştırılamaz (merge edilmedi)" yazılır.
