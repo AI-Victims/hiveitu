@@ -1,4 +1,4 @@
-"""T-04.1 uçları: dilekçe (FR-13), imza ve geri çekme (FR-14), PDF (FR-16)."""
+"""T-04 uçları: dilekçe (FR-13), imza ve geri çekme (FR-14), AI taslağı (FR-15), PDF (FR-16)."""
 
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
@@ -9,8 +9,14 @@ from app.db.session import get_db
 from app.modules.auth.public import CurrentUser, get_current_user, require_roles
 from app.modules.users.public import Role
 
-from . import service
-from .schemas import PetitionCreate, PetitionOut, PetitionTypeValue
+from . import drafts, service
+from .schemas import (
+    PetitionCreate,
+    PetitionDraftIn,
+    PetitionDraftOut,
+    PetitionOut,
+    PetitionTypeValue,
+)
 
 router = APIRouter(prefix="/petitions", tags=["petitions"])
 
@@ -50,6 +56,22 @@ def create_petition(
     payload: PetitionCreate, user: CurrentUser = Depends(_students), db: Session = Depends(get_db)
 ) -> PetitionOut:
     return service.create_petition(db, user.id, payload)
+
+
+@router.post(
+    "/draft",
+    response_model=PetitionDraftOut,
+    responses=error_responses(401, 403, 404, 409, 422, 503),
+    summary="AI destekli dilekçe taslağı",
+    description="Tür, ders ve gerekçeden düzenlenebilir bir taslak üretir. Taslak saklanmaz; "
+    "yayımlamak için düzenlenmiş metin `POST /petitions` ile gönderilir (FR-15, UC-05 A1). Aynı "
+    "kodla açılmayan ders dilekçesi varsa 409 `PETITION_DUPLICATE_COURSE`. Yapay zekâ "
+    "kullanılamıyorsa 503 `LLM_UNAVAILABLE`; dilekçe elle yazılabilir. Yanıt ~60 sn sürebilir.",
+)
+def draft_petition(
+    payload: PetitionDraftIn, _: CurrentUser = Depends(_students), db: Session = Depends(get_db)
+) -> PetitionDraftOut:
+    return drafts.draft_petition(db, payload)
 
 
 @router.get(

@@ -28,7 +28,19 @@ def _as_utc(value: datetime) -> datetime:
 UtcDatetime = Annotated[datetime, AfterValidator(_as_utc)]
 
 
-class PetitionCreate(BaseModel):
+REASON_MAX = 1000
+
+TitleText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=TITLE_MAX)
+]
+BodyText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=BODY_MAX)
+]
+
+
+class _PetitionCourse(BaseModel):
+    """Tür ve ders alanları: dilekçe ile taslağında (#154) aynı kurallar."""
+
     type: PetitionTypeValue = Field(
         description="`quota_increase` ve `new_section`: katalog dersi (`course_id`). "
         "`unoffered_course`: katalogda olmayan ders (`course_code` ve `course_name`)."
@@ -43,12 +55,6 @@ class PetitionCreate(BaseModel):
     course_name: (
         Annotated[str, StringConstraints(strip_whitespace=True, max_length=COURSE_NAME_MAX)] | None
     ) = Field(default=None, description="Yalnızca açılmayan ders dilekçesinde.")
-    title: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=TITLE_MAX)
-    ] = Field(examples=["BLG 999E açılsın"])
-    body: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=BODY_MAX)
-    ] = Field(description="Gerekçe ve dilekçe metni.")
 
     @model_validator(mode="after")
     def _course_fields_match_the_type(self) -> Self:
@@ -67,6 +73,27 @@ class PetitionCreate(BaseModel):
             if self.course_code is not None or self.course_name is not None:
                 raise ValueError("Katalog dilekçesinde ders kodu ve adı katalogdan gelir.")
         return self
+
+
+class PetitionCreate(_PetitionCourse):
+    title: TitleText = Field(examples=["BLG 999E açılsın"])
+    body: BodyText = Field(description="Gerekçe ve dilekçe metni.")
+
+
+class PetitionDraftIn(_PetitionCourse):
+    reason: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=REASON_MAX)
+    ] = Field(
+        description="Talebin gerekçesi; taslak yalnızca bu bilgilerle yazılır.",
+        examples=["Kontenjan ilk gün doldu; mezuniyet için bu ders gerekli."],
+    )
+
+
+class PetitionDraftOut(BaseModel):
+    """Düzenlenebilir taslak; saklanmaz. Sınırlar `PetitionCreate` ile aynıdır."""
+
+    title: TitleText
+    body: BodyText
 
 
 class PetitionUserOut(BaseModel):
