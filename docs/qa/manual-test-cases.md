@@ -1,12 +1,13 @@
 # HiveITU Manuel Test Senaryoları
 
 > **Issue:** #47 (Q-07) · **WBS:** WBS-14.5 · **Sahip:** M-05, M-02 · **Durum:** İncelemede (PR #60)
-> **Son güncelleme:** 2026-12-13
+> **Son güncelleme:** 2026-12-14
 >
 > **Kaynaklar:** Requirements Specification v1.1 (§2.1 FR doğrulama koşulları, §2.2 NFR'ler, §3.4 use case'ler);
 > test stratejisi `docs/qa/test-strategy.md` (#45, PR #58); auth API (#7, PR #65); ders talebi (#91, PR #98);
 > rol ve askı CLI'ı (#81, PR #95); topluluklar (#15, PR #101); başlıklar ve yorumlar (#15, PR #102); bildirimler (#31, PR #105);
-> içerik bildirme ve moderasyon kuyruğu (#34, PR #186); check-in ve rozetler (#29, PR #191).
+> içerik bildirme ve moderasyon kuyruğu (#34, PR #186); check-in ve rozetler (#29, PR #191); soru önbelleği (#41, PR #147);
+> yönetim uçları: CSV ve imza eşiği (#34, PR #177); otomatik içerik kontrolü (#34, PR #202, #222); dilekçe taslağı (#154, PR #209).
 >
 > `TBD` ile işaretli alanlar ekip kararı bekler. `TODO` ile işaretli alanlar yalnızca eksik bilgidir.
 
@@ -533,7 +534,7 @@
   - 3. adımda iki dilekçe de listede, türleri ve imza sayıları (0) ile görünür.
   - 3. adımda iki dilekçe de Z topluluğunda görünür.
 
-#### MT-US05-02 — AI taslağı düzenlenerek yayımlanır (⏳ #154)
+#### MT-US05-02 — AI taslağı düzenlenerek yayımlanır
 
 - **Ön koşul:** `ogrenci-a` giriş yapmış. Yerel ortamda AI sağlayıcısı `fake`, Railway'de gerçek sağlayıcıdır (test stratejisi §7).
 - **Adımlar:**
@@ -560,10 +561,11 @@
 #### MT-US05-04 — Açılmayan ders dilekçesi eşiğe ulaşınca topluluk açılır
 
 - **Ön koşul:** `admin` web'de giriş yapmış. Açılmayan ders dilekçeleri için mevcut imza eşiği not edilmiş ve eşik 2 yapılmış (FR-46). `ogrenci-a` ve `ogrenci-b` giriş yapmış.
-  - **Eşik ekranı yoksa (⏳ #34):** Eşik şimdilik `PETITION_SIGNATURE_THRESHOLD` ayarından okunur (#153). Mevcut değer
-    not edilir, Railway'de API servisinin değişkeni `PETITION_SIGNATURE_THRESHOLD=2` yapılır ve servis yeniden
-    başlatılır (yerelde `.env` + API yeniden başlatma). 5. adımda değişken eski değerine (boşsa silinerek) döndürülüp
-    servis yeniden başlatılır.
+  - **Eşik ekranı yoksa:** Eşik `admin` ile API'den okunur ve değiştirilir (§8): `GET /admin/petition-threshold`
+    yanıtındaki `threshold` ve `source` not edilir, `PUT /admin/petition-threshold` ile `threshold: 2` yapılır. Yöneticinin
+    değeri `PETITION_SIGNATURE_THRESHOLD` ayarından önce gelir; servis yeniden başlatılmaz. 5. adımda not edilen sayı
+    aynı uçla geri yazılır. Not edilen `source` `config` ise değer aynı olur ama kaynak `admin` kalır; `unset` ise
+    (`threshold: null`) eşik geri boşaltılamaz (silme ucu yok): bu durum kayıt şablonuna yazılır.
   - **Her çalıştırmada yeni ders kodu:** Açılmayan ders dilekçesinde ders kodu tekildir (#17 karar 4); aynı kodla ikinci
     dilekçe 409 `PETITION_DUPLICATE_COURSE` alır. Katalogda olmayan ve daha önceki hiçbir turda kullanılmamış bir kod
     seçilir (ör. `TST 1<gün><sıra>`, 2–4 harf + 3 rakam). Kullanılan kod kayıt şablonuna yazılır.
@@ -582,7 +584,7 @@
 #### MT-US05-05 — Eşiğe ulaşmayan dilekçe açık kalır; geri çekilen imza sayılmaz
 
 - **Ön koşul:** `admin` mevcut imza eşiğini not etmiş ve eşiği 2 yapmış (eşik ekranı yoksa MT-US05-04'teki gibi
-  `PETITION_SIGNATURE_THRESHOLD=2`, ⏳ #34). Daha önce hiç kullanılmamış bir ders koduyla (MT-US05-04'teki kural; MT-US05-04'ün
+  `PUT /admin/petition-threshold`). Daha önce hiç kullanılmamış bir ders koduyla (MT-US05-04'teki kural; MT-US05-04'ün
   kodu da kullanılamaz) yeni bir açılmayan ders dilekçesi yayımlanmış.
 - **Adımlar:**
   1. `ogrenci-a` ile dilekçeyi imzala, sonra imzayı geri çek.
@@ -708,7 +710,7 @@
   3. `ogrenci-b` ile S sorusunu aynen sor.
 - **Beklenen sonuç:**
   - 2. adımda S'nin eski cevabı "önceki sürüme dayalı" olarak işaretlidir (⏳ #42).
-  - 3. adımda saklanan cevap dönmez; yeni sürümden yeni bir cevap üretilir (⏳ #147: saklanan cevap).
+  - 3. adımda saklanan cevap dönmez; yeni sürümden yeni bir cevap üretilir.
 
 #### MT-US08-04 — Kaldırılan doküman soru ve cevaplarıyla birlikte kaybolur
 
@@ -737,12 +739,12 @@
 - **Ön koşul:** MT-US09-01'deki doküman açık.
 - **Adımlar:**
   1. Dokümanla ilgisi olmayan bir soru sor (ör. dersle ilgisiz bir tarih sorusu).
-  2. Aynı soruyu `ogrenci-b` ile sor (⏳ #147).
+  2. Aynı soruyu `ogrenci-b` ile sor.
 - **Beklenen sonuç:**
   - 1. adımda sorunun dokümanda bulunmadığını söyleyen mesaj gelir; uydurulmuş bir cevap gelmez.
-  - 2. adımda aynı mesaj, saklanan cevap olarak anında gelir (⏳ #147).
+  - 2. adımda aynı mesaj, saklanan cevap olarak anında gelir.
 
-#### MT-US09-03 — Aynı soru tekrar sorulunca saklanan cevap anında döner (⏳ #147)
+#### MT-US09-03 — Aynı soru tekrar sorulunca saklanan cevap anında döner
 
 - **Ön koşul:** MT-US09-01'deki soru cevaplanmış.
 - **Adımlar:**
@@ -911,7 +913,7 @@
   - 2. adımda öğe artık kuyrukta değildir.
   - 3. adımda başlık değişmeden görünür.
 
-#### MT-US16-04 — Otomatik kontrol uygunsuz yorumu işaretler; yorum görünür kalır (⏳ #34)
+#### MT-US16-04 — Otomatik kontrol uygunsuz yorumu işaretler; yorum görünür kalır
 
 - **Ön koşul:** Railway ortamı (gerçek AI sağlayıcısı). `ogrenci-a` X'e üye. `moderator-x` web'de giriş yapmış.
 - **Adımlar:**
@@ -1023,7 +1025,7 @@
 
 ### US-17 — Yönetim (Must kısmı)
 
-#### MT-US17-01 — Ders listesi CSV'si yüklenir; hatalı satırlar nedenleriyle listelenir (⏳ #34)
+#### MT-US17-01 — Ders listesi CSV'si yüklenir; hatalı satırlar nedenleriyle listelenir
 
 - **Ön koşul:** `admin` web'de giriş yapmış. Beklenen sütunlarla hazırlanmış bir CSV var: çoğu satır geçerli, iki satır hatalı (ör. ders kodu boş, şube numarası metin).
 - **Adımlar:**
@@ -1033,7 +1035,7 @@
   - 1. adımda geçerli satırların yüklendiği söylenir; iki hatalı satır nedenleriyle listelenir.
   - 2. adımda geçerli satırlardaki dersler katalogda görünür, hatalı satırlardakiler görünmez.
 
-#### MT-US17-02 — Sütunları yanlış CSV tamamen reddedilir (⏳ #34)
+#### MT-US17-02 — Sütunları yanlış CSV tamamen reddedilir
 
 - **Ön koşul:** `admin` web'de giriş yapmış. Bir sütunu eksik ya da adı farklı bir CSV var.
 - **Adımlar:**
@@ -1364,7 +1366,8 @@
 - **Kampüste gerçek yarıçap ölçümü** bu belgede değil, kampüs saha testinde (#38, WBS-9.4) yapılır. MT-US13-01 ve
   MT-US13-02, yarıçapın içi ve belirgin biçimde dışı ile sınırlıdır.
 - **Test verisi `TBD`:**
-  - MT-US17-01/02 için örnek CSV dosyaları. CSV'nin sütunları T-02.1 (#13) uygulamasıyla belirlenecek.
+  - MT-US17-01/02 için örnek CSV dosyaları. Sütunlar (PR #177): `course_code`, `course_name`, `crn`, `instructor`
+    (UTF-8, en fazla 2 MB, `,` ya da `;` ayraçlı).
   - MT-US16-04 için uygunsuz yorum test metni. Bu metin NFR-06'daki etiketli test setinden seçilebilir.
 - **Aktivite rozetlerinin eşikleri (kapandı):** Requirements Specification'da sayı yoktu. ADR-0010 §3.4 ve #191 ile
   belirlendi: check-in yapılan **farklı lokasyon** sayısı 1, 5, 10 ve 23 ("İlk Adım", "Kampüs Gezgini", "Kampüs Kâşifi",
@@ -1493,7 +1496,7 @@ içermeyen bir uyarı (oturum ve kullanıcı id'siyle) düşer; Tur 1'de isteğe
 
 Ekran yoksa (§1) P1 senaryoları bu tabloya göre API'den çalıştırılır. Tüm uçlar `/api/v1` altındadır; hata yanıtı
 `{"error": {"code", "message", "details"}}` biçimindedir ve tabloda `durum KOD` olarak yazılır. Tablo `main`'in
-2026-12-13 hâline göre yazıldı (`contracts/openapi.json`); bir uç değişirse bu tablo da güncellenir. ⏳ olan satırlar
+2026-12-14 hâline göre yazıldı (`contracts/openapi.json`); bir uç değişirse bu tablo da güncellenir. ⏳ olan satırlar
 bağlı iş merge edilene kadar "çalıştırılamaz (merge edilmedi)" olarak kaydedilir (§1).
 
 | Senaryo | İstek → beklenen yanıt |
@@ -1517,19 +1520,19 @@ bağlı iş merge edilene kadar "çalıştırılamaz (merge edilmedi)" olarak ka
 | MT-US04-06 | `admin` ile `POST /communities/{id}/announcements` → 201. |
 | MT-US04-07 | 1. ve 3. adım → 204; 2. adım → 201; 4. adım → 403 `FORBIDDEN`; 5. adım → 422 `USER_NOT_MODERATOR`. |
 | MT-US05-01 | `POST /petitions` (`type`, `course_id`, `title`, `body`) → 201, `signature_count: 0`. `GET /petitions?course_id=<Z>` → 200, iki dilekçe listede. |
-| MT-US05-02 | Taslak ucu `main`'de yok (⏳ #154). |
+| MT-US05-02 | `POST /petitions/draft` (`type`, `course_id`; açılmayan derste `course_code` + `course_name`; `reason`) → 200, `{title, body}` (en fazla ~60 sn). Taslak saklanmaz: `GET /petitions?course_id=<Z>` değişmez. Düzenlenmiş metinle `POST /petitions` (`type`, `course_id`, `title`, `body`) → 201, `body` düzenlenmiş metin. AI yoksa → 503 `LLM_UNAVAILABLE`; olmayan ders → 404 `COURSE_NOT_FOUND`; kullanılmış açılmayan ders kodu → 409 `PETITION_DUPLICATE_COURSE`. |
 | MT-US05-03 | `PUT /petitions/{id}/signature` → 200, `signature_count` +1, `my_signature: true`. Tekrar → 409 `PETITION_ALREADY_SIGNED`, "Bu dilekçeyi zaten imzaladınız."; sayı değişmez. `DELETE /petitions/{id}/signature` → 204; `GET /petitions/{id}` → `signature_count` −1, `my_signature: false`. |
-| MT-US05-04 | Ön koşul: `PETITION_SIGNATURE_THRESHOLD=2` (eşik ucu ⏳ #34). `POST /petitions` (`type: unoffered_course`, yeni `course_code`, `course_name`) → 201; kullanılmış kod → 409 `PETITION_DUPLICATE_COURSE`. İkinci imzadan sonra `GET /petitions/{id}` → `signature_count: 2`, `community_id` dolu; `GET /communities/mine` (iki öğrenci) → yeni topluluk listede. |
-| MT-US05-05 | İmza + geri çekme + ikinci öğrencinin imzası sonrası `GET /petitions/{id}` → `signature_count: 1`, `community_id: null`. |
+| MT-US05-04 | Ön koşul (`admin`): `GET /admin/petition-threshold` → 200, `threshold`, `source` (`admin`, `config` ya da `unset`); `PUT /admin/petition-threshold` (`threshold: 2`) → 200, `source: admin`, `opened_communities` (eşiği zaten geçmiş dilekçeler için açılan topluluk sayısı). Öğrenciyle → 403 `FORBIDDEN`; `threshold: 0` → 422 `VALIDATION_ERROR`. `POST /petitions` (`type: unoffered_course`, yeni `course_code`, `course_name`) → 201; kullanılmış kod → 409 `PETITION_DUPLICATE_COURSE`. İkinci imzadan sonra `GET /petitions/{id}` → `signature_count: 2`, `community_id` dolu; `GET /communities/mine` (iki öğrenci) → yeni topluluk listede. 5. adım: not edilen değerle `PUT /admin/petition-threshold` → 200. |
+| MT-US05-05 | Eşik MT-US05-04'teki gibi `PUT /admin/petition-threshold` ile. İmza + geri çekme + ikinci öğrencinin imzası sonrası `GET /petitions/{id}` → `signature_count: 1`, `community_id: null`. |
 | MT-US07-01 … 05 | `POST /study-groups` → 201; davet `POST /study-groups/{id}/invitations` → 204; kabul/ret `…/invitation/accept` ya da `decline` → 204. Açık gruba `PUT /study-groups/{id}/membership` → 200; özel gruba → 403 `GROUP_PRIVATE`. Özel gruba istek `POST …/join-requests` → 204; açık gruba → 409 `GROUP_PUBLIC`; karar `…/join-requests/{user_id}/accept` ya da `reject` → 204. Çıkarma `DELETE …/members/{user_id}` → 204; çıkarılanın `GET …/messages` isteği → 403 `NOT_GROUP_MEMBER`, yeniden katılma → 403 `REMOVED_FROM_GROUP`. Üye olmayanın `GET …/messages` → 403 `NOT_GROUP_MEMBER`; topluluk dışından davet → 422 `NOT_COMMUNITY_MEMBER`. |
 | MT-US07-06 | `PUT /study-groups/{id}/owner` → 200; üye olmayana devir → 422 `TARGET_NOT_GROUP_MEMBER`. Eski sahip `DELETE /study-groups/{id}/membership` → 204; yeni sahip → 409 `OWNER_CANNOT_LEAVE`. |
 | MT-US08-01 | `POST /slides/courses/{course_id}/documents` (multipart: `file`, `title`, `share_consent=true`) moderatörle → 201; öğrenciyle → 403 `NOT_COMMUNITY_MODERATOR`. `GET /slides/courses/{course_id}/documents` → 200, doküman listede. |
 | MT-US08-02 | Onaysız → 422 `SHARE_CONSENT_REQUIRED`; `.docx` → 422 `DOCUMENT_NOT_PDF`; 20 MB üstü → 413 `DOCUMENT_TOO_LARGE`. |
-| MT-US08-03 | `PUT /slides/documents/{id}/file` → 200, `document_version` +1. Aynı soru → 200, `document_version` yeni sürüm (saklanan cevap ve "önceki sürüm" işareti ⏳ #147, #42). |
+| MT-US08-03 | `PUT /slides/documents/{id}/file` → 200, `document_version` +1. Aynı soru → 200, `document_version` yeni sürüm, eskisinden farklı yeni bir `qa_id`; API logunda `qcache hit` yok, yeni bir `AI kullanımı: module=slides operation=answer` satırı var (cevap "kapsanmıyor" ise AI çağrılmaz, satır yazılmaz). Eski sürümün sorusu yeniden kullanılmaz (FR-26). ("Önceki sürüm" işareti ⏳ #42.) |
 | MT-US08-04 | `DELETE /slides/documents/{id}` → 204; sonra `GET /slides/courses/{course_id}/documents`'ta doküman yok, `POST /slides/documents/{id}/questions` → 404 `DOCUMENT_NOT_FOUND`. |
 | MT-US09-01 | `POST /slides/documents/{id}/questions` → 200, `is_not_covered: false`, `page_refs` en az bir sayfa. Soru listesi ⏳ #42. |
-| MT-US09-02 | → 200, `is_not_covered: true`, `page_refs: []`, `answer_text` "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı." (2. adım ⏳ #147). |
-| MT-US09-03 | ⏳ #147. Aynı soru → 200, aynı `answer_text`, 1 saniye içinde; API logunda `qcache hit kind=exact`, yeni `AI kullanımı` satırı yok. |
+| MT-US09-02 | → 200, `is_not_covered: true`, `page_refs: []`, `answer_text` "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı."; AI çağrılmaz (`AI kullanımı` satırı yok). 2. adım (`ogrenci-b`) → 200, aynı `qa_id` ve `answer_text`, `is_not_covered: true`; API logunda `qcache hit kind=exact qa_id=<aynı>`. |
+| MT-US09-03 | Aynı soru (aynı doküman sürümü; büyük/küçük harf, noktalama ve boşluk farkı aynı soru sayılır) → 200, aynı `qa_id`, `answer_version`, `answer_text` ve `page_refs`, 1 saniye içinde; API logunda `qcache hit kind=exact qa_id=<aynı>`, yeni `AI kullanımı` satırı yok. |
 | MT-US09-04 | Üye olmayan: `GET /slides/courses/{course_id}/documents` ve `POST /slides/documents/{id}/questions` → 403 `NOT_COMMUNITY_MEMBER`. |
 | MT-US10-01 | ⏳ #42 (soru listesi). |
 | MT-US10-02 | Soru yanıtında `qa_id`, `answer_version`. `POST /reports` (`item_type: answer`, `item_id: <qa_id>`, `answer_version`, `reason`) → 201. `POST /moderation/items/{id}/remove` → 200, `state: removed`. Aynı soru → 200, yeni cevap, aynı `qa_id`, `answer_version` +1. Eski sürümle `POST /reports` → 409 `ANSWER_VERSION_OUTDATED`. `answer` dışında `answer_version` vermek ya da `answer`'da vermemek → 422 `VALIDATION_ERROR`. |
@@ -1541,7 +1544,7 @@ bağlı iş merge edilene kadar "çalıştırılamaz (merge edilmedi)" olarak ka
 | MT-US15-01, 02 | ⏳ #12 (mobil WebView). |
 | MT-US16-01, 03 | `POST /reports` (`item_type: thread` ya da `comment`, `item_id`, `reason`) → 201. `GET /moderation/queue` (`moderator-x`) → 200, öğe `state: open`, `reports` gerekçeleriyle. `POST /moderation/items/{id}/remove` → 200, `state: removed`; `GET /communities/threads/{thread_id}/comments` → yorum `is_removed: true`, `body: null`. `POST /moderation/items/{id}/dismiss` → 200, `state: dismissed`; kaldırılmış öğede → 409 `ITEM_REMOVED`. |
 | MT-US16-02 | ⏳ #23 (ilan API'si). |
-| MT-US16-04 | ⏳ #34 (otomatik kontrol). |
+| MT-US16-04 | `POST /communities/threads/{thread_id}/comments` → 201 (kontrol arka planda, yanıtı bekletmez). `GET /communities/threads/{thread_id}/comments` (`ogrenci-b`) → yorum `is_removed: false`, `body` dolu. AI skoru `MODERATION_FLAG_THRESHOLD` (varsayılan 0.5) ve üstündeyse `GET /moderation/queue` (`moderator-x`) → öğe `item_type: comment`, `state: open`, `report_count: 0`, `reports: []`, `ai_score` ≥ eşik, `ai_category` ve `ai_reason` dolu. Kontrol yapılamadıysa yorum kuyrukta değil, `GET /moderation/unchecked`'te görünür: senaryo "çalıştırılamaz (AI kontrolü yapılamadı)" olarak kaydedilir. |
 | MT-US16-05 | Moderatör kendi öğesinde `…/remove` ya da `…/dismiss` → 403 `CANNOT_MODERATE_OWN_ITEM`; admin → 200. Admin kendi öğesini kaldırınca `GET /notifications`'ta `content_removed` yok. |
 | MT-US16-06 | Kendi öğesi → 409 `CANNOT_REPORT_OWN_ITEM`; ikinci bildirim → 409 `ALREADY_REPORTED`; üye olmayan → 403 `COMMUNITY_MEMBERS_ONLY`; kaldırılmış öğe → 409 `ITEM_REMOVED`; olmayan öğe → 404 `ITEM_NOT_FOUND`. |
 | MT-US16-07 | Reddedilmiş öğede aynı kullanıcı → 409 `ALREADY_REPORTED`; başka kullanıcı → 201, kuyrukta `state: open`, `report_count` +1. |
@@ -1549,4 +1552,5 @@ bağlı iş merge edilene kadar "çalıştırılamaz (merge edilmedi)" olarak ka
 | MT-US16-09 | Kaldırılmış başlıkta `GET /communities/threads/{thread_id}` → `is_removed: true`, `title`/`body` boş; yorumlar `body: null`. Yorumu bildirmek → 409 `ITEM_REMOVED`. |
 | MT-US16-10 | Kuyruk öğesi: `report_count`, `reports`, `reported_texts` (`content_version`, `text`), `current_text`. |
 | MT-US16-11 | `GET /notifications` (yazar) → bir `content_removed`, `actor: null`; yanıtta bildiren, gerekçe ya da moderatör alanı yok. |
-| MT-US17-01, 02 | ⏳ #34 (CSV ucu PR #177'de). |
+| MT-US17-01 | Önce `GET /courses/terms/current` → `code` not edilir. `POST /admin/courses/import` (multipart: `file`, **yeni bir test dönemi** `term_code` + `term_name`, `make_current=true`) → 200, `term_code`, `courses_loaded`, `sections_loaded` geçerli satırlar kadar, `skipped_rows` iki satır (`line`, `reason`: ör. `Boş alan: course_code.`, `Geçersiz CRN: 'abc'.`). `GET /courses?q=<kod>` (`ogrenci-a`) → geçerli dersler listede, hatalı satırdakiler yok. Temizlik: `PUT /admin/terms/current` (`term_code`: not edilen kod) → 200. Güncel dönemin koduyla yüklenmez: o dönemde dosyada olmayan ders ve şubeler pasifleşir (`courses_deactivated`). Öğrenciyle → 403 `FORBIDDEN`. |
+| MT-US17-02 | Eksik ya da adı farklı sütunla `POST /admin/courses/import` → 422 `CSV_INVALID`, "Dosyada gerekli sütunlar eksik: … Beklenen sütunlar: course_code, course_name, crn, instructor.", `details.expected_columns`, `details.missing_columns`. `GET /courses/terms/current` ve `GET /courses` değişmez. |
