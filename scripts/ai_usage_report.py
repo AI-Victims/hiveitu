@@ -9,11 +9,16 @@ Hocanın duyurusundaki kuralları uygular:
    PR açıklamasındaki tabloda kalır; JSON'a da yazılırsa `--summary` onu iki kez sayar (#76).
 4. `--import-ccusage <dosya.json>`: `npx ccusage@latest session --json` çıktısından YALNIZCA bu projeye
    (`hiveitu` veya `SoftwareEng-ai-magdurlari`) ait oturumları filtreler; diğer projeleri hariç tutar.
+   Güncel çıktıda proje alanı yoktur: oturumun projesi, `~/.claude/projects/<klasör>/<id>.jsonl`
+   dosyasının klasör adından bulunur (`--claude-projects-dir` ile değiştirilebilir).
 5. `--summary [--repo owner/repo]`: Merge edilmiş PR'ların tablolarını ve `docs/ai-sessions.json`'daki
    PR'sız kayıtları toplayıp tek özet üretir.
 """
 
+from __future__ import annotations
+
 import argparse
+import codecs
 import json
 import os
 import re
@@ -202,23 +207,101 @@ def log_session(args: argparse.Namespace) -> int:
     return 0
 
 
-def import_ccusage(path: Path) -> int:
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    items = raw.get("sessions") or raw.get("blocks") or (raw if isinstance(raw, list) else [])
-    matched = []
-    for item in items:
-        proj = str(item.get("project") or item.get("projectPath") or item.get("sessionId") or "").lower()
-        if any(k in proj for k in PROJECT_KEYWORDS):
-            matched.append(item)
+def _has_project_keyword(text: str) -> bool:
+    return any(k in text.lower() for k in PROJECT_KEYWORDS)
 
-    print(f"🔍 Toplam {len(items)} oturum tarandı; yalnızca bu projeye ait {len(matched)} oturum seçildi:\n")
+
+def _default_projects_dirs() -> list[Path]:
+    """Claude Code'un oturum loglarını yazdığı `projects` klasörleri."""
+    configured = os.environ.get("CLAUDE_CONFIG_DIR", "")
+    roots = [Path(p.strip()) for p in configured.split(",") if p.strip()]
+    if not roots:
+        roots = [Path.home() / ".claude", Path.home() / ".config" / "claude"]
+    return [root / "projects" for root in roots]
+
+
+def _log_folders(projects_dirs: list[Path]) -> dict[str, set[str]]:
+    """Oturum kimliği -> o oturumun logunu içeren proje klasörlerinin adları."""
+    folders: dict[str, set[str]] = {}
+    for projects_dir in projects_dirs:
+        for log in projects_dir.glob("*/*.jsonl"):
+            folders.setdefault(log.stem, set()).add(log.parent.name)
+    return folders
+
+
+def _read_ccusage_items(path: Path) -> list[dict[str, Any]]:
+    """ccusage JSON'undaki oturum listesi. Beklenmeyen biçimde `ValueError` verir."""
+    data = path.read_bytes()
+    # Windows PowerShell'de `>` BOM'lu UTF-8 veya UTF-16 yazar.
+    utf16 = data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE))
+    raw = json.loads(data.decode("utf-16" if utf16 else "utf-8-sig"))
+
+    items = raw
+    if isinstance(raw, dict):
+        key = next((k for k in ("session", "sessions", "blocks") if k in raw), None)
+        if key is None:
+            raise ValueError("'session', 'sessions' veya 'blocks' anahtarı yok")
+        items = raw[key]
+    if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
+        raise ValueError("oturum listesi bekleniyordu")
+    return items
+
+
+def _is_project_session(item: dict[str, Any], log_folders: dict[str, set[str]]) -> bool | None:
+    """Oturum bu projeye mi ait? Projesi belirlenemiyorsa `None`."""
+    project = str(item.get("project") or item.get("projectPath") or "")
+    if project and project != "Unknown Project":
+        return _has_project_keyword(project)
+
+    session_id = str(item.get("sessionId") or item.get("period") or "")
+    # Eski çıktıda `sessionId` proje klasörünün adı olabiliyor.
+    if _has_project_keyword(session_id):
+        return True
+    folders = log_folders.get(session_id)
+    if not folders:
+        return None
+    return any(_has_project_keyword(folder) for folder in folders)
+
+
+def import_ccusage(path: Path, claude_projects_dir: Path | None = None) -> int:
+    try:
+        items = _read_ccusage_items(path)
+    except ValueError as exc:  # JSON ve kodlama hataları da ValueError'dır.
+        print(f"[HATA] {path} okunamadı: {exc}", file=sys.stderr)
+        return 1
+
+    projects_dirs = [claude_projects_dir] if claude_projects_dir else _default_projects_dirs()
+    log_folders = _log_folders(projects_dirs)
+    verdicts = [(item, _is_project_session(item, log_folders)) for item in items]
+    matched = [item for item, verdict in verdicts if verdict]
+    unknown = sum(1 for _, verdict in verdicts if verdict is None)
+    searched = ", ".join(str(d) for d in projects_dirs)
+
+    print(
+        f"🔍 Toplam {len(items)} oturum tarandı; "
+        f"yalnızca bu projeye ait {len(matched)} oturum seçildi:\n"
+    )
+    if unknown:
+        print(
+            f"[UYARI] {unknown} oturumun projesi belirlenemedi ve toplama katılmadı "
+            f"(logu bulunamadı; bakılan klasör: {searched}).",
+            file=sys.stderr,
+        )
+    if not matched:
+        print(
+            "[UYARI] Bu projeye ait oturum bulunamadı; toplam yazdırılmadı. Loglar başka bir "
+            "yerdeyse `--claude-projects-dir` veya `CLAUDE_CONFIG_DIR` verin.",
+            file=sys.stderr,
+        )
+        return 1
+
     tot = 0
     for m in matched:
         inp = int(m.get("inputTokens", 0)) + int(m.get("cacheCreationTokens", 0)) + int(m.get("cacheReadTokens", 0))
         out = int(m.get("outputTokens", 0))
         t = int(m.get("totalTokens", inp + out))
         tot += t
-        sid = m.get("sessionId") or m.get("id") or "-"
+        sid = m.get("sessionId") or m.get("period") or m.get("id") or "-"
         print(f"  - Oturum: {sid} | Input+Cache: {inp:,} | Output: {out:,} | Toplam: {t:,}")
     print(f"\n📊 Seçilen Proje Oturumları Genel Toplamı: {tot:,} token")
     return 0
@@ -304,6 +387,12 @@ def main() -> int:
     parser.add_argument("--repo", help="Özet için hedef GitHub reposu (ör. itu-itis23-bastugy22/SoftwareEng-ai-magdurlari)")
     parser.add_argument("--import-ccusage", type=Path, help="ccusage JSON çıktısından sadece bu projenin oturumlarını filtrele")
 
+    parser.add_argument(
+        "--claude-projects-dir",
+        type=Path,
+        help="--import-ccusage için oturum loglarının klasörü (varsayılan: ~/.claude/projects)",
+    )
+
     sub = parser.add_subparsers(dest="subcmd")
     p_log = sub.add_parser("log", help="PR'ı olmayan bir AI kullanımını docs/AI_USAGE_REPORT.md içine kaydet")
     p_log.add_argument("--member", required=True, help="Ör. M-02 (@itu-itis22-saglamc22)")
@@ -323,7 +412,7 @@ def main() -> int:
     if args.setup_logs:
         return setup_claude_logs()
     if args.import_ccusage:
-        return import_ccusage(args.import_ccusage)
+        return import_ccusage(args.import_ccusage, args.claude_projects_dir)
     if args.subcmd == "log":
         return log_session(args)
     if args.summary:
