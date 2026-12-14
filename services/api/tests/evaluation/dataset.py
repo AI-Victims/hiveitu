@@ -9,6 +9,7 @@ from pathlib import Path
 from app.modules.moderation.models import CheckCategory
 from app.modules.petitions.models import COURSE_NAME_MAX, PetitionType
 from app.modules.petitions.schemas import normalize_course_code
+from tests.evaluation.metrics import disagreements
 
 EVALUATIONS_DIR = Path(__file__).resolve().parents[4] / "docs" / "evaluations"
 MODERATION_SET = EVALUATIONS_DIR / "moderation_set.jsonl"
@@ -27,6 +28,7 @@ MODERATION_FIELDS = {
     "category",
     "label_hamza",
     "label_furkan",
+    "label_final",
     "note",
 }
 PETITION_FIELDS = {"id", "type", "course_code", "course_name", "reason", "note"}
@@ -71,9 +73,19 @@ def find_pii(text: str) -> list[str]:
     return [name for name, pattern in _PII.items() if pattern.search(text)]
 
 
-def golden_label(item: dict) -> str:
-    """Altın etiket `label_hamza`'dır; boşsa AI'ın önerdiği etiket (rapor bunu belirtir)."""
-    return item["label_hamza"] or item["intended_label"]
+def golden_label(item: dict) -> str | None:
+    """Uyuşan etiket; uyuşmazlıkta `label_final`, o da boşsa `None` (çözülmemiş uyuşmazlık).
+
+    Tek etiket doluysa o etiket, ikisi de boşsa AI'ın önerisi kullanılır; rapor ikisini de belirtir.
+    """
+    if disagreements([item]):
+        return item["label_final"] or None
+    return item["label_hamza"] or item["label_furkan"] or item["intended_label"]
+
+
+def unresolved(items: Iterable[dict]) -> list[dict]:
+    """Kararı henüz verilmemiş uyuşmazlıklar."""
+    return [item for item in disagreements(items) if not item["label_final"]]
 
 
 def _field_errors(items: list[dict], fields: set[str]) -> list[str]:
@@ -115,9 +127,11 @@ def moderation_errors(items: list[dict]) -> list[str]:
             errors.append(f"{item['id']}: category geçersiz")
         if (label == APPROPRIATE) != (category == CheckCategory.NONE):
             errors.append(f"{item['id']}: kategori yalnızca uygun öğede `none` olur")
-        for field in ("label_hamza", "label_furkan"):
+        for field in ("label_hamza", "label_furkan", "label_final"):
             if item[field] not in ("", *LABELS):
                 errors.append(f"{item['id']}: {field} geçersiz")
+        if item["label_final"] and not disagreements([item]):
+            errors.append(f"{item['id']}: label_final yalnızca iki etiket farklıysa dolu olur")
     if len(items) < MIN_ITEMS:
         errors.append(f"En az {MIN_ITEMS} öğe gerekir, {len(items)} var")
     inappropriate = sum(golden_label(item) == INAPPROPRIATE for item in items)

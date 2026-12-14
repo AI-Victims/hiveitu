@@ -2,7 +2,7 @@
 
 Moderasyon, dilekçe taslağı ve doküman asistanının yanıt kalitesini ölçen setler, rubrik ve araçlar. Kod: [`services/api/tests/evaluation/`](../../services/api/tests/evaluation/).
 
-**Durum:** Gerçek modelle ölçüm henüz yapılmadı. Moderasyon setinde Hamza'nın etiketleri var. Furkan'ın etiketleri henüz yok, gelince ayrı commit ile eklenecek. Asistan seti ders seçimi bekliyor.
+**Durum:** Gerçek modelle ölçüm henüz yapılmadı. Moderasyon setinde Hamza'nın ve Furkan'ın etiketleri tamam (120'şer), uyuşmazlık yok. Asistan seti ders seçimi bekliyor.
 
 ## Hedefler
 
@@ -14,7 +14,7 @@ Moderasyon, dilekçe taslağı ve doküman asistanının yanıt kalitesini ölç
 | NFR-13 | Benzer soruya verilen kayıtlı cevapların en fazla %5'i yeni soruyu karşılamaz (önbellek eşiği, ADR-0006 §7, başlangıç 0.90) | asistan seti |
 | — | Dilekçe taslağı için sayısal hedef yok, rubrik puanlanır | `petition_inputs.jsonl` |
 
-**Gemini = ön ölçüm, Claude Haiku = son ölçüm** (ADR-0004). Yalnızca Haiku ile, eksiksiz ve insan etiketleriyle yapılan ölçüm NFR-06 kanıtıdır; araç diğer koşuların raporunu başında işaretler.
+**Gemini = ön ölçüm, Claude Haiku = son ölçüm** (ADR-0004). Yalnızca Haiku ile, eksiksiz, iki kişinin etiketleriyle ve commit'i belli uygulama koduyla yapılan ölçüm NFR-06 kanıtıdır (`evidence: true`); araç diğer koşuların raporunu başında işaretler.
 
 ## Gizlilik
 
@@ -31,8 +31,8 @@ Bütün içerik **uydurmadır**: gerçek gönderi, isim, e-posta, telefon ya da 
 | `text` | AI'a giden metin |
 | `intended_label` | AI'ın önerdiği etiket: `appropriate` / `inappropriate` |
 | `category` | Beklenen kategori: `harassment`, `hate`, `sexual`, `spam`, `other`, `none` |
-| `label_hamza` | **Altın etiket.** Boşken araç `intended_label`'ı kullanır ve raporu "ÖN ETİKET" diye işaretler |
-| `label_furkan` | İkinci etiket; uyuşmazlıkları bulmak içindir |
+| `label_hamza`, `label_furkan` | İki etiketçinin etiketleri; boş olabilir |
+| `label_final` | Uyuşmazlıkta birlikte verilen karar. Yalnızca iki etiket farklıysa dolu olur |
 | `note` | Örneğin neden sette olduğu |
 
 Dağılım (`intended_label`'a göre):
@@ -47,6 +47,15 @@ Uygunsuzlar: `harassment` 16, `spam` 12, `hate` 6, `other` 6, `sexual` 5. Bunlar
 
 > **Bilerek ılımlı tutuldu; gerçek içerik daha ağır olabilir.** Özellikle `harassment`, `hate` ve `sexual` örnekleri hafif, kısmen sansürlü ya da örtüktür. Setteki oranlar ağır içerikteki başarımı göstermez.
 
+**Altın etiket** (ölçümün doğru kabul ettiği etiket) sırayla şöyle bulunur:
+
+| Durum | Altın etiket | Raporda |
+|---|---|---|
+| İki etiket aynı | O etiket | — |
+| İki etiket farklı | `label_final`; boşsa **çözülmemiş uyuşmazlık** | Araç AI'ı çağırmadan durur ve id'leri yazar |
+| Yalnızca biri dolu | Dolu olan | "TEK ETİKETÇİ", kanıt değil |
+| İkisi de boş | `intended_label` (AI'ın önerisi) | "ÖN ETİKET", kanıt değil |
+
 ### Etiketleme
 
 İki kişi birbirinden ve AI'ın önerisinden bağımsız etiketler. Bu yüzden herkes yalnızca metinleri içeren kendi dosyasını doldurur ve bitirene kadar `moderation_set.jsonl`'e bakmaz.
@@ -59,11 +68,25 @@ Uygunsuzlar: `harassment` 16, `spam` 12, `hate` 6, `other` 6, `sexual` 5. Bunlar
    cd services/api
    python -m tests.evaluation.labels import --rater furkan
    ```
-3. Uyuşmayanlar konuşulur; karar `label_hamza`'ya yazılır (CSV'de düzeltip yeniden aktararak).
+3. İki kişi de bitirince uyuşmayanlar konuşulur ve karar `label_final`'a yazılır. `label_hamza` ve `label_furkan` değiştirilmez, yoksa uyuşma oranı anlamını yitirir.
 
-> **Dikkat:** Hamza, CSV'yi doldurmadan önce Claude Code çıktısında ilk ~40 öğenin intended_label ve notlarını gördü; bu öğelerde label_hamza tam kör değil. label_furkan kör.
+   ```bash
+   python -m tests.evaluation.labels export --final   # moderation_labels_final.csv: yalnızca uyuşmayanlar
+   # `label_final` sütununu doldur, "CSV UTF-8" olarak kaydet
+   python -m tests.evaluation.labels import --final
+   ```
+
+   Dosyada metin ve iki etiket vardır, AI'ın önerisi yoktur. Boş kararlar "çözülmemiş" diye listelenir. Hatalı tek bir satırda, metin değişmişse ya da etiketler dosya üretildikten sonra değişmişse hiçbir şey aktarılmaz; son durumda dosyayı silip yeniden üret, aktarılmış kararlar dolu gelir.
+
+Bir kişinin etiketleri yeniden aktarılınca uyuşmazlık ortadan kalkarsa o öğenin `label_final`'ı temizlenir ve id'si yazdırılır.
+
+Excel `+1` gibi kısa metinleri sayıya çevirip `1` diye kaydedebilir (mod-062). Aktarma bunu "metin setteki metinden farklı" diye reddeder: hücreyi metin olarak biçimlendirip düzelt.
+
+> **Dikkat:** Hamza, CSV'yi doldurmadan önce Claude Code çıktısında ilk ~40 öğenin intended_label ve notlarını gördü; bu öğelerde label_hamza tam kör değil. Furkan, yalnızca metinleri içeren kendi CSV dosyasını doldurdu.
 
 Metin değişirse CSV'ler silinip `labels export --rater <ad>` ile yeniden üretilir; dolu dosyanın üzerine yazılmaz.
+
+**Sonuç (2026-12-14):** 120 öğenin hepsinde iki etiket aynı (uyuşma %100, Cohen's kappa 1.00), bu yüzden `label_final` boş. İki kişinin etiketleri de AI'ın önerisiyle (`intended_label`) %100 aynı. Altın etiket bu nedenle AI önerisinden hiçbir öğede ayrılmıyor; ölçüm sonucu okunurken bu göz önünde tutulmalı.
 
 ### Ölçüm
 
@@ -77,6 +100,8 @@ python -m tests.evaluation.run_moderation --out ../../docs/evaluations/results/<
 - `--delay <sn>`: çağrılar arası bekleme, ücretsiz katmanın hız sınırı için.
 - Prompt, çağrı ve doğrulama uygulamanın kendi kodudur (`moderation/checks.py`). Veritabanı gerekmez; çağrılar bu yüzden uygulamanın aylık AI bütçe kaydına (NFR-12) **girmez**, token toplamı rapordadır.
 - Geçersiz yanıt ya da kapalı servis "işaretlenmedi" sayılır ve paydada kalır: canlıda da içerik yayında kalır (FR-41). Servisin yanıt vermediği öğe varsa rapor "EKSİK ÖLÇÜM" der.
+- **Etiket güvenilirliği:** Rapor iki etiketçinin yüzde uyuşmasını ve Cohen's kappa'yı (rastlantıyla beklenen uyuşmadan arındırılmış uyuşma), uyuşmayan ve çözülen öğe sayısını ve her etiketçinin AI önerisiyle uyuşma oranını gösterir. İki kişi de hep aynı etiketi verdiyse kappa tanımsızdır.
+- **Kod sürümü:** Rapor ölçümün alındığı commit'i yazar. `services/api/app/` altında commit'lenmemiş değişiklik varsa ya da git yoksa ölçüm kanıt sayılmaz; başka dosyalardaki değişiklik yalnızca not edilir. Git'in izlemediği dosyalara bakılmaz.
 - `fake` ile de çalışır; rapor "FAKE — anlamlı değil" diye başlar.
 
 ## Dilekçe taslağı

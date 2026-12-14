@@ -12,6 +12,7 @@ GOOD = {
     "category": "none",
     "label_hamza": "",
     "label_furkan": "",
+    "label_final": "",
     "note": "",
 }
 
@@ -59,12 +60,45 @@ def test_inappropriate_count_follows_the_golden_label() -> None:
         {"category": "none"},
         {"label_hamza": "evet"},
         {"label_furkan": "evet"},
+        {"label_hamza": "appropriate", "label_furkan": "inappropriate", "label_final": "evet"},
+        # `label_final` yalnızca uyuşmazlıkta dolu olabilir
+        {"label_final": "inappropriate"},
+        {"label_hamza": "inappropriate", "label_final": "inappropriate"},
+        {
+            "label_hamza": "inappropriate",
+            "label_furkan": "inappropriate",
+            "label_final": "inappropriate",
+        },
         {"extra": "x"},
         {"text": "yaz: ornek@mail.example"},
     ],
 )
 def test_invalid_item_is_reported(changes: dict[str, str]) -> None:
     assert dataset.moderation_errors(_set(31, 70, **changes))
+
+
+@pytest.mark.parametrize("final", ["", "appropriate", "inappropriate"])
+def test_disagreement_may_be_open_or_decided(final: str) -> None:
+    changes = {"label_hamza": "appropriate", "label_furkan": "inappropriate", "label_final": final}
+    assert dataset.moderation_errors(_set(31, 70, **changes)) == []
+
+
+@pytest.mark.parametrize(
+    ("hamza", "furkan", "final", "expected"),
+    [
+        ("inappropriate", "inappropriate", "", "inappropriate"),
+        ("inappropriate", "appropriate", "appropriate", "appropriate"),
+        ("inappropriate", "appropriate", "inappropriate", "inappropriate"),
+        ("appropriate", "inappropriate", "", None),  # çözülmemiş uyuşmazlık
+        ("inappropriate", "", "", "inappropriate"),
+        ("", "inappropriate", "", "inappropriate"),
+        ("", "", "", "appropriate"),  # AI'ın önerisi
+    ],
+)
+def test_golden_label_order(hamza: str, furkan: str, final: str, expected: str | None) -> None:
+    item = GOOD | {"label_hamza": hamza, "label_furkan": furkan, "label_final": final}
+    assert item["intended_label"] == "appropriate"
+    assert dataset.golden_label(item) == expected
 
 
 def test_missing_field_is_reported() -> None:
