@@ -26,9 +26,11 @@ from app.core.llm import LLMResult
 from app.db.session import get_db
 from app.main import create_app
 from app.modules.auth.public import CurrentUser, get_current_user
+from app.modules.communities import router as communities_router
 from app.modules.courses.models import Course
 from app.modules.courses.public import import_course_csv, set_current_term
 from app.modules.moderation import checks, service
+from app.modules.moderation.models import ModerationCheck
 from app.modules.slides import router as slides_router
 from app.modules.slides import service as slides_service
 from app.modules.slides.embedding import FakeEmbedder
@@ -91,6 +93,49 @@ def check_llm(monkeypatch: pytest.MonkeyPatch) -> CheckLLM:
     llm = CheckLLM()
     monkeypatch.setattr(checks, "get_llm_service", lambda: llm)
     return llm
+
+
+@pytest.fixture
+def no_task(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, int]]:
+    """Kontrol başlatılır ama çalışmaz; istekten hemen sonraki durum görülür."""
+    started: list[tuple[str, int]] = []
+    monkeypatch.setattr(
+        communities_router,
+        "check_and_flag_content",
+        lambda item_type, item_id: started.append((item_type, item_id)),
+    )
+    return started
+
+
+@pytest.fixture
+def check_of(db):
+    """Öğenin kontrol satırı, veritabanındaki son hâliyle (yoksa `None`)."""
+
+    def _check(target: Target) -> ModerationCheck | None:
+        return db.scalars(
+            select(ModerationCheck)
+            .filter_by(item_type=target.item_type, item_id=target.item_id)
+            .execution_options(populate_existing=True)
+        ).one_or_none()
+
+    return _check
+
+
+@pytest.fixture
+def full_slots():
+    """Bütün kontrol yerleri dolu; dönen fonksiyon onları geri verir."""
+    held = [
+        checks._check_slots.acquire(blocking=False) for _ in range(checks.MAX_CONCURRENT_CHECKS)
+    ]
+    assert all(held)
+
+    def free() -> None:
+        while held:
+            held.pop()
+            checks._check_slots.release()
+
+    yield free
+    free()
 
 
 class FakeLLM:
