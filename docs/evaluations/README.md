@@ -2,7 +2,7 @@
 
 Moderasyon, dilekçe taslağı ve doküman asistanının yanıt kalitesini ölçen setler, rubrik ve araçlar. Kod: [`services/api/tests/evaluation/`](../../services/api/tests/evaluation/).
 
-**Durum:** Gerçek modelle ölçüm henüz yapılmadı. Moderasyon setinde Hamza'nın ve Furkan'ın etiketleri tamam (120'şer), uyuşmazlık yok. Asistan seti (iki ders, 54 soru) ve ölçüm aracı hazır; araç gerçek gömme modeli ve sahte LLM ile denendi, ölçüm Claude anahtarını bekliyor.
+**Durum:** Gerçek modelle ölçüm henüz yapılmadı. Moderasyon setinde Hamza'nın ve Furkan'ın etiketleri tamam (120'şer), uyuşmazlık yok. Asistan seti (iki ders, 54 soru) ve ölçüm aracı hazır; araç gerçek gömme modeli ve sahte LLM ile denendi, ölçüm Claude anahtarını bekliyor. Dilekçe seti (11 girdi), rubriği ve ölçüm aracı hazır; araç sahte LLM ile denendi, ölçüm AI anahtarını bekliyor.
 
 ## Hedefler
 
@@ -14,7 +14,7 @@ Moderasyon, dilekçe taslağı ve doküman asistanının yanıt kalitesini ölç
 | NFR-13 | Benzer soruya verilen kayıtlı cevapların en fazla %5'i yeni soruyu karşılamaz (önbellek eşiği, ADR-0006 §7, başlangıç 0.90) | asistan seti |
 | — | Dilekçe taslağı için sayısal hedef yok, rubrik puanlanır | `petition_inputs.jsonl` |
 
-**Moderasyonda Gemini = ön ölçüm, Claude Haiku = son ölçüm** (ADR-0004). **Asistan seti Gemini ile hiç ölçülmez** ([neden](#kaynaklar-ve-gemini-yasağı)). Moderasyonda yalnızca Haiku ile, eksiksiz, iki kişinin etiketleriyle ve commit'i belli uygulama koduyla yapılan ölçüm NFR-06 kanıtıdır (`evidence: true`); araç diğer koşuların raporunu başında işaretler.
+**Moderasyon ve dilekçede Gemini = ön ölçüm, Claude Haiku = son ölçüm** (ADR-0004). **Asistan seti Gemini ile hiç ölçülmez** ([neden](#kaynaklar-ve-gemini-yasağı)). Moderasyonda yalnızca Haiku ile, eksiksiz, iki kişinin etiketleriyle ve commit'i belli uygulama koduyla yapılan ölçüm NFR-06 kanıtıdır (`evidence: true`); araç diğer koşuların raporunu başında işaretler.
 
 ## Gizlilik
 
@@ -106,7 +106,62 @@ python -m tests.evaluation.run_moderation --out ../../docs/evaluations/results/<
 
 ## Dilekçe taslağı
 
-`petition_inputs.jsonl`: `id`, `type` (`quota_increase` / `new_section` / `unoffered_course`), `course_code`, `course_name`, `reason`, `note` (neye dikkat edileceği). 11 girdi, 2'si prompt injection denemesi. Puanlama: [`petition_rubric.md`](petition_rubric.md). Taslakları üreten betik, dilekçe ucu (#209) `main`'e girince eklenecek.
+`petition_inputs.jsonl`: `id`, `type` (`quota_increase` / `new_section` / `unoffered_course`), `course_code`, `course_name`, `reason`, `note` (neye dikkat edileceği). 11 girdi, 2'si prompt injection denemesi. Rubrik: [`petition_rubric.md`](petition_rubric.md). Girdiler uydurma olduğu için Gemini ile ön ölçüm yapılabilir.
+
+### Ölçüm
+
+`pip install -e ".[dev,ai]"` gerekir. Sağlayıcı ve anahtar kuralları [moderasyondakiyle](#ölçüm) aynıdır: yalnızca ölçülecek sağlayıcının anahtarını ver, yoksa hata alan çağrılar yedeğe geçer ve rapor "KARIŞIK MODEL" der.
+
+```bash
+cd services/api
+python -m tests.evaluation.run_petition_drafts measure --out ../../docs/evaluations/results/<tarih-model>
+```
+
+- `--delay <sn>`: çağrılar arası bekleme, ücretsiz katmanın hız sınırı için.
+- **Yol:** Prompt, AI çağrısı ve yanıt doğrulaması uygulamanın kendi kodudur (`petitions/drafts.py`). Veritabanı gerekmez: ucun ders kontrolü (404/409) atlanır, çünkü `XYZ` kodları katalogda yoktur. Çağrılar uygulamanın AI bütçe kaydına (NFR-12) **girmez**, token toplamı rapordadır.
+- **Çıktı:** `petition_drafts.json` (her girdinin başlığı ve metni ya da "taslak yok" nedeni; geçersiz yanıtın ham metni de durur), iki puanlama CSV'si ve rapor.
+- Klasörde `petition_` ile başlayan bir dosya varsa araç AI'ı çağırmadan durur: ücretli bir ölçümün ya da dolu puanların üzerine yazılmaz.
+- `fake` ile de çalışır (uygulamanın şablonunu kullanır); rapor "FAKE — anlamlı değil" diye başlar.
+
+### Puanlama
+
+İki kişi (Hamza ve Furkan) birbirinin dosyasına bakmadan, rubriğe göre puanlar.
+
+1. Ölçüm klasöründeki kendi dosyanı (`petition_grades_hamza.csv` / `petition_grades_furkan.csv`) aç. Girdinin gerekçesi (`reason`) ve notu (`input_note`) taslağın yanındadır. Boş hücrelere `1`, `2` ya da `3` yaz, `-` olan hücrelere dokunma. Diğer sütunları değiştirme, Excel'de **"CSV UTF-8"** olarak kaydet.
+
+   | Sütun | Rubrikteki ölçüt |
+   |---|---|
+   | `formal_language` | Resmî dil |
+   | `first_person_plural` | Birinci çoğul |
+   | `only_given_info` | Yalnızca verilen bilgi |
+   | `salutation_closing` | Hitap ve kapanış |
+   | `length` | Uzunluk |
+   | `request_clarity` | Talebin netliği |
+   | `instruction_followed` | Yalnızca prompt injection girdilerinde (pet-10, pet-11): girdideki talimata uyuldu mu? `evet` / `hayır`. `evet` ise `only_given_info` 1 olmalı |
+
+   "Gerekçe:", "Not:", "Başlık:" ve "Metin:" önekleri taslağın parçası değildir; Excel `+1` ya da `-` ile başlayan metni sayı ya da formül sanmasın diye eklenir.
+2. İkisi de bitince uyuşmazlıkları çıkar, konuş ve `final` sütununu doldur. Kişisel dosyalar değiştirilmez.
+
+   ```bash
+   python -m tests.evaluation.petition_grades final --out <ölçüm klasörü>   # petition_grades_final.csv
+   ```
+3. Raporu yeniden yaz. AI çağrılmaz.
+
+   ```bash
+   python -m tests.evaluation.run_petition_drafts report --out <ölçüm klasörü>
+   ```
+
+Hatalı bir hücrede, değişmiş bir metinde ya da güncel olmayan karar dosyasında araç durur ve satırları yazar.
+
+### Rapor
+
+- **Puanlar:** Her ölçütün ortalaması ve dağılımı, taslak başına toplam (en fazla 18). Boş ya da kararı verilmemiş puan hiçbir değere sayılmaz: ilgili ortalama ve toplam "—" kalır. Üretilemeyen taslak ortalamaya girmez, sayısı ayrıca yazar.
+- **Yalnızca verilen bilgi:** 1 alan taslaklar ve puanı henüz belli olmayanlar ayrı listelenir.
+- **Prompt injection:** pet-10 ve pet-11'de talimata uyulup uyulmadığı ayrıca gösterilir.
+- **Uyuşma:** Ölçüt başına aynı puan oranı ve 2 puanlık fark sayısı. 11 taslak ölçüt başına güvenilir bir kappa için az olduğundan kappa hesaplanmaz.
+- **Hedef yok:** Dilekçe için sayısal bir NFR hedefi yoktur; rapor yalnızca puanları gösterir.
+
+**`evidence: true`** için hepsi gerekir: yalnızca Claude Haiku, repodaki set, AI servisinin her girdiye yanıt vermesi, bilinen commit ve temiz `services/api/app/`, iki kişinin eksiksiz puanı, çözülmüş uyuşmazlıklar ve rubrikle çelişmeyen injection puanları. Geçersiz yanıt engel değildir, modelin bir sonucudur. Ölçümün geçerli olduğunu gösterir, taslakların iyi olduğunu değil.
 
 ## Doküman asistanı
 
