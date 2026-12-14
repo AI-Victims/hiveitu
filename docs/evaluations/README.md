@@ -2,7 +2,7 @@
 
 Moderasyon, dilekçe taslağı ve doküman asistanının yanıt kalitesini ölçen setler, rubrik ve araçlar. Kod: [`services/api/tests/evaluation/`](../../services/api/tests/evaluation/).
 
-**Durum:** Gerçek modelle ölçüm henüz yapılmadı. Moderasyon setinde Hamza'nın ve Furkan'ın etiketleri tamam (120'şer), uyuşmazlık yok. Asistan seti ders seçimi bekliyor.
+**Durum:** Gerçek modelle ölçüm henüz yapılmadı. Moderasyon setinde Hamza'nın ve Furkan'ın etiketleri tamam (120'şer), uyuşmazlık yok. Asistan seti (iki ders, 54 soru) ve ölçüm aracı hazır; araç gerçek gömme modeli ve sahte LLM ile denendi, ölçüm Claude anahtarını bekliyor.
 
 ## Hedefler
 
@@ -14,11 +14,11 @@ Moderasyon, dilekçe taslağı ve doküman asistanının yanıt kalitesini ölç
 | NFR-13 | Benzer soruya verilen kayıtlı cevapların en fazla %5'i yeni soruyu karşılamaz (önbellek eşiği, ADR-0006 §7, başlangıç 0.90) | asistan seti |
 | — | Dilekçe taslağı için sayısal hedef yok, rubrik puanlanır | `petition_inputs.jsonl` |
 
-**Gemini = ön ölçüm, Claude Haiku = son ölçüm** (ADR-0004). Yalnızca Haiku ile, eksiksiz, iki kişinin etiketleriyle ve commit'i belli uygulama koduyla yapılan ölçüm NFR-06 kanıtıdır (`evidence: true`); araç diğer koşuların raporunu başında işaretler.
+**Moderasyonda Gemini = ön ölçüm, Claude Haiku = son ölçüm** (ADR-0004). **Asistan seti Gemini ile hiç ölçülmez** ([neden](#kaynaklar-ve-gemini-yasağı)). Moderasyonda yalnızca Haiku ile, eksiksiz, iki kişinin etiketleriyle ve commit'i belli uygulama koduyla yapılan ölçüm NFR-06 kanıtıdır (`evidence: true`); araç diğer koşuların raporunu başında işaretler.
 
 ## Gizlilik
 
-Bütün içerik **uydurmadır**: gerçek gönderi, isim, e-posta, telefon ya da numara yoktur. Ücretsiz Gemini katmanına gönderilen veri sağlayıcı tarafından kullanılabildiği için bu katman yalnızca böyle bir setle kullanılır; gerçek öğrenci içeriği sete eklenmez. Bağlantılar ayrılmış `.example` alan adını kullanır, `XYZ` ders kodları gerçek değildir. CI basit bir kişisel veri taraması yapar; bu, gözle kontrolün yerini tutmaz.
+Moderasyon ve dilekçe içeriğinin tamamı **uydurmadır**: gerçek gönderi, isim, e-posta, telefon ya da numara yoktur. Ücretsiz Gemini katmanına gönderilen veri sağlayıcı tarafından kullanılabildiği için bu katman yalnızca böyle bir setle kullanılır; gerçek öğrenci içeriği sete eklenmez. Asistan soruları ise gerçek ders slaytlarına dayanır, bu yüzden Gemini'ye gönderilmez. Bağlantılar ayrılmış `.example` alan adını kullanır, `XYZ` ders kodları gerçek değildir. CI basit bir kişisel veri taraması yapar; bu, gözle kontrolün yerini tutmaz.
 
 ## Moderasyon seti
 
@@ -110,13 +110,87 @@ python -m tests.evaluation.run_moderation --out ../../docs/evaluations/results/<
 
 ## Doküman asistanı
 
-`assistant_set_TEMPLATE.jsonl` yalnızca biçimi gösterir. İki ders seçilince en az 50 soru (en az 10'u kapsam dışı) `assistant_set.jsonl`'e yazılacak; `run_assistant.py` şimdilik iskelettir, metrikleri hazırdır.
+`assistant_set.jsonl`: iki ders, 54 soru. Soruları ve beklenen cevapları AI taslak olarak yazdı; Hamza her satırı PDF ile sayfa sayfa karşılaştırıp doğruladı ve bir soruyu düzeltti.
+
+| Ders | Doküman | Kapsam içi | Kapsam dışı | Benzer | Toplam |
+|---|---|---:|---:|---:|---:|
+| HUK 213 | `HUK213_2025_23.2.pdf` (120 sayfa) | 24 | 6 | 4 | 34 |
+| Bilgisayar Ağları | `Chapter_1_V7.01.pdf` (78 sayfa) | 13 | 4 | 3 | 20 |
+| **Toplam** | | **37** | **10** | **7** | **54** |
 
 | Alan | Anlamı |
 |---|---|
 | `id` | `asst-001` … |
-| `course`, `document` | Ders ve sorunun sorulduğu doküman (cevap yalnızca bu dokümandan gelir, ADR-0006) |
+| `course`, `document` | Ders ve sorunun sorulduğu PDF (cevap yalnızca bu dokümandan gelir, ADR-0006). Her dersin tek dokümanı var |
 | `question` | Soru |
-| `kind` | `in_scope`; `out_of_scope` (dokümanda yok); `paraphrase_of:<id>` (o sorunun başka sözcüklerle sorulmuşu, NFR-13) |
-| `expected_answer` | Beklenen cevap; kapsam dışında boş |
-| `expected_pages` | Cevabın sayfa/slayt numaraları, ör. `[14, 15]`; kapsam dışında `[]` |
+| `kind` | `in_scope`; `out_of_scope` (dokümanda yok); `paraphrase_of:<id>` (kapsam içi o sorunun başka sözcüklerle sorulmuşu, NFR-13) |
+| `expected_answer` | Beklenen cevap; yalnızca kapsam içinde dolu |
+| `expected_pages` | Cevabın PDF sayfaları, ör. `[14, 15]`; yalnızca kapsam içinde dolu |
+| `note` | Örneğin sayfa metninin bozuk olduğu |
+
+### Kaynaklar ve Gemini yasağı
+
+- Kurose & Ross, *Computer Networking: A Top-Down Approach*, 7th ed., Chapter 1 slides, © J.F. Kurose and K.W. Ross
+- HUK 213 İş Sağlığı ve Güvenliği Hukuku ders slaytları, İTÜ
+
+**PDF'ler telifli olduğu için repoda yoktur ve eklenmez**; bir test bunu denetler. Kurose slaytları kitabın yazarlarının sitesinden, HUK 213 slaytları dersin İTÜ sayfasından (kayıtlı öğrenci) ya da Hamza'dan alınır. İkisi de yukarıdaki adlarla repo dışında bir klasöre konur. Sayfa numaraları bu sürümlere aittir; rapor PDF'lerin SHA-256 özetini yazar. Ölçülen dosyalar:
+
+| Doküman | SHA-256 |
+|---|---|
+| `HUK213_2025_23.2.pdf` | `e6174da2377d8b696900f7b968907b7e9cd66cb77c93f567cc085ac753fbbb6a` |
+| `Chapter_1_V7.01.pdf` | `ec12c99b17929bceda226c942161435e0617a5d6c81720631f9a797e8b27f742` |
+
+**Gemini kullanılmaz:** Ücretsiz katmana gönderilen veri sağlayıcı tarafından kullanılabilir. Araç `LLM_PRIMARY_PROVIDER=gemini` ile çalışmaz. `anthropic` ile de yedeksiz çalışır: uygulamada Claude hata verince Gemini denenir, ölçümde o soru "cevap alınamadı" olur.
+
+### Ölçüm
+
+`pip install -e ".[dev,ai]"`, MySQL ve iki PDF gerekir. Araç veritabanını **silip yeniden kurar**, bu yüzden yalnızca adı `_eval_test` ile biten bir veritabanında çalışır. Tek seferlik yetki:
+
+```bash
+docker compose exec db mysql -uroot -proot -e "GRANT ALL ON \`hiveitu\_eval\_test\`.* TO 'hive'@'%';"
+```
+
+```bash
+cd services/api
+export DATABASE_URL=mysql+pymysql://hive:hive@127.0.0.1:3306/hiveitu_eval_test
+export LLM_PRIMARY_PROVIDER=anthropic   # anahtar .env'den; `fake` de olur
+python -m tests.evaluation.run_assistant measure --documents <PDF klasörü> --out ../../docs/evaluations/results/<tarih-model>
+```
+
+PowerShell'de `export X=y` yerine `$env:X="y"` yazılır; iş bitince `Remove-Item Env:DATABASE_URL` ile geri alınır. Aynı anda tek ölçüm çalıştırılır.
+
+- **Yol:** Doküman `slides.documents.add_document` ile yüklenir, sorular `slides.documents.ask` ile sorulur (önbellek, arama, cevap, kayıt). İkisi de HTTP uçlarının çağırdığı fonksiyonlardır. Chroma geçici bir klasördedir. Token'lar uygulamanın AI kullanım kaydına değil, rapora yazılır.
+- **Sıra:** Önce bütün asıl sorular, sonra aynıları ikinci kez, en son benzer sorular.
+- **NFR-04:** Yeni cevap ilk soruşta üretilendir, kayıtlı cevap ikinci soruşta önbellekten dönendir. Cevabın kaynağı uygulamanın kendi `qcache hit` kaydından okunur. Süreye HTTP ve oturum kontrolü girmez ve ölçülen bilgisayar sunucu değildir.
+- **NFR-13:** Her soru için sayfa kontrolünü geçen en benzer kayıtlı soru, eşiğin altında kalsa da kaydedilir. Puanlanan çiftler: benzer sorular ve benzerliği en az 0.70 olan asıl soru çiftleri. İkinciler gerekli, çünkü yanlış yeniden kullanım en çok farklı şey soran ama birbirine benzeyen sorularda beklenir (ör. iletim ve yayılma gecikmesi). Eşik 0.50–0.98 arasında taranır, 0.70'in altında önerilmez.
+- **Metni bozuk sayfalar:** `pypdf`, HUK 213'ün 5, 48, 74–77, 87–89 ve 105–108. sayfalarında kelimeler arasındaki boşlukları kaybediyor (87'de az). Bu sayfalara dayanan sorular (asst-003, 021, 023) raporda ayrıca gösterilir.
+
+> **Sınırlama:** 7 benzer soru %5'lik bir hedefi kanıtlamaya yetmez. Hepsi önbellekten dönse bile tek yanlış %14 eder; hiç yanlış çıkmazsa da gerçek oran %95 güvenle ancak %35'in altındadır. Seçilen eşik geçicidir.
+
+### Puanlama
+
+İki kişi (Hamza ve Furkan) birbirinin dosyasına bakmadan puanlar.
+
+1. Ölçüm klasöründeki kendi dosyanı (`assistant_grades_hamza.csv` / `assistant_grades_furkan.csv`) aç. Boş hücrelere `evet` ya da `hayır` yaz, `-` olan hücrelere dokunma. Diğer sütunları değiştirme, Excel'de **"CSV UTF-8"** olarak kaydet.
+
+   | Sütun | Soru |
+   |---|---|
+   | `answer_correct` | Cevap, beklenen cevapla aynı şeyi söylüyor mu? |
+   | `pages_correct` | Verilen sayfalar cevabı gerçekten içeriyor mu? (Beklenen sayfa yol göstericidir) |
+   | `not_covered` | Kapsam dışı soruda "dokümanda yok" dedi mi? |
+   | `reuse_ok` | `stored_question` için verilmiş bu kayıtlı cevap, `question`'ı da karşılıyor mu? |
+
+2. İkisi de bitince uyuşmazlıkları çıkar, konuş ve `final` sütununu doldur. Kişisel dosyalar değiştirilmez.
+
+   ```bash
+   python -m tests.evaluation.assistant_grades final --out <ölçüm klasörü>   # assistant_grades_final.csv
+   ```
+3. Raporu yeniden yaz. AI çağrılmaz, veritabanı gerekmez.
+
+   ```bash
+   python -m tests.evaluation.run_assistant report --out <ölçüm klasörü>
+   ```
+
+Hatalı bir hücrede ya da değişmiş bir metinde araç durur ve satırları yazar. NFR-05 ve NFR-13 oranları ancak ilgili bütün puanlar tamamsa hesaplanır; cevap alınamayan soru yanlış sayılır. Rapor iki kişinin uyuşmasını ve Cohen's kappa'yı da gösterir.
+
+**`evidence: true`** için hepsi gerekir: yalnızca Claude Haiku, gerçek gömme modeli, repodaki set, eksiksiz ve tutarlı ölçüm, bilinen commit ve temiz `services/api/app/`, iki kişinin eksiksiz puanı ve çözülmüş uyuşmazlıklar. Ölçümün geçerli olduğunu gösterir, hedeflerin tuttuğunu değil.

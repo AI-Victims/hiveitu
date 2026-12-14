@@ -172,11 +172,19 @@ def test_gemini_is_refused_before_anything_is_read(
     monkeypatch.setenv("LLM_PRIMARY_PROVIDER", "gemini")
     get_settings.cache_clear()
 
-    with pytest.raises(SystemExit, match="[Gg]emini"):
+    # Yalnızca "gemini" aranmaz: geçici klasörün yolunda da geçer, test boşa geçerdi.
+    with pytest.raises(SystemExit, match="^LLM_PRIMARY_PROVIDER=gemini ile çalışmaz"):
         run_assistant.main(
             ["measure", "--documents", str(tmp_path / "yok"), "--out", str(tmp_path / "out")]
         )
     assert not (tmp_path / "out").exists()
+
+
+def test_gemini_is_refused_even_with_a_claude_key() -> None:
+    with pytest.raises(SystemExit, match="^LLM_PRIMARY_PROVIDER=gemini ile çalışmaz"):
+        run_assistant.build_llm(
+            _settings("gemini", gemini_api_key="g", gemini_model="x", anthropic_api_key="a")
+        )
 
 
 def test_claude_runs_without_the_gemini_fallback() -> None:
