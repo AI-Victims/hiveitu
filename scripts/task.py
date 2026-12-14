@@ -28,6 +28,11 @@ for _s in (sys.stdout, sys.stderr):
 ROOT = Path(__file__).resolve().parents[1]
 BACKLOG_FILE = ROOT / "docs" / "backlog.json"
 
+# Bağımlılıklar board senkronizasyonuyla aynı kurallarla okunur (#170, #172): `Depends-On:`
+# satırı ya da issue formundaki `### Bağımlılıklar (Depends-On)` başlığının altındaki satır.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from project_sync import parse_depends_on  # noqa: E402
+
 
 def _slugify(text: str) -> str:
     text = text.lower()
@@ -40,20 +45,6 @@ def _gh_available() -> bool:
         return False
     res = subprocess.run(["gh", "issue", "list", "-L", "1"], cwd=ROOT, capture_output=True)
     return res.returncode == 0
-
-
-def parse_depends_on(body: str) -> tuple[list[int], list[str]]:
-    """Issue gövdesindeki `Depends-On:` satırından bağımlılıkları çıkarır.
-
-    `(issue numaraları, görev kodları)` döndürür; ör. `#3 (F-03), #13 (T-02.1)` →
-    `([3, 13], ["F-03", "T-02.1"])`. Satır yoksa veya `None` ise iki liste de boştur.
-    Yalnızca `Depends-On:` satırı okunur, sonraki satırlar (ör. `Related:`) dahil edilmez.
-    """
-    match = re.search(r"Depends-On:(.*)", body)
-    line = match.group(1) if match else ""
-    nums = [int(n) for n in re.findall(r"#(\d+)", line)]
-    codes = re.findall(r"\b([FTQ]-\d+(?:\.\d+)?)\b", line)
-    return nums, codes
 
 
 def _load_local_backlog() -> list[dict[str, Any]]:
@@ -73,7 +64,7 @@ def cmd_next(area: str | None, module: str | None, offline: bool) -> int:
                 "--state",
                 "all",
                 "--limit",
-                "200",
+                "1000",
                 "--json",
                 "number,title,state,assignees,labels,body",
             ],
@@ -83,7 +74,20 @@ def cmd_next(area: str | None, module: str | None, offline: bool) -> int:
             encoding="utf-8",
         )
         issues = json.loads(res.stdout)
-        closed_nums = {i["number"] for i in issues if i["state"] == "CLOSED"}
+        # `PR #157` gibi bağımlılıklar: merge edilmiş PR bitmiş sayılır (project_sync ile aynı).
+        prs = subprocess.run(
+            ["gh", "pr", "list", "--state", "merged", "--limit", "1000", "--json", "number"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        merged_nums = (
+            {p["number"] for p in json.loads(prs.stdout)} if prs.returncode == 0 else set()
+        )
+        if prs.returncode != 0:
+            print("[UYARI] Merge edilmiş PR'lar okunamadı; PR bağımlılıkları açık sayılıyor.")
+        closed_nums = {i["number"] for i in issues if i["state"] == "CLOSED"} | merged_nums
         closed_codes = set()
         for i in issues:
             m = re.match(r"\[([A-Z]+-\d+(?:\.\d+)?)\]", i["title"])
