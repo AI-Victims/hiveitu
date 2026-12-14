@@ -1,7 +1,5 @@
 """`docs/evaluations/` dosyalarının biçimi ve bu biçimi denetleyen kurallar."""
 
-import csv
-
 import pytest
 
 from tests.evaluation import dataset, labels
@@ -129,7 +127,11 @@ def test_petition_inputs_are_valid() -> None:
 def test_assistant_template_has_the_fields_but_no_question() -> None:
     items = dataset.load_jsonl(dataset.ASSISTANT_TEMPLATE)
 
-    assert [item["kind"] for item in items] == ["in_scope", "out_of_scope", "paraphrase_of"]
+    assert [item["kind"] for item in items] == [
+        "in_scope",
+        "out_of_scope",
+        "paraphrase_of:asst-001",
+    ]
     for item in items:
         assert set(item) == dataset.ASSISTANT_FIELDS
         assert item["question"] == ""
@@ -139,10 +141,10 @@ def test_assistant_template_has_the_fields_but_no_question() -> None:
 def test_label_sheet_matches_the_set_and_hides_other_labels(rater: str) -> None:
     """Etiketçi yalnızca metni görür: öneri, kategori, not ve öbür etiket sayfada yoktur."""
     items = dataset.load_jsonl(dataset.MODERATION_SET)
-    with labels.sheet_path(rater).open(encoding="utf-8-sig", newline="") as file:
-        rows = list(csv.DictReader(file, delimiter=";"))
+    rows = labels.read_sheet(labels.sheet_path(rater))
 
     assert list(rows[0]) == ["id", "item_type", "text", "label", "note"]
-    assert [(r["id"], r["item_type"], r["text"]) for r in rows] == [
-        (i["id"], i["item_type"], i["text"]) for i in items
+    # Boşluklar sayılmaz: Excel kaydederken satır sonlarını değiştirebilir.
+    assert [(r["id"], r["item_type"], r["text"].split()) for r in rows] == [
+        (i["id"], i["item_type"], i["text"].split()) for i in items
     ]
