@@ -208,3 +208,60 @@ def test_remote_only_branch_is_tracked(task: ModuleType, repo: SimpleNamespace) 
     assert _git(repo.clone, "rev-parse", "--abbrev-ref", f"{BRANCH}@{{upstream}}") == (
         f"origin/{BRANCH}"
     )
+
+
+# --- `start`: kirli çalışma ağacı ve başarısız branch komutu (#217) ---------------------------
+
+
+@needs_git
+def test_uncommitted_changes_stop_start_before_the_issue_is_claimed(
+    task: ModuleType,
+    repo: SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Takip edilen dosyada değişiklik varken `gh`'a hiç gidilmez; issue sahiplenilmez."""
+    (repo.clone / "first.txt").write_text("changed", encoding="utf-8")
+
+    def no_gh() -> bool:
+        raise AssertionError("issue sahiplenilmeden önce durmalıydı")
+
+    monkeypatch.setattr(task, "_gh_available", no_gh)
+
+    assert task.cmd_start("141", False, False) == 1
+
+    err = capsys.readouterr().err
+    assert "[DUR]" in err
+    assert "first.txt" in err
+    missing = subprocess.run(  # noqa: S603
+        ["git", "rev-parse", "--verify", "--quiet", BRANCH],  # noqa: S607
+        cwd=repo.clone,
+        capture_output=True,
+    )
+    assert missing.returncode != 0
+
+
+@needs_git
+def test_untracked_files_do_not_stop_start(task: ModuleType, repo: SimpleNamespace) -> None:
+    """Takip edilmeyen dosyalar (ör. yerel notlar) engel değildir."""
+    (repo.clone / "notes.txt").write_text("local", encoding="utf-8")
+
+    _start(task, worktree=False)
+
+    assert _git(repo.clone, "rev-parse", BRANCH) == _git(repo.clone, "rev-parse", "origin/main")
+
+
+@needs_git
+def test_failing_branch_command_ends_with_a_message_not_a_traceback(
+    task: ModuleType,
+    repo: SimpleNamespace,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Branch başka bir worktree'de açıksa `git checkout` başarısız olur; betik 1 ile biter."""
+    _git(repo.clone, "branch", BRANCH, "origin/main")
+    _git(repo.clone, "worktree", "add", "-q", str(tmp_path / "elsewhere"), BRANCH)
+
+    assert task.cmd_start("141", False, False) == 1
+
+    assert "[HATA] Branch açılamadı" in capsys.readouterr().err
