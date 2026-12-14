@@ -14,6 +14,7 @@ sahtedir.
 
 import itertools
 from collections.abc import Callable
+from contextlib import ExitStack
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -124,18 +125,13 @@ def check_of(db):
 @pytest.fixture
 def full_slots():
     """Bütün kontrol yerleri dolu; dönen fonksiyon onları geri verir."""
-    held = [
-        checks._check_slots.acquire(blocking=False) for _ in range(checks.MAX_CONCURRENT_CHECKS)
-    ]
-    assert all(held)
-
-    def free() -> None:
-        while held:
-            held.pop()
-            checks._check_slots.release()
-
-    yield free
-    free()
+    with ExitStack() as held:
+        taken = [
+            held.enter_context(checks._check_slots.try_slot())
+            for _ in range(checks.MAX_CONCURRENT_CHECKS)
+        ]
+        assert all(taken)
+        yield held.close
 
 
 class FakeLLM:
