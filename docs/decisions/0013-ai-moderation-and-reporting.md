@@ -1,6 +1,6 @@
 # ADR-0013: AI Moderation and Content Reporting — Publish First, Check in the Background, Humans Remove
 
-- **Status:** Proposed (reports and queue implemented in #186, AI check pending; implementation notes added in #194; to be reviewed in WBS-17.4 design review 2)
+- **Status:** Proposed (reports and queue implemented in #186, AI check in #202, periodic retry and unchecked filter in #222; implementation notes added in #194; to be reviewed in WBS-17.4 design review 2)
 - **Related:** T-12.1 moderation and admin API (#34), admin web (#35), communities (#15), listings (#23), F-03 LLM layer (#3), Q-01 evaluation sets (#36), document chat question cache (#41), WBS-17.2 (#51); ADR-0001, ADR-0004, ADR-0006, ADR-0007, ADR-0008, ADR-0009, ADR-0012
 - **Requirements:** FR-40, FR-41, FR-42, NFR-06, NFR-09, NFR-12 (Requirements Specification v1.1)
 
@@ -131,7 +131,7 @@
 
 ## Implementation notes (#34)
 
-These notes record codes and choices made while implementing reports and the queue (PR #186, #192). They do not change the Decision above.
+These notes record codes and choices made while implementing reports, the queue and the AI check (PR #186, #192, #202, #222). They do not change the Decision above.
 
 1. **Error codes** (ADR-0008 envelope):
 
@@ -139,13 +139,25 @@ These notes record codes and choices made while implementing reports and the que
    |---|---|---|
    | `ALREADY_REPORTED` | 409 | The user already reported this item (Section 5.1). |
    | `CANNOT_REPORT_OWN_ITEM` | 409 | The user is the author of the item (Section 5.6). |
-   | `ITEM_REMOVED` | 409 | The item, or the thread of the comment, was removed by a moderator: it cannot be reported, and a removed item cannot be dismissed (same code as the example in Section 6.5). |
+   | `ITEM_REMOVED` | 409 | The item, or the thread of the comment, was removed by a moderator: it cannot be reported, and a removed item cannot be dismissed (same code as the example in Section 6.5). Removed or deleted content also cannot be queued from the unchecked list (see 13). |
    | `ANSWER_VERSION_OUTDATED` | 409 | The reported answer version is not the current one; the regenerated answer is a new item (Section 5.5). |
    | `COMMUNITY_MEMBERS_ONLY` | 403 | The user is not a member of the item's community; its moderators and administrators may report without joining. |
    | `CANNOT_MODERATE_OWN_ITEM` | 403 | A community moderator decides on their own thread or comment (see 2). |
    | `ITEM_NOT_FOUND` | 404 | The reported item does not exist (for an answer: its document was removed). |
    | `MODERATION_ITEM_NOT_FOUND` | 404 | The queue row does not exist. |
+   | `FORBIDDEN` | 403 | The user is not a moderator, or not a moderator of the item's community. |
+   | `CHECK_NOT_FOUND` | 404 | The content check does not exist. |
+   | `CHECK_NOT_UNCHECKED` | 409 | The check finished in the meantime, so the item cannot be queued from the unchecked list. |
 
 2. **A moderator does not decide on their own content (added in #34, not part of the Decision).** Removing or dismissing a report about one's own thread or comment returns `403 CANNOT_MODERATE_OWN_ITEM`; other moderators of the community or an administrator decide. Administrators are exempt as the last resort. The item stays in the moderator's queue. This rule is not in the Decision above; it will be reviewed in the design review of this ADR (review 2) and, if accepted, moved into Section 6.
 3. **Answer version in responses:** items that are not answers store `answer_version = 0` for the unique key (Consequences), but the API returns `null` for them, so a queue row can be sent back to `POST /reports` as it is (#192).
 4. **Community of an answer:** if the course of the answer's document has no community yet, reporting the answer creates it; reading the queue and deciding never create a community (#192).
+5. **Two public functions (Section 1.1):** the owning module calls `register_check` in the transaction that saves the content and starts `check_and_flag_content` after the commit. The `pending` row therefore exists even if the background task is lost.
+6. **Community of a check:** `moderation_checks.community_id` decides who sees an unchecked item. It is empty for listings (#23), which only administrators see.
+7. **Code fence (Section 2.8):** one code fence around the whole answer is removed; its content is validated just as strictly. Text outside the fence makes the answer invalid.
+8. **`skipped` status (Section 3.1):** content that was removed or no longer exists before its check is marked `skipped`. It is not sent to the AI and not retried.
+9. **Budget (Section 3.2, 3.4):** `AI_MONTHLY_TOKEN_BUDGET` is compared with the input and output tokens of all modules in the current UTC month. Records of the `fake` provider are not counted. Only moderation stops for now (#216).
+10. **Retry limit (Section 3.3):** an item is not retried after 5 invalid AI answers; it stays `unchecked` and listed. Outages, the concurrency limit and the budget do not count. A run ends at the first AI outage, and the remaining items are left unclaimed for the next run.
+11. **No retries with the `fake` provider:** its answers are always invalid and would use up the 5 attempts. The session cleanup still runs.
+12. **At most 4 checks at once per process:** checks share the thread pool with the API endpoints (NFR-09). An item over the limit stays `pending` and is retried.
+13. **Unchecked filter (Section 6.7):** separate endpoints, because these items have no queue row. `GET /moderation/unchecked` lists items that never entered the queue, oldest first. `POST /moderation/unchecked/{check_id}/queue` adds one to the queue with no reports; an existing row is returned unchanged.
