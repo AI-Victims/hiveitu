@@ -131,9 +131,7 @@ def verify_backend(run_db: bool) -> None:
 def verify_frontend() -> None:
     has_subpackages = any((ROOT / d).glob("*/package.json") for d in ("packages", "apps"))
     if not has_subpackages:
-        print(
-            "\n==> Frontend/Shared: Henüz alt paket yok (F-01/F-04/F-05/F-06 bekleniyor), atlandı."
-        )
+        print("\n==> Frontend/Shared: Henüz alt paket yok (F-01/F-04/F-05/F-06 bekleniyor), atlandı.")
         return
     pnpm = shutil.which("pnpm")
     if not pnpm:
