@@ -34,9 +34,14 @@ QUESTIONS = [
     ("asst-002", "in_scope", "what is transmission delay packet length link speed", [1]),
     ("asst-003", "in_scope", "caravan toll booth example minutes", [3]),
     ("asst-004", "out_of_scope", "kidem tazminati hesaplama", []),
-    ("asst-005", "paraphrase_of:asst-001", "what is the transmission delay packet length rate", []),
+    (
+        "asst-005",
+        "paraphrase_of:asst-001",
+        "what is the transmission delay packet length link rate",
+        [],
+    ),
     ("asst-006", "paraphrase_of:asst-003", "how long toll booth caravan", []),
-]  # fmt: skip
+]
 LLM_SECONDS, EMBED_SECONDS = 3.0, 0.5
 HAIKU = "claude-haiku-x"
 
