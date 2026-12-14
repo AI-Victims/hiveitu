@@ -1,21 +1,95 @@
-import { Box, Paper, Stack, Typography } from "@mui/material";
+import { Alert, Button, CircularProgress, Link, Stack, TextField } from "@mui/material";
+import { useState } from "react";
+import { Link as RouterLink, useNavigate } from "react-router-dom";
 
-/**
- * #5 iskeleti için geçici giriş sayfası. Gerçek form #8'de gelecek.
- */
+import { authApi } from "../api";
+import { AuthLayout } from "../components/AuthLayout";
+import { ResendVerification } from "../components/ResendVerification";
+import { errorMessage } from "../errors";
+import { setTokens } from "../storage";
+import { normalizeEmail, validateLogin, type FieldErrors } from "../validation";
+
 export function LoginPage() {
+  const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState("");
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const nextErrors = validateLogin(email, password);
+    setErrors(nextErrors);
+    setFormError("");
+    setNeedsVerification(false);
+    if (Object.keys(nextErrors).length > 0) return;
+
+    setLoading(true);
+    const result = await authApi.POST("/api/v1/auth/login", {
+      body: { email: normalizeEmail(email), password, client: "web" },
+    });
+    setLoading(false);
+
+    if (result.error) {
+      setNeedsVerification(result.error.error?.code === "ACCOUNT_NOT_VERIFIED");
+      setFormError(errorMessage(result.error, "Giriş yapılamadı. Lütfen tekrar deneyin."));
+      return;
+    }
+    if (result.data) {
+      setTokens({
+        accessToken: result.data.access_token,
+        refreshToken: result.data.refresh_token,
+      });
+      navigate("/auth/account", { replace: true });
+    }
+  }
+
   return (
-    <Box sx={{ display: "flex", justifyContent: "center", py: { xs: 2, md: 6 } }}>
-      <Paper sx={{ p: { xs: 2, md: 4 }, width: "100%", maxWidth: 480 }}>
-        <Stack spacing={2}>
-          <Typography variant="h5" component="h1">
-            HiveITU'ya giriş
-          </Typography>
-          <Typography color="text.secondary">
-            Giriş, kayıt ve e-posta doğrulama ekranları #8'de eklenecek.
-          </Typography>
+    <AuthLayout
+      title="HiveITU'ya giriş"
+      description="ITU e-posta adresinizle oturum açın."
+      footer={
+        <Stack spacing={1}>
+          <Link component={RouterLink} to="/auth/register" underline="hover">
+            Hesabınız yok mu? Kayıt olun
+          </Link>
+          <Link component={RouterLink} to="/auth/verify-email" underline="hover">
+            E-posta doğrulama linkini aç
+          </Link>
         </Stack>
-      </Paper>
-    </Box>
+      }
+    >
+      <Stack component="form" spacing={2} onSubmit={onSubmit} noValidate>
+        {formError ? <Alert severity="error">{formError}</Alert> : null}
+        {needsVerification ? <ResendVerification email={normalizeEmail(email)} /> : null}
+        <TextField
+          label="ITU e-posta adresi"
+          type="email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          error={Boolean(errors.email)}
+          helperText={errors.email}
+          autoComplete="email"
+          fullWidth
+          required
+        />
+        <TextField
+          label="Şifre"
+          type="password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          error={Boolean(errors.password)}
+          helperText={errors.password}
+          autoComplete="current-password"
+          fullWidth
+          required
+        />
+        <Button type="submit" variant="contained" size="large" disabled={loading}>
+          {loading ? <CircularProgress size={22} color="inherit" /> : "Giriş yap"}
+        </Button>
+      </Stack>
+    </AuthLayout>
   );
 }

@@ -1,5 +1,12 @@
 import { createApiClient } from "@hiveitu/shared";
 
+import {
+  clearTokens,
+  getAccessToken,
+  getRefreshToken,
+  setTokens,
+} from "../features/auth/storage";
+
 const configuredBaseUrl = import.meta.env.VITE_API_URL;
 if (import.meta.env.PROD && !configuredBaseUrl) {
   throw new Error("VITE_API_URL is required for production builds.");
@@ -7,13 +14,18 @@ if (import.meta.env.PROD && !configuredBaseUrl) {
 const baseUrl = configuredBaseUrl ?? "http://localhost:8000";
 
 /**
- * #5 iskeleti için ortak API istemcisi. Token deposu ve oturum kapısı #8'de bağlanacak.
+ * Ortak API istemcisi. Oturum token'ları auth feature'ının deposundan okunur; #8'de bağlandı.
  */
 export const api = createApiClient({
   baseUrl,
-  getAccessToken: () => null,
-  getRefreshToken: () => null,
-  setTokens: () => undefined,
-  clearTokens: () => undefined,
-  onUnauthorized: () => undefined,
+  getAccessToken,
+  getRefreshToken,
+  setTokens,
+  clearTokens,
+  onUnauthorized: () => {
+    clearTokens();
+    if (window.location.pathname !== "/auth/login") {
+      window.location.assign("/auth/login");
+    }
+  },
 });
