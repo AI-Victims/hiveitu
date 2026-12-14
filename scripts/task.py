@@ -220,16 +220,61 @@ def cmd_start(issue_ref: str, use_worktree: bool, force: bool) -> int:
             check=False,
         )
 
-    if use_worktree:
-        wt_dir = ROOT / ".worktrees" / branch.replace("/", "-")
+    fetched = subprocess.run(["git", "fetch", "origin"], cwd=ROOT, check=False).returncode == 0
+    if not fetched:
+        print("[UYARI] git fetch başarısız; yereldeki origin/main kullanılıyor.", file=sys.stderr)
+    local = _ref_exists(f"refs/heads/{branch}")
+    remote = _ref_exists(f"refs/remotes/origin/{branch}")
+    wt_dir = ROOT / ".worktrees" / branch.replace("/", "-") if use_worktree else None
+    if wt_dir is not None:
         wt_dir.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["git", "worktree", "add", "-b", branch, str(wt_dir)], cwd=ROOT, check=True)
-        print(f"✅ İzole worktree oluşturuldu: {wt_dir}")
+    subprocess.run(
+        branch_commands(branch, local=local, remote=remote, worktree_dir=wt_dir),
+        cwd=ROOT,
+        check=True,
+    )
+    if local:
+        origin_note = "yereldeki branch'ten devam (sıfırlanmadı)"
+    elif remote:
+        origin_note = f"origin/{branch} izleniyor"
     else:
-        subprocess.run(["git", "checkout", "-B", branch], cwd=ROOT, check=True)
-        print(f"✅ Branch hazır: {branch}")
+        origin_note = "origin/main'den açıldı"
+    if wt_dir is not None:
+        print(f"✅ İzole worktree oluşturuldu: {wt_dir} ({origin_note})")
+    else:
+        print(f"✅ Branch hazır: {branch} ({origin_note})")
 
     return 0
+
+
+def _ref_exists(ref: str) -> bool:
+    res = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", ref], cwd=ROOT, capture_output=True
+    )
+    return res.returncode == 0
+
+
+def branch_commands(
+    branch: str, *, local: bool, remote: bool, worktree_dir: Path | None
+) -> list[str]:
+    """`start`'ın branch'i açan git komutu (#141).
+
+    Yerelde varsa ona geçilir (sıfırlanmaz), yalnızca uzakta varsa izlenir, hiçbir yerde
+    yoksa o anki HEAD'den değil `origin/main`'den açılır. `--no-track`: yeni branch'in
+    upstream'i `origin/main` olmaz; ilk push `git push -u origin HEAD` ile yapılır.
+    """
+    if worktree_dir is not None:
+        add = ["git", "worktree", "add"]
+        if local:
+            return [*add, str(worktree_dir), branch]
+        if remote:
+            return [*add, "--track", "-b", branch, str(worktree_dir), f"origin/{branch}"]
+        return [*add, "--no-track", "-b", branch, str(worktree_dir), "origin/main"]
+    if local:
+        return ["git", "checkout", branch]
+    if remote:
+        return ["git", "checkout", "--track", "-b", branch, f"origin/{branch}"]
+    return ["git", "checkout", "--no-track", "-b", branch, "origin/main"]
 
 
 def main() -> int:

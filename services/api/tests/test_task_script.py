@@ -5,8 +5,10 @@ Betik `services/api` paketinin parçası değildir; `verify.py` yalnızca bu kla
 """
 
 import importlib.util
+import shutil
+import subprocess
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 
 import pytest
 
@@ -36,3 +38,173 @@ def task() -> ModuleType:
 )
 def test_parse_depends_on(task: ModuleType, body: str, nums: list[int], codes: list[str]) -> None:
     assert task.parse_depends_on(body) == (nums, codes)
+
+
+# --- `start`: branch nereden açılır (#141) ---------------------------------------------------
+# Yeni branch o anki HEAD'den değil `origin/main`'den açılır; yerelde var olan branch sıfırlanmaz,
+# yalnızca uzakta olan branch onu izleyerek açılır.
+
+BRANCH = "feat/141"  # `gh` yokken `start 141` bu adı verir
+WT_DIR = Path("/repo/.worktrees/feat-141")
+
+
+@pytest.mark.parametrize(
+    ("local", "remote", "worktree_dir", "expected"),
+    [
+        (False, False, None, ["git", "checkout", "--no-track", "-b", BRANCH, "origin/main"]),
+        (False, True, None, ["git", "checkout", "--track", "-b", BRANCH, f"origin/{BRANCH}"]),
+        (True, False, None, ["git", "checkout", BRANCH]),
+        (True, True, None, ["git", "checkout", BRANCH]),
+        (
+            False,
+            False,
+            WT_DIR,
+            ["git", "worktree", "add", "--no-track", "-b", BRANCH, str(WT_DIR), "origin/main"],
+        ),
+        (
+            False,
+            True,
+            WT_DIR,
+            ["git", "worktree", "add", "--track", "-b", BRANCH, str(WT_DIR), f"origin/{BRANCH}"],
+        ),
+        (True, False, WT_DIR, ["git", "worktree", "add", str(WT_DIR), BRANCH]),
+    ],
+    ids=["new", "remote-only", "local", "local-and-remote", "wt-new", "wt-remote-only", "wt-local"],
+)
+def test_branch_commands(
+    task: ModuleType,
+    local: bool,
+    remote: bool,
+    worktree_dir: Path | None,
+    expected: list[str],
+) -> None:
+    assert (
+        task.branch_commands(BRANCH, local=local, remote=remote, worktree_dir=worktree_dir)
+        == expected
+    )
+
+
+needs_git = pytest.mark.skipif(shutil.which("git") is None, reason="git gerekir")
+
+
+def _git(cwd: Path, *args: str) -> str:
+    res = subprocess.run(  # noqa: S603
+        ["git", *args],  # noqa: S607
+        cwd=cwd,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return res.stdout.strip()
+
+
+def _commit(cwd: Path, name: str) -> str:
+    (cwd / f"{name}.txt").write_text(name, encoding="utf-8")
+    _git(cwd, "add", f"{name}.txt")
+    _git(cwd, "commit", "-q", "-m", name)
+    return _git(cwd, "rev-parse", "HEAD")
+
+
+@pytest.fixture
+def repo(task: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
+    """Çıplak bir `origin`, ona push eden `seed` ve `start`'ın çalıştığı `clone` (ağ yok)."""
+    config = tmp_path / "gitconfig"
+    config.write_text("", encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))  # kullanıcının git ayarlarından yalıt
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    for key in ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"):
+        monkeypatch.setenv(key, "Test")
+    for key in ("GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"):
+        monkeypatch.setenv(key, "test@example.com")
+
+    origin = tmp_path / "origin.git"
+    seed = tmp_path / "seed"
+    clone = tmp_path / "clone"
+    _git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
+    _git(tmp_path, "init", "-q", "-b", "main", str(seed))
+    _git(seed, "remote", "add", "origin", str(origin))
+    _commit(seed, "first")
+    _git(seed, "push", "-q", "origin", "main")
+    _git(tmp_path, "clone", "-q", str(origin), str(clone))
+
+    monkeypatch.setattr(task, "ROOT", clone)
+    monkeypatch.setattr(task, "_gh_available", lambda: False)
+    return SimpleNamespace(origin=origin, seed=seed, clone=clone)
+
+
+def _start(task: ModuleType, worktree: bool) -> None:
+    assert task.cmd_start("141", worktree, False) == 0
+
+
+def _worktree(clone: Path) -> Path:
+    return clone / ".worktrees" / "feat-141"
+
+
+@needs_git
+@pytest.mark.parametrize("worktree", [False, True], ids=["checkout", "worktree"])
+def test_new_branch_starts_from_origin_main_not_head(
+    task: ModuleType, repo: SimpleNamespace, worktree: bool
+) -> None:
+    """Başka bir görev branch'indeyken açılan branch o branch'in commit'lerini taşımaz (#126)."""
+    _git(repo.clone, "checkout", "-q", "-b", "feat/other")
+    _commit(repo.clone, "other-work")
+
+    _start(task, worktree)
+
+    main = _git(repo.clone, "rev-parse", "origin/main")
+    assert _git(repo.clone, "rev-parse", BRANCH) == main
+    where = _worktree(repo.clone) if worktree else repo.clone
+    assert _git(where, "branch", "--show-current") == BRANCH
+    # Upstream `origin/main` olmaz: ilk push yine `git push -u origin HEAD` ile yapılır.
+    upstream = subprocess.run(  # noqa: S603
+        ["git", "rev-parse", "--abbrev-ref", f"{BRANCH}@{{upstream}}"],  # noqa: S607
+        cwd=repo.clone,
+        capture_output=True,
+        text=True,
+    )
+    assert upstream.returncode != 0, upstream.stdout
+
+
+@needs_git
+def test_new_branch_includes_what_was_pushed_to_main_after_the_clone(
+    task: ModuleType, repo: SimpleNamespace
+) -> None:
+    """`start` önce `git fetch origin` yapar; yerel `origin/main` eski kalmaz."""
+    latest = _commit(repo.seed, "pushed-later")
+    _git(repo.seed, "push", "-q", "origin", "main")
+
+    _start(task, worktree=False)
+
+    assert _git(repo.clone, "rev-parse", BRANCH) == latest
+
+
+@needs_git
+@pytest.mark.parametrize("worktree", [False, True], ids=["checkout", "worktree"])
+def test_existing_local_branch_is_not_reset(
+    task: ModuleType, repo: SimpleNamespace, worktree: bool
+) -> None:
+    """Yerelde var olan branch'e geçilir; `checkout -B` gibi o anki HEAD'e sıfırlanmaz."""
+    _git(repo.clone, "checkout", "-q", "-b", BRANCH)
+    mine = _commit(repo.clone, "my-work")
+    _git(repo.clone, "checkout", "-q", "main")
+
+    _start(task, worktree)
+
+    assert _git(repo.clone, "rev-parse", BRANCH) == mine
+    where = _worktree(repo.clone) if worktree else repo.clone
+    assert _git(where, "branch", "--show-current") == BRANCH
+
+
+@needs_git
+def test_remote_only_branch_is_tracked(task: ModuleType, repo: SimpleNamespace) -> None:
+    """Devir notuyla devralınan iş: uzaktaki branch'in commit'leriyle devam edilir."""
+    _git(repo.seed, "checkout", "-q", "-b", BRANCH)
+    theirs = _commit(repo.seed, "their-work")
+    _git(repo.seed, "push", "-q", "origin", BRANCH)
+
+    _start(task, worktree=False)
+
+    assert _git(repo.clone, "rev-parse", BRANCH) == theirs
+    assert _git(repo.clone, "rev-parse", "--abbrev-ref", f"{BRANCH}@{{upstream}}") == (
+        f"origin/{BRANCH}"
+    )
