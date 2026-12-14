@@ -10,11 +10,15 @@ Modüller `anthropic` / `google-genai` SDK'larını doğrudan çağırmaz; yaln�
 `LLM_PRIMARY_PROVIDER=fake` (dev/test varsayılanı) ağa çıkmadan deterministik yanıt döner.
 
 `complete()` senkron; `async def` içinden çağırmayın, normal `def` endpoint veya
-`BackgroundTasks` kullanın (en kötü durumda ~2×30 sn bloklar).
+`BackgroundTasks` kullanın (en kötü durumda ~2×30 sn bloklar). Bu yüzden her modül aynı anda
+çalışan çağrılarını kendi `LLMSlots` örneğiyle sınırlar.
 """
 
 import hashlib
 import logging
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
@@ -234,6 +238,72 @@ class FakeProvider:
             input_tokens=_count_words(system, prompt),
             output_tokens=_count_words(text),
         )
+
+
+# ---------------------------------------------------------------------------
+# Eşzamanlılık sınırı
+# ---------------------------------------------------------------------------
+class LLMSlots:
+    """Bir modülün aynı anda çalışan AI çağrılarının sınırı (NFR-09).
+
+    Senkron uçlar ve arka plan görevleri aynı anyio havuzunu (40 iş parçacığı) paylaşır: sınır
+    olmasa yavaş bir AI bütün API'yi bekletirdi. Her modül kendi örneğini oluşturur, böylece biri
+    ötekini aç bırakmaz. Sınır süreç başınadır.
+
+        _slots = LLMSlots("petitions.draft", 4)
+
+        with _slots.slot():                # kullanıcı bekliyor: yer yoksa 503
+            ...
+        with _slots.try_slot() as free:    # arka plan işi: yer yoksa `False`
+            if not free:
+                return
+
+    Yer beklenmez ve yalnızca `with` ile alınır: blok nasıl biterse bitsin geri verilir, alınamayan
+    yer ise geri verilemez.
+    """
+
+    def __init__(self, name: str, size: int) -> None:
+        if size < 1:
+            raise ValueError(f"size en az 1 olmalı: {size}")
+        self.name = name
+        self.size = size
+        self._in_use = 0
+        self._lock = threading.Lock()
+
+    @property
+    def in_use(self) -> int:
+        """Şu anda dolu olan yer sayısı."""
+        return self._in_use
+
+    @contextmanager
+    def slot(self) -> Iterator[None]:
+        """Yer yoksa blok çalışmaz, `LLMUnavailableError` (503) yükselir."""
+        with self.try_slot() as free:
+            if not free:
+                raise LLMUnavailableError()
+            yield
+
+    @contextmanager
+    def try_slot(self) -> Iterator[bool]:
+        """Yer alındıysa `True` verir ve yeri blok bitene kadar tutar. Yer yoksa blok yine çalışır
+        ve `False` alır: çağıran bunu kontrol etmelidir."""
+        # `try`'ın dışında: alınamayan yer geri verilmez.
+        if not self._take():
+            logger.warning("AI eşzamanlılık sınırı dolu: limit=%s size=%d", self.name, self.size)
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            with self._lock:
+                self._in_use -= 1
+
+    def _take(self) -> bool:
+        with self._lock:
+            if self._in_use >= self.size:
+                return False
+            self._in_use += 1
+            return True
 
 
 # ---------------------------------------------------------------------------
