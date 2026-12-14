@@ -6,6 +6,7 @@ Modüller `anthropic` / `google-genai` SDK'larını doğrudan çağırmaz; yaln�
 
     result = get_llm_service().complete(prompt, system=system_prompt)
     result.text, result.provider, result.model, result.input_tokens, result.output_tokens
+    result.stop_reason  # END dışındaysa yanıt yarım ya da reddedilmiş olabilir (#85)
 
 `LLM_PRIMARY_PROVIDER=fake` (dev/test varsayılanı) ağa çıkmadan deterministik yanıt döner.
 
@@ -21,7 +22,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Protocol
+from typing import Any, Protocol
 
 from app.core.config import Settings, get_settings
 from app.core.errors import AppError
@@ -36,15 +37,28 @@ _FAKE_MODEL = "fake-1"
 _FAKE_ECHO_CHARS = 80
 
 
+class StopReason(StrEnum):
+    """Yanıtın nasıl bittiği, sağlayıcıdan bağımsız (#85)."""
+
+    END = "end"  # model yanıtı kendisi bitirdi
+    MAX_TOKENS = "max_tokens"  # `max_tokens`'a ya da bağlam sınırına takıldı: metin yarım
+    REFUSAL = "refusal"  # model reddetti ya da güvenlik/içerik filtresi kesti
+    OTHER = "other"  # bilinmeyen ya da bu katmanın kullanmadığı bir sebep
+
+
 @dataclass(frozen=True)
 class LLMResult:
-    """Tek bir LLM çağrısının sonucu. Çağıran modül kullanım kaydına yazar (NFR-12)."""
+    """Tek bir LLM çağrısının sonucu. Çağıran modül kullanım kaydına yazar (NFR-12).
+
+    `stop_reason` `END` değilse metin yarım ya da boş olabilir; ne yapılacağına çağıran karar verir.
+    """
 
     text: str
     provider: str
     model: str
     input_tokens: int
     output_tokens: int
+    stop_reason: StopReason = StopReason.END
 
 
 class LLMUnavailableError(AppError):
@@ -101,14 +115,29 @@ class LLMProvider(Protocol):
 # ---------------------------------------------------------------------------
 # Sağlayıcılar
 # ---------------------------------------------------------------------------
+_ANTHROPIC_STOP_REASONS = {
+    "end_turn": StopReason.END,
+    "stop_sequence": StopReason.END,
+    "max_tokens": StopReason.MAX_TOKENS,
+    "model_context_window_exceeded": StopReason.MAX_TOKENS,
+    "refusal": StopReason.REFUSAL,
+}
+
+
 class AnthropicProvider:
-    """Claude API. SDK (`[ai]` extra'sı) yalnızca çağrı anında import edilir."""
+    """Claude API. SDK (`[ai]` extra'sı) yalnızca çağrı anında import edilir.
+
+    İstemci ilk çağrıda bir kez kurulur ve sonraki çağrılarda bağlantı havuzuyla birlikte
+    yeniden kullanılır (#85).
+    """
 
     name = "anthropic"
 
     def __init__(self, api_key: str, model: str) -> None:
         self._api_key = api_key
         self.model = model
+        self._client: Any = None
+        self._client_lock = threading.Lock()
 
     def __repr__(self) -> str:  # anahtar repr'a da sızmasın
         return f"AnthropicProvider(model={self.model!r})"
@@ -126,10 +155,7 @@ class AnthropicProvider:
         except ImportError:
             raise self._error(ProviderErrorKind.CONFIG, "sdk_missing") from None
 
-        # SDK kendi retry'ını yapmasın: fallback kararını bu katman verir.
-        client = anthropic.Anthropic(
-            api_key=self._api_key, timeout=LLM_TIMEOUT_SECONDS, max_retries=0
-        )
+        client = self._get_client(anthropic)
         request: dict = {
             "model": self.model,
             "max_tokens": max_tokens,
@@ -157,17 +183,79 @@ class AnthropicProvider:
             model=self.model,
             input_tokens=response.usage.input_tokens,
             output_tokens=response.usage.output_tokens,
+            stop_reason=_ANTHROPIC_STOP_REASONS.get(
+                getattr(response, "stop_reason", None), StopReason.OTHER
+            ),
         )
+
+    def _get_client(self, anthropic: Any) -> Any:
+        with self._client_lock:
+            if self._client is None:
+                # SDK kendi retry'ını yapmasın: fallback kararını bu katman verir.
+                self._client = anthropic.Anthropic(
+                    api_key=self._api_key, timeout=LLM_TIMEOUT_SECONDS, max_retries=0
+                )
+            return self._client
+
+
+# Güvenlik ve içerik filtreleri: metin kesildi ya da hiç üretilmedi.
+_GEMINI_REFUSALS = frozenset(
+    {
+        "SAFETY",
+        "RECITATION",
+        "BLOCKLIST",
+        "PROHIBITED_CONTENT",
+        "SPII",
+        "IMAGE_SAFETY",
+        "IMAGE_PROHIBITED_CONTENT",
+        "IMAGE_RECITATION",
+        "MODEL_ARMOR",
+    }
+)
+
+
+def _gemini_stop_reason(response: Any) -> StopReason:
+    candidates = getattr(response, "candidates", None)
+    if not candidates:
+        # Aday yoksa prompt engellenmiştir (`prompt_feedback.block_reason`).
+        return StopReason.REFUSAL
+    reason = getattr(candidates[0], "finish_reason", None)
+    name = getattr(reason, "value", reason)  # SDK'da `str` tabanlı enum
+    if name == "STOP":
+        return StopReason.END
+    if name == "MAX_TOKENS":
+        return StopReason.MAX_TOKENS
+    if name in _GEMINI_REFUSALS:
+        return StopReason.REFUSAL
+    return StopReason.OTHER
+
+
+def _is_invalid_gemini_key(details: Any) -> bool:
+    """Google hata gövdesindeki `ErrorInfo.reason` `API_KEY_INVALID` mı?
+
+    Gövde: `{"error": {"code": 400, "status": "INVALID_ARGUMENT", "details": [{"reason": …}]}}`.
+    Yalnızca yapılandırılmış alana bakılır; mesaj metninde aranmaz.
+    """
+    error = details.get("error") if isinstance(details, dict) else None
+    infos = error.get("details") if isinstance(error, dict) else None
+    if not isinstance(infos, list):
+        return False
+    return any(isinstance(i, dict) and i.get("reason") == "API_KEY_INVALID" for i in infos)
 
 
 class GeminiProvider:
-    """Gemini API (yedek). Model ayarlanmamışsa yapılandırılmamış sayılır."""
+    """Gemini API (yedek). Model ayarlanmamışsa yapılandırılmamış sayılır.
+
+    İstemci ilk çağrıda bir kez kurulur ve yeniden kullanılır (#85).
+    """
 
     name = "gemini"
 
     def __init__(self, api_key: str, model: str) -> None:
         self._api_key = api_key
         self.model = model
+        self._client: Any = None
+        self._client_lock = threading.Lock()
 
     def __repr__(self) -> str:  # anahtar repr'a da sızmasın
         return f"GeminiProvider(model={self.model!r})"
@@ -189,10 +277,7 @@ class GeminiProvider:
         except ImportError:
             raise self._error(ProviderErrorKind.CONFIG, "sdk_missing") from None
 
-        client = genai.Client(
-            api_key=self._api_key,
-            http_options=types.HttpOptions(timeout=int(LLM_TIMEOUT_SECONDS * 1000)),
-        )
+        client = self._get_client(genai, types)
         config = types.GenerateContentConfig(
             max_output_tokens=max_tokens, system_instruction=system
         )
@@ -206,6 +291,9 @@ class GeminiProvider:
             raise self._error(ProviderErrorKind.TRANSIENT, "connection") from None
         except errors.APIError as exc:
             status = exc.code
+            # Gemini geçersiz anahtarda 401 değil 400 döner (#85).
+            if status == 400 and _is_invalid_gemini_key(getattr(exc, "details", None)):
+                raise self._error(ProviderErrorKind.CONFIG, "api_key_invalid", status) from None
             raise self._error(_kind_for_status(status), "status", status) from None
 
         usage = response.usage_metadata
@@ -215,7 +303,17 @@ class GeminiProvider:
             model=self.model,
             input_tokens=getattr(usage, "prompt_token_count", None) or 0,
             output_tokens=getattr(usage, "candidates_token_count", None) or 0,
+            stop_reason=_gemini_stop_reason(response),
         )
+
+    def _get_client(self, genai: Any, types: Any) -> Any:
+        with self._client_lock:
+            if self._client is None:
+                self._client = genai.Client(
+                    api_key=self._api_key,
+                    http_options=types.HttpOptions(timeout=int(LLM_TIMEOUT_SECONDS * 1000)),
+                )
+            return self._client
 
 
 def _count_words(*parts: str | None) -> int:
@@ -364,20 +462,49 @@ class LLMService:
                 continue
 
             logger.info(
-                "LLM çağrısı: provider=%s model=%s input_tokens=%d output_tokens=%d",
+                "LLM çağrısı: provider=%s model=%s input_tokens=%d output_tokens=%d stop_reason=%s",
                 result.provider,
                 result.model,
                 result.input_tokens,
                 result.output_tokens,
+                result.stop_reason.value,
             )
+            if not result.text:
+                # Metnin kendisi değil, yalnızca boş olduğu ve sebebi loglanır.
+                logger.warning(
+                    "LLM yanıtı boş: provider=%s model=%s stop_reason=%s",
+                    result.provider,
+                    result.model,
+                    result.stop_reason.value,
+                )
             return result
 
         raise LLMUnavailableError() from None
 
 
+# Varsayılan servis, onu kuran `Settings` nesnesiyle birlikte saklanır (#85).
+_default_service: tuple[Settings, LLMService] | None = None
+_default_service_lock = threading.Lock()
+
+
 def get_llm_service(settings: Settings | None = None) -> LLMService:
-    """fake → yalnız Fake; aksi halde seçilen sağlayıcı birincil, diğeri yedek."""
-    settings = settings or get_settings()
+    """fake → yalnız Fake; aksi halde seçilen sağlayıcı birincil, diğeri yedek.
+
+    Argümansız çağrı aynı servisi (ve böylece aynı SDK istemcilerini) döndürür. Önbellek
+    `get_settings()`'in nesnesine bağlıdır: `get_settings.cache_clear()` sonrasında servis yeni
+    ayarlarla yeniden kurulur. `settings` verilirse her seferinde yeni servis kurulur.
+    """
+    global _default_service
+    if settings is not None:
+        return _build_llm_service(settings)
+    current = get_settings()
+    with _default_service_lock:
+        if _default_service is None or _default_service[0] is not current:
+            _default_service = (current, _build_llm_service(current))
+        return _default_service[1]
+
+
+def _build_llm_service(settings: Settings) -> LLMService:
     if settings.llm_primary_provider == "fake":
         return LLMService(FakeProvider())
 
