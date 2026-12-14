@@ -18,6 +18,7 @@ from app.core.config import get_settings
 from app.core.llm import LLMResult, LLMUnavailableError
 from app.main import create_app
 from app.modules.ai_usage.models import AIUsageRecord
+from app.modules.ai_usage.public import record_usage
 from app.modules.petitions import drafts
 from app.modules.petitions.models import BODY_MAX, TITLE_MAX, Petition
 from app.modules.users.public import Role, set_user_roles
@@ -222,6 +223,63 @@ def test_ai_down_returns_503_and_petitions_still_work(as_creator, llm, db: Sessi
     petition = create(as_creator, unoffered())  # elle yazılan dilekçe (UC-05 E1)
     assert as_creator.get(f"{API}/{petition['id']}").status_code == 200
     assert as_creator.get(API).status_code == 200
+
+
+# --- Aylık AI bütçesi doldu (#216, NFR-12, ADR-0013 §3) ----------------------------------------
+@pytest.fixture
+def budget_used_up(db: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Bu ayın bütçesini gerçek bir sağlayıcının kaydıyla doldurur (`fake` kayıtları sayılmaz)."""
+    monkeypatch.setenv("AI_MONTHLY_TOKEN_BUDGET", "100")
+    get_settings.cache_clear()
+    used = LLMResult("", "anthropic", "claude-haiku-5-5", input_tokens=60, output_tokens=40)
+    record_usage(db, used, module="moderation", operation="check")
+    db.commit()
+
+
+def test_used_up_budget_returns_503_without_asking_the_ai(
+    as_creator, courses, llm, db: Session, budget_used_up, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger="app.modules.petitions")
+
+    _assert_unavailable(as_creator.post(DRAFT, json=_for_catalog(courses["BLG 101E"])))
+    _assert_unavailable(as_creator.post(DRAFT, json=_for_unoffered()))
+
+    assert llm.prompts == []
+    assert [row.module for row in _usage(db)] == ["moderation"]  # yeni kayıt yok
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert warnings == ["Dilekçe taslağı reddedildi: aylık AI bütçesi doldu"] * 2
+    assert REASON not in caplog.text
+    petition = create(as_creator, unoffered())  # dilekçe elle yazılabilir (UC-05 E1)
+    assert as_creator.get(f"{API}/{petition['id']}").status_code == 200
+
+
+def test_used_up_budget_does_not_hide_request_errors(
+    as_creator, courses, llm, db: Session, budget_used_up
+) -> None:
+    create(as_creator, unoffered())
+    missing = max(courses.values()) + 1000
+
+    not_found = as_creator.post(DRAFT, json=_for_catalog(missing))
+    taken = as_creator.post(DRAFT, json=_for_unoffered(code="blg999e"))
+
+    assert (not_found.status_code, error_code(not_found)) == (404, "COURSE_NOT_FOUND")
+    assert (taken.status_code, error_code(taken)) == (409, "PETITION_DUPLICATE_COURSE")
+    assert llm.prompts == []
+
+
+def test_draft_is_made_while_budget_is_left(
+    as_creator, courses, llm, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AI_MONTHLY_TOKEN_BUDGET", "101")
+    get_settings.cache_clear()
+    used = LLMResult("", "anthropic", "claude-haiku-5-5", input_tokens=60, output_tokens=40)
+    record_usage(db, used, module="moderation", operation="check")
+    db.commit()
+
+    response = as_creator.post(DRAFT, json=_for_catalog(courses["BLG 101E"]))
+
+    assert response.status_code == 200, response.text
+    assert len(llm.prompts) == 1
 
 
 INVALID_REPLIES = [

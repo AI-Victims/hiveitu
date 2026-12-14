@@ -17,7 +17,9 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.llm import LLMResult
 from app.modules.ai_usage.models import AIUsageRecord
+from app.modules.ai_usage.public import record_usage
 from app.modules.slides.models import DocumentQA
 from app.modules.slides.public import delete_answer_vector, remove_answer
 from app.modules.slides.vector_store import InMemoryQuestionVectors, _cosine
@@ -592,3 +594,75 @@ def test_delete_answer_vector_uses_the_given_store(db, as_member, document, stor
     delete_answer_vector(document["course_id"], adv.qa_id, store=store)
 
     assert _stored_vectors(store, document["course_id"], document["id"], 1) == [dis.qa_id]
+
+
+# --- Aylık AI bütçesi doldu (#216, NFR-09, NFR-12, ADR-0013 §3) --------------------------------
+def _use_up_budget(db: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Bu ayın bütçesini gerçek bir sağlayıcının kaydıyla doldurur (`fake` kayıtları sayılmaz)."""
+    monkeypatch.setattr(get_settings(), "ai_monthly_token_budget", 100)
+    used = LLMResult("", "anthropic", "claude-haiku-5-5", input_tokens=60, output_tokens=40)
+    record_usage(db, used, module="moderation", operation="check")
+    db.commit()
+
+
+def _usage_modules(db: Session) -> list[str]:
+    db.expire_all()
+    return list(db.scalars(select(AIUsageRecord.module).order_by(AIUsageRecord.id)))
+
+
+def test_stored_answers_are_served_when_the_budget_is_used_up(
+    db, as_member, document, fake_llm, monkeypatch
+) -> None:
+    first = _ask(as_member, document["id"], ADV)
+    _use_up_budget(db, monkeypatch)
+
+    exact = _ask(as_member, document["id"], ADV)
+    similar = _ask(as_member, document["id"], ADV_REPHRASED)
+
+    assert (exact.status_code, similar.status_code) == (200, 200), similar.text
+    assert exact.json() == similar.json() == first.json()
+    assert fake_llm.calls == 1
+
+
+def test_not_covered_question_is_answered_when_the_budget_is_used_up(
+    db, as_member, document, fake_llm, monkeypatch
+) -> None:
+    _use_up_budget(db, monkeypatch)
+
+    response = _ask(as_member, document["id"], NC)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["is_not_covered"] is True
+    assert fake_llm.calls == 0
+
+
+def test_new_question_is_503_without_asking_the_ai_when_the_budget_is_used_up(
+    db, as_member, document, fake_llm, spy, monkeypatch, caplog
+) -> None:
+    caplog.set_level(logging.INFO, logger="app.modules.slides")
+    _use_up_budget(db, monkeypatch)
+
+    response = _ask(as_member, document["id"], ADV)
+
+    assert response.status_code == 503, response.text
+    assert response.json()["error"]["code"] == "LLM_UNAVAILABLE"
+    assert fake_llm.calls == 0
+    assert _rows(db, document["id"]) == []  # cevap saklanmaz
+    assert "upsert" not in spy.calls  # soru vektörü yazılmaz
+    assert _usage_modules(db) == ["moderation"]  # yeni kullanım kaydı yok
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert warnings == [
+        f"Slayt sorusu AI'a gönderilmedi: aylık AI bütçesi doldu document_id={document['id']}"
+    ]
+    assert "avantaj" not in caplog.text
+
+
+def test_used_up_budget_does_not_hide_access_errors(
+    db, as_outsider, document, fake_llm, monkeypatch
+) -> None:
+    _use_up_budget(db, monkeypatch)
+
+    response = _ask(as_outsider, document["id"], ADV)
+
+    assert response.status_code == 403, response.text
+    assert fake_llm.calls == 0
