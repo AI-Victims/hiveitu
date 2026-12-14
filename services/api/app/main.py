@@ -6,6 +6,7 @@ from app import __version__
 from app.core.config import get_settings
 from app.core.discovery import discover_routers
 from app.core.errors import InternalErrorMiddleware, register_error_handlers
+from app.jobs import lifespan
 
 API_PREFIX = "/api/v1"
 
@@ -26,6 +27,7 @@ def create_app() -> FastAPI:
         title=settings.app_name,
         version=__version__,
         generate_unique_id_function=_operation_id,
+        lifespan=lifespan,
     )
     # Sıra önemli: önce eklenen middleware içte kalır. 500 zarfı CORS başlıklarını alsın diye
     # InternalErrorMiddleware, CORSMiddleware'in İÇİNDE olmalı (bkz. errors.py).

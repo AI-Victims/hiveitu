@@ -799,6 +799,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/moderation/unchecked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kontrol edilemeyen içerik
+         * @description AI'ın kontrol edemediği (kesinti, dolu bütçe, geçersiz yanıt) ve kuyrukta olmayan içerik; en eski önce. Moderatör yalnızca atandığı toplulukların öğelerini, admin hepsini görür.
+         */
+        get: operations["moderation_list_unchecked"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moderation/unchecked/{check_id}/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kontrol edilemeyen içeriği kuyruğa al
+         * @description Öğe açık ve bildirimsiz olarak kuyruğa girer; kaldırma ve reddetme kuyruk uçlarıyla yapılır. Tekrarlanabilir: kuyrukta satırı varsa (reddedilmiş ya da kaldırılmış olsa da) değişmeden döner. 409 kodları: `CHECK_NOT_UNCHECKED` (kontrol bu arada bitti), `ITEM_REMOVED` (içerik kaldırılmış ya da silinmiş).
+         */
+        post: operations["moderation_queue_unchecked_item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications": {
         parameters: {
             query?: never;
@@ -2506,6 +2546,13 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /** Page[UncheckedItemOut] */
+        Page_UncheckedItemOut_: {
+            /** Items */
+            items: components["schemas"]["UncheckedItemOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
         /** PersonOut */
         PersonOut: {
             /** Full Name */
@@ -2683,7 +2730,7 @@ export interface components {
             /**
              * Last Reported At
              * Format: date-time
-             * @description Son bildirim; hiç bildirilmemiş öğede AI'ın işaretlediği an.
+             * @description Son bildirim; hiç bildirilmemiş öğede AI'ın işaretlediği ya da moderatörün kuyruğa aldığı an.
              */
             last_reported_at: string;
             /** Removed At */
@@ -2696,7 +2743,7 @@ export interface components {
             removed_text: string | null;
             /**
              * Report Count
-             * @description Öğeyi yalnızca AI işaretlediyse 0.
+             * @description Öğeyi yalnızca AI işaretlediyse ya da bir moderatör kuyruğa aldıysa 0.
              */
             report_count: number;
             /**
@@ -2920,6 +2967,38 @@ export interface components {
              * @constant
              */
             token_type: "bearer";
+        };
+        /**
+         * UncheckedItemOut
+         * @description AI'ın kontrol edemediği ve kuyrukta olmayan içerik (ADR-0013 §6.7).
+         */
+        UncheckedItemOut: {
+            /**
+             * Check Started At
+             * Format: date-time
+             * @description Son denemenin başladığı an.
+             */
+            check_started_at: string;
+            /** Community Id */
+            community_id: number | null;
+            /**
+             * Current Text
+             * @description İçerik kaldırıldıysa ya da silindiyse boş.
+             */
+            current_text: string | null;
+            /**
+             * Id
+             * @description Kontrolün kimliği; kuyruğa alma ucunda kullanılır.
+             */
+            id: number;
+            /**
+             * Invalid Answers
+             * @description AI'ın geçersiz yanıt sayısı. 5 olunca içerik yeniden denenmez; AI kesintileri sayılmaz.
+             */
+            invalid_answers: number;
+            /** Item Id */
+            item_id: number;
+            item_type: components["schemas"]["ItemType"];
         };
         /** UnreadCount */
         UnreadCount: {
@@ -5775,6 +5854,135 @@ export interface operations {
             };
             /** @description Bu işlem için yetkiniz yok. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    moderation_list_unchecked: {
+        parameters: {
+            query?: {
+                community_id?: number | null;
+                /** @description Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın. */
+                cursor?: string | null;
+                /** @description Sayfa başına öğe sayısı (en fazla 100). */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_UncheckedItemOut_"];
+                };
+            };
+            /** @description İstek geçersiz. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    moderation_queue_unchecked_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                check_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueItemOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description İstek mevcut durumla çakışıyor. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -13,7 +13,7 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import select, tuple_
+from sqlalchemy import Select, exists, select, tuple_
 from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -59,6 +59,7 @@ from .schemas import (
     QueueReportOut,
     ReportedTextOut,
     ReportIn,
+    UncheckedItemOut,
 )
 
 _MYSQL_DUPLICATE_ENTRY = 1062  # ER_DUP_ENTRY: unique ihlali
@@ -313,6 +314,24 @@ def _queue_outs(db: Session, items: list[ModerationItem]) -> list[QueueItemOut]:
     ]
 
 
+def _only_visible[T](
+    db: Session,
+    user: CurrentUser,
+    stmt: Select[T],
+    model: type[ModerationItem] | type[ModerationCheck],
+    community_id: int | None,
+) -> Select[T]:
+    """Moderatör yalnızca atandığı toplulukları, admin hepsini görür (§6.3)."""
+    if Role.ADMIN not in user.roles:
+        moderated = moderated_community_ids(db, user.id)
+        if community_id is not None and community_id not in moderated:
+            raise ForbiddenError()
+        stmt = stmt.where(model.community_id.in_(moderated))
+    if community_id is not None:
+        stmt = stmt.where(model.community_id == community_id)
+    return stmt
+
+
 def list_queue(
     db: Session,
     user: CurrentUser,
@@ -321,16 +340,8 @@ def list_queue(
     state: ItemState | None,
     community_id: int | None,
 ) -> CursorPage[QueueItemOut]:
-    """Önce açık öğeler, sonra son bildirim zamanı (yeni üstte). Moderatör yalnızca atandığı
-    toplulukları, admin hepsini görür (§6.3)."""
-    stmt = select(ModerationItem)
-    if Role.ADMIN not in user.roles:
-        moderated = moderated_community_ids(db, user.id)
-        if community_id is not None and community_id not in moderated:
-            raise ForbiddenError()
-        stmt = stmt.where(ModerationItem.community_id.in_(moderated))
-    if community_id is not None:
-        stmt = stmt.where(ModerationItem.community_id == community_id)
+    """Önce açık öğeler, sonra son bildirim zamanı (yeni üstte)."""
+    stmt = _only_visible(db, user, select(ModerationItem), ModerationItem, community_id)
     if state is not None:
         stmt = stmt.where(ModerationItem.state == state)
     page = paginate(
@@ -340,6 +351,86 @@ def list_queue(
         order_by=(ModerationItem.open_rank, ModerationItem.last_reported_at, ModerationItem.id),
     )
     return CursorPage(items=_queue_outs(db, page.items), next_cursor=page.next_cursor)
+
+
+# ---------------------------------------------------------------------------
+# Kontrol edilemeyen içerik (§6.7)
+# ---------------------------------------------------------------------------
+def list_unchecked(
+    db: Session, user: CurrentUser, params: CursorParams, *, community_id: int | None
+) -> CursorPage[UncheckedItemOut]:
+    """`unchecked` içerik, en eski önce. Kuyruğa bir kez girmiş öğe (reddedilmiş ya da kaldırılmış
+    olsa da) yer almaz: onu zaten bir insan görüyor ya da gördü."""
+    queued = exists().where(
+        ModerationItem.item_type == ModerationCheck.item_type,
+        ModerationItem.item_id == ModerationCheck.item_id,
+        ModerationItem.answer_version == NO_VERSION,
+    )
+    stmt = select(ModerationCheck).where(
+        ModerationCheck.check_status == CheckStatus.UNCHECKED, ~queued
+    )
+    page = paginate(
+        db,
+        _only_visible(db, user, stmt, ModerationCheck, community_id),
+        params,
+        # `check_started_at` her denemede değişir; id içeriğin oluşturulma sırasıdır.
+        order_by=(ModerationCheck.id,),
+        descending=False,
+    )
+    ids_by_type: dict[str, set[int]] = defaultdict(set)
+    for check in page.items:
+        ids_by_type[check.item_type].add(check.item_id)
+    contents = {item_type: _contents(db, item_type, ids) for item_type, ids in ids_by_type.items()}
+
+    def current_text(check: ModerationCheck) -> str | None:
+        content = contents[check.item_type].get(check.item_id)
+        return None if content is None or content.is_removed else content.text
+
+    items = [
+        UncheckedItemOut(
+            id=check.id,
+            item_type=ItemType(check.item_type),
+            item_id=check.item_id,
+            community_id=check.community_id,
+            current_text=current_text(check),
+            check_started_at=check.check_started_at,
+            invalid_answers=check.invalid_answers,
+        )
+        for check in page.items
+    ]
+    return CursorPage(items=items, next_cursor=page.next_cursor)
+
+
+def queue_unchecked(db: Session, user: CurrentUser, check_id: int) -> QueueItemOut:
+    """Kontrol edilemeyen içeriği bildirimsiz kuyruğa alır. Kuyrukta satırı varsa değişmeden döner:
+    verilmiş karar yeniden açılmaz."""
+    check = db.get(ModerationCheck, check_id)
+    if check is None:
+        raise NotFoundError("CHECK_NOT_FOUND", "İçerik kontrolü bulunamadı.")
+    if not _can_moderate(db, user, check.community_id):
+        raise ForbiddenError()
+    item = db.scalars(
+        select(ModerationItem).filter_by(
+            item_type=check.item_type, item_id=check.item_id, answer_version=NO_VERSION
+        )
+    ).one_or_none()
+    if item is None:
+        content = _contents(db, check.item_type, [check.item_id]).get(check.item_id)
+        if content is None or content.is_removed:
+            raise _item_removed()
+        # `pending` kabul edilir: moderatör listeye bakarken yeniden deneme öğeyi almış olabilir.
+        if check.check_status not in (CheckStatus.UNCHECKED, CheckStatus.PENDING):
+            raise ConflictError("CHECK_NOT_UNCHECKED", "Bu içerik artık kontrol edilmiş durumda.")
+        item = _lock_or_create_item(
+            db,
+            item_type=ItemType(check.item_type),
+            item_id=check.item_id,
+            answer_version=NO_VERSION,
+            community_id=check.community_id,
+            now=_now(),
+        )
+        db.commit()
+    return _queue_outs(db, [item])[0]
 
 
 # ---------------------------------------------------------------------------
