@@ -2,12 +2,20 @@
 
 Ağ ve gerçek SDK kullanılmaz: `anthropic` / `google-genai` CI'da kurulu değildir.
 Gerçek adaptör kodu, `sys.modules` üzerinden enjekte edilen sahte SDK modülleriyle sınanır.
+Sahte SDK'ların alan adları anthropic 2.20 ve google-genai 3.9 ile karşılaştırıldı (#85).
+
+`StopReason` gibi #85 ile gelen adlar `llm.` üzerinden kullanılır: biri yokken dosya yine
+toplanır ve her test kendi başına düşer.
 """
 
+import enum
 import logging
 import socket
 import sys
+import threading
+import time
 import types
+from collections.abc import Iterator
 from typing import Any
 
 import httpx
@@ -15,7 +23,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.core.config import Settings
+from app.core import llm
+from app.core.config import Settings, get_settings
 from app.core.errors import AppError, register_error_handlers
 from app.core.llm import (
     LLM_TIMEOUT_SECONDS,
@@ -84,6 +93,22 @@ def test_fake_mode_service_returns_result_without_network(no_network: None) -> N
     assert result.input_tokens == 3
 
 
+def test_fake_provider_always_ends_normally() -> None:
+    result = FakeProvider().generate("Merhaba", system=None, max_tokens=100)
+
+    assert result.stop_reason is llm.StopReason.END
+
+
+def test_result_without_stop_reason_ends_normally() -> None:
+    """Var olan çağrılar ve sahte sağlayıcılar `stop_reason` vermeden kurmaya devam eder."""
+    result = LLMResult("metin", "p", "m", 1, 2)
+
+    assert result.stop_reason is llm.StopReason.END
+    assert result == LLMResult(
+        text="metin", provider="p", model="m", input_tokens=1, output_tokens=2
+    )
+
+
 # ---------------------------------------------------------------------------
 # LLMUnavailableError
 # ---------------------------------------------------------------------------
@@ -125,6 +150,10 @@ class _FakeAnthropicSDK(types.ModuleType):
         self.client_kwargs: dict[str, Any] = {}
         self.create_kwargs: dict[str, Any] = {}
         self.error: Exception | None = None
+        self.text = "Claude yanıtı"
+        self.stop_reason: str | None = "end_turn"
+        self.clients_created = 0
+        self.init_delay = 0.0  # eşzamanlı ilk çağrı testinde yarış penceresini açar
 
         class APIConnectionError(Exception):
             pass
@@ -147,13 +176,17 @@ class _FakeAnthropicSDK(types.ModuleType):
                 sdk.create_kwargs = kwargs
                 if sdk.error is not None:
                     raise sdk.error
+                content = [types.SimpleNamespace(type="text", text=sdk.text)] if sdk.text else []
                 return types.SimpleNamespace(
-                    content=[types.SimpleNamespace(type="text", text="Claude yanıtı")],
+                    content=content,
+                    stop_reason=sdk.stop_reason,
                     usage=types.SimpleNamespace(input_tokens=12, output_tokens=7),
                 )
 
         class Anthropic:
             def __init__(self, **kwargs: Any) -> None:
+                time.sleep(sdk.init_delay)
+                sdk.clients_created += 1
                 sdk.client_kwargs = kwargs
                 self.messages = _Messages()
 
@@ -274,9 +307,85 @@ def test_anthropic_without_sdk_is_config_error(monkeypatch: pytest.MonkeyPatch) 
     assert exc_info.value.kind is ProviderErrorKind.CONFIG
 
 
+@pytest.mark.parametrize(
+    ("stop_reason", "expected"),
+    [
+        ("end_turn", "END"),
+        ("stop_sequence", "END"),
+        ("max_tokens", "MAX_TOKENS"),
+        ("model_context_window_exceeded", "MAX_TOKENS"),  # yanıt yine yarım kalır
+        ("refusal", "REFUSAL"),
+        ("tool_use", "OTHER"),
+        ("pause_turn", "OTHER"),
+        (None, "OTHER"),
+    ],
+)
+def test_anthropic_reports_how_the_answer_ended(
+    anthropic_sdk: _FakeAnthropicSDK, stop_reason: str | None, expected: str
+) -> None:
+    anthropic_sdk.stop_reason = stop_reason
+
+    result = _anthropic().generate("Merhaba", system=None, max_tokens=50)
+
+    assert result.stop_reason is llm.StopReason[expected]
+
+
+def test_anthropic_client_is_created_once_per_provider(
+    anthropic_sdk: _FakeAnthropicSDK,
+) -> None:
+    provider = _anthropic()
+
+    provider.generate("Bir", system=None, max_tokens=50)
+    provider.generate("İki", system=None, max_tokens=50)
+
+    assert anthropic_sdk.clients_created == 1
+
+
+def test_anthropic_client_is_created_once_under_concurrent_first_calls(
+    anthropic_sdk: _FakeAnthropicSDK,
+) -> None:
+    anthropic_sdk.init_delay = 0.05
+    provider = _anthropic()
+    workers = 8
+    start = threading.Barrier(workers)
+    errors: list[str] = []
+
+    def call() -> None:
+        try:
+            start.wait(5)
+            provider.generate("Merhaba", system=None, max_tokens=50)
+        except Exception as exc:
+            errors.append(type(exc).__name__)
+
+    threads = [threading.Thread(target=call, daemon=True) for _ in range(workers)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(10)
+
+    assert errors == []
+    assert anthropic_sdk.clients_created == 1
+
+
 # ---------------------------------------------------------------------------
 # Sahte google-genai SDK
 # ---------------------------------------------------------------------------
+class _FinishReason(enum.StrEnum):
+    """`google.genai.types.FinishReason` gibi: değeri adıyla aynı olan bir `str` enum."""
+
+    FINISH_REASON_UNSPECIFIED = "FINISH_REASON_UNSPECIFIED"
+    STOP = "STOP"
+    MAX_TOKENS = "MAX_TOKENS"
+    SAFETY = "SAFETY"
+    RECITATION = "RECITATION"
+    LANGUAGE = "LANGUAGE"
+    OTHER = "OTHER"
+    BLOCKLIST = "BLOCKLIST"
+    PROHIBITED_CONTENT = "PROHIBITED_CONTENT"
+    SPII = "SPII"
+    MALFORMED_FUNCTION_CALL = "MALFORMED_FUNCTION_CALL"
+
+
 class _FakeGenAISDK:
     """`google.genai` paketinin kullandığımız yüzeyi. `error` verilirse çağrı onu fırlatır."""
 
@@ -285,12 +394,19 @@ class _FakeGenAISDK:
         self.call_kwargs: dict[str, Any] = {}
         self.error: Exception | None = None
         self.text: str | None = "Gemini yanıtı"
+        self.finish_reason: Any = _FinishReason.STOP
+        self.has_candidate = True
+        self.block_reason: Any = None
+        self.clients_created = 0
         sdk = self
 
         class APIError(Exception):
-            def __init__(self, code: int, message: str) -> None:
-                super().__init__(message)
+            """Gerçeği gibi: `details` yanıtın JSON gövdesidir."""
+
+            def __init__(self, code: int, response_json: Any) -> None:
+                super().__init__(f"{code}. {response_json}")
                 self.code = code
+                self.details = response_json
 
         self.errors = types.ModuleType("google.genai.errors")
         self.errors.APIError = APIError
@@ -304,8 +420,15 @@ class _FakeGenAISDK:
                 sdk.call_kwargs = kwargs
                 if sdk.error is not None:
                     raise sdk.error
+                candidates = (
+                    [types.SimpleNamespace(finish_reason=sdk.finish_reason)]
+                    if sdk.has_candidate
+                    else None
+                )
                 return types.SimpleNamespace(
                     text=sdk.text,
+                    candidates=candidates,
+                    prompt_feedback=types.SimpleNamespace(block_reason=sdk.block_reason),
                     usage_metadata=types.SimpleNamespace(
                         prompt_token_count=9, candidates_token_count=4
                     ),
@@ -313,6 +436,7 @@ class _FakeGenAISDK:
 
         class Client:
             def __init__(self, **kwargs: Any) -> None:
+                sdk.clients_created += 1
                 sdk.client_kwargs = kwargs
                 self.models = _Models()
 
@@ -442,23 +566,128 @@ def test_gemini_without_sdk_is_config_error(monkeypatch: pytest.MonkeyPatch) -> 
     assert exc_info.value.kind is ProviderErrorKind.CONFIG
 
 
+@pytest.mark.parametrize(
+    ("finish_reason", "expected"),
+    [
+        (_FinishReason.STOP, "END"),
+        (_FinishReason.MAX_TOKENS, "MAX_TOKENS"),
+        (_FinishReason.SAFETY, "REFUSAL"),
+        (_FinishReason.PROHIBITED_CONTENT, "REFUSAL"),
+        (_FinishReason.BLOCKLIST, "REFUSAL"),
+        (_FinishReason.SPII, "REFUSAL"),
+        (_FinishReason.RECITATION, "REFUSAL"),
+        (_FinishReason.LANGUAGE, "OTHER"),
+        (_FinishReason.MALFORMED_FUNCTION_CALL, "OTHER"),
+        (_FinishReason.OTHER, "OTHER"),
+        (_FinishReason.FINISH_REASON_UNSPECIFIED, "OTHER"),
+        ("SAFETY", "REFUSAL"),  # enum yerine düz metin gelse de
+        (None, "OTHER"),
+    ],
+)
+def test_gemini_reports_how_the_answer_ended(
+    genai_sdk: _FakeGenAISDK, finish_reason: Any, expected: str
+) -> None:
+    genai_sdk.finish_reason = finish_reason
+
+    result = _gemini().generate("Merhaba", system=None, max_tokens=50)
+
+    assert result.stop_reason is llm.StopReason[expected]
+
+
+def test_gemini_blocked_prompt_is_a_refusal(genai_sdk: _FakeGenAISDK) -> None:
+    """Prompt engellenince aday gelmez; `text` `None`, sebep `prompt_feedback`'tedir."""
+    genai_sdk.has_candidate = False
+    genai_sdk.text = None
+    genai_sdk.block_reason = "SAFETY"
+
+    result = _gemini().generate("Merhaba", system=None, max_tokens=50)
+
+    assert (result.text, result.stop_reason) == ("", llm.StopReason.REFUSAL)
+
+
+def test_gemini_client_is_created_once_per_provider(genai_sdk: _FakeGenAISDK) -> None:
+    provider = _gemini()
+
+    provider.generate("Bir", system=None, max_tokens=50)
+    provider.generate("İki", system=None, max_tokens=50)
+
+    assert genai_sdk.clients_created == 1
+
+
+def _google_error(reason: str, message: str = "API key not valid.") -> dict[str, Any]:
+    """Google API'lerinin hata gövdesi (`google.rpc.Status` + `ErrorInfo`)."""
+    return {
+        "error": {
+            "code": 400,
+            "message": message,
+            "status": "INVALID_ARGUMENT",
+            "details": [
+                {
+                    "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+                    "reason": reason,
+                    "domain": "googleapis.com",
+                }
+            ],
+        }
+    }
+
+
+def test_gemini_invalid_api_key_is_config_error(genai_sdk: _FakeGenAISDK) -> None:
+    """Gemini geçersiz anahtarda 401 değil 400 döner; yine de yapılandırma hatasıdır."""
+    genai_sdk.error = genai_sdk.errors.APIError(400, _google_error("API_KEY_INVALID"))
+
+    with pytest.raises(LLMProviderError) as exc_info:
+        _gemini().generate("Merhaba", system=None, max_tokens=50)
+
+    err = exc_info.value
+    assert (err.kind, err.reason, err.status_code) == (
+        ProviderErrorKind.CONFIG,
+        "api_key_invalid",
+        400,
+    )
+
+
+@pytest.mark.parametrize(
+    "details",
+    [
+        _google_error("BAD_REQUEST", "Invalid JSON payload"),
+        {"error": {"code": 400, "message": "API_KEY_INVALID metinde geçse de", "details": []}},
+        {"error": "beklenmeyen şekil"},
+        ["liste"],
+        None,
+    ],
+)
+def test_gemini_other_bad_requests_stay_request_errors(
+    genai_sdk: _FakeGenAISDK, details: Any
+) -> None:
+    genai_sdk.error = genai_sdk.errors.APIError(400, details)
+
+    with pytest.raises(LLMProviderError) as exc_info:
+        _gemini().generate("Merhaba", system=None, max_tokens=50)
+
+    assert (exc_info.value.kind, exc_info.value.reason) == (ProviderErrorKind.REQUEST, "status")
+
+
 # ---------------------------------------------------------------------------
 # Fallback orkestrasyonu
 # ---------------------------------------------------------------------------
 class _StubProvider:
     """Ya sabit bir sonuç döner ya da verilen istisnayı fırlatır; çağrıları sayar."""
 
-    def __init__(self, name: str, error: Exception | None = None) -> None:
+    def __init__(
+        self, name: str, error: Exception | None = None, *, result: LLMResult | None = None
+    ) -> None:
         self.name = name
         self.model = f"{name}-model"
         self.error = error
+        self.result = result
         self.calls = 0
 
     def generate(self, prompt: str, *, system: str | None, max_tokens: int) -> LLMResult:
         self.calls += 1
         if self.error is not None:
             raise self.error
-        return LLMResult(f"{self.name} yanıtı", self.name, self.model, 3, 2)
+        return self.result or LLMResult(f"{self.name} yanıtı", self.name, self.model, 3, 2)
 
 
 def _provider_error(kind: ProviderErrorKind, status: int | None = None) -> LLMProviderError:
@@ -574,6 +803,43 @@ def test_success_logs_provider_model_and_tokens(caplog: pytest.LogCaptureFixture
     assert "output_tokens=2" in caplog.text
 
 
+def test_success_logs_how_the_answer_ended(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="app.core.llm")
+
+    LLMService(_StubProvider("primary")).complete("Merhaba")
+
+    assert "stop_reason=end" in caplog.text
+
+
+@pytest.mark.parametrize("stop_reason", ["END", "MAX_TOKENS", "REFUSAL", "OTHER"])
+def test_empty_answer_is_returned_with_one_warning(
+    caplog: pytest.LogCaptureFixture, stop_reason: str
+) -> None:
+    """Boş yanıt bugünkü gibi çağırana döner; yedeğe düşülmez, metin loglanmaz."""
+    empty = LLMResult("", "primary", "primary-model", 3, 0, llm.StopReason[stop_reason])
+    primary, fallback = _StubProvider("primary", result=empty), _StubProvider("fallback")
+    caplog.set_level(logging.DEBUG, logger="app.core.llm")
+
+    result = LLMService(primary, fallback).complete(PROMPT)
+
+    assert result is empty
+    assert fallback.calls == 0
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert warnings == [
+        "LLM yanıtı boş: provider=primary model=primary-model "
+        f"stop_reason={llm.StopReason[stop_reason].value}"
+    ]
+    assert PROMPT not in caplog.text
+
+
+def test_answer_with_text_logs_no_warning(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG, logger="app.core.llm")
+
+    LLMService(_StubProvider("primary")).complete("Merhaba")
+
+    assert logging.WARNING not in _levels(caplog)
+
+
 # ---------------------------------------------------------------------------
 # Sağlayıcı seçimi
 # ---------------------------------------------------------------------------
@@ -620,6 +886,43 @@ def test_configured_anthropic_model_is_used() -> None:
     )
 
     assert service.primary.model == "claude-custom"
+
+
+@pytest.fixture
+def fresh_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Varsayılan servis `get_settings()`'e bağlıdır; test başında ve sonunda ayarlar yenilenir."""
+    monkeypatch.setenv("LLM_PRIMARY_PROVIDER", "fake")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+def test_default_service_is_reused(fresh_settings: None) -> None:
+    assert get_llm_service() is get_llm_service()
+
+
+def test_default_service_is_rebuilt_when_settings_are_reloaded(
+    fresh_settings: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before = get_llm_service()
+    monkeypatch.setenv("LLM_PRIMARY_PROVIDER", "anthropic")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", API_KEY)
+
+    get_settings.cache_clear()
+    after = get_llm_service()
+
+    assert after is not before
+    assert isinstance(before.primary, FakeProvider)
+    assert isinstance(after.primary, AnthropicProvider)
+    assert get_llm_service() is after
+
+
+def test_service_for_given_settings_is_not_cached(fresh_settings: None) -> None:
+    settings = Settings(llm_primary_provider="fake")
+    default = get_llm_service()
+
+    assert get_llm_service(settings) is not get_llm_service(settings)
+    assert get_llm_service() is default
 
 
 def test_anthropic_mode_falls_back_to_gemini_on_claude_timeout(
@@ -738,6 +1041,34 @@ def test_request_error_with_key_in_message_does_not_leak(
         _real_providers_service().complete(PROMPT)
 
     _assert_no_leak(caplog, exc_info.value)
+
+
+def test_gemini_mode_falls_back_to_claude_on_invalid_gemini_key(
+    caplog: pytest.LogCaptureFixture,
+    anthropic_sdk: _FakeAnthropicSDK,
+    genai_sdk: _FakeGenAISDK,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    leaky = f"API key not valid: {API_KEY} prompt {PROMPT}"
+    genai_sdk.error = genai_sdk.errors.APIError(400, _google_error("API_KEY_INVALID", leaky))
+    service = get_llm_service(
+        Settings(
+            llm_primary_provider="gemini",
+            gemini_api_key=API_KEY,
+            gemini_model="gemini-test",
+            anthropic_api_key=API_KEY,
+        )
+    )
+
+    result = service.complete(PROMPT)
+
+    assert result.provider == "anthropic"
+    errors = [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
+    assert len(errors) == 1
+    assert "provider=gemini" in errors[0]
+    assert "reason=api_key_invalid" in errors[0]
+    assert API_KEY not in caplog.text
+    assert PROMPT not in caplog.text
 
 
 def test_unexpected_exception_with_key_does_not_leak(caplog: pytest.LogCaptureFixture) -> None:
