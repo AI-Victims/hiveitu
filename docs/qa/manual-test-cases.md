@@ -50,7 +50,8 @@
 | `ogrenci-c` | Öğrenci | X topluluğuna hiç üye olmayan kullanıcı |
 | `moderator-x` | Öğrenci + X dersinin topluluk moderatörü | Yalnızca X topluluğunda moderatör |
 | `kulup-temsilcisi` | Öğrenci + K kulübünün temsilcisi | Yalnızca K kulübü adına etkinlik yayımlar |
-| `demo` | Ekibin demo hesabı | Demo modu (FR-35) bu hesapta açıktır |
+| `demo` | Ekibin demo hesabı | Demo modu (FR-35) bu hesapta açıktır: admin `PUT /admin/users/{id}/demo` `{"is_demo": true}` ile işaretler (#196) |
+| `ogrenci-d` | Öğrenci, MT-US13-06 süresince demo hesabı | Her turda yeni açılır; senaryo sonunda demo işareti kaldırılır |
 | `admin` | Administrator | Yalnızca web |
 | `dogrulanmamis` | Öğrenci, e-postası doğrulanmamış | US-01 senaryoları için |
 
@@ -1194,38 +1195,61 @@
   - Gün İstanbul saatine (UTC+3) göre değişir: İstanbul'da 00:00'dan (UTC 21:00) sonra yapılan check-in yeni güne sayılır.
     4. adım aynı test gününde çalıştırılamazsa ertesi günün başında yapılır.
 
-#### MT-US13-05 — Demo modu yalnızca demo hesabında açılır ve seçilen lokasyonla check-in yapar
+#### MT-US13-05 — Demo modu yalnızca demo hesabında açılır ve seçilen lokasyonla check-in yapar (mobil adımlar ⏳ #30; API: aşağıda)
 
-- **Ön koşul:** `demo` ve `ogrenci-a` hesapları var. Test eden kişi kampüs dışında.
+- **Ön koşul:** `demo` ve `ogrenci-a` hesapları var; `demo` admin tarafından demo hesabı olarak işaretli (§2).
+  Test eden kişi kampüs dışında.
 - **Adımlar:**
   1. `ogrenci-a` ile mobil uygulamada demo modunu ara.
   2. `demo` ile demo modunu aç, bir kampüs lokasyonu seç ve check-in yap.
 - **Beklenen sonuç:**
   - 1. adımda demo modu görünmez ya da açılamaz.
-  - 2. adımda check-in, seçilen lokasyonda kabul edilir ve gerekiyorsa rozet verilir. Kazanılan rozet `is_demo` ile
-    işaretlenir (⏳ #196).
+  - 2. adımda check-in, seçilen lokasyonda kabul edilir ve gerekiyorsa rozet verilir. Check-in ve kazanılan rozet
+    `is_demo` ile işaretlenir.
+- **API karşılığı** (#196; gövdede `latitude` ve `longitude` yoksa istek demo modudur):
+  - `ogrenci-a` ile `GET /badges` → 200, `demo_mode: false`. `POST /checkins` `{"location_id": <id>}` → 403
+    `DEMO_MODE_FORBIDDEN`, "Konumsuz check-in yalnızca demo hesaplarına açıktır."
+  - `demo` ile `GET /badges` → 200, `demo_mode: true`. `POST /checkins` `{"location_id": <id>}` → 201,
+    `is_repeat: false`, `is_demo: true`; `new_badges` içindeki her rozette `is_demo: true`. Bu lokasyonda bugün zaten
+    check-in yapılmışsa 200, `is_repeat: true`, `new_badges: []`.
+  - Yalnızca `latitude` ya da `accuracy_m` konumsuz gönderilirse 422 (enlem ve boylam birlikte, doğruluk yalnızca
+    konumla gönderilir).
 
 #### MT-US13-06 — Aktivite rozetleri 1, 5, 10 ve 23 farklı lokasyonda verilir
 
-- **Ön koşul:** Hiç check-in yapmamış bir öğrenci hesabı (`ogrenci-c` ya da yeni bir hesap). Kampüste en az 23
-  kaldırılmamış lokasyon (`GET /locations`) var.
-  - **Yöntem:** 23 lokasyonu yürüyerek gezmek pratik değildir. Senaryo API düzeyinde çalıştırılır (§1): her check-in,
-    lokasyonun `GET /locations` yanıtındaki koordinatıyla `POST /checkins` olarak gönderilir. Mobilde demo modu
-    (MT-US13-05, ⏳ #190) gelince aynı adımlar oradan da yapılabilir.
-- **Adımlar:**
+- **Ön koşul:** Hiç check-in yapmamış, e-postası doğrulanmış yeni bir öğrenci hesabı (aşağıda `ogrenci-d`). `demo`
+  hesabı kullanılmaz: MT-US13-05'ten check-in'i vardır. Kampüste en az 23 kaldırılmamış lokasyon (`GET /locations`) var;
+  23'ünün `id`'si not edilmiş.
+  - **Yöntem:** 23 lokasyonu yürüyerek gezmek pratik değildir. Senaryo API düzeyinde (§1), demo modundaki konumsuz
+    check-in'le çalıştırılır (#196, ADR-0010 §4): mesafe kontrolü atlanır; rozet, sayaç ve bildirimler gerçek
+    check-in'deki gibidir. Mobilde demo modu gelince (⏳ #30) aynı adımlar oradan da yapılabilir.
+  - **Hazırlık:** `admin` ile `GET /admin/users?q=<ogrenci-d e-postası>` → `ogrenci-d`'nin `id`'si.
+    `PUT /admin/users/{id}/demo` `{"is_demo": true}` → 200, `is_demo: true`. `ogrenci-d` ile `GET /badges` → 200,
+    `demo_mode: true`, `visited_count: 0`.
+- **Adımlar** (her check-in `ogrenci-d` ile `POST /checkins` `{"location_id": <id>}`; `latitude`, `longitude` ve
+  `accuracy_m` gönderilmez):
   1. Bir lokasyonda check-in yap.
   2. Aynı lokasyonda yeniden check-in yap.
   3. Dört farklı lokasyonda daha check-in yap (toplam 5).
   4. Beş farklı lokasyonda daha check-in yap (toplam 10).
   5. Kalan 13 lokasyonda check-in yap (toplam 23).
-  6. Rozet koleksiyonunu (`GET /badges`) ve bildirim merkezini aç.
+  6. Rozet koleksiyonunu (`GET /badges`) ve bildirim merkezini (`GET /notifications`) aç.
+  7. (temizlik) `admin` ile `PUT /admin/users/{id}/demo` `{"is_demo": false}` gönder; `ogrenci-d` ile `GET /badges`
+     aç.
 - **Beklenen sonuç:**
-  - 1. adımda lokasyon rozeti ve "İlk Adım" (eşik 1) verilir: `new_badges` içinde ikisi.
-  - 2. adımda yeni rozet yoktur (200, `is_repeat: true`); ziyaret edilen lokasyon sayısı 1 kalır.
-  - 3. adımın son check-in'inde "Kampüs Gezgini" (eşik 5), 4. adımın son check-in'inde "Kampüs Kâşifi" (eşik 10),
-    5. adımın son check-in'inde "Ayazağa Ustası" (eşik 23) verilir. Aradaki check-in'ler yalnızca lokasyon rozeti verir.
-  - 6. adımda `visited_count: 23`; dört aktivite rozeti eşik sırasıyla ve kazanılma zamanlarıyla görünür. Her kazanılan
-    rozet için bir `badge_earned` bildirimi vardır (23 lokasyon + 4 aktivite = 27).
+  - 1. adımda 201, `is_repeat: false`, `is_demo: true`; lokasyon rozeti ve "İlk Adım" (eşik 1) verilir: `new_badges`
+    içinde ikisi, ikisinde de `is_demo: true`.
+  - 2. adımda yeni rozet yoktur (200, `is_repeat: true`, `new_badges: []`, `is_demo: true`, `checked_in_at` 1. adımdaki
+    zaman); ziyaret edilen lokasyon sayısı 1 kalır.
+  - 3.–5. adımlarda her check-in 201 ve `is_demo: true`. 3. adımın son check-in'inde "Kampüs Gezgini" (eşik 5),
+    4. adımın son check-in'inde "Kampüs Kâşifi" (eşik 10), 5. adımın son check-in'inde "Ayazağa Ustası" (eşik 23)
+    verilir. Aradaki check-in'ler yalnızca lokasyon rozeti verir.
+  - 6. adımda `demo_mode: true`, `visited_count: 23`; dört aktivite rozeti eşik sırasıyla ve kazanılma zamanlarıyla
+    görünür; kazanılan bütün rozetlerde `is_demo: true`. Her kazanılan rozet için bir `badge_earned` bildirimi vardır
+    (23 lokasyon + 4 aktivite = 27).
+  - 7. adımda 200, `is_demo: false`; `GET /badges`'ta `demo_mode: false`. Check-in'ler ve rozetler silinmez (silme ucu
+    yoktur) ve `is_demo: true` kalır. Bu hesapla senaryo yeniden çalıştırılamaz: sonraki turda yeni bir hesap
+    açılır.
 
 ### US-14 — Bildirimler ve profil (P2)
 
@@ -1259,7 +1283,7 @@
 | e | Moderatör içeriği kaldırdı | MT-US16-01, MT-US16-11 | Yorumun sahibi (`ogrenci-a`) |
 | f | İlana katılma ve ayrılma | MT-US11-01 | İlan sahibi (`ogrenci-a`) |
 | f | Katılınan ilan düzenlendi ya da iptal edildi | MT-US11-04 | Katılımcı (`ogrenci-b`) |
-| g | Rozet kazanıldı | MT-US13-04, MT-US13-06 | Rozeti kazanan (`ogrenci-a`); kazanılan her rozet için bir bildirim (ilk check-in'de lokasyon rozeti ve "İlk Adım": iki) |
+| g | Rozet kazanıldı | MT-US13-04, MT-US13-06 | Rozeti kazanan (MT-US13-04'te `ogrenci-a`, MT-US13-06'da `ogrenci-d`); kazanılan her rozet için bir bildirim (ilk check-in'de lokasyon rozeti ve "İlk Adım": iki) |
 
 - **Regresyonda çalıştırılabilen olaylar:** Bildirim merkezi #105 ile `main`'de. Bir olayın satırı ancak olayı üreten
   özellik de `main`'deyse çalıştırılır; değilse kayıtta "çalıştırılamaz (merge edilmedi)" yazılır.
