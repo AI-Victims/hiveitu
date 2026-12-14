@@ -31,7 +31,7 @@ Bütün içerik **uydurmadır**: gerçek gönderi, isim, e-posta, telefon ya da 
 | `text` | AI'a giden metin |
 | `intended_label` | AI'ın önerdiği etiket: `appropriate` / `inappropriate` |
 | `category` | Beklenen kategori: `harassment`, `hate`, `sexual`, `spam`, `other`, `none` |
-| `label_hamza`, `label_furkan` | İki etiketçinin birbirinden bağımsız etiketleri; boş olabilir |
+| `label_hamza`, `label_furkan` | İki etiketçinin etiketleri; boş olabilir |
 | `label_final` | Uyuşmazlıkta birlikte verilen karar. Yalnızca iki etiket farklıysa dolu olur |
 | `note` | Örneğin neden sette olduğu |
 
@@ -82,7 +82,7 @@ Bir kişinin etiketleri yeniden aktarılınca uyuşmazlık ortadan kalkarsa o ö
 
 Excel `+1` gibi kısa metinleri sayıya çevirip `1` diye kaydedebilir (mod-062). Aktarma bunu "metin setteki metinden farklı" diye reddeder: hücreyi metin olarak biçimlendirip düzelt.
 
-> **Dikkat:** Hamza, CSV'yi doldurmadan önce Claude Code çıktısında ilk ~40 öğenin intended_label ve notlarını gördü; bu öğelerde label_hamza tam kör değil. label_furkan kör.
+> **Dikkat:** Hamza, CSV'yi doldurmadan önce Claude Code çıktısında ilk ~40 öğenin intended_label ve notlarını gördü; bu öğelerde label_hamza tam kör değil. Furkan, yalnızca metinleri içeren kendi CSV dosyasını doldurdu.
 
 Metin değişirse CSV'ler silinip `labels export --rater <ad>` ile yeniden üretilir; dolu dosyanın üzerine yazılmaz.
 
