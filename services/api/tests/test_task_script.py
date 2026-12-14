@@ -5,6 +5,8 @@ Betik `services/api` paketinin parçası değildir; `verify.py` yalnızca bu kla
 """
 
 import importlib.util
+import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -33,11 +35,97 @@ def task() -> ModuleType:
         ("- **Depends-On:** #3 (F-03), #13 (T-02.1)", [3, 13], ["F-03", "T-02.1"]),
         ("### Goal\nNo dependency line here.", [], []),
         ("- **Depends-On:** None\n- **Related:** #21", [], []),
+        # Issue formu (`feature_task.yml`, #172): başlık ve altındaki ilk değer satırı.
+        (
+            "### Bağımlılıklar (Depends-On)\n#17 (T-04.1, dilekçe modeli ve uçları)\n\n"
+            "### Kabul Kriterleri\n- [ ] #99",
+            [17],
+            ["T-04.1"],
+        ),
+        (
+            "### Bağımlılıklar (Depends-On)\n\n#17 (PR #157). "
+            "**#157 merge olduktan sonra** başlanır.",
+            [17, 157],
+            [],
+        ),
+        ("### Bağımlılıklar (Depends-On)\n\nYok\n\n### Kabul Kriterleri\n- [ ] #12", [], []),
+        ("### Bağımlılıklar (Depends-On)\n\nNone", [], []),
+        ("### Bağımlılıklar (Depends-On)\n\n_No response_", [], []),
+        ("### Bağımlılıklar (Depends-On)\n\n### Kabul Kriterleri\n- [ ] #12", [], []),
     ],
-    ids=["none", "issue-numbers", "task-code", "mixed", "no-line", "next-line-ignored"],
+    ids=[
+        "none",
+        "issue-numbers",
+        "task-code",
+        "mixed",
+        "no-line",
+        "next-line-ignored",
+        "form-heading-with-next-section",
+        "form-heading-pr-number",
+        "form-heading-yok",
+        "form-heading-none",
+        "form-heading-no-response",
+        "form-heading-empty-before-next-heading",
+    ],
 )
 def test_parse_depends_on(task: ModuleType, body: str, nums: list[int], codes: list[str]) -> None:
     assert task.parse_depends_on(body) == (nums, codes)
+
+
+# --- `next`: hangi issue'lar başlanabilir (#172) ----------------------------------------------
+
+FORM = "### Bağımlılıklar (Depends-On)\n\n{}\n\n### Kabul Kriterleri\n- [ ] #999"
+
+
+def _issue(number: int, state: str, body: str = "", assignees: tuple[str, ...] = ()) -> dict:
+    return {
+        "number": number,
+        "title": f"[F-{number}] görev {number}",
+        "state": state,
+        "assignees": [{"login": a} for a in assignees],
+        "labels": [],
+        "body": body,
+    }
+
+
+@pytest.fixture
+def fake_gh(task: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`gh issue list` ve `gh pr list --state merged` sahte JSON döndürür (ağ yok)."""
+    issues = [
+        _issue(300, "CLOSED"),
+        _issue(310, "OPEN", assignees=("someone",)),
+        # Form biçimi; kapanmış issue'ya ve merge edilmiş PR'a bağlı: başlanabilir.
+        _issue(301, "OPEN", FORM.format("#300 (PR #157). **#157 merge olduktan sonra** başlanır.")),
+        # Form biçimi; açık issue'ya bağlı: beklemede.
+        _issue(302, "OPEN", FORM.format("#310")),
+        # Satır biçimi; merge edilmemiş (açık) PR'a bağlı: beklemede.
+        _issue(303, "OPEN", "- **Depends-On:** #158"),
+        # Bağımlılık yok.
+        _issue(304, "OPEN", FORM.format("Yok")),
+    ]
+    merged_prs = [{"number": 157}]
+    real_run = subprocess.run
+
+    def run(cmd: list[str], *args: object, **kwargs: object) -> object:
+        if cmd[:3] == ["gh", "issue", "list"]:
+            return SimpleNamespace(returncode=0, stdout=json.dumps(issues), stderr="")
+        if cmd[:3] == ["gh", "pr", "list"]:
+            assert "merged" in cmd, cmd
+            return SimpleNamespace(returncode=0, stdout=json.dumps(merged_prs), stderr="")
+        return real_run(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(task, "_gh_available", lambda: True)
+    monkeypatch.setattr(task.subprocess, "run", run)
+
+
+def test_next_reads_form_dependencies_and_merged_prs(
+    task: ModuleType, fake_gh: None, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Form biçimindeki bağımlılık okunur; merge edilmiş PR bitmiş sayılır (#172)."""
+    assert task.cmd_next(None, None, False) == 0
+
+    listed = {int(n) for n in re.findall(r"#(\d+) ", capsys.readouterr().out)}
+    assert listed == {301, 304}
 
 
 # --- `start`: branch nereden açılır (#141) ---------------------------------------------------
