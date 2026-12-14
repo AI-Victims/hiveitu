@@ -4,7 +4,12 @@ version = "0.1.0"
 description = "HiveITU backend (FastAPI)"
 requires-python = ">=3.12,<3.14"
 dependencies = [
-  "fastapi>=0.115",
+  # FastAPI sürümü `contracts/openapi.json`'ın içeriğini değiştirebiliyor: 0.165.1 dosya
+  # alanlarına `"format": "binary"` ekledi. 0.165.1 … 0.168.0 aynı sözleşmeyi üretir; bu yüzden
+  # yereldeki ve CI'daki sürüm bu aralıkta tutulur. Üst sınırı yükseltirken
+  # `python services/api/scripts/export_openapi.py --check` çalıştırılır, fark varsa sözleşme
+  # aynı PR'da yeniden üretilir. Bkz. #127.
+  "fastapi>=0.165.1,<0.169",
   "uvicorn[standard]>=0.30",
   "pydantic>=2.7",
   "pydantic-settings>=2.3",
