@@ -272,3 +272,179 @@ def test_main_deploys_when_health_has_no_commit(dc, repo, tmp_path) -> None:
 def test_main_rejects_an_invalid_target(dc, repo, tmp_path) -> None:
     with pytest.raises(SystemExit):
         run_main(dc, repo, tmp_path, target="main", health=b"{}")
+
+
+# --- Web servisi (#243) ---------------------------------------------------------------------------
+# Web, API ile aynı kurallarla deploy edilir; yalnızca yollar ve prod'daki commit'in okunduğu yer
+# farklı: `/version.json` (apps/web/Dockerfile yazar).
+
+DOCKERFILE = SCRIPT.parents[1] / "apps" / "web" / "Dockerfile"
+
+
+def decide_web(dc: ModuleType, repo: Repo, target: str, deployed: str | None, **kwargs):
+    return dc.decide(
+        target=target, deployed=deployed, git=dc.Git(repo.path), service="web", **kwargs
+    )
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "apps/web/src/main.tsx",
+        "apps/web/Dockerfile",
+        "apps/web/Caddyfile",
+        "packages/shared/src/client/index.ts",
+        "packages/tokens/src/colors.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        ".github/workflows/deploy.yml",
+    ],
+)
+def test_web_change_deploys_web(dc, repo, path) -> None:
+    deployed = repo.commit("docs/a.md")
+    target = repo.commit(path)
+
+    decision = decide_web(dc, repo, target, deployed, event="workflow_run")
+
+    assert decision.deploy is True
+    assert path in decision.reason
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "services/api/app/main.py",
+        "apps/mobile/app/index.tsx",
+        "docs/a.md",
+        "apps/web-docs/x.md",
+        "packages/shared-old/x.ts",
+        "package.json.bak",
+    ],
+)
+def test_other_changes_skip_web(dc, repo, path) -> None:
+    deployed = repo.commit("docs/a.md")
+    target = repo.commit(path)
+
+    decision = decide_web(dc, repo, target, deployed, event="workflow_run")
+
+    assert decision.deploy is False
+    assert "apps/web" in decision.reason
+
+
+def test_web_paths_cover_everything_the_web_image_copies(dc) -> None:
+    """Dockerfile'ın build bağlamından kopyaladığı her yol web deploy'unu tetikler."""
+    sources = []
+    for line in DOCKERFILE.read_text(encoding="utf-8").splitlines():
+        parts = line.split()
+        if parts[:1] == ["COPY"] and not any(p.startswith("--from") for p in parts):
+            sources.extend(parts[1:-1])
+    assert sources, "Dockerfile'da COPY bulunamadı"
+
+    for source in sources:
+        probe = source.rstrip("/") + ("/x" if not source.endswith((".json", ".yaml")) else "")
+        assert dc.SERVICES["web"].paths.match(probe), source
+
+
+def test_api_paths_are_unchanged(dc) -> None:
+    assert dc.SERVICES["api"].paths is dc.API_PATHS
+    assert dc.SERVICES["api"].health_path == "/api/v1/health"
+
+
+def test_web_reads_the_commit_from_version_json(dc) -> None:
+    def fetch(url: str) -> bytes:
+        assert url == "https://web.example.test/version.json"
+        return f'{{"commit": "{SHA}"}}'.encode()
+
+    sha, problem = dc.read_deployed_sha("https://web.example.test/", fetch, service="web")
+
+    assert (sha, problem) == (SHA, "")
+
+
+@pytest.mark.parametrize(("url", "expected"), [(None, "RAILWAY_WEB_URL"), ("", "RAILWAY_WEB_URL")])
+def test_web_without_an_address_gives_no_sha(dc, url, expected) -> None:
+    sha, problem = dc.read_deployed_sha(url, fetch_returning(b""), service="web")
+
+    assert sha is None
+    assert expected in problem
+
+
+# --- Elle tetikleme: hangi servis (#243) ----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("requested", "api", "web"),
+    [("all", True, True), ("api", True, False), ("web", False, True)],
+)
+def test_manual_dispatch_deploys_the_requested_services(dc, repo, requested, api, web) -> None:
+    sha = repo.commit("docs/a.md")
+    git = dc.Git(repo.path)
+
+    for service, expected in (("api", api), ("web", web)):
+        decision = dc.decide(
+            event="workflow_dispatch",
+            target=sha,
+            deployed=sha,
+            git=git,
+            service=service,
+            requested=requested,
+        )
+        assert decision.deploy is expected, (service, decision.reason)
+
+
+def run_main_web(dc, repo, tmp_path, *, target, body, event="workflow_run", extra=()):
+    output = tmp_path / "output.txt"
+    summary = tmp_path / "summary.md"
+    env = {
+        "WEB_URL": "https://web.example.test",
+        "GITHUB_OUTPUT": str(output),
+        "GITHUB_STEP_SUMMARY": str(summary),
+    }
+
+    def fetch(url: str) -> bytes:
+        assert url == "https://web.example.test/version.json"
+        return body
+
+    code = dc.main(
+        ["--service", "web", "--event", event, "--target", target, *extra],
+        env=env,
+        fetch=fetch,
+        repo=repo.path,
+    )
+    return code, output.read_text(), summary.read_text()
+
+
+def test_main_writes_the_web_output(dc, repo, tmp_path) -> None:
+    deployed = repo.commit("services/api/app/a.py")
+    target = repo.commit("apps/web/src/b.tsx")
+
+    code, output, summary = run_main_web(
+        dc, repo, tmp_path, target=target, body=f'{{"commit": "{deployed}"}}'.encode()
+    )
+
+    assert code == 0
+    assert output == "web=true\n"
+    assert "web" in summary and "apps/web/src/b.tsx" in summary
+
+
+def test_main_skips_web_on_manual_api_deploy(dc, repo, tmp_path) -> None:
+    target = repo.commit("apps/web/src/b.tsx")
+
+    code, output, _ = run_main_web(
+        dc,
+        repo,
+        tmp_path,
+        target=target,
+        body=b"{}",
+        event="workflow_dispatch",
+        extra=("--requested", "api"),
+    )
+
+    assert code == 0
+    assert output == "web=false\n"
+
+
+def test_main_rejects_an_unknown_service(dc, repo, tmp_path) -> None:
+    target = repo.commit("docs/a.md")
+    with pytest.raises(SystemExit):
+        dc.main(["--service", "mobile", "--event", "workflow_run", "--target", target], env={})
