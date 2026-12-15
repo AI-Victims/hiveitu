@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.llm import LLMResult, LLMUnavailableError
+from app.core.llm import LLMResult, LLMUnavailableError, StopReason
 from app.db.session import get_db
 from app.main import create_app
 from app.modules.auth.public import CurrentUser, get_current_user
@@ -100,13 +100,23 @@ class FakeLLM:
         self.calls = 0
         self.reply = "TCP üç yollu el sıkışma kullanır [Slayt #1]."
         self.fail = False
+        self.stop_reason = StopReason.END
+        self.max_tokens: list[int | None] = []
 
-    def complete(self, prompt: str, *, system: str | None = None) -> LLMResult:
+    def complete(
+        self, prompt: str, *, system: str | None = None, max_tokens: int | None = None
+    ) -> LLMResult:
         self.calls += 1
+        self.max_tokens.append(max_tokens)
         if self.fail:
             raise LLMUnavailableError()
         return LLMResult(
-            text=self.reply, provider="fake", model="fake-1", input_tokens=12, output_tokens=7
+            text=self.reply,
+            provider="fake",
+            model="fake-1",
+            input_tokens=12,
+            output_tokens=7,
+            stop_reason=self.stop_reason,
         )
 
 

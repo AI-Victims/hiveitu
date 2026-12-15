@@ -12,7 +12,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Protocol
 
-from app.core.llm import LLMResult, LLMSlots, get_llm_service
+from app.core.llm import LLMResult, LLMSlots, StopReason, get_llm_service
 
 from .chunking import Chunk, chunk_pages
 from .embedding import Embedder, SentenceTransformerEmbedder
@@ -29,6 +29,10 @@ TOP_K = 5
 # cevaplar ve eşik altı sorular AI çağırmaz, yer de harcamaz.
 MAX_CONCURRENT_ANSWERS = 8
 _answer_slots = LLMSlots("slides.answer", MAX_CONCURRENT_ANSWERS)
+
+# Cevabın çıkış sınırı. Düşünme de `max_tokens`'a sayılır; varsayılan 1024 ile ölçüm öncesi denemede
+# (#36) bir cevap 1017/1024 token kullandı. Sınıra takılan cevap gösterilmez (#247).
+MAX_ANSWER_TOKENS = 4096
 
 # ADR-0005 §3: eşik altında LLM çağrılmadan dönen sabit yanıt.
 NOT_COVERED_ANSWER = "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı."
@@ -187,7 +191,9 @@ def retrieve(
 # Cevaplama
 # ---------------------------------------------------------------------------
 class LLM(Protocol):
-    def complete(self, prompt: str, *, system: str | None = None) -> LLMResult: ...
+    def complete(
+        self, prompt: str, *, system: str | None = None, max_tokens: int = ...
+    ) -> LLMResult: ...
 
 
 @dataclass(frozen=True)
@@ -206,6 +212,9 @@ class AnswerResult:
     # Saklanan cevabın kimliği (ADR-0013 §5.5); cevap saklanmadıysa boş.
     qa_id: int | None = None
     answer_version: int | None = None
+    # LLM yanıtının nasıl bittiği (#247). END değilse cevap gösterilmez ve saklanmaz; kararı
+    # kullanım kaydından sonra `documents.ask` verir. LLM çağrılmadıysa END.
+    stop_reason: StopReason = StopReason.END
 
 
 @lru_cache
@@ -259,12 +268,15 @@ def answer(question: str, retrieval: Retrieval, *, llm: LLM | None = None) -> An
 
     system, user = build_prompt(question, retrieval)
     with _answer_slots.slot():
-        result = (llm or get_llm_service()).complete(user, system=system)
+        result = (llm or get_llm_service()).complete(
+            user, system=system, max_tokens=MAX_ANSWER_TOKENS
+        )
     usage = {
         "provider": result.provider,
         "model": result.model,
         "input_tokens": result.input_tokens,
         "output_tokens": result.output_tokens,
+        "stop_reason": result.stop_reason,
     }
     if _is_not_covered_reply(result.text):
         return AnswerResult(

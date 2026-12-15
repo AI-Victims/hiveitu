@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.core.llm import LLMResult, LLMUnavailableError
-from app.modules.slides import qcache
+from app.modules.slides import qcache, service
 from app.modules.slides.documents import Index
 from app.modules.slides.embedding import FakeEmbedder
 from app.modules.slides.vector_store import InMemoryStore
@@ -71,9 +71,11 @@ class StubLLM:
         self.clock, self.name, self.model = clock, provider, model
         self.fail_on: str | None = None
         self.calls = 0
+        self.max_tokens: list[int] = []
 
     def generate(self, prompt: str, *, system: str | None, max_tokens: int) -> LLMResult:
         self.calls += 1
+        self.max_tokens.append(max_tokens)
         self.clock.now += LLM_SECONDS
         if self.fail_on and self.fail_on in prompt.split("<soru>")[1]:
             raise RuntimeError("kapalı")
@@ -326,6 +328,17 @@ def test_sources_and_times_of_first_and_second_answers(run, clock: Clock) -> Non
     assert results["asst-004"]["first"]["not_covered"] is True
     assert (measured["input_tokens"], measured["output_tokens"]) == (400, 40)
     assert measured["models"] == {f"anthropic/{HAIKU}": 4}
+
+
+def test_measurement_uses_the_apps_answer_limit(run, clock: Clock) -> None:
+    """#247: ölçülen cevap uygulamanınkiyle aynı çıkış sınırıyla üretilir (düşünme de sayılır)."""
+    llm = StubLLM(clock)
+
+    code, _ = run(llm)
+
+    assert code == 0
+    assert llm.max_tokens
+    assert set(llm.max_tokens) == {service.MAX_ANSWER_TOKENS}
 
 
 def test_candidates_are_recorded_below_the_threshold_too(run, clock: Clock) -> None:

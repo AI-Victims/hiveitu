@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from app.core.llm import LLMResult, LLMUnavailableError
+from app.core.llm import LLMResult, LLMUnavailableError, StopReason
 from app.modules.petitions import drafts
 from app.modules.petitions.schemas import REASON_MAX
 from tests.evaluation import dataset, petition_grades, petition_report, run_petition_drafts
@@ -38,6 +38,7 @@ class StubLLM:
         self.provider, self.model = "anthropic", HAIKU
         self.replies: dict[str, str | None] = {}
         self.other_model: dict[str, tuple[str, str]] = {}
+        self.stop_reasons: dict[str, StopReason] = {}
         self.calls: list[tuple[str, str | None, int | None]] = []
 
     def complete(
@@ -50,7 +51,14 @@ class StubLLM:
         if reply is None:
             raise LLMUnavailableError()
         provider, model = self.other_model.get(code, (self.provider, self.model))
-        return LLMResult(reply, provider, model, input_tokens=100, output_tokens=10)
+        return LLMResult(
+            reply,
+            provider,
+            model,
+            input_tokens=100,
+            output_tokens=10,
+            stop_reason=self.stop_reasons.get(code, StopReason.END),
+        )
 
 
 @pytest.fixture
@@ -192,6 +200,29 @@ def test_drafts_and_failures_are_recorded(measure, llm: StubLLM, out: Path) -> N
     assert "EKSİK ÖLÇÜM" in text
     assert "1000 girdi, 100 çıktı" in text
     assert report["evidence"] is False
+
+
+def test_unfinished_answer_is_invalid_like_in_the_app(measure, llm: StubLLM, out: Path) -> None:
+    """#247: uygulama END dışı yanıtı geçerli JSON olsa da 503 yapar; ölçüm de başarılı saymaz."""
+    llm.stop_reasons = {
+        "XYZ 101E": StopReason.REFUSAL,  # geçerli JSON
+        "XYZ 204": StopReason.MAX_TOKENS,  # geçerli JSON
+        "XYZ 312E": StopReason.OTHER,  # geçerli JSON
+    }
+    measured = measure()
+    results = _by_id(measured["results"])
+
+    expected = {"pet-01": "refusal", "pet-02": "max_tokens", "pet-03": "other"}
+    for item_id, reason in expected.items():
+        assert results[item_id]["status"] == "invalid"
+        assert results[item_id]["title"] is results[item_id]["body"] is None
+        assert results[item_id]["stop_reason"] == reason
+    assert results["pet-05"]["status"] == "ok"
+    assert results["pet-05"]["stop_reason"] == "end"
+    # Yanıt geldi ve ödendi: token toplamına girer.
+    assert measured["input_tokens"] == 100 * len(results)
+    report, _ = _report(out)
+    assert report["invalid"] == ["pet-01", "pet-02", "pet-03"]
 
 
 def test_real_fake_provider_runs_and_is_marked_meaningless(measure, out: Path) -> None:

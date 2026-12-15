@@ -3,6 +3,8 @@
 Taslak saklanmaz: istemci metni düzenler ve `POST /petitions` ile yayımlar. AI çalışmazsa ya da
 yanıtı geçersizse 503 döner; dilekçe elle yazılabilir (UC-05 E1, NFR-09). Kullanıcının yazdığı
 metin ve AI'ın yanıtı loglanmaz. Bu ayın AI bütçesi dolduysa AI çağrılmaz, yine 503 döner (#216).
+AI yanıtı tamamlanmadıysa (`stop_reason` END değil) kullanım kaydı yazılır, taslak dönmez, 503
+döner (#247).
 """
 
 import logging
@@ -13,7 +15,7 @@ from pathlib import Path
 from pydantic import ConfigDict, ValidationError
 from sqlalchemy.orm import Session
 
-from app.core.llm import LLMResult, LLMSlots, LLMUnavailableError, get_llm_service
+from app.core.llm import LLMResult, LLMSlots, LLMUnavailableError, StopReason, get_llm_service
 from app.modules.ai_usage.public import budget_exhausted, record_usage
 
 from . import service
@@ -77,11 +79,24 @@ def draft_petition(db: Session, payload: PetitionDraftIn) -> PetitionDraftOut:
     )
     db.commit()
 
+    _require_complete(result)
     if result.provider == "fake":
         # `fake` JSON değil, prompt'un başını döner. Şablon olmasa uç, `fake` ile çalışan yerel ve
         # demo ortamlarında hep 503 verirdi.
         return _template_draft(payload.type, code, name, payload.reason)
     return _parse_reply(result.text)
+
+
+def _require_complete(result: LLMResult) -> None:
+    """Yarım ya da reddedilmiş yanıt taslak olmaz, 503 olur (#247). Ölçüm aracı da kullanır.
+
+    Geçerli JSON olsa bile kullanılmaz. Kullanıcı metni ve AI'ın yanıtı loglanmaz.
+    """
+    if result.stop_reason != StopReason.END:
+        logger.warning(
+            "Dilekçe taslağı yapılamadı: AI yanıtı tamamlanmadı stop_reason=%s", result.stop_reason
+        )
+        raise LLMUnavailableError()
 
 
 def _ask(system: str, user: str) -> LLMResult:

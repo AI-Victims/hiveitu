@@ -5,9 +5,9 @@
     python -m tests.evaluation.petition_grades final --out <klasör>   # iki kişi puanlayınca
     python -m tests.evaluation.run_petition_drafts report --out <klasör>   # AI çağrılmaz
 
-`drafts._build_prompt`, `_ask` ve `_parse_reply` çağrılır, kopyaları yoktur. `draft_petition`'ın
-veritabanı adımları (dersin 404/409 kontrolü ve `ai_usage` kaydı) atlanır: ders kodları uydurmadır,
-katalogda yoktur. Token toplamı bu yüzden yalnızca rapordadır.
+`drafts._build_prompt`, `_ask`, `_require_complete` ve `_parse_reply` çağrılır, kopyaları yoktur.
+`draft_petition`'ın veritabanı adımları (dersin 404/409 kontrolü ve `ai_usage` kaydı) atlanır: ders
+kodları uydurmadır, katalogda yoktur. Token toplamı bu yüzden yalnızca rapordadır.
 """
 
 import argparse
@@ -30,6 +30,8 @@ def draft_item(item: dict) -> dict:
     start = time.perf_counter()
     try:
         result = drafts._ask(*drafts._build_prompt(*values))
+        # `draft_petition` gibi: yarım ya da reddedilmiş yanıt geçersizdir (#247).
+        drafts._require_complete(result)
         # `draft_petition` gibi: `fake` JSON dönmez, uygulama onun yerine şablon kullanır.
         fake = result.provider == "fake"
         draft = drafts._template_draft(*values) if fake else drafts._parse_reply(result.text)
@@ -43,6 +45,8 @@ def draft_item(item: dict) -> dict:
         "body": draft.body if draft else None,
         "raw_reply": result.text if result and not draft else None,
         "model": f"{result.provider}/{result.model}" if result else None,
+        # Geçersizliğin nedeni yarım/reddedilmiş yanıtsa burada görünür (#247).
+        "stop_reason": str(result.stop_reason) if result else None,
         "seconds": round(time.perf_counter() - start, 3),
         "input_tokens": result.input_tokens if result else 0,
         "output_tokens": result.output_tokens if result else 0,

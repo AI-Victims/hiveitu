@@ -85,9 +85,9 @@ def test_slot_is_held_only_while_the_ai_is_asked(
     in_use: list[int] = []
     complete = fake_llm.complete
 
-    def spy(prompt: str, *, system: str | None = None):
+    def spy(prompt: str, *, system: str | None = None, max_tokens: int | None = None):
         in_use.append(service._answer_slots.in_use)
-        return complete(prompt, system=system)
+        return complete(prompt, system=system, max_tokens=max_tokens)
 
     monkeypatch.setattr(fake_llm, "complete", spy)
 
