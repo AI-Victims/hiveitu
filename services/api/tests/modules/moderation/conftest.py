@@ -139,7 +139,9 @@ class FakeLLM:
         self.calls = 0
         self.reply = "İlk cevap [Slayt #2]."
 
-    def complete(self, prompt: str, *, system: str | None = None) -> LLMResult:
+    def complete(
+        self, prompt: str, *, system: str | None = None, max_tokens: int | None = None
+    ) -> LLMResult:
         self.calls += 1
         return LLMResult(
             text=self.reply, provider="fake", model="fake-1", input_tokens=1, output_tokens=1
