@@ -87,13 +87,13 @@ Web uygulaması aynı projede ve aynı `production` ortamında **ayrı bir servi
    `railway up` `.gitignore`'daki dosyaları (`node_modules`, `.env`) yüklemez. Sonraki deploy'lar otomatik: `deploy.yml` web'in yolları değişince aynı iki komutu çalıştırır (§7). Elle deploy yalnızca Actions çalışmıyorsa gerekir; tercihen **Run workflow** → `web`.
 6. **Networking → Generate Domain**, hedef port **`8080`** (Railway'in verdiği `PORT`; imaj da varsayılan olarak 8080'i dinler). Adres: `https://web-production-3dcf5077.up.railway.app` (2026-12-15).
 7. **API'yi web'e bağla** (§4): `CORS_ORIGINS=["https://web-production-3dcf5077.up.railway.app"]` ve `WEB_BASE_URL=https://web-production-3dcf5077.up.railway.app`, ardından API'yi redeploy et (değişken değişikliği yeni deploy başlatır).
-8. **Kontrol:**
+8. **Otomatik deploy için GitHub değişkeni:** GitHub → Settings → Secrets and variables → Actions → Variables: `RAILWAY_WEB_URL` = web adresi (sonda `/` yok). `deploy.yml` prod'daki web commit'ini ve deploy sonrası kontrolü bu adresten okur; yoksa web her çalışmada deploy edilir ve kontrol kırmızı olur. Servisin adı `web` değilse `RAILWAY_WEB_SERVICE` de ayarlanır.
+9. **Kontrol:**
    - `https://web-production-3dcf5077.up.railway.app/healthz` → `ok`; `/version.json` → deploy edilen commit.
-   - GitHub → Settings → Variables: `RAILWAY_WEB_URL` = web adresi (sonda `/` yok). `deploy.yml` prod'daki web commit'ini ve deploy sonrası kontrolü bu adresten okur; yoksa web her çalışmada deploy edilir ve kontrol kırmızı olur. Servisin adı `web` değilse `RAILWAY_WEB_SERVICE`.
    - `https://web-production-3dcf5077.up.railway.app/auth/login` doğrudan açılıyor (SPA fallback; 404 değil).
    - Giriş yayındaki API ile çalışıyor; tarayıcı konsolunda CORS hatası yok.
    - Doğrulama e-postasındaki link (`WEB_BASE_URL/verify-email?token=…`) web'in doğrulama sayfasını açıyor.
-9. **Mobil:** `EXPO_PUBLIC_API_URL` = API adresi, `EXPO_PUBLIC_WEB_URL` = web adresi (ADR-0003).
+10. **Mobil:** `EXPO_PUBLIC_API_URL` = API adresi, `EXPO_PUBLIC_WEB_URL` = web adresi (ADR-0003).
 
 Yerelde aynı imaj:
 ```bash
