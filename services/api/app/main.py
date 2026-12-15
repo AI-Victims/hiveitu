@@ -6,6 +6,7 @@ from app import __version__
 from app.core.config import get_settings
 from app.core.discovery import discover_routers
 from app.core.errors import InternalErrorMiddleware, register_error_handlers
+from app.core.logging import configure_logging
 from app.jobs import lifespan
 
 API_PREFIX = "/api/v1"
@@ -22,6 +23,8 @@ def _operation_id(route: APIRoute) -> str:
 
 
 def create_app() -> FastAPI:
+    # uvicorn yalnızca kendi logger'larını kurar; app.* INFO satırları için (#252).
+    configure_logging()
     settings = get_settings()
     app = FastAPI(
         title=settings.app_name,

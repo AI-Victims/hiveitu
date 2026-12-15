@@ -72,3 +72,13 @@ def test_create_app_configures_app_logging(app_logger: logging.Logger) -> None:
 
     assert app_logger.isEnabledFor(logging.INFO)
     assert len(app_logger.handlers) == 1
+
+
+def test_default_handler_writes_to_the_current_stdout(
+    app_logger: logging.Logger, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Railway ve docker compose logları stdout'tan okur; varsayılan handler oraya yazmalı.
+    create_app()
+    logging.getLogger("app.core.llm").info("LLM çağrısı: provider=%s", "fake")
+
+    assert "INFO app.core.llm: LLM çağrısı: provider=fake" in capsys.readouterr().out
