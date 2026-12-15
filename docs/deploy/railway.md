@@ -84,11 +84,11 @@ Web uygulaması aynı projede ve aynı `production` ortamında **ayrı bir servi
    railway up . --path-as-root --service web --ci
    ```
    `railway up` `.gitignore`'daki dosyaları (`node_modules`, `.env`) yüklemez. Otomatik deploy (`deploy.yml`) ayrı bir PR'da gelecek (#243); o zamana kadar web değişiklikleri bu komutla elle deploy edilir.
-6. **Networking → Generate Domain**, hedef port **`8080`** (Railway'in verdiği `PORT`; imaj da varsayılan olarak 8080'i dinler). Adres: `https://<web-adresi>` (kurulumdan sonra buraya yaz).
-7. **API'yi web'e bağla** (§4): `CORS_ORIGINS=["https://<web-adresi>"]` ve `WEB_BASE_URL=https://<web-adresi>`, ardından API'yi redeploy et (değişken değişikliği yeni deploy başlatır).
+6. **Networking → Generate Domain**, hedef port **`8080`** (Railway'in verdiği `PORT`; imaj da varsayılan olarak 8080'i dinler). Adres: `https://web-production-3dcf5077.up.railway.app` (2026-12-15).
+7. **API'yi web'e bağla** (§4): `CORS_ORIGINS=["https://web-production-3dcf5077.up.railway.app"]` ve `WEB_BASE_URL=https://web-production-3dcf5077.up.railway.app`, ardından API'yi redeploy et (değişken değişikliği yeni deploy başlatır).
 8. **Kontrol:**
-   - `https://<web-adresi>/healthz` → `ok`; `/version.json` → deploy edilen commit.
-   - `https://<web-adresi>/auth/login` doğrudan açılıyor (SPA fallback; 404 değil).
+   - `https://web-production-3dcf5077.up.railway.app/healthz` → `ok`; `/version.json` → deploy edilen commit.
+   - `https://web-production-3dcf5077.up.railway.app/auth/login` doğrudan açılıyor (SPA fallback; 404 değil).
    - Giriş yayındaki API ile çalışıyor; tarayıcı konsolunda CORS hatası yok.
    - Doğrulama e-postasındaki link (`WEB_BASE_URL/verify-email?token=…`) web'in doğrulama sayfasını açıyor.
 9. **Mobil:** `EXPO_PUBLIC_API_URL` = API adresi, `EXPO_PUBLIC_WEB_URL` = web adresi (ADR-0003).
@@ -140,8 +140,8 @@ Railway → api → **Variables**. Gerçek değerler yalnızca burada durur.
 | `EXTRAS` | `[ai]` | **Build argümanı.** Dockerfile'daki `ARG EXTRAS`'a Railway tarafından verilir (2026-12-06'da doğrulandı: build logunda `pip install ".[ai]"` ve torch `+cpu`, `nvidia-` paketi yok). Boş kalırsa AI özellikleri olmayan hafif imaj çıkar. |
 | `JWT_SECRET` | En az 32 bayt rastgele | `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Daha kısaysa API açılmaz (#67). Değiştirmek herkesin oturumunu düşürür (§10). |
 | `DATABASE_URL` | `mysql+pymysql://${{MySQL.MYSQLUSER}}:${{MySQL.MYSQLPASSWORD}}@${{MySQL.MYSQLHOST}}:${{MySQL.MYSQLPORT}}/${{MySQL.MYSQLDATABASE}}` | Railway referans değişkenleri; servis adı `MySQL` değilse değiştir. Şema `mysql+pymysql://` olmalı (Railway'in hazır `MYSQL_URL`'i `mysql://` ile başlar, doğrudan kullanılamaz). Özel ağ (`*.railway.internal`) kullanılır. |
-| `CORS_ORIGINS` | `["https://<web-adresi>"]` | Web servisinin adresi (§3.4, #243). JSON liste. Eksikse tarayıcı API isteklerini CORS hatasıyla keser. |
-| `WEB_BASE_URL` | `https://<web-adresi>` (§3.4, #243). Web servisi kurulana kadar API'nin kendi adresiydi (`https://api-production-fbd71ded.up.railway.app`). | **Zorunlu (#65 `main`'de):** prod'da https ve yerel olmayan bir adres değilse API **ve pre-deploy migration** açılmaz. Eksikse Railway eski sürümü çalıştırmaya devam eder ve health kontrolü yine `ok` döner; hata sessiz kalır (§7). **Geçici değer (M-05 kararı, 2026-12-07):** web servisi henüz yok. Doğrulama e-postasındaki link bu adresi açar; `BREVO_API_KEY` boş olduğu için şimdilik e-posta gönderilmiyor. Web servisi kurulunca gerçek adresle değiştir. |
+| `CORS_ORIGINS` | `["https://web-production-3dcf5077.up.railway.app"]` | Web servisinin adresi (§3.4, #243). JSON liste. Eksikse tarayıcı API isteklerini CORS hatasıyla keser. |
+| `WEB_BASE_URL` | `https://web-production-3dcf5077.up.railway.app` (§3.4, #243). Web servisi kurulana kadar API'nin kendi adresiydi (`https://api-production-fbd71ded.up.railway.app`). | **Zorunlu (#65 `main`'de):** prod'da https ve yerel olmayan bir adres değilse API **ve pre-deploy migration** açılmaz. Eksikse Railway eski sürümü çalıştırmaya devam eder ve health kontrolü yine `ok` döner; hata sessiz kalır (§7). Doğrulama e-postasındaki link (`WEB_BASE_URL/verify-email?token=…`) bu adresi açar. `BREVO_API_KEY` boşken e-posta gönderilmez. |
 | `BREVO_API_KEY` | Brevo anahtarı | Boşsa e-posta gönderilmez. |
 | `EMAIL_FROM` | Doğrulanmış gönderici adresi | `TBD`: Brevo'da gönderici alan adı (ADR-0012 açık soru 8). |
 | `LLM_PRIMARY_PROVIDER` | **Şimdilik `fake`**; limit kararından sonra `anthropic` | AI anahtarları harcama limiti kararına (ekip toplantısı) kadar **boş**, bu yüzden şimdilik `fake`. Karardan sonra `anthropic` yap ve anahtarları gir. `fake` kalırsa prod sahte yanıt verir; #84 gelene kadar uygulama bunu engellemiyor. |
