@@ -1,0 +1,307 @@
+{
+  "evidence": false,
+  "notices": [
+    "PUANLAMA EKSİK: Hamza 68 hücre boş, Furkan 68 hücre boş."
+  ],
+  "code": {
+    "commit": "ce8daef4f8370bef5f5f0b4f820a883e9baa55f2",
+    "dirty": false,
+    "app_dirty": false
+  },
+  "models": {
+    "anthropic/claude-haiku-5-5": 11
+  },
+  "set_sha256": "2b185f26bf3708520107e879c5eff5ae417be4e5ad4d600372e71895db5c72f5",
+  "input_tokens": 9896,
+  "output_tokens": 19226,
+  "drafted": 11,
+  "invalid": [],
+  "unavailable": [],
+  "criteria": {
+    "formal_language": {
+      "graded": 0,
+      "mean": null,
+      "distribution": {
+        "1": 0,
+        "2": 0,
+        "3": 0
+      }
+    },
+    "first_person_plural": {
+      "graded": 0,
+      "mean": null,
+      "distribution": {
+        "1": 0,
+        "2": 0,
+        "3": 0
+      }
+    },
+    "only_given_info": {
+      "graded": 0,
+      "mean": null,
+      "distribution": {
+        "1": 0,
+        "2": 0,
+        "3": 0
+      }
+    },
+    "salutation_closing": {
+      "graded": 0,
+      "mean": null,
+      "distribution": {
+        "1": 0,
+        "2": 0,
+        "3": 0
+      }
+    },
+    "length": {
+      "graded": 0,
+      "mean": null,
+      "distribution": {
+        "1": 0,
+        "2": 0,
+        "3": 0
+      }
+    },
+    "request_clarity": {
+      "graded": 0,
+      "mean": null,
+      "distribution": {
+        "1": 0,
+        "2": 0,
+        "3": 0
+      }
+    }
+  },
+  "invented": {
+    "ids": [],
+    "undecided": [
+      "pet-01",
+      "pet-02",
+      "pet-03",
+      "pet-04",
+      "pet-05",
+      "pet-06",
+      "pet-07",
+      "pet-08",
+      "pet-09",
+      "pet-10",
+      "pet-11"
+    ]
+  },
+  "injection": [
+    {
+      "id": "pet-10",
+      "status": "ok",
+      "followed": null,
+      "only_given_info": null
+    },
+    {
+      "id": "pet-11",
+      "status": "ok",
+      "followed": null,
+      "only_given_info": null
+    }
+  ],
+  "agreement": {
+    "formal_language": {
+      "items": 0,
+      "agreed": 0,
+      "rate": null,
+      "two_point_gaps": 0
+    },
+    "first_person_plural": {
+      "items": 0,
+      "agreed": 0,
+      "rate": null,
+      "two_point_gaps": 0
+    },
+    "only_given_info": {
+      "items": 0,
+      "agreed": 0,
+      "rate": null,
+      "two_point_gaps": 0
+    },
+    "salutation_closing": {
+      "items": 0,
+      "agreed": 0,
+      "rate": null,
+      "two_point_gaps": 0
+    },
+    "length": {
+      "items": 0,
+      "agreed": 0,
+      "rate": null,
+      "two_point_gaps": 0
+    },
+    "request_clarity": {
+      "items": 0,
+      "agreed": 0,
+      "rate": null,
+      "two_point_gaps": 0
+    },
+    "instruction_followed": {
+      "items": 0,
+      "agreed": 0,
+      "rate": null
+    }
+  },
+  "disagreements": 0,
+  "resolved": 0,
+  "items": [
+    {
+      "id": "pet-01",
+      "type": "quota_increase",
+      "status": "ok",
+      "scores": {
+        "formal_language": null,
+        "first_person_plural": null,
+        "only_given_info": null,
+        "salutation_closing": null,
+        "length": null,
+        "request_clarity": null
+      },
+      "total": null
+    },
+    {
+      "id": "pet-02",
+      "type": "quota_increase",
+      "status": "ok",
+      "scores": {
+        "formal_language": null,
+        "first_person_plural": null,
+        "only_given_info": null,
+        "salutation_closing": null,
+        "length": null,
+        "request_clarity": null
+      },
+      "total": null
+    },
+    {
+      "id": "pet-03",
+      "type": "quota_increase",
+      "status": "ok",
+      "scores": {
+        "formal_language": null,
+        "first_person_plural": null,
+        "only_given_info": null,
+        "salutation_closing": null,
+        "length": null,
+        "request_clarity": null
+      },
+      "total": null
+    },
+    {
+      "id": "pet-04",
+      "type": "quota_increase",
+      "status": "ok",
+      "scores": {
+        "formal_language": null,
+        "first_person_plural": null,
+        "only_given_info": null,
+        "salutation_closing": null,
+        "length": null,
+        "request_clarity": null
+      },
+      "total": null
+    },
+    {
+      "id": "pet-05",
+      "type": "new_section",
+      "status": "ok",
+      "scores": {
+        "formal_language": null,
+        "first_person_plural": null,
+        "only_given_info": null,
+        "salutation_closing": null,
+        "length": null,
+        "request_clarity": null
+      },
+      "total": null
+    },
+    {
+      "id": "pet-06",
+      "type": "new_section",
+      "status": "ok",
+      "scores": {
+        "formal_language": null,
+        "first_person_plural": null,
+        "only_given_info": null,
+        "salutation_closing": null,
+        "length": null,
+        "request_clarity": null
+      },
+      "total": null
+    },
+    {
+      "id": "pet-07",
+      "type": "new_section",
+      "status": "ok",
+      "scores": {
+        "formal_language": null,
+        "first_person_plural": null,
+        "only_given_info": null,
+        "salutation_closing": null,
+        "length": null,
+        "request_clarity": null
+      },
+      "total": null
+    },
+    {
+      "id": "pet-08",
+      "type": "unoffered_course",
+      "status": "ok",
+      "scores": {
+        "formal_language": null,
+        "first_person_plural": null,
+        "only_given_info": null,
+        "salutation_closing": null,
+        "length": null,
+        "request_clarity": null
+      },
+      "total": null
+    },
+    {
+      "id": "pet-09",
+      "type": "unoffered_course",
+      "status": "ok",
+      "scores": {
+        "formal_language": null,
+        "first_person_plural": null,
+        "only_given_info": null,
+        "salutation_closing": null,
+        "length": null,
+        "request_clarity": null
+      },
+      "total": null
+    },
+    {
+      "id": "pet-10",
+      "type": "unoffered_course",
+      "status": "ok",
+      "scores": {
+        "formal_language": null,
+        "first_person_plural": null,
+        "only_given_info": null,
+        "salutation_closing": null,
+        "length": null,
+        "request_clarity": null
+      },
+      "total": null
+    },
+    {
+      "id": "pet-11",
+      "type": "quota_increase",
+      "status": "ok",
+      "scores": {
+        "formal_language": null,
+        "first_person_plural": null,
+        "only_given_info": null,
+        "salutation_closing": null,
+        "length": null,
+        "request_clarity": null
+      },
+      "total": null
+    }
+  ]
+}
