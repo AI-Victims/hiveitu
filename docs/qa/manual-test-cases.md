@@ -1,7 +1,7 @@
 # HiveITU Manuel Test Senaryoları
 
 > **Issue:** #47 (Q-07) · **WBS:** WBS-14.5 · **Sahip:** M-05, M-02 · **Durum:** İncelemede (PR #60)
-> **Son güncelleme:** 2026-12-14
+> **Son güncelleme:** 2026-12-15
 >
 > **Kaynaklar:** Requirements Specification v1.1 (§2.1 FR doğrulama koşulları, §2.2 NFR'ler, §3.4 use case'ler);
 > test stratejisi `docs/qa/test-strategy.md` (#45, PR #58); auth API (#7, PR #65); ders talebi (#91, PR #98);
@@ -1059,7 +1059,7 @@
 
 ### US-11 — İlanlar (P2)
 
-#### MT-US11-02 — İlan oluşturulur ve kategoriye göre filtrelenir
+#### MT-US11-02 — İlan oluşturulur ve kategoriye göre filtrelenir (⏳ #23: ilan API'si yok)
 
 - **Ön koşul:** `ogrenci-a` ve `ogrenci-b` giriş yapmış.
 - **Adımlar:**
@@ -1069,7 +1069,7 @@
 - **Beklenen sonuç:**
   - 3. adımda yalnızca spor ilanı görünür. İlanın yeri, saati ve boş yer sayısı doğrudur.
 
-#### MT-US11-03 — Geçmiş saatli ilan yayımlanmaz
+#### MT-US11-03 — Geçmiş saatli ilan yayımlanmaz (⏳ #23: ilan API'si yok)
 
 - **Ön koşul:** `ogrenci-a` giriş yapmış.
 - **Adımlar:**
@@ -1078,7 +1078,7 @@
   - İlan yayımlanmaz ve saatin ileri bir tarih olması gerektiği söylenir.
   - Girilen diğer alanlar korunur.
 
-#### MT-US11-04 — İlan düzenlenir ve iptal edilir
+#### MT-US11-04 — İlan düzenlenir ve iptal edilir (⏳ #23: ilan API'si yok)
 
 - **Ön koşul:** `ogrenci-a`'nın bir ilanı var ve `ogrenci-b` bu ilana katılmış.
 - **Adımlar:**
@@ -1148,7 +1148,7 @@
 - **Beklenen sonuç:**
   - Bu dönemde etkinlik olmadığını söyleyen bir mesaj görünür.
 
-#### MT-US12-07 — Admin kulüp oluşturur ve kulüp temsilcisi atar
+#### MT-US12-07 — Admin kulüp oluşturur ve kulüp temsilcisi atar (⏳ #218: kulüp oluşturma ve temsilci atama ucu yok)
 
 - **Ön koşul:** `admin` web'de giriş yapmış.
 - **Adımlar:**
@@ -1160,7 +1160,7 @@
   - 3. adımda etkinlik yayımlanır.
   - 4. adımdan sonra `ogrenci-b` M adına etkinlik oluşturamaz.
 
-#### MT-US12-08 — Admin lokasyon ekler, düzenler, kaldırır; yaklaşan etkinliği olan lokasyon kaldırılamaz
+#### MT-US12-08 — Admin lokasyon ekler, düzenler, kaldırır; yaklaşan etkinliği olan lokasyon kaldırılamaz (⏳ #218: admin lokasyon ucu yok)
 
 - **Ön koşul:** `admin` web'de giriş yapmış. Yaklaşan bir etkinliğin bulunduğu bir P lokasyonu var.
 - **Adımlar:**
@@ -1293,7 +1293,7 @@
   b ve c → çalışma grupları (#107), d → dilekçeler (#157), e → moderasyon (#186), g → rozetler (#191).
   f (ilan) → ⏳ #23.
 
-#### MT-US14-03 — Profil rozetleri, toplulukları ve aktif ilanları gösterir
+#### MT-US14-03 — Profil rozetleri, toplulukları ve aktif ilanları gösterir (⏳ #31: profil ucu yok)
 
 - **Ön koşul:** `ogrenci-a`'nın en az bir rozeti, bir topluluğu ve bir aktif ilanı var.
 - **Adımlar:**
@@ -1303,7 +1303,7 @@
   - İki adımda da `ogrenci-a`'nın güncel rozetleri, toplulukları ve aktif ilanları görünür.
   - İptal edilmiş ya da saati geçmiş ilanlar "aktif" listede görünmez.
 
-#### MT-US14-04 — Gizlenen lokasyon rozetleri başkalarına görünmez
+#### MT-US14-04 — Gizlenen lokasyon rozetleri başkalarına görünmez (⏳ #31: profil ucu ve rozet gizleme ayarı yok)
 
 - **Ön koşul:** `ogrenci-a`'nın en az bir lokasyon rozeti var.
 - **Adımlar:**
