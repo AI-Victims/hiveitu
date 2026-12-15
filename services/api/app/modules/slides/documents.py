@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import AppError, BadRequestError, ForbiddenError, NotFoundError
-from app.core.llm import LLMResult
+from app.core.llm import LLMResult, LLMUnavailableError
 from app.core.pagination import (
     CursorPage,
     CursorParams,
@@ -34,7 +34,7 @@ from app.core.pagination import (
     encode_cursor,
     paginate,
 )
-from app.modules.ai_usage.public import record_usage
+from app.modules.ai_usage.public import budget_exhausted, record_usage
 from app.modules.communities.public import can_moderate, is_member
 from app.modules.courses.public import get_course
 
@@ -465,6 +465,9 @@ def ask(
     soru varsa onun cevabı döner (LLM yok). Miss'te LLM açık transaction ve kilit olmadan
     çalışır; cevap ardından saklanır, soru vektörü commit'ten sonra yazılır. Normalize hâli boş
     soru (yalnızca noktalama) önbelleğe bakmadan cevaplanır; cevabı ve vektörü saklanmaz.
+
+    Bu ayın AI bütçesi dolduysa (#216) saklı cevaplar ve "slaytlarda yok" cevabı yine döner;
+    LLM gerektiren soru AI çalışmıyormuş gibi 503 alır.
     """
     document = _active_document(db, document_id)
     course_id = document.course_id
@@ -534,6 +537,15 @@ def ask(
             return _answer_result(similar.answer)
         db.rollback()  # LLM çağrısı sırasında transaction açık kalmasın
 
+    if not retrieval.is_not_covered:  # yalnızca LLM çağrılacaksa
+        exhausted = budget_exhausted(db)
+        db.rollback()
+        if exhausted:
+            logger.warning(
+                "Slayt sorusu AI'a gönderilmedi: aylık AI bütçesi doldu document_id=%s",
+                document_id,
+            )
+            raise LLMUnavailableError()
     result = answer(question, retrieval, llm=llm)  # LLMUnavailableError → 503 (NFR-09)
     if result.provider is not None:
         # NFR-12: her AI isteğinin kullanımı. Soru ve cevap metni loglanmaz.

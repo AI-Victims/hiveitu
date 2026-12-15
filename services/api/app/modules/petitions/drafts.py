@@ -2,7 +2,7 @@
 
 Taslak saklanmaz: istemci metni düzenler ve `POST /petitions` ile yayımlar. AI çalışmazsa ya da
 yanıtı geçersizse 503 döner; dilekçe elle yazılabilir (UC-05 E1, NFR-09). Kullanıcının yazdığı
-metin ve AI'ın yanıtı loglanmaz.
+metin ve AI'ın yanıtı loglanmaz. Bu ayın AI bütçesi dolduysa AI çağrılmaz, yine 503 döner (#216).
 """
 
 import logging
@@ -14,7 +14,7 @@ from pydantic import ConfigDict, ValidationError
 from sqlalchemy.orm import Session
 
 from app.core.llm import LLMResult, LLMSlots, LLMUnavailableError, get_llm_service
-from app.modules.ai_usage.public import record_usage
+from app.modules.ai_usage.public import budget_exhausted, record_usage
 
 from . import service
 from .models import PetitionType
@@ -56,8 +56,13 @@ def draft_petition(db: Session, payload: PetitionDraftIn) -> PetitionDraftOut:
     else:
         course = service.require_active_course(db, payload.course_id)
         course_id, code, name = course.id, course.code, course.name
+    # Geçersiz istek bütçe dolu olsa da 404/409 alır; bütçe ancak AI çağrılacaksa sorulur.
+    exhausted = budget_exhausted(db)
     # Okuma transaction'ı biter: AI çağrısı sırasında veritabanı bağlantısı tutulmaz.
     db.rollback()
+    if exhausted:
+        logger.warning("Dilekçe taslağı reddedildi: aylık AI bütçesi doldu")
+        raise LLMUnavailableError()
 
     result = _ask(*_build_prompt(payload.type, code, name, payload.reason))
 
