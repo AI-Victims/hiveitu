@@ -75,10 +75,14 @@ def test_create_app_configures_app_logging(app_logger: logging.Logger) -> None:
 
 
 def test_default_handler_writes_to_the_current_stdout(
-    app_logger: logging.Logger, capsys: pytest.CaptureFixture[str]
+    app_logger: logging.Logger, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Railway ve docker compose logları stdout'tan okur; varsayılan handler oraya yazmalı.
+    # Railway ve docker compose logları stdout'tan okur. Handler kurulduktan sonra stdout
+    # değişirse (pytest'in yakalaması gibi) eski, belki kapanmış akışa değil yenisine yazmalı.
     create_app()
+    later_stdout = io.StringIO()
+    monkeypatch.setattr("sys.stdout", later_stdout)
+
     logging.getLogger("app.core.llm").info("LLM çağrısı: provider=%s", "fake")
 
-    assert "INFO app.core.llm: LLM çağrısı: provider=fake" in capsys.readouterr().out
+    assert "INFO app.core.llm: LLM çağrısı: provider=fake" in later_stdout.getvalue()
