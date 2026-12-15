@@ -1,0 +1,20 @@
+# apps/web/Dockerfile'ın build bağlamı repo kökü (#243). BuildKit bu dosyayı Dockerfile'ın
+# yanında bulur; kökteki diğer imajları (services/api) etkilemez.
+**/node_modules
+**/dist
+**/.vite
+**/coverage
+**/*.tsbuildinfo
+# Yerel ortam dosyaları imaja ve Vite build'ine girmesin (VITE_API_URL build argümanından gelir).
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.venv
+**/.venv
+data
+services
+docs
+apps/mobile
+contracts
+scripts
