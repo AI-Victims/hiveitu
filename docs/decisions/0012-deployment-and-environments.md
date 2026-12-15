@@ -51,6 +51,8 @@
    - API: `CORS_ORIGINS` and `WEB_BASE_URL` (after #65 the API does not start in `prod` unless `WEB_BASE_URL` is an https, non-local address);
    - web: `VITE_API_URL` (read at build time);
    - mobile: `EXPO_PUBLIC_WEB_URL`, the URL the web view opens (ADR-0003).
+
+   *Implementation note (#243, M-01, 2026-12-15):* the web service is built from **`apps/web/Dockerfile`**, not with Railway's static site support. The build stage runs the Vite build with pnpm from the repository root (the web app depends on the workspace packages `@hiveitu/shared` and `@hiveitu/tokens`, and Railpack misreads the repository root, as seen in #43); the serving stage is **Caddy**, which falls back to `index.html` for client-side routes, answers `/healthz` for Railway's health check and runs as a non-root user. Reason: the same image runs locally and on Railway (R-03 mitigation), as for the API. `VITE_API_URL` is a build argument and the build stops when it is empty; `GIT_SHA` is written to `/version.json`. The service is created like the API (Empty Service, uploaded with `railway up` from the repository root, `RAILWAY_DOCKERFILE_PATH=apps/web/Dockerfile`); its address and setup steps are in [`docs/deploy/railway.md`](../deploy/railway.md) §3.4. Until a follow-up change adds a web job to `deploy.yml`, the web service is deployed by hand.
 6. **Region:** `TBD`. It affects NFR-03 latency for users in Istanbul.
    *Observed in #43:* the services were created in EU West (`europe-west4`, Netherlands), the option closest to Istanbul.
 7. **Periodic jobs** (decided by M-01 and M-03 on 2026-12-13; open question 9): periodic jobs run **inside the API process** as `asyncio` loops started and stopped in the FastAPI `lifespan`, the mechanism ADR-0013 §3.6 chose for the moderation retry job. The first two jobs are the auth session cleanup (`delete_finished_sessions`, ADR-0007, #79) and the moderation retry (ADR-0013 §3). No new package and no separate Railway service are added.
@@ -82,8 +84,8 @@
 | `ENV` | `prod` | `config.py` |
 | `JWT_SECRET` | **At least 32 bytes of random data**; the app refuses to start in `prod` otherwise. Generate with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. | #67 / PR #78, RFC 7518 §3.2 |
 | `DATABASE_URL` | `mysql+pymysql://…` built from the Railway MySQL service's connection values | `config.py` |
-| `CORS_ORIGINS` | The web service's public origin on Railway (`TBD` until the web service exists, Section 2.5) | `config.py` |
-| `WEB_BASE_URL` | The web service's https address on Railway; the verification email link opens it (`TBD` until the web service exists, Section 2.5) | `config.py` (#65) |
+| `CORS_ORIGINS` | The web service's public origin on Railway (Section 2.5; address in [`docs/deploy/railway.md`](../deploy/railway.md) §3.4, #243) | `config.py` |
+| `WEB_BASE_URL` | The web service's https address on Railway; the verification email link opens it (Section 2.5; #243) | `config.py` (#65) |
 | `BREVO_API_KEY`, `EMAIL_FROM` | Brevo key; sender address (`TBD`: a verified sender domain) | `.env.example` |
 | `LLM_PRIMARY_PROVIDER` | `anthropic` | ADR-0004 |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | Claude Haiku 5.5 | ADR-0004 |
@@ -141,7 +143,7 @@
 ## Consequences
 
 - **#43 implements this ADR** (PR #87). Its scope (`.github/workflows/deploy.yml`, `services/api/Dockerfile`, `docs/deploy/**`) covers the pipeline and the image. Railway and provider console settings are documented in [`docs/deploy/railway.md`](../deploy/railway.md); the R-03 fallback in [`docs/deploy/fallback-render-aiven.md`](../deploy/fallback-render-aiven.md).
-- **Web service on Railway:** setting it up is separate work (not in #43's scope). Until it exists, `CORS_ORIGINS` and `WEB_BASE_URL` have no production value, and after #65 the API does not start in `prod` without an https `WEB_BASE_URL`. The web service also spends the Hobby plan's usage credit.
+- **Web service on Railway:** set up in #243 (Section 2.5). Until then `CORS_ORIGINS` and `WEB_BASE_URL` had no production value, and after #65 the API does not start in `prod` without an https `WEB_BASE_URL`. The web service also spends the Hobby plan's usage credit. Changing `VITE_API_URL` needs a new web build, because the value is embedded in the built files.
 - **Schedule risk (R-03):** WBS-13.3 was planned for 2026-10-31 – 11-04 (Project Plan v1.2 §5.3) and is not done; #43 is open. Railway must work before the regression window starts on 14 Dec (Test Strategy §12, PR #58). The WBS-14.4 load test (NFR-03) also needs the deployed system. If Railway is not ready by `TBD`, R-03's contingency applies.
 - **Migrations must not break the running version:** the pre-deploy command migrates the database while the previous version still serves requests. A migration that removes or renames a column the old code uses is split across two releases.
 - **Periodic jobs depend on the single instance:** with more replicas or uvicorn workers every job would run once per process (Section 2.7). The jobs stay correct, but they repeat the work.
