@@ -219,10 +219,15 @@ jobs:
   # Web (#243): aynı sıra. Önce GIT_SHA servise yazılır (imaja gömülür, /version.json'da döner),
   # sonra repo kökü yüklenir: web imajının build bağlamı repo kökü, Dockerfile yolu servisteki
   # `RAILWAY_DOCKERFILE_PATH=apps/web/Dockerfile` (docs/deploy/railway.md §3.4).
+  # Web, API'nin yeni sürümü görüldükten sonra çıkar: aynı merge'de yeni bir uç ve onu kullanan
+  # ekran varsa ekran uçtan önce yayına girmesin. API değişmediyse `deploy` ve `verify` atlanır,
+  # web beklemeden çıkar. API'nin deploy'u düşerse `verify` "skipped" olur; bu yüzden ikisine de
+  # bakılır. Biri düşerse web de çıkmaz; prod'daki web eski commit'te kaldığı için sonraki
+  # çalışma yakalar (ortak inceleme, M-01).
   deploy-web:
     name: "Railway Deploy: web (main)"
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
+    needs: [changes, deploy, verify]
+    if: ${{ !cancelled() && needs.changes.outputs.web == 'true' && needs.deploy.result != 'failure' && needs.verify.result != 'failure' }}
     runs-on: ubuntu-latest
     container: ghcr.io/railwayapp/cli:5.77.2
     env:
