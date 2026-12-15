@@ -351,9 +351,24 @@ def test_api_jobs_still_run_only_when_the_api_changed() -> None:
 def test_web_deploy_runs_only_when_the_web_changed() -> None:
     text = _job_text("deploy-web")
 
-    assert "needs: changes" in text
-    assert "if: needs.changes.outputs.web == 'true'" in text
+    assert "needs.changes.outputs.web == 'true'" in text
     assert "container: ghcr.io/railwayapp/cli:5.77.2" in text
+
+
+def test_web_deploy_waits_for_the_api_to_go_live() -> None:
+    """API ve web aynı merge'de değişirse web, API'nin yeni sürümü görüldükten sonra çıkar.
+
+    API değişmediyse `deploy` ve `verify` atlanır ve web hemen deploy edilir. API'nin deploy'u
+    düşerse `verify` "skipped" olur; bu yüzden ikisine de bakılır. Biri düşerse web de çıkmaz
+    (ikisi tutarlı kalır, sonraki çalışma yakalar).
+    """
+    lines = [line.strip() for line in _job_lines("deploy-web")]
+
+    assert "needs: [changes, deploy, verify]" in lines
+    assert (
+        "if: ${{ !cancelled() && needs.changes.outputs.web == 'true'"
+        " && needs.deploy.result != 'failure' && needs.verify.result != 'failure' }}"
+    ) in lines
 
 
 def test_web_deploy_writes_git_sha_before_uploading_the_repo_root() -> None:
