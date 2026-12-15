@@ -77,8 +77,9 @@ Web uygulaması aynı projede ve aynı `production` ortamında **ayrı bir servi
 
    `PORT`'u Railway verir; ayarlama. Bu servisin sırrı yok: buradaki her şey tarayıcıya giden koda gömülür.
 4. **Settings → Deploy → Healthcheck Path:** `/healthz` (Caddy cevaplar; API'ye bağlı değil).
-5. **İlk deploy (CLI), repo kökünde:**
+5. **İlk deploy (CLI), repo kökünde, güncel `main`'den:** branch'ten deploy, prod'a merge edilmemiş kod koyar.
    ```bash
+   git switch main && git pull
    railway link              # proje hiveitu, ortam production, servis web
    railway variable set "GIT_SHA=$(git rev-parse HEAD)" --service web --skip-deploys
    railway up . --path-as-root --service web --ci
