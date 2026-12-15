@@ -167,3 +167,9 @@ def test_unfinished_not_covered_reply_is_also_refused(db, as_member, document, f
     assert response.status_code == 503, response.text
     assert len(_usage(db)) == 1
     assert _stored_answers(db, document["id"]) == 0
+
+
+def test_question_endpoint_passes_the_answer_limit(as_member, document, fake_llm) -> None:
+    assert _ask(as_member, document["id"]).status_code == 200
+
+    assert fake_llm.max_tokens == [4096]

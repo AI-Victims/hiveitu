@@ -101,9 +101,13 @@ class FakeLLM:
         self.reply = "TCP üç yollu el sıkışma kullanır [Slayt #1]."
         self.fail = False
         self.stop_reason = StopReason.END
+        self.max_tokens: list[int | None] = []
 
-    def complete(self, prompt: str, *, system: str | None = None) -> LLMResult:
+    def complete(
+        self, prompt: str, *, system: str | None = None, max_tokens: int | None = None
+    ) -> LLMResult:
         self.calls += 1
+        self.max_tokens.append(max_tokens)
         if self.fail:
             raise LLMUnavailableError()
         return LLMResult(

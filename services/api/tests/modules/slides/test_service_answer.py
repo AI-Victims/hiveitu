@@ -231,3 +231,13 @@ def test_answer_without_llm_call_has_end_as_stop_reason() -> None:
     result = service.answer("TCP nedir?", _retrieval(), llm=FakeLLM())
 
     assert result.stop_reason == StopReason.END
+
+
+# --- Çıkış sınırı: düşünme `max_tokens`'a sayılır; 1024 cevabı yarım bırakabiliyordu (#36) ---
+def test_answer_gives_the_llm_room_for_thinking_and_answer() -> None:
+    llm = FakeLLM("TCP bağlantı yönelimlidir [Slayt #3].")
+
+    service.answer("TCP nedir?", _retrieval(_hit(3, "TCP")), llm=llm)
+
+    (call,) = llm.calls
+    assert call.get("max_tokens") == 4096
