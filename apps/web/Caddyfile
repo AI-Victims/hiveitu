@@ -13,9 +13,15 @@ handle /healthz {
 	respond "ok" 200
 }
 
-# Hash'li dosya adları: içerik değişince ad da değişir, uzun süre önbellekte kalabilir.
-@assets path /assets/*
-header @assets Cache-Control "public, max-age=31536000, immutable"
+# Build çıktısı: dosya yoksa (ör. deploy'dan önce açılmış sekmenin eski hash'li dosyası) düz 404.
+# Fallback'e düşseydi index.html, JS yerine ve bir yıllık önbellekle dönerdi.
+handle /assets/* {
+	# Hash'li dosya adları: içerik değişince ad da değişir, uzun süre önbellekte kalabilir.
+	# Yalnızca var olan dosyaya; 404 önbelleğe alınmaz.
+	@found file
+	header @found Cache-Control "public, max-age=31536000, immutable"
+	file_server
+}
 
 # Geri kalan her şey (index.html, derin linkler, version.json) her açılışta yeniden sorulsun:
 # yeni deploy hemen görünsün.
