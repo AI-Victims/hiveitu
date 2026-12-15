@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import AppError, BadRequestError, ForbiddenError, NotFoundError
-from app.core.llm import LLMResult, LLMUnavailableError
+from app.core.llm import LLMResult, LLMUnavailableError, StopReason
 from app.core.pagination import (
     CursorPage,
     CursorParams,
@@ -468,6 +468,9 @@ def ask(
 
     Bu ayın AI bütçesi dolduysa (#216) saklı cevaplar ve "slaytlarda yok" cevabı yine döner;
     LLM gerektiren soru AI çalışmıyormuş gibi 503 alır.
+
+    AI yanıtı tamamlanmadıysa (`stop_reason` END değil, #247) kullanım kaydı yazılır, cevap ve
+    soru vektörü saklanmaz, 503 döner.
     """
     document = _active_document(db, document_id)
     course_id = document.course_id
@@ -576,6 +579,17 @@ def ask(
             subject_id=result.document_id,
         )
         db.commit()
+    if result.stop_reason != StopReason.END:
+        # #247: yarım ya da reddedilmiş cevap gösterilmez, önbelleğe ve vektör deposuna yazılmaz;
+        # öğrenci tekrar sorabilir. Kullanım kaydı yukarıda yazıldı. Soru ve cevap metni loglanmaz.
+        logger.warning(
+            "Slayt cevabı kullanılmadı: AI yanıtı tamamlanmadı stop_reason=%s document_id=%s "
+            "document_version=%s",
+            result.stop_reason,
+            result.document_id,
+            result.document_version,
+        )
+        raise LLMUnavailableError()
     if not use_cache:
         return result  # cevap ve soru vektörü saklanmaz
     stored = qcache.store_answer(

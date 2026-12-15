@@ -12,7 +12,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Protocol
 
-from app.core.llm import LLMResult, LLMSlots, get_llm_service
+from app.core.llm import LLMResult, LLMSlots, StopReason, get_llm_service
 
 from .chunking import Chunk, chunk_pages
 from .embedding import Embedder, SentenceTransformerEmbedder
@@ -206,6 +206,9 @@ class AnswerResult:
     # Saklanan cevabın kimliği (ADR-0013 §5.5); cevap saklanmadıysa boş.
     qa_id: int | None = None
     answer_version: int | None = None
+    # LLM yanıtının nasıl bittiği (#247). END değilse cevap gösterilmez ve saklanmaz; kararı
+    # kullanım kaydından sonra `documents.ask` verir. LLM çağrılmadıysa END.
+    stop_reason: StopReason = StopReason.END
 
 
 @lru_cache
@@ -265,6 +268,7 @@ def answer(question: str, retrieval: Retrieval, *, llm: LLM | None = None) -> An
         "model": result.model,
         "input_tokens": result.input_tokens,
         "output_tokens": result.output_tokens,
+        "stop_reason": result.stop_reason,
     }
     if _is_not_covered_reply(result.text):
         return AnswerResult(
