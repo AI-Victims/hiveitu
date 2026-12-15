@@ -391,6 +391,15 @@ def test_web_verify_waits_for_the_new_web_deploy() -> None:
     assert "WEB_URL: ${{ vars.RAILWAY_WEB_URL }}" in text
 
 
+def test_web_verify_runs_when_the_api_jobs_were_skipped() -> None:
+    # Örtük success() bütün zincire bakar: yalnızca web değiştiğinde `deploy` ve `verify`
+    # "skipped" olur ve koşulsuz bir verify-web de atlanır (#260 incelemesi). Kontrol yalnızca
+    # web deploy'unun kendi sonucuna bağlı olmalı.
+    assert "if: ${{ !cancelled() && needs.deploy-web.result == 'success' }}" in _job_text(
+        "verify-web"
+    )
+
+
 def test_railway_token_is_only_in_jobs_that_call_railway() -> None:
     for job in ("changes", "verify", "verify-web"):
         assert "RAILWAY_TOKEN" not in _job_text(job), job
