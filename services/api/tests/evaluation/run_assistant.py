@@ -29,7 +29,13 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings, get_settings
 from app.core.errors import AppError
-from app.core.llm import LLMProvider, LLMResult, LLMService, get_llm_service
+from app.core.llm import (
+    DEFAULT_MAX_TOKENS,
+    LLMProvider,
+    LLMResult,
+    LLMService,
+    get_llm_service,
+)
 from app.modules.courses.models import Course
 from app.modules.courses.public import import_course_csv, set_current_term
 from app.modules.slides import documents, qcache, service
@@ -64,9 +70,12 @@ class MeteredLLM:
         self.models: Counter[str] = Counter()
         self.input_tokens = self.output_tokens = 0
 
-    def complete(self, prompt: str, *, system: str | None = None) -> LLMResult:
+    def complete(
+        self, prompt: str, *, system: str | None = None, max_tokens: int = DEFAULT_MAX_TOKENS
+    ) -> LLMResult:
         self.calls += 1
-        result = LLMService(self.provider).complete(prompt, system=system)
+        # Uygulamanın sınırı (`slides.service.MAX_ANSWER_TOKENS`) sağlayıcıya aynen gider (#247).
+        result = LLMService(self.provider).complete(prompt, system=system, max_tokens=max_tokens)
         self.models[f"{result.provider}/{result.model}"] += 1
         self.input_tokens += result.input_tokens
         self.output_tokens += result.output_tokens
