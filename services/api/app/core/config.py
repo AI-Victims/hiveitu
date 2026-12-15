@@ -140,6 +140,17 @@ class Settings(BaseSettings):
                 "Prod ortamında WEB_BASE_URL web uygulamasının https adresi olmalı "
                 "(ör. https://hiveitu.up.railway.app)."
             )
+        # Varsayılan `fake`: değişken unutulursa kullanıcıya hatasız sahte AI metni dönerdi (#84).
+        if self.llm_primary_provider == "fake":
+            raise ValueError(
+                "Prod ortamında LLM_PRIMARY_PROVIDER ayarlanmalı (anthropic ya da gemini)."
+            )
+        # Bütçe boşsa uygulamada sınır yoktur; harcamayı yalnızca Console'daki limit durdurur (#84).
+        if self.ai_monthly_token_budget is None:
+            raise ValueError(
+                "Prod ortamında AI_MONTHLY_TOKEN_BUDGET ayarlanmalı (aylık token sınırı, "
+                "ör. 4000000)."
+            )
         return self
 
 

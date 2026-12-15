@@ -94,6 +94,8 @@ def test_sender_selection(
         brevo_api_key=api_key,
         jwt_secret="x" * 32,
         web_base_url="https://hiveitu.up.railway.app",  # prod'da https zorunlu
+        llm_primary_provider="anthropic",  # prod'da gerçek sağlayıcı zorunlu (#84)
+        ai_monthly_token_budget=4_000_000,  # ve bütçe (#84)
     )
     monkeypatch.setattr(email_module, "get_settings", lambda: settings)
 
