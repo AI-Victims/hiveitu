@@ -528,8 +528,10 @@ def test_finished_answer_is_still_a_draft(as_creator, courses, llm, db: Session)
 @pytest.mark.parametrize("reason", NOT_END)
 def test_require_complete_refuses_only_unfinished_answers(reason: StopReason) -> None:
     # Ölçüm aracı (`run_petition_drafts`) aynı kontrolü kullanır.
-    finished = LLMResult("{}", "stub", "stub-1")
-    drafts._require_complete(finished)  # END: yükselmez
+    def result(stop_reason: StopReason) -> LLMResult:
+        return LLMResult("{}", "stub", "stub-1", 1, 1, stop_reason=stop_reason)
+
+    drafts._require_complete(result(StopReason.END))  # yükselmez
 
     with pytest.raises(LLMUnavailableError):
-        drafts._require_complete(LLMResult("{}", "stub", "stub-1", stop_reason=reason))
+        drafts._require_complete(result(reason))
