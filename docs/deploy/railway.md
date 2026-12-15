@@ -180,6 +180,8 @@ Repo → Settings → Secrets and variables → Actions.
 | Secret | `RAILWAY_TOKEN` | Railway proje token'ı (`production` ortamı). Yusuf. |
 | Variable | `RAILWAY_API_SERVICE` | Railway'deki API servisinin adı (varsayılan `api`). |
 | Variable | `RAILWAY_API_URL` | API'nin public adresi, sonda `/` yok (ör. `https://api-xxx.up.railway.app`). |
+| Variable | `RAILWAY_WEB_SERVICE` | Railway'deki web servisinin adı (varsayılan `web`). |
+| Variable | `RAILWAY_WEB_URL` | Web'in public adresi, sonda `/` yok (§3.4). `verify-web` `/version.json`'ı buradan okur. |
 | Variable | `ENABLE_RAILWAY_DEPLOY` | `true`. **En son** girilir: Railway ve diğer değişkenler hazır olunca. |
 
 ## 7. İlk deploy ve her deploy sonrası kontrol
@@ -188,7 +190,7 @@ Repo → Settings → Secrets and variables → Actions.
 2. **İlk deploy (CLI):** `railway login` → `cd services/api && railway link` (proje `hiveitu`, ortam `production`, servis `api`) → `railway up . --path-as-root --service api --ci`. `railway link`'i `services/api` içinde yap: repo kökünde bağlanırsa kök yüklenir ve Railpack onu Node projesi sanıp build'i düşürür (2026-12-07). 2026-12-06'daki ilk deploy, `deploy.yml` henüz `main`'de olmadığı için böyle yapıldı (#87).
    Sonraki elle deploy'lar: GitHub → Actions → **Deploy to Railway → Run workflow** (`main`); servis seçilir: `all`, `api` ya da `web`. `workflow_dispatch` yalnızca `main`'deki workflow ile çalışır.
 3. Workflow'un API job'ları: **API ya da web değişti mi?** (her servis için ayrı karar; API'de prod'daki commit health'ten okunur, `<prod>..<hedef>` aralığına bakılır; aşağıya bak) → **Railway Deploy** (önce `GIT_SHA` servis değişkenine deploy edilen commit yazılır, sonra `railway up . --path-as-root --ci`, build logları) → paralel iki kontrol: **Deploy ayarları kontrolü** (yeni deploy'un pre-deploy komutu ve healthcheck yolu §3.6'daki değerler mi; #115) ve **Deploy sonrası kontrol** (`/api/v1/health` 10 dk boyunca yoklanır; `"env":"prod"` ve `commit` = deploy edilen SHA beklenir, #88).
-   Web job'ları (#243): **Railway Deploy: web** (`GIT_SHA` web servisine yazılır, sonra repo kökünden `railway up`) → **Deploy sonrası kontrol (web /version.json)** (10 dk; `commit` = deploy edilen SHA). API de değiştiyse web, API'nin deploy sonrası kontrolü geçtikten sonra deploy edilir: yeni ekran, kullandığı uçtan önce yayına girmesin. API'nin deploy'u ya da kontrolü düşerse web de çıkmaz; sonraki çalışma yakalar.
+   Web job'ları (#243): **Railway Deploy: web** (`GIT_SHA` web servisine yazılır, sonra repo kökünden `railway up`) → **Deploy sonrası kontrol (web /version.json)** (10 dk; `commit` = deploy edilen SHA). API de değiştiyse web, API'nin deploy sonrası kontrolü geçtikten sonra deploy edilir: yeni ekran, kullandığı uçtan önce yayına girmesin. API'nin deploy'u ya da kontrolü düşerse web de çıkmaz; sonraki çalışma yakalar. Yalnızca web değiştiyse API job'ları "skipped" görünür; web'in deploy'u ve kontrolü yine çalışır.
 4. Railway → api → **Deployments:** son deploy `Active` mi, pre-deploy (migration) logu temiz mi? Logda pre-deploy adımı hiç yoksa panel ayarı eksiktir (§3.6).
 5. Volume yazma izni (§3.3), yalnızca ilk deploy'da.
 6. `https://<api>/docs` açılıyor mu?

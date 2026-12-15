@@ -249,6 +249,9 @@ jobs:
   verify-web:
     name: "Deploy sonrası kontrol (web /version.json)"
     needs: [changes, deploy-web]
+    # Örtük success() bütün zincire bakar: yalnızca web değiştiğinde `deploy` ve `verify`
+    # atlandığı için koşulsuz bu job da atlanırdı. Yalnızca web deploy'unun sonucuna bağlı.
+    if: ${{ !cancelled() && needs.deploy-web.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       # Yeni imaj yayına girdi mi: /version.json'daki `commit` deploy edilen SHA olmalı. Build ya da
