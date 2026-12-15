@@ -30,6 +30,10 @@ TOP_K = 5
 MAX_CONCURRENT_ANSWERS = 8
 _answer_slots = LLMSlots("slides.answer", MAX_CONCURRENT_ANSWERS)
 
+# Cevabın çıkış sınırı. Düşünme de `max_tokens`'a sayılır; varsayılan 1024 ile ölçüm öncesi denemede
+# (#36) bir cevap 1017/1024 token kullandı. Sınıra takılan cevap gösterilmez (#247).
+MAX_ANSWER_TOKENS = 4096
+
 # ADR-0005 §3: eşik altında LLM çağrılmadan dönen sabit yanıt.
 NOT_COVERED_ANSWER = "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı."
 PROMPT_PATH = Path(__file__).parent / "prompts" / "v1_answer.md"
@@ -187,7 +191,9 @@ def retrieve(
 # Cevaplama
 # ---------------------------------------------------------------------------
 class LLM(Protocol):
-    def complete(self, prompt: str, *, system: str | None = None) -> LLMResult: ...
+    def complete(
+        self, prompt: str, *, system: str | None = None, max_tokens: int = ...
+    ) -> LLMResult: ...
 
 
 @dataclass(frozen=True)
@@ -262,7 +268,9 @@ def answer(question: str, retrieval: Retrieval, *, llm: LLM | None = None) -> An
 
     system, user = build_prompt(question, retrieval)
     with _answer_slots.slot():
-        result = (llm or get_llm_service()).complete(user, system=system)
+        result = (llm or get_llm_service()).complete(
+            user, system=system, max_tokens=MAX_ANSWER_TOKENS
+        )
     usage = {
         "provider": result.provider,
         "model": result.model,
