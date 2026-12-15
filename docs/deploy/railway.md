@@ -30,7 +30,7 @@ GitHub main ──merge──▶ CI (ci.yml) ──yeşil──▶ deploy.yml �
 | MySQL, API servisi, volume, değişkenler (§3–§5) | Cenk (davetten sonra) | |
 | GitHub variable'ları (§6) | Yusuf (repo yönetici yetkisi gerekir) | |
 | Deploy ayarları: pre-deploy, health check, restart (§3.6) | Yusuf | 2026-12-07 girildi |
-| AI sağlayıcı limitleri (§9) | `TBD` (Claude/Gemini bölüşümü açık) | |
+| AI sağlayıcı limitleri ve `AI_MONTHLY_TOKEN_BUDGET` (§4, §9) | Cenk (Anthropic; toplantı 2026-12-14). Gemini ve Claude/Gemini bölüşümü `TBD` | 2026-12-15: `anthropic`, bütçe `4000000` |
 | Web servisi (§3.4) ve API'de `CORS_ORIGINS` / `WEB_BASE_URL` (§4) | Yusuf (#243) | 2026-12-15 kuruldu; CORS doğrulandı |
 
 ## 3. Railway servisleri
@@ -145,7 +145,8 @@ Railway → api → **Variables**. Gerçek değerler yalnızca burada durur.
 | `WEB_BASE_URL` | `https://web-production-3dcf5077.up.railway.app` (§3.4, #243). Web servisi kurulana kadar API'nin kendi adresiydi (`https://api-production-fbd71ded.up.railway.app`). | **Zorunlu (#65 `main`'de):** prod'da https ve yerel olmayan bir adres değilse API **ve pre-deploy migration** açılmaz. Eksikse Railway eski sürümü çalıştırmaya devam eder ve health kontrolü yine `ok` döner; hata sessiz kalır (§7). Doğrulama e-postasındaki link (`WEB_BASE_URL/verify-email?token=…`) bu adresi açar. `BREVO_API_KEY` boşken e-posta gönderilmez. |
 | `BREVO_API_KEY` | Brevo anahtarı | Boşsa e-posta gönderilmez. |
 | `EMAIL_FROM` | Doğrulanmış gönderici adresi | `TBD`: Brevo'da gönderici alan adı (ADR-0012 açık soru 8). |
-| `LLM_PRIMARY_PROVIDER` | **Şimdilik `fake`**; limit kararından sonra `anthropic` | AI anahtarları harcama limiti kararına (ekip toplantısı) kadar **boş**, bu yüzden şimdilik `fake`. Karardan sonra `anthropic` yap ve anahtarları gir. `fake` kalırsa prod sahte yanıt verir; #84 gelene kadar uygulama bunu engellemiyor. |
+| `LLM_PRIMARY_PROVIDER` | `anthropic` (2026-12-15'ten beri) | **Zorunlu (#246):** prod'da `fake` ya da boşsa (varsayılan `fake`) API **ve pre-deploy migration** açılmaz; deploy "Pre-deploy command failed" ile düşer (§7.1). Böylece prod kullanıcıya sahte AI metni dönmez (#84). |
+| `AI_MONTHLY_TOKEN_BUDGET` | `4000000` (2026-12-15; test ve regresyon dönemi) | **Zorunlu (#246):** prod'da boşsa API ve pre-deploy migration açılmaz (§7.1). Bu UTC ayında bütün modüllerin girdi + çıktı token toplamıyla karşılaştırılır; `fake` kayıtları sayılmaz. Dolunca ücretli AI çağrılarının hepsi durur (#244, ADR-0013 §3.4): dilekçe taslağı ve yeni slayt soruları `503 LLM_UNAVAILABLE` döner, moderasyon kontrolleri `unchecked` kalır; saklı cevaplar ve "slaytlarda yok" cevabı dönmeye devam eder. Bugünkü değer, toplantıdaki varsayımla (bütün token'lar ortalama 0,50 USD/MTok) yaklaşık 2 USD, yani konsoldaki 20 USD sınırının yaklaşık %10'u; gerçek harcama Anthropic konsolundan izlenir. Demodan önce 30–40M'ye çıkarılır. Değeri Cenk ayarlar (toplantı 2026-12-14; §9). |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | Claude Haiku 5.5 | ADR-0004. |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Yedek sağlayıcı | ADR-0004. |
 | `EMBEDDING_MODEL` | Ayarlama (imajdaki varsayılan) | Değiştirmek **yeniden build** gerektirir (§8). |
@@ -198,6 +199,16 @@ Sonraki merge'lerde deploy otomatik: CI yeşilse ve prod'da çalışan commit'te
 - Elle tetikleme (**Run workflow**) her zaman deploy eder.
 - Kararın gerekçesi job'un Step Summary'sinde yazar.
 
+### 7.1 "Pre-deploy command failed"
+
+Prod'da API açılırken ayarları kontrol eder: `JWT_SECRET` (#67), `WEB_BASE_URL` (#65), `LLM_PRIMARY_PROVIDER` ve `AI_MONTHLY_TOKEN_BUDGET` (#246). Pre-deploy'daki `alembic upgrade head` da aynı ayarları yüklediği için biri eksik ya da hatalıysa **migration da çalışmaz**. Railway eski sürümle devam eder; health `ok` ama `commit` eski SHA olur ve `deploy.yml`'ın Railway Deploy adımı "Deploy failed: Pre-deploy command failed" ile kırmızıya döner.
+
+1. Railway → api → **Deployments** → düşen deploy → pre-deploy logundaki `ValidationError` mesajı (`Value error, Prod ortamında … ayarlanmalı`) hangi değişkeni söylüyor?
+2. Değişkeni düzelt, yeni bir deploy başlatmadan: `railway variable set <AD>=<değer> --service api --skip-deploys`. Gizli değerleri komut satırına değil panele gir.
+3. Düşen `deploy.yml` çalışmasını yeniden çalıştır (GitHub → Actions → çalışma → **Re-run all jobs**) ya da **Run workflow** (`main`). Health'te `commit` yeni SHA olmalı.
+
+**2026-12-15:** `ce8daef`'in iki deploy'u bu yüzden düştü: #246 merge edildiğinde Railway'de `LLM_PRIMARY_PROVIDER` hâlâ `fake`'ti. Değişken `anthropic` yapılıp çalışma yeniden çalıştırılınca deploy geçti; prod o arada `6709526`'da çalışmaya devam etti.
+
 ## 8. Embedding modelini değiştirmek
 
 İmaj modeli build sırasında indirir (`HF_HOME=/opt/hf`) ve çalışırken internetten model indirmez (`HF_HUB_OFFLINE=1`). Bu yüzden:
@@ -208,8 +219,10 @@ Sonraki merge'lerde deploy otomatik: CI yeşilse ve prod'da çalışan commit'te
 ## 9. Maliyet limitleri
 
 - **Railway:** Hobby planı (yaklaşık 5 USD/ay, Project Plan v1.2 §1.1). Usage limit ve uyarı Yusuf'ta.
-- **AI (NFR-12):** Toplam **20 USD/ay**, **%80'de uyarı**, sağlayıcı konsollarında (Anthropic, Google). Claude ve Gemini arasında bölüşüm `TBD`. Ayarlandıktan sonra ekran görüntüleri #43'ün PR'ına eklenir.
-- Limit dolarsa R-17: AI dilekçe taslağı ve moderasyon çağrıları durur, doküman asistanı kayıtlı yanıtları vermeye devam eder (NFR-09).
+- **AI (NFR-12):** İki ayrı sınır var:
+  - **Sağlayıcı konsolu:** toplam **20 USD/ay**, **%80'de uyarı** (Anthropic, Google). Anthropic hesabı Cenk'te (toplantı 2026-12-14). Claude ve Gemini arasında bölüşüm `TBD`. Ayarlandıktan sonra ekran görüntüleri #43'ün PR'ına eklenir. Uyarı yalnızca buradadır; uygulama %80'de uyarmaz.
+  - **Uygulama:** `AI_MONTHLY_TOKEN_BUDGET` (§4), token cinsinden. Konsoldaki sınırın altında tutulur: harcamayı uygulama durdurur, konsol sınırı yedek olarak kalır. 40M toplantıdaki varsayımla 20 USD'ye denk geldiği için demodan önce bu değer seçilirse yedek pay kalmaz (karar Cenk'te).
+- Uygulamanın bütçesi dolunca (R-17'nin uygulaması, #244): dilekçe taslağı ve yeni slayt soruları `503 LLM_UNAVAILABLE` döner, moderasyon kontrolleri `unchecked` kalır ve ay başında yeniden denenir; doküman asistanı saklı yanıtları vermeye devam eder (NFR-09).
 
 ## 10. Geri alma ve secret değişikliği
 
