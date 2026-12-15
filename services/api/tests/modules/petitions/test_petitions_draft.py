@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.llm import LLMResult, LLMUnavailableError
+from app.core.llm import LLMResult, LLMUnavailableError, StopReason
 from app.main import create_app
 from app.modules.ai_usage.models import AIUsageRecord
 from app.modules.ai_usage.public import record_usage
@@ -40,6 +40,7 @@ class StubLLM:
         self._db = db
         self.reply = _reply()
         self.fail = False
+        self.stop_reason = StopReason.END
         self.prompts: list[str] = []
         self.systems: list[str | None] = []
         self.open_transactions: list[bool] = []
@@ -53,7 +54,12 @@ class StubLLM:
         if self.fail:
             raise LLMUnavailableError()
         return LLMResult(
-            text=self.reply, provider="stub", model="stub-1", input_tokens=120, output_tokens=80
+            text=self.reply,
+            provider="stub",
+            model="stub-1",
+            input_tokens=120,
+            output_tokens=80,
+            stop_reason=self.stop_reason,
         )
 
 
@@ -454,3 +460,76 @@ def test_create_request_schema_is_unchanged() -> None:
     assert schema["required"] == ["type", "title", "body"]
     assert "description" not in schema
     assert catalog(1).keys() <= schema["properties"].keys()
+
+
+# --- #247: yarım ya da reddedilmiş AI yanıtı (karar A) ------------------------------------------
+NOT_END = [StopReason.MAX_TOKENS, StopReason.REFUSAL, StopReason.OTHER]
+
+
+@pytest.mark.parametrize("reason", NOT_END)
+def test_unfinished_answer_returns_503_and_keeps_the_usage(
+    as_creator, courses, llm, db: Session, reason: StopReason
+) -> None:
+    # Yanıt geçerli JSON olsa da kullanılmaz: model durmadan önce bitirmemiş ya da reddetmiştir.
+    llm.stop_reason = reason
+
+    response = as_creator.post(DRAFT, json=_for_catalog(courses["BLG 101E"]))
+
+    _assert_unavailable(response)
+    assert "title" not in response.text
+    (row,) = _usage(db)  # çağrı yapıldı ve ödendi (NFR-12)
+    assert (row.module, row.operation) == ("petitions", "draft")
+    assert (row.input_tokens, row.output_tokens) == (120, 80)
+    assert (row.subject_type, row.subject_id) == ("course", courses["BLG 101E"])
+
+
+@pytest.mark.parametrize("reason", NOT_END)
+def test_unfinished_answer_for_an_unoffered_course_returns_503(
+    as_creator, llm, db: Session, reason: StopReason
+) -> None:
+    llm.stop_reason = reason
+
+    _assert_unavailable(as_creator.post(DRAFT, json=_for_unoffered()))
+
+    (row,) = _usage(db)
+    assert (row.subject_type, row.subject_id) == (None, None)
+
+
+@pytest.mark.parametrize("reason", NOT_END)
+def test_unfinished_answer_warning_has_the_reason_but_no_text(
+    as_creator, llm, reason: StopReason, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG, logger="app")
+    llm.stop_reason = reason
+    llm.reply = _reply(title="GIZLI-BASLIK", body="GIZLI-METIN")
+    payload = _for_unoffered(reason="GIZLI-GEREKCE", course_name="GIZLI-DERS")
+
+    _assert_unavailable(as_creator.post(DRAFT, json=payload))
+
+    warnings = [
+        r.getMessage()
+        for r in caplog.records
+        if r.levelno == logging.WARNING and str(reason) in r.getMessage()
+    ]
+    assert len(warnings) == 1, caplog.text
+    assert "GIZLI" not in caplog.text
+
+
+def test_finished_answer_is_still_a_draft(as_creator, courses, llm, db: Session) -> None:
+    llm.stop_reason = StopReason.END
+
+    response = as_creator.post(DRAFT, json=_for_catalog(courses["BLG 101E"]))
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {"title": TITLE, "body": BODY}
+    assert len(_usage(db)) == 1
+
+
+@pytest.mark.parametrize("reason", NOT_END)
+def test_require_complete_refuses_only_unfinished_answers(reason: StopReason) -> None:
+    # Ölçüm aracı (`run_petition_drafts`) aynı kontrolü kullanır.
+    finished = LLMResult("{}", "stub", "stub-1")
+    drafts._require_complete(finished)  # END: yükselmez
+
+    with pytest.raises(LLMUnavailableError):
+        drafts._require_complete(LLMResult("{}", "stub", "stub-1", stop_reason=reason))

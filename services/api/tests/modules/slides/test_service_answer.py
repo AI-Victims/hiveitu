@@ -4,7 +4,7 @@ import logging
 
 import pytest
 
-from app.core.llm import LLMResult, LLMUnavailableError
+from app.core.llm import LLMResult, LLMUnavailableError, StopReason
 from app.modules.slides import service
 from app.modules.slides.chunking import Chunk
 from app.modules.slides.vector_store import ScoredChunk
@@ -28,16 +28,29 @@ def _retrieval(*hits: ScoredChunk) -> service.Retrieval:
 
 
 class FakeLLM:
-    def __init__(self, text: str = "", error: Exception | None = None) -> None:
+    def __init__(
+        self,
+        text: str = "",
+        error: Exception | None = None,
+        stop_reason: StopReason = StopReason.END,
+    ) -> None:
         self.text = text
         self.error = error
+        self.stop_reason = stop_reason
         self.calls: list[dict] = []
 
     def complete(self, prompt: str, *, system: str | None = None, **kwargs) -> LLMResult:
         self.calls.append({"prompt": prompt, "system": system, **kwargs})
         if self.error:
             raise self.error
-        return LLMResult(self.text, "fake", "fake-1", input_tokens=120, output_tokens=30)
+        return LLMResult(
+            self.text,
+            "fake",
+            "fake-1",
+            input_tokens=120,
+            output_tokens=30,
+            stop_reason=self.stop_reason,
+        )
 
 
 def test_not_covered_retrieval_returns_fixed_reply_without_llm_call() -> None:
@@ -192,3 +205,29 @@ def test_not_covered_reply_logs_no_warning(caplog: pytest.LogCaptureFixture) -> 
         service.answer("?", _retrieval(), llm=FakeLLM())
 
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+
+
+# --- #247: stop_reason çağırana taşınır; karar `documents.ask`'tadır (kullanım kaydından sonra) ---
+@pytest.mark.parametrize("reason", list(StopReason))
+def test_stop_reason_of_the_llm_is_passed_on(reason: StopReason) -> None:
+    llm = FakeLLM("TCP bağlantı yönelimlidir [Slayt #3].", stop_reason=reason)
+
+    result = service.answer("TCP nedir?", _retrieval(_hit(3, "TCP")), llm=llm)
+
+    assert result.stop_reason == reason
+    assert result.provider == "fake"  # yükselmez: kullanım kaydı çağıranda yazılır
+
+
+def test_not_covered_reply_keeps_the_stop_reason() -> None:
+    llm = FakeLLM(NOT_COVERED, stop_reason=StopReason.REFUSAL)
+
+    result = service.answer("Hava nasıl?", _retrieval(_hit(3, "TCP")), llm=llm)
+
+    assert result.is_not_covered
+    assert result.stop_reason == StopReason.REFUSAL
+
+
+def test_answer_without_llm_call_has_end_as_stop_reason() -> None:
+    result = service.answer("TCP nedir?", _retrieval(), llm=FakeLLM())
+
+    assert result.stop_reason == StopReason.END
