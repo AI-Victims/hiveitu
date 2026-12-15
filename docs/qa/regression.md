@@ -148,11 +148,11 @@ Kayıt: `docs/qa/test-rounds/2026-12-15-regresyon-yerel.json`.
 | 2026-12-15 | `ce8daef` | Yerel | MT-US08-01 (P1) | geçti (3/3) | — |
 | 2026-12-15 | `ce8daef` | Yerel | MT-US08-02 (P1) | geçti (4/4) | — |
 | 2026-12-15 | `ce8daef` | Yerel | MT-US09-01 (P1) | geçti (kısmi) (1/1) | Çalıştırılmayan adım: Sayfa referansı (page_refs ≥ 1, sayfa 1) |
-| 2026-12-15 | `ce8daef` | Yerel | MT-US09-02 (P1) | kaldı (2/3) | B1: beklenen log satırı yok |
-| 2026-12-15 | `ce8daef` | Yerel | MT-US09-03 (P1) | kaldı (1/2) | B1: beklenen log satırı yok |
+| 2026-12-15 | `ce8daef` | Yerel | MT-US09-02 (P1) | kaldı (2/3) | B1 (#252): beklenen log satırı yok |
+| 2026-12-15 | `ce8daef` | Yerel | MT-US09-03 (P1) | kaldı (1/2) | B1 (#252): beklenen log satırı yok |
 | 2026-12-15 | `ce8daef` | Yerel | MT-US09-04 (P1) | geçti (2/2) | — |
 | 2026-12-15 | `ce8daef` | Yerel | MT-US10-02 (P1) | geçti (7/7) | — |
-| 2026-12-15 | `ce8daef` | Yerel | MT-US08-03 (P1) | kaldı (2/3) | B1: beklenen log satırı yok |
+| 2026-12-15 | `ce8daef` | Yerel | MT-US08-03 (P1) | kaldı (2/3) | B1 (#252): beklenen log satırı yok |
 | 2026-12-15 | `ce8daef` | Yerel | MT-US08-04 (P1) | geçti (3/3) | — |
 | 2026-12-15 | `ce8daef` | Yerel | MT-US13-01 (P1) | geçti (kısmi) (1/1) | Çalıştırılmayan adım: NFR-07 (en fazla 3 adım) |
 | 2026-12-15 | `ce8daef` | Yerel | MT-US13-02 (P1) | geçti (3/3) | — |
@@ -187,7 +187,7 @@ Kayıt: `docs/qa/test-rounds/2026-12-15-regresyon-yerel.json`.
 
 | No | Bulgu | Etki | Durum |
 |---|---|---|---|
-| B1 | Uygulamanın INFO logları hiç yazılmıyor. `qcache hit kind=…` ve `AI kullanımı: module=slides operation=answer` satırları `logger.info` ile yazılıyor, ama uygulamada logging yapılandırması yok: uvicorn yalnızca kendi logger'larını kuruyor. Bu yüzden `app.*` logger'larının INFO kayıtları atılıyor. WARNING satırları görünüyor: aynı koşuda 4 `Slayt cevabında geçerli [Slayt #S] referansı yok` satırı vardı. Railway imajı da aynı komutla başlıyor (`Dockerfile` `CMD uvicorn …`), bu yüzden orada da aynı sorun beklenir. | MT-US08-03, MT-US09-02 ve MT-US09-03'ün log adımları yapılamıyor. Bu adımlar NFR-12 (AI kullanım kaydı) ve FR-24'ün (saklanan cevap) kanıtı. Davranış adımları geçti: aynı `qa_id`, 1 sn altında yanıt, yeni sürümde yeni `qa_id`. | Hata issue'su açılmadı; açılması önerilir. |
+| B1 | Uygulamanın INFO logları hiç yazılmıyor. `qcache hit kind=…` ve `AI kullanımı: module=slides operation=answer` satırları `logger.info` ile yazılıyor, ama uygulamada logging yapılandırması yok: uvicorn yalnızca kendi logger'larını kuruyor. Bu yüzden `app.*` logger'larının INFO kayıtları atılıyor. WARNING satırları görünüyor: aynı koşuda 4 `Slayt cevabında geçerli [Slayt #S] referansı yok` satırı vardı. Railway imajı da aynı komutla başlıyor (`Dockerfile` `CMD uvicorn …`), bu yüzden orada da aynı sorun beklenir. | MT-US08-03, MT-US09-02 ve MT-US09-03'ün log adımları yapılamıyor. Bu adımlar NFR-12 (AI kullanım kaydı) ve FR-24'ün (saklanan cevap) kanıtı. Davranış adımları geçti: aynı `qa_id`, 1 sn altında yanıt, yeni sürümde yeni `qa_id`. | #252 |
 | N1 | Yerelde fake LLM, `[Slayt #S]` referansı üretmiyor. Bu yüzden MT-US09-01'de `page_refs` boş döndü. | Ortam notu, hata değil. Railway'de gerçek AI ile kontrol edilir. | — |
 | N2 | Yerelde fake LLM, içerik kontrolüne geçerli bir yanıt dönmüyor. Bu yüzden MT-US16-04'teki yorum `/moderation/unchecked`'e düştü. | Ortam notu. Senaryo Railway'de gerçek AI ile çalıştırılır. | — |
 | N3 | Yerelde imza eşiği hiç ayarlanmamıştı (`source: unset`). MT-US05-04 ve MT-US05-05 sonunda eşik geri boşaltılamadı (silme ucu yok); eşik 2'de kaldı. | Yalnızca prova veritabanında. | — |
