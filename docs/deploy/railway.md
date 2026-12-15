@@ -1,4 +1,4 @@
-# Railway Deploy Rehberi (API)
+# Railway Deploy Rehberi (API ve web)
 
 > WBS-13.3 · #43 · ADR-0012 (#80, **henüz Proposed**). ADR kabul edilirken değişen bir karar olursa bu rehber de güncellenir.
 > `TBD`: ekip kararı bekliyor. "Doğrulanacak": Railway'de ilk kurulumda kontrol edilecek.
@@ -10,7 +10,7 @@ GitHub main ──merge──▶ CI (ci.yml) ──yeşil──▶ deploy.yml �
                                                                           ├─ api    (services/api/Dockerfile, EXTRAS=[ai])
                                                                           │    └─ volume: /data/chroma (Chroma)
                                                                           ├─ MySQL  (Railway MySQL)
-                                                                          └─ web    (ayrı servis, TBD)
+                                                                          └─ web    (apps/web/Dockerfile: Vite + Caddy; şimdilik elle deploy, §3.4)
 ```
 
 - Tek Railway projesi, tek `production` ortamı. Staging yok (ADR-0012 §1).
@@ -31,7 +31,7 @@ GitHub main ──merge──▶ CI (ci.yml) ──yeşil──▶ deploy.yml �
 | GitHub variable'ları (§6) | Yusuf (repo yönetici yetkisi gerekir) | |
 | Deploy ayarları: pre-deploy, health check, restart (§3.6) | Yusuf | 2026-12-07 girildi |
 | AI sağlayıcı limitleri (§9) | `TBD` (Claude/Gemini bölüşümü açık) | |
-| Web servisi (§3.4) | Ayrı iş, `TBD` | |
+| Web servisi (§3.4) ve API'de `CORS_ORIGINS` / `WEB_BASE_URL` (§4) | Yusuf (#243) | |
 
 ## 3. Railway servisleri
 
@@ -62,11 +62,42 @@ GitHub main ──merge──▶ CI (ci.yml) ──yeşil──▶ deploy.yml �
    **2026-12-06 sonucu:** Railway volume'u `root:root 755` olarak mount ediyor; ilk deploy'da `app` yazamadı (`Permission denied`). Düzeltme (`eb68f63`): imajın entrypoint'i (`/usr/local/bin/hiveitu-entrypoint`) root olarak başlar, `/data/chroma`'da `app`'e ait olmayanları `app`'e verir ve komutu `setpriv` ile `app` kullanıcısına geçerek çalıştırır. `alembic` gibi komutlar da bu yoldan `app` olarak çalışır (yerelde doğrulandı; Railway'in pre-deploy komutunun entrypoint'ten geçtiği doğrulanmadı). Yeniden deploy sonrası: süreç uid 10001, `/data/chroma` `app:app`, uid 10001 ile yazma ✅.
    Yine `Permission denied` alınırsa entrypoint atlanmış olabilir (ör. Railway'de özel bir start komutu ya da `RAILWAY_RUN_UID`): Dockerfile'daki `ENTRYPOINT`'e ve servis ayarlarına bak. Volume'u root ile çalıştırarak (`RAILWAY_RUN_UID=0`) geçiştirme.
 
-### 3.4 Web servisi (`TBD`)
-Ekip kararı: web uygulaması da Railway'de **ayrı bir servis** olacak. Bu, #43'ün kapsamında değil. Web servisi kurulunca:
-- API'de `CORS_ORIGINS` ve `WEB_BASE_URL` web servisinin adresine ayarlanır (§4).
-- Web build'inde `VITE_API_URL` = API'nin public adresi.
-- Mobil: `EXPO_PUBLIC_API_URL` = API adresi, `EXPO_PUBLIC_WEB_URL` = web adresi (ADR-0003).
+### 3.4 Web servisi (#243)
+Web uygulaması aynı projede ve aynı `production` ortamında **ayrı bir servis** (ADR-0012 §2.5). İmaj `apps/web/Dockerfile`: Vite build'i ve onu sunan Caddy (`apps/web/Caddyfile`). Railway'in statik site desteği kullanılmaz: web, workspace paketlerine (`@hiveitu/shared`, `@hiveitu/tokens`) bağlı ve build bağlamı repo kökü; Railpack kökü kendi başına doğru build edemiyor (§7, 2026-12-07). Dockerfile ile yerelde ve Railway'de aynı imaj çalışır (R-03).
+
+1. **New → Empty Service**, adı **`web`**. API gibi GitHub repo'ya **bağlanmaz**: kod CLI ile **repo kökünden** yüklenir (adım 5).
+2. **Region:** EU West (`europe-west4`), API ile aynı. **Replicas: 1.**
+3. **Variables** (web servisi):
+
+   | Değişken | Değer | Not |
+   |---|---|---|
+   | `RAILWAY_DOCKERFILE_PATH` | `apps/web/Dockerfile` | Kök yüklendiği için Dockerfile'ın yeri Railway'e söylenir. |
+   | `VITE_API_URL` | `https://api-production-fbd71ded.up.railway.app` | **Build argümanı:** build sırasında koda gömülür; değişince yeniden build (redeploy) gerekir. Boşsa build durur. Sonda `/` yok. |
+   | `GIT_SHA` | Elle deploy'da `git rev-parse HEAD` | Build argümanı; `/version.json`'da `commit` olarak döner. Boşsa `null`. |
+
+   `PORT`'u Railway verir; ayarlama. Bu servisin sırrı yok: buradaki her şey tarayıcıya giden koda gömülür.
+4. **Settings → Deploy → Healthcheck Path:** `/healthz` (Caddy cevaplar; API'ye bağlı değil).
+5. **İlk deploy (CLI), repo kökünde:**
+   ```bash
+   railway link              # proje hiveitu, ortam production, servis web
+   railway variable set "GIT_SHA=$(git rev-parse HEAD)" --service web --skip-deploys
+   railway up . --path-as-root --service web --ci
+   ```
+   `railway up` `.gitignore`'daki dosyaları (`node_modules`, `.env`) yüklemez. Otomatik deploy (`deploy.yml`) ayrı bir PR'da gelecek (#243); o zamana kadar web değişiklikleri bu komutla elle deploy edilir.
+6. **Networking → Generate Domain**, hedef port **`8080`** (Railway'in verdiği `PORT`; imaj da varsayılan olarak 8080'i dinler). Adres: `https://<web-adresi>` (kurulumdan sonra buraya yaz).
+7. **API'yi web'e bağla** (§4): `CORS_ORIGINS=["https://<web-adresi>"]` ve `WEB_BASE_URL=https://<web-adresi>`, ardından API'yi redeploy et (değişken değişikliği yeni deploy başlatır).
+8. **Kontrol:**
+   - `https://<web-adresi>/healthz` → `ok`; `/version.json` → deploy edilen commit.
+   - `https://<web-adresi>/auth/login` doğrudan açılıyor (SPA fallback; 404 değil).
+   - Giriş yayındaki API ile çalışıyor; tarayıcı konsolunda CORS hatası yok.
+   - Doğrulama e-postasındaki link (`WEB_BASE_URL/verify-email?token=…`) web'in doğrulama sayfasını açıyor.
+9. **Mobil:** `EXPO_PUBLIC_API_URL` = API adresi, `EXPO_PUBLIC_WEB_URL` = web adresi (ADR-0003).
+
+Yerelde aynı imaj:
+```bash
+docker build -f apps/web/Dockerfile --build-arg VITE_API_URL=http://localhost:8000 -t hiveitu-web .
+docker run --rm -p 8080:8080 hiveitu-web   # http://localhost:8080
+```
 
 ### 3.5 `railway ssh` kurulumu
 - Railway hesabına bir SSH açık anahtarı kayıtlı olmalı: `railway ssh keys github` (GitHub'da anahtar varsa) ya da `railway ssh keys add --key ~/.ssh/id_ed25519.pub`.
@@ -109,8 +140,8 @@ Railway → api → **Variables**. Gerçek değerler yalnızca burada durur.
 | `EXTRAS` | `[ai]` | **Build argümanı.** Dockerfile'daki `ARG EXTRAS`'a Railway tarafından verilir (2026-12-06'da doğrulandı: build logunda `pip install ".[ai]"` ve torch `+cpu`, `nvidia-` paketi yok). Boş kalırsa AI özellikleri olmayan hafif imaj çıkar. |
 | `JWT_SECRET` | En az 32 bayt rastgele | `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Daha kısaysa API açılmaz (#67). Değiştirmek herkesin oturumunu düşürür (§10). |
 | `DATABASE_URL` | `mysql+pymysql://${{MySQL.MYSQLUSER}}:${{MySQL.MYSQLPASSWORD}}@${{MySQL.MYSQLHOST}}:${{MySQL.MYSQLPORT}}/${{MySQL.MYSQLDATABASE}}` | Railway referans değişkenleri; servis adı `MySQL` değilse değiştir. Şema `mysql+pymysql://` olmalı (Railway'in hazır `MYSQL_URL`'i `mysql://` ile başlar, doğrudan kullanılamaz). Özel ağ (`*.railway.internal`) kullanılır. |
-| `CORS_ORIGINS` | `["https://<web-adresi>"]` | **`TBD`** (web servisi, §3.4). JSON liste. |
-| `WEB_BASE_URL` | **Şimdilik API'nin kendi adresi:** `https://api-production-fbd71ded.up.railway.app`. Web servisi kurulunca `https://<web-adresi>`. | **Zorunlu (#65 `main`'de):** prod'da https ve yerel olmayan bir adres değilse API **ve pre-deploy migration** açılmaz. Eksikse Railway eski sürümü çalıştırmaya devam eder ve health kontrolü yine `ok` döner; hata sessiz kalır (§7). **Geçici değer (M-05 kararı, 2026-12-07):** web servisi henüz yok. Doğrulama e-postasındaki link bu adresi açar; `BREVO_API_KEY` boş olduğu için şimdilik e-posta gönderilmiyor. Web servisi kurulunca gerçek adresle değiştir. |
+| `CORS_ORIGINS` | `["https://<web-adresi>"]` | Web servisinin adresi (§3.4, #243). JSON liste. Eksikse tarayıcı API isteklerini CORS hatasıyla keser. |
+| `WEB_BASE_URL` | `https://<web-adresi>` (§3.4, #243). Web servisi kurulana kadar API'nin kendi adresiydi (`https://api-production-fbd71ded.up.railway.app`). | **Zorunlu (#65 `main`'de):** prod'da https ve yerel olmayan bir adres değilse API **ve pre-deploy migration** açılmaz. Eksikse Railway eski sürümü çalıştırmaya devam eder ve health kontrolü yine `ok` döner; hata sessiz kalır (§7). **Geçici değer (M-05 kararı, 2026-12-07):** web servisi henüz yok. Doğrulama e-postasındaki link bu adresi açar; `BREVO_API_KEY` boş olduğu için şimdilik e-posta gönderilmiyor. Web servisi kurulunca gerçek adresle değiştir. |
 | `BREVO_API_KEY` | Brevo anahtarı | Boşsa e-posta gönderilmez. |
 | `EMAIL_FROM` | Doğrulanmış gönderici adresi | `TBD`: Brevo'da gönderici alan adı (ADR-0012 açık soru 8). |
 | `LLM_PRIMARY_PROVIDER` | **Şimdilik `fake`**; limit kararından sonra `anthropic` | AI anahtarları harcama limiti kararına (ekip toplantısı) kadar **boş**, bu yüzden şimdilik `fake`. Karardan sonra `anthropic` yap ve anahtarları gir. `fake` kalırsa prod sahte yanıt verir; #84 gelene kadar uygulama bunu engellemiyor. |
