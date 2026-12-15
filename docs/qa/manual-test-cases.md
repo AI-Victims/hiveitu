@@ -1027,7 +1027,7 @@
 
 #### MT-US17-01 — Ders listesi CSV'si yüklenir; hatalı satırlar nedenleriyle listelenir
 
-- **Ön koşul:** `admin` web'de giriş yapmış. Beklenen sütunlarla hazırlanmış bir CSV var: çoğu satır geçerli, iki satır hatalı (ör. ders kodu boş, şube numarası metin).
+- **Ön koşul:** `admin` web'de giriş yapmış. Beklenen sütunlarla hazırlanmış bir CSV var: çoğu satır geçerli, iki satır hatalı (ör. ders kodu boş, şube numarası metin). **Not:** Bu senaryo güncel dönemi değiştirir; regresyonda duyurulmuş ayrı bir zaman diliminde, tek başına çalıştırılır.
 - **Adımlar:**
   1. CSV'yi yükle.
   2. `ogrenci-a` ile ders kataloğunu aç.
@@ -1552,5 +1552,5 @@ bağlı iş merge edilene kadar "çalıştırılamaz (merge edilmedi)" olarak ka
 | MT-US16-09 | Kaldırılmış başlıkta `GET /communities/threads/{thread_id}` → `is_removed: true`, `title`/`body` boş; yorumlar `body: null`. Yorumu bildirmek → 409 `ITEM_REMOVED`. |
 | MT-US16-10 | Kuyruk öğesi: `report_count`, `reports`, `reported_texts` (`content_version`, `text`), `current_text`. |
 | MT-US16-11 | `GET /notifications` (yazar) → bir `content_removed`, `actor: null`; yanıtta bildiren, gerekçe ya da moderatör alanı yok. |
-| MT-US17-01 | Önce `GET /courses/terms/current` → `code` not edilir. `POST /admin/courses/import` (multipart: `file`, **yeni bir test dönemi** `term_code` + `term_name`, `make_current=true`) → 200, `term_code`, `courses_loaded`, `sections_loaded` geçerli satırlar kadar, `skipped_rows` iki satır (`line`, `reason`: ör. `Boş alan: course_code.`, `Geçersiz CRN: 'abc'.`). `GET /courses?q=<kod>` (`ogrenci-a`) → geçerli dersler listede, hatalı satırdakiler yok. Temizlik: `PUT /admin/terms/current` (`term_code`: not edilen kod) → 200. Güncel dönemin koduyla yüklenmez: o dönemde dosyada olmayan ders ve şubeler pasifleşir (`courses_deactivated`). Öğrenciyle → 403 `FORBIDDEN`. |
+| MT-US17-01 | **Güncel dönemi değiştirir; regresyonda duyurulmuş ayrı zaman diliminde, tek başına çalıştırılır.** Önce `GET /courses/terms/current` → `code` not edilir. `POST /admin/courses/import` (multipart: `file`, **yeni bir test dönemi** `term_code` + `term_name`, `make_current=true`) → 200, `term_code`, `courses_loaded`, `sections_loaded` geçerli satırlar kadar, `skipped_rows` iki satır (`line`, `reason`: ör. `Boş alan: course_code.`, `Geçersiz CRN: 'abc'.`). `GET /courses?q=<kod>` (`ogrenci-a`) → geçerli dersler listede, hatalı satırdakiler yok. Temizlik: `PUT /admin/terms/current` (`term_code`: not edilen kod) → 200. Güncel dönemin koduyla yüklenmez: o dönemde dosyada olmayan ders ve şubeler pasifleşir (`courses_deactivated`). Öğrenciyle → 403 `FORBIDDEN`. |
 | MT-US17-02 | Eksik ya da adı farklı sütunla `POST /admin/courses/import` → 422 `CSV_INVALID`, "Dosyada gerekli sütunlar eksik: … Beklenen sütunlar: course_code, course_name, crn, instructor.", `details.expected_columns`, `details.missing_columns`. `GET /courses/terms/current` ve `GET /courses` değişmez. |
