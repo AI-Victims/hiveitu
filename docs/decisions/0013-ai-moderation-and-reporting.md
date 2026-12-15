@@ -1,7 +1,7 @@
 # ADR-0013: AI Moderation and Content Reporting — Publish First, Check in the Background, Humans Remove
 
-- **Status:** Proposed (reports and queue implemented in #186, AI check in #202, periodic retry and unchecked filter in #222; implementation notes added in #194; to be reviewed in WBS-17.4 design review 2)
-- **Related:** T-12.1 moderation and admin API (#34), admin web (#35), communities (#15), listings (#23), F-03 LLM layer (#3), Q-01 evaluation sets (#36), document chat question cache (#41), WBS-17.2 (#51); ADR-0001, ADR-0004, ADR-0006, ADR-0007, ADR-0008, ADR-0009, ADR-0012
+- **Status:** Proposed (reports and queue implemented in #186, AI check in #202, periodic retry and unchecked filter in #222; shared concurrency limit in #236 and #241; budget used up in #244; implementation notes added in #194; meeting decisions of 2026-12-14 added in #254; to be reviewed in WBS-17.4 design review 2)
+- **Related:** T-12.1 moderation and admin API (#34), admin web (#35), communities (#15), listings (#23), F-03 LLM layer (#3), Q-01 evaluation sets (#36), document chat question cache (#41), WBS-17.2 (#51), monthly AI budget (#216), shared LLM concurrency limit (#210); ADR-0001, ADR-0004, ADR-0006, ADR-0007, ADR-0008, ADR-0009, ADR-0012
 - **Requirements:** FR-40, FR-41, FR-42, NFR-06, NFR-09, NFR-12 (Requirements Specification v1.1)
 
 ## Context
@@ -38,6 +38,7 @@
 2. If **both providers fail**, or the **monthly budget is used up** (NFR-12), the item stays published and its status becomes `unchecked` (FR-41, NFR-09).
 3. A **periodic job inside the API process** (about every 10 minutes) retries `unchecked` items, **oldest first**, with a **limited number per run**. It also retries items that have been `pending` for longer than a few minutes (by a `check_started_at` time), because a background task is lost if the process restarts.
 4. While the budget is used up, retries **stop until the start of the next month**.
+   **Budget used up stops all paid AI calls** (meeting of 2026-12-14, #216 decision A, implemented in #244): moderation items become `unchecked`; a petition draft returns `503 LLM_UNAVAILABLE` (a petition can be written by hand); the slide assistant gives only stored answers (NFR-09), including the "not in the slides" answer, which calls no AI. Embeddings are local and free, so they do not count toward the budget.
 5. **Claiming:** more than one API process can run at the same time; for example, during a Railway deploy the old and the new container overlap for a short time. Before calling the AI, the job therefore claims each item with a conditional update: `UPDATE ... SET check_status = 'pending', check_started_at = now() WHERE id = ? AND check_status = 'unchecked'` (for a stuck `pending` item: `WHERE id = ? AND check_status = 'pending' AND check_started_at < ?`). Only the process whose update changed a row calls the AI; the others skip the item. `SELECT ... FOR UPDATE SKIP LOCKED` (MySQL 8) is an equivalent way to claim. The result is then written with the `content_version` rule of Section 2.7.
 6. **Scheduling:** the job is an `asyncio` loop started and stopped in the FastAPI `lifespan`; **no new package** is added. Periodic jobs use one mechanism in this project: this job uses the same one as the auth session cleanup of ADR-0007 (`delete_finished_sessions`, #79). ADR-0012 §2.7 (answer to its open question 9, PR #198) chose this `lifespan` loop on 2026-12-13; if the API is scaled to more than one instance, ADR-0012 reviews the choice and this job follows it. Because of the claiming in 5, the job is safe with more than one process.
 
@@ -65,6 +66,7 @@
 5. **A removed item cannot be edited.** The owning module rejects an edit of a removed listing, thread or comment (ADR-0008 envelope; for example `409 ITEM_REMOVED`), so no new check is scheduled and the removal is never changed by an edit.
 6. **Dismiss:** the item leaves the queue. It **comes back** if it gets a new report, or if it is edited and flagged again.
 7. **Unchecked filter:** the queue has a filter that lists `unchecked` items (Section 3.2) even when nobody reported them, so content posted during an AI outage or after the budget is used up can be reviewed by hand. Without it, a whole month of new content could stay unchecked unseen. These items are not in the default view of the queue.
+8. **A moderator does not decide on their own content** (accepted in the meeting of 2026-12-14; implemented in #34). Removing or dismissing a report about one's own thread or comment returns `403 CANNOT_MODERATE_OWN_ITEM`; other moderators of the community or an administrator decide. Administrators are exempt as the last resort. The item stays in the moderator's queue.
 
 ### 7. Module boundaries and logging
 
@@ -149,15 +151,16 @@ These notes record codes and choices made while implementing reports, the queue 
    | `CHECK_NOT_FOUND` | 404 | The content check does not exist. |
    | `CHECK_NOT_UNCHECKED` | 409 | The check finished in the meantime, so the item cannot be queued from the unchecked list. |
 
-2. **A moderator does not decide on their own content (added in #34, not part of the Decision).** Removing or dismissing a report about one's own thread or comment returns `403 CANNOT_MODERATE_OWN_ITEM`; other moderators of the community or an administrator decide. Administrators are exempt as the last resort. The item stays in the moderator's queue. This rule is not in the Decision above; it will be reviewed in the design review of this ADR (review 2) and, if accepted, moved into Section 6.
+2. **A moderator does not decide on their own content:** moved to Section 6.8 (accepted in the meeting of 2026-12-14).
 3. **Answer version in responses:** items that are not answers store `answer_version = 0` for the unique key (Consequences), but the API returns `null` for them, so a queue row can be sent back to `POST /reports` as it is (#192).
 4. **Community of an answer:** if the course of the answer's document has no community yet, reporting the answer creates it; reading the queue and deciding never create a community (#192).
 5. **Two public functions (Section 1.1):** the owning module calls `register_check` in the transaction that saves the content and starts `check_and_flag_content` after the commit. The `pending` row therefore exists even if the background task is lost.
 6. **Community of a check:** `moderation_checks.community_id` decides who sees an unchecked item. It is empty for listings (#23), which only administrators see.
 7. **Code fence (Section 2.8):** one code fence around the whole answer is removed; its content is validated just as strictly. Text outside the fence makes the answer invalid.
 8. **`skipped` status (Section 3.1):** content that was removed or no longer exists before its check is marked `skipped`. It is not sent to the AI and not retried.
-9. **Budget (Section 3.2, 3.4):** `AI_MONTHLY_TOKEN_BUDGET` is compared with the input and output tokens of all modules in the current UTC month. Records of the `fake` provider are not counted. Only moderation stops for now (#216).
+9. **Budget (Section 3.2, 3.4):** `AI_MONTHLY_TOKEN_BUDGET` is compared with the input and output tokens of all modules in the current UTC month. Records of the `fake` provider are not counted. When it is used up, moderation, petition drafts and slide answers that need the AI all stop (Section 3.4, #216, #244).
 10. **Retry limit (Section 3.3):** an item is not retried after 5 invalid AI answers; it stays `unchecked` and listed. Outages, the concurrency limit and the budget do not count. A run ends at the first AI outage, and the remaining items are left unclaimed for the next run.
+    **Stuck-item time:** an item counts as stuck after `MODERATION_PENDING_TIMEOUT_SECONDS` (default 300 s; the setting cannot go below 60 s). The value must stay well above the longest a check can run, about 60 s. If it comes down to that, an item whose check is still running is claimed again and sent to the AI a second time, which is a second paid call. 300 s is kept.
 11. **No retries with the `fake` provider:** its answers are always invalid and would use up the 5 attempts. The session cleanup still runs.
-12. **At most 4 checks at once per process:** checks share the thread pool with the API endpoints (NFR-09). An item over the limit stays `pending` and is retried.
+12. **At most 4 checks at once per process:** checks share the thread pool with the API endpoints (NFR-09). An item over the limit stays `pending` and is retried. The limit is the shared `LLMSlots` helper of `app.core.llm` (#210, #236): moderation uses `LLMSlots("moderation.check", 4)`, and the petition draft and the slide answer have their own instances (#241). The limit is per process.
 13. **Unchecked filter (Section 6.7):** separate endpoints, because these items have no queue row. `GET /moderation/unchecked` lists items that never entered the queue, oldest first. `POST /moderation/unchecked/{check_id}/queue` adds one to the queue with no reports; an existing row is returned unchanged.
