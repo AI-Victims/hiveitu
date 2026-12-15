@@ -26,12 +26,12 @@ GitHub main ──merge──▶ CI (ci.yml) ──yeşil──▶ deploy.yml �
 | Railway usage limit ve uyarısı | Yusuf | |
 | Üye davetleri (Cenk, Hamza) | Yusuf | |
 | GitHub secret `RAILWAY_TOKEN` (proje token'ı) | Yusuf | |
-| `WEB_BASE_URL` (geçici API adresi, §4): `deploy.yml`'dan önce | Yusuf | |
+| `WEB_BASE_URL` (§4): `deploy.yml`'dan önce | Yusuf | 2026-12-07 geçici API adresi; 2026-12-15 web adresi (#243) |
 | MySQL, API servisi, volume, değişkenler (§3–§5) | Cenk (davetten sonra) | |
 | GitHub variable'ları (§6) | Yusuf (repo yönetici yetkisi gerekir) | |
 | Deploy ayarları: pre-deploy, health check, restart (§3.6) | Yusuf | 2026-12-07 girildi |
 | AI sağlayıcı limitleri (§9) | `TBD` (Claude/Gemini bölüşümü açık) | |
-| Web servisi (§3.4) ve API'de `CORS_ORIGINS` / `WEB_BASE_URL` (§4) | Yusuf (#243) | |
+| Web servisi (§3.4) ve API'de `CORS_ORIGINS` / `WEB_BASE_URL` (§4) | Yusuf (#243) | 2026-12-15 kuruldu; CORS doğrulandı |
 
 ## 3. Railway servisleri
 
