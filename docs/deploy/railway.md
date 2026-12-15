@@ -32,6 +32,7 @@ GitHub main ──merge──▶ CI (ci.yml) ──yeşil──▶ deploy.yml �
 | Deploy ayarları: pre-deploy, health check, restart (§3.6) | Yusuf | 2026-12-07 girildi |
 | AI sağlayıcı limitleri ve `AI_MONTHLY_TOKEN_BUDGET` (§4, §9) | Cenk (Anthropic; toplantı 2026-12-14). Gemini ve Claude/Gemini bölüşümü `TBD` | 2026-12-15: `anthropic`, bütçe `4000000` |
 | Web servisi (§3.4) ve API'de `CORS_ORIGINS` / `WEB_BASE_URL` (§4) | Yusuf (#243) | 2026-12-15 kuruldu; CORS doğrulandı |
+| Brevo hesabı, gönderici, `BREVO_API_KEY` ve `EMAIL_FROM` (§3.7, §4) | Yusuf (#249) | 2026-12-16 kuruldu |
 
 ## 3. Railway servisleri
 
@@ -132,6 +133,23 @@ Bunun yerine `deploy.yml` her deploy'dan sonra aşağıdaki 1. kontrolü otomati
 2. Son deploy'un logunda pre-deploy adımı görünmeli (alembic başlıyor). Adım hiç yoksa ayar uygulanmamıştır.
 3. Migration içeren bir deploy'dan sonra: `railway ssh --service api -- alembic current` repodaki head'i göstermeli (`alembic heads`). Health kontrolü DB'ye dokunmadığı için bunu yakalamaz (§7).
 
+### 3.7 E-posta: Brevo (#249)
+Doğrulama e-postaları Brevo'nun HTTP API'siyle gider (`services/api/app/modules/auth/email.py`). `BREVO_API_KEY` boşsa prod'da e-posta gönderilmez; kayıt yine olur, kullanıcı `EMAIL_SERVICE_UNAVAILABLE` görür.
+
+- **Hesap:** Yusuf'ta, ücretsiz plan. Ücretsiz plan **günde 300 e-posta** gönderir ([Brevo: plan karşılaştırması](https://www.brevo.com/pricing/see-all-features/)); kota Brevo ana sayfasındaki "Your plan usage" kutusunda görünür. Regresyon, saha testi ve demo için yeter. Kayıt ve "yeniden gönder" için istek sınırı #86'da.
+- **Gönderici:** `HiveITU <hiveitu.noreply@gmail.com>`. Proje için açılmış bir Gmail adresi; Brevo'da tek adres olarak, adrese gelen 6 haneli kodla doğrulandı ([Brevo: Create a new sender](https://help.brevo.com/hc/en-us/articles/208836149-Create-a-new-sender-From-name-and-From-email)). Gmail hesabının kurtarma bilgileri de Yusuf'ta.
+  - **Neden alan adı değil:** Bizde alan adı yok (koddaki varsayılan `no-reply@hiveitu.app` bize ait değil). `itu.edu.tr` adına gönderim olmaz: DNS'i bizde değil, İTÜ'nün kendi SPF/DKIM/DMARC kontrolünden geçmez.
+  - **Bilinen risk:** Brevo ücretsiz adresleri önermiyor ([kaynak](https://help.brevo.com/hc/en-us/articles/4410613910418)); panelde gönderici satırında DKIM "Default" ve DMARC "Freemail domain is not recommended" uyarıları var. İTÜ kutusundaki sonuç: TODO_TESLIMAT.
+  - **Spam sorunu çıkarsa ya da demodan önce:** bir alan adı alınır, Brevo'da doğrulanır (Settings → Senders, Domains, IPs → Domains: Brevo kodu, DKIM, DMARC kayıtları) ve yalnızca `EMAIL_FROM` değişir.
+- **Anahtar:** `hiveitu-prod-api`, **Restricted**: yalnızca *Transactional email: All*, diğer her şey *None*. Süresi 2027-12-15'te ya da **90 gün hiç kullanılmazsa** dolar; dolarsa yeni anahtar oluşturulup Railway'e girilir. Anahtar yalnızca Railway panelinde (api → Variables) durur; komut satırına, repoya ya da gruba yazılmaz.
+- **Yeniden kurulum sırası:** Brevo'da telefon doğrulaması (yoksa gönderim açılmaz) → gönderici doğrulama → anahtar (yukarıdaki izinlerle) → Railway'de `EMAIL_FROM` (`railway variable set EMAIL_FROM=… --service api --skip-deploys`) → panelde `BREVO_API_KEY` ve deploy.
+
+**Kontrol:** Doğrulanmamış bir İTÜ hesabıyla kayıt ya da `POST /api/v1/auth/resend-verification` → e-posta İTÜ kutusuna gelmeli. Gelmezse:
+1. API logunda `E-posta servisi <kod> döndü` ya da `E-posta servisine ulaşılamadı` var mı? `401` anahtarı, `400` genelde göndericiyi gösterir.
+2. Brevo → **Transactional → Logs**: e-posta Brevo'ya ulaştı mı, "Delivered", "Soft/Hard bounce" ya da "Blocked" mı?
+3. Brevo → Settings → **Security → Authorized IPs** açıksa Railway'in değişken IP'leri reddedilir; kapalı kalmalı.
+4. Günlük 300 dolduysa ertesi güne kadar gönderim durur.
+
 ## 4. API servisinin değişkenleri
 
 Railway → api → **Variables**. Gerçek değerler yalnızca burada durur.
@@ -144,8 +162,8 @@ Railway → api → **Variables**. Gerçek değerler yalnızca burada durur.
 | `DATABASE_URL` | `mysql+pymysql://${{MySQL.MYSQLUSER}}:${{MySQL.MYSQLPASSWORD}}@${{MySQL.MYSQLHOST}}:${{MySQL.MYSQLPORT}}/${{MySQL.MYSQLDATABASE}}` | Railway referans değişkenleri; servis adı `MySQL` değilse değiştir. Şema `mysql+pymysql://` olmalı (Railway'in hazır `MYSQL_URL`'i `mysql://` ile başlar, doğrudan kullanılamaz). Özel ağ (`*.railway.internal`) kullanılır. |
 | `CORS_ORIGINS` | `["https://web-production-3dcf5077.up.railway.app"]` | Web servisinin adresi (§3.4, #243). JSON liste. Eksikse tarayıcı API isteklerini CORS hatasıyla keser. |
 | `WEB_BASE_URL` | `https://web-production-3dcf5077.up.railway.app` (§3.4, #243). Web servisi kurulana kadar API'nin kendi adresiydi (`https://api-production-fbd71ded.up.railway.app`). | **Zorunlu (#65 `main`'de):** prod'da https ve yerel olmayan bir adres değilse API **ve pre-deploy migration** açılmaz. Eksikse Railway eski sürümü çalıştırmaya devam eder ve health kontrolü yine `ok` döner; hata sessiz kalır (§7). Doğrulama e-postasındaki link (`WEB_BASE_URL/verify-email?token=…`) bu adresi açar. `BREVO_API_KEY` boşken e-posta gönderilmez. |
-| `BREVO_API_KEY` | Brevo anahtarı | Boşsa e-posta gönderilmez. |
-| `EMAIL_FROM` | Doğrulanmış gönderici adresi | `TBD`: Brevo'da gönderici alan adı (ADR-0012 açık soru 8). |
+| `BREVO_API_KEY` | Brevo anahtarı (§3.7); yalnızca panelden girilir | Boşsa e-posta gönderilmez. 90 gün kullanılmazsa Brevo anahtarı kapatır. |
+| `EMAIL_FROM` | `hiveitu.noreply@gmail.com` (§3.7) | Brevo'da doğrulanmış gönderici olmalı. Gönderen adı kodda sabit: "HiveITU". |
 | `LLM_PRIMARY_PROVIDER` | `anthropic` (2026-12-15'ten beri) | **Zorunlu (#246):** prod'da `fake` ya da boşsa (varsayılan `fake`) API **ve pre-deploy migration** açılmaz; deploy "Pre-deploy command failed" ile düşer (§7.1). Böylece prod kullanıcıya sahte AI metni dönmez (#84). |
 | `AI_MONTHLY_TOKEN_BUDGET` | `4000000` (2026-12-15; test ve regresyon dönemi) | **Zorunlu (#246):** prod'da boşsa API ve pre-deploy migration açılmaz (§7.1). Bu UTC ayında bütün modüllerin girdi + çıktı token toplamıyla karşılaştırılır; `fake` kayıtları sayılmaz. Dolunca ücretli AI çağrılarının hepsi durur (#244, ADR-0013 §3.4): dilekçe taslağı ve yeni slayt soruları `503 LLM_UNAVAILABLE` döner, moderasyon kontrolleri `unchecked` kalır; saklı cevaplar ve "slaytlarda yok" cevabı dönmeye devam eder. Bugünkü değer, toplantıdaki varsayımla (bütün token'lar ortalama 0,50 USD/MTok) yaklaşık 2 USD, yani konsoldaki 20 USD sınırının yaklaşık %10'u; gerçek harcama Anthropic konsolundan izlenir. Demodan önce 30–40M'ye çıkarılır. Değeri Cenk ayarlar (toplantı 2026-12-14; §9). |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | Claude Haiku 5.5 | ADR-0004. |
@@ -228,6 +246,7 @@ Prod'da API açılırken ayarları kontrol eder: `JWT_SECRET` (#67), `WEB_BASE_U
 - **AI (NFR-12):** İki ayrı sınır var:
   - **Sağlayıcı konsolu:** toplam **20 USD/ay**, **%80'de uyarı** (Anthropic, Google). Anthropic hesabı Cenk'te (toplantı 2026-12-14). Claude ve Gemini arasında bölüşüm `TBD`. Ayarlandıktan sonra ekran görüntüleri #43'ün PR'ına eklenir. Uyarı yalnızca buradadır; uygulama %80'de uyarmaz.
   - **Uygulama:** `AI_MONTHLY_TOKEN_BUDGET` (§4), token cinsinden. Konsoldaki sınırın altında tutulur: harcamayı uygulama durdurur, konsol sınırı yedek olarak kalır. 40M toplantıdaki varsayımla 20 USD'ye denk geldiği için demodan önce bu değer seçilirse yedek pay kalmaz (karar Cenk'te).
+- **E-posta:** Brevo ücretsiz planı, günde 300 e-posta (§3.7). Ücret yok.
 - Uygulamanın bütçesi dolunca (R-17'nin uygulaması, #244): dilekçe taslağı ve yeni slayt soruları `503 LLM_UNAVAILABLE` döner, moderasyon kontrolleri `unchecked` kalır ve ay başında yeniden denenir; doküman asistanı saklı yanıtları vermeye devam eder (NFR-09).
 
 ## 10. Geri alma ve secret değişikliği
