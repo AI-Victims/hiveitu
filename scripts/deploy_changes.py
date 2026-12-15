@@ -60,6 +60,7 @@ class Decision(NamedTuple):
 class Service(NamedTuple):
     paths: re.Pattern[str]
     health_path: str  # prod'daki commit'in okunduğu yol (`commit` alanı)
+    source: str  # mesajlarda o yolun adı
     url_var: str  # adresin geldiği repo değişkeni (mesajlar için)
     env_var: str  # betiğe adresin verildiği ortam değişkeni
     described: str  # "değişmedi" mesajında yolların özeti
@@ -67,11 +68,12 @@ class Service(NamedTuple):
 
 SERVICES = {
     "api": Service(
-        API_PATHS, HEALTH_PATH, "RAILWAY_API_URL", "API_URL", "services/api ve deploy.yml"
+        API_PATHS, HEALTH_PATH, "health", "RAILWAY_API_URL", "API_URL", "services/api ve deploy.yml"
     ),
     "web": Service(
         WEB_PATHS,
         "/version.json",
+        "version.json",
         "RAILWAY_WEB_URL",
         "WEB_URL",
         "apps/web, packages/shared, packages/tokens, pnpm dosyaları ve deploy.yml",
@@ -183,7 +185,7 @@ def read_deployed_sha(
     config = SERVICES[service]
     if not base_url:
         return None, f"{config.url_var} tanımlı değil"
-    source = "health" if service == "api" else config.health_path.lstrip("/")
+    source = config.source
     url = base_url.rstrip("/") + config.health_path
     try:
         body = json.loads(fetch(url))
