@@ -103,9 +103,10 @@ docker run --rm -p 8080:8080 hiveitu-web   # http://localhost:8080
 ```
 
 ### 3.5 `railway ssh` kurulumu
-- Railway hesabına bir SSH açık anahtarı kayıtlı olmalı: `railway ssh keys github` (GitHub'da anahtar varsa) ya da `railway ssh keys add --key ~/.ssh/id_ed25519.pub`.
+- Railway hesabına bir SSH açık anahtarı kayıtlı olmalı: `railway ssh keys github` (GitHub'da anahtar varsa) ya da `railway ssh keys add --key ~/.ssh/id_ed25519.pub`. Bilgisayarda anahtar yoksa önce `ssh-keygen -t ed25519`.
 - İlk bağlantıda `Host key verification failed` alınırsa `ssh.railway.com`'un host anahtarı henüz `known_hosts`'ta yoktur. Bir kez etkileşimli `railway ssh --service api` ile bağlanıp anahtarı onayla.
 - Oturum container'da **root** olarak açılır (uygulama süreci ise `app`).
+- Oturumda imajın `PATH`'i yok: düz `python` sistem Python'unu açar ve `ModuleNotFoundError: No module named 'sqlalchemy'` verir. Uygulama paketleri için **`/opt/venv/bin/python`** kullan (ör. `/opt/venv/bin/python - <<'EOF' … EOF`). Ortam değişkenleri (`DATABASE_URL` vb.) oturumda tanımlı.
 
 ### 3.6 Deploy ayarları: panel tek kaynak (#103)
 API servisinin deploy ayarları **yalnızca Railway panelinde** durur; repoda bunlara karşılık gelen bir dosya yok. Railway → api → **Settings**:
