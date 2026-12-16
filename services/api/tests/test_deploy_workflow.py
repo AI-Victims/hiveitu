@@ -44,7 +44,8 @@ def _bash_runs_scripts(bash: str = "bash") -> bool:
     """
     with tempfile.TemporaryDirectory() as directory:
         script = Path(directory) / "probe.sh"
-        script.write_text('printf %s "$HIVEITU_PROBE"\n', encoding="utf-8")
+        # `newline`: Windows'ta varsayılan CRLF'dir; bash `\r`'yi komutun parçası sayar.
+        script.write_text('printf %s "$HIVEITU_PROBE"\n', encoding="utf-8", newline="\n")
         try:
             proc = subprocess.run(  # noqa: S603 (test dizinindeki sabit betik)
                 [bash, str(script)],
@@ -468,7 +469,7 @@ def web_server(tmp_path: Path):
 
 def _run_web_step(tmp_path: Path, **env: str) -> subprocess.CompletedProcess[str]:
     script = tmp_path / "web.sh"
-    script.write_text(_web_step_script(), encoding="utf-8")
+    script.write_text(_web_step_script(), encoding="utf-8", newline="\n")  # Windows'ta da LF
     return subprocess.run(  # noqa: S603 (repodaki iş akışı betiği, test dizini)
         ["bash", str(script)],  # noqa: S607
         env={**os.environ, "GITHUB_STEP_SUMMARY": os.devnull, **env},
