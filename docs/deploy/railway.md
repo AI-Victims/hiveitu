@@ -135,7 +135,7 @@ Bunun yerine `deploy.yml` her deploy'dan sonra aşağıdaki 1. kontrolü otomati
 3. Migration içeren bir deploy'dan sonra: `railway ssh --service api -- alembic current` repodaki head'i göstermeli (`alembic heads`). Health kontrolü DB'ye dokunmadığı için bunu yakalamaz (§7).
 
 ### 3.7 E-posta: Brevo (#249)
-Doğrulama e-postaları Brevo'nun HTTP API'siyle gider (`services/api/app/modules/auth/email.py`). `BREVO_API_KEY` boşsa prod'da e-posta gönderilmez; kayıt yine olur, kullanıcı `EMAIL_SERVICE_UNAVAILABLE` görür.
+Doğrulama e-postaları Brevo'nun HTTP API'siyle gider (`services/api/app/modules/auth/email.py`). `BREVO_API_KEY` boşsa prod'da e-posta gönderilmez. Kayıt yine olur (201, `verification_email_sent: false`); doğrulama e-postasını yeniden göndermek 503 `EMAIL_SERVICE_UNAVAILABLE` döner.
 
 - **Hesap:** Yusuf'ta, ücretsiz plan. Ücretsiz plan **günde 300 e-posta** gönderir ([Brevo: plan karşılaştırması](https://www.brevo.com/pricing/see-all-features/)); kota Brevo ana sayfasındaki "Your plan usage" kutusunda görünür. Regresyon, saha testi ve demo için yeter. Kayıt ve "yeniden gönder" için istek sınırı #86'da.
 - **Gönderici:** `HiveITU <hiveitu.noreply@gmail.com>`. Proje için açılmış bir Gmail adresi; Brevo'da tek adres olarak, adrese gelen 6 haneli kodla doğrulandı ([Brevo: Create a new sender](https://help.brevo.com/hc/en-us/articles/208836149-Create-a-new-sender-From-name-and-From-email)). Gmail hesabının kurtarma bilgileri de Yusuf'ta.
