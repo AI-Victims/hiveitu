@@ -150,10 +150,14 @@ def get_rate_limiter(request: Request) -> RateLimiter:
     return limiter
 
 
+# IPv6 metni en fazla 45 karakter; daha uzun bir başlık anahtarı şişirmesin.
+MAX_IP_LENGTH = 64
+
+
 def client_ip(request: Request) -> str:
     """Railway proxy'si istemcinin IP'sini `X-Real-IP` ile iletir (ADR-0012). Başlık yoksa
     (yerel geliştirme, testler) bağlantının adresi kullanılır."""
     real_ip = request.headers.get("x-real-ip", "").strip()
     if real_ip:
-        return real_ip
+        return real_ip[:MAX_IP_LENGTH]
     return request.client.host if request.client else "unknown"

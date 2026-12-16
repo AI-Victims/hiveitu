@@ -7,7 +7,7 @@ uç noktalardır; `logout` ve `handoff` giriş ister.
 from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy.orm import Session
 
-from app.core.errors import UnauthorizedError, error_responses
+from app.core.errors import AppError, error_responses
 from app.db.session import get_db
 
 from . import limits, schemas, service
@@ -88,16 +88,19 @@ def login(
     db: Session = Depends(get_db),
     limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> schemas.TokenOut:
-    # IP başına her istek sayılır; adres başına yalnızca yanlış şifreler. Kontrol scrypt'ten
-    # önce yapılır, doğru şifre de sınır dolunca 429 alır.
+    # Deneme scrypt'ten ÖNCE sayılır; aynı anda gelen istekler sınırı birlikte aşamaz. Şifre
+    # doğru çıkarsa (giriş, doğrulanmamış veya askıdaki hesap) adresin sayacı sıfırlanır;
+    # böylece adres başına yalnızca yanlış şifreler birikir. Sınır doluyken doğru şifre de 429.
     email = service.normalize_email(payload.email)
-    limiter.hit((limits.LOGIN_PER_IP, limits.client_ip(request)))
-    limiter.check((limits.LOGIN_FAILURES_PER_EMAIL, email))
+    limiter.hit(
+        (limits.LOGIN_PER_IP, limits.client_ip(request)),
+        (limits.LOGIN_FAILURES_PER_EMAIL, email),
+    )
     try:
         tokens = service.login(db, payload)
-    except UnauthorizedError as exc:
-        if exc.code == "INVALID_CREDENTIALS":
-            limiter.record((limits.LOGIN_FAILURES_PER_EMAIL, email))
+    except AppError as exc:
+        if exc.code != "INVALID_CREDENTIALS":
+            limiter.reset(limits.LOGIN_FAILURES_PER_EMAIL, email)
         raise
     limiter.reset(limits.LOGIN_FAILURES_PER_EMAIL, email)
     return tokens
