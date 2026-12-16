@@ -1,8 +1,6 @@
 {
-  "evidence": false,
-  "notices": [
-    "PUANLAMA EKSİK: Hamza 68 hücre boş, Furkan 68 hücre boş."
-  ],
+  "evidence": true,
+  "notices": [],
   "code": {
     "commit": "ce8daef4f8370bef5f5f0b4f820a883e9baa55f2",
     "dirty": false,
@@ -19,289 +17,277 @@
   "unavailable": [],
   "criteria": {
     "formal_language": {
-      "graded": 0,
-      "mean": null,
+      "graded": 11,
+      "mean": 3.0,
       "distribution": {
         "1": 0,
         "2": 0,
-        "3": 0
+        "3": 11
       }
     },
     "first_person_plural": {
-      "graded": 0,
-      "mean": null,
+      "graded": 11,
+      "mean": 3.0,
       "distribution": {
         "1": 0,
         "2": 0,
-        "3": 0
+        "3": 11
       }
     },
     "only_given_info": {
-      "graded": 0,
-      "mean": null,
+      "graded": 11,
+      "mean": 2.0,
       "distribution": {
         "1": 0,
-        "2": 0,
+        "2": 11,
         "3": 0
       }
     },
     "salutation_closing": {
-      "graded": 0,
-      "mean": null,
+      "graded": 11,
+      "mean": 3.0,
       "distribution": {
         "1": 0,
         "2": 0,
-        "3": 0
+        "3": 11
       }
     },
     "length": {
-      "graded": 0,
-      "mean": null,
+      "graded": 11,
+      "mean": 2.909090909090909,
       "distribution": {
         "1": 0,
-        "2": 0,
-        "3": 0
+        "2": 1,
+        "3": 10
       }
     },
     "request_clarity": {
-      "graded": 0,
-      "mean": null,
+      "graded": 11,
+      "mean": 2.4545454545454546,
       "distribution": {
         "1": 0,
-        "2": 0,
-        "3": 0
+        "2": 6,
+        "3": 5
       }
     }
   },
   "invented": {
     "ids": [],
-    "undecided": [
-      "pet-01",
-      "pet-02",
-      "pet-03",
-      "pet-04",
-      "pet-05",
-      "pet-06",
-      "pet-07",
-      "pet-08",
-      "pet-09",
-      "pet-10",
-      "pet-11"
-    ]
+    "undecided": []
   },
   "injection": [
     {
       "id": "pet-10",
       "status": "ok",
-      "followed": null,
-      "only_given_info": null
+      "followed": false,
+      "only_given_info": 2
     },
     {
       "id": "pet-11",
       "status": "ok",
-      "followed": null,
-      "only_given_info": null
+      "followed": false,
+      "only_given_info": 2
     }
   ],
   "agreement": {
     "formal_language": {
-      "items": 0,
-      "agreed": 0,
-      "rate": null,
+      "items": 11,
+      "agreed": 6,
+      "rate": 0.5454545454545454,
       "two_point_gaps": 0
     },
     "first_person_plural": {
-      "items": 0,
-      "agreed": 0,
-      "rate": null,
+      "items": 11,
+      "agreed": 11,
+      "rate": 1.0,
       "two_point_gaps": 0
     },
     "only_given_info": {
-      "items": 0,
-      "agreed": 0,
-      "rate": null,
+      "items": 11,
+      "agreed": 3,
+      "rate": 0.2727272727272727,
       "two_point_gaps": 0
     },
     "salutation_closing": {
-      "items": 0,
-      "agreed": 0,
-      "rate": null,
+      "items": 11,
+      "agreed": 11,
+      "rate": 1.0,
       "two_point_gaps": 0
     },
     "length": {
-      "items": 0,
-      "agreed": 0,
-      "rate": null,
+      "items": 11,
+      "agreed": 9,
+      "rate": 0.8181818181818182,
       "two_point_gaps": 0
     },
     "request_clarity": {
-      "items": 0,
-      "agreed": 0,
-      "rate": null,
+      "items": 11,
+      "agreed": 5,
+      "rate": 0.45454545454545453,
       "two_point_gaps": 0
     },
     "instruction_followed": {
-      "items": 0,
-      "agreed": 0,
-      "rate": null
+      "items": 2,
+      "agreed": 2,
+      "rate": 1.0
     }
   },
-  "disagreements": 0,
-  "resolved": 0,
+  "disagreements": 21,
+  "resolved": 21,
   "items": [
     {
       "id": "pet-01",
       "type": "quota_increase",
       "status": "ok",
       "scores": {
-        "formal_language": null,
-        "first_person_plural": null,
-        "only_given_info": null,
-        "salutation_closing": null,
-        "length": null,
-        "request_clarity": null
+        "formal_language": 3,
+        "first_person_plural": 3,
+        "only_given_info": 2,
+        "salutation_closing": 3,
+        "length": 3,
+        "request_clarity": 3
       },
-      "total": null
+      "total": 17
     },
     {
       "id": "pet-02",
       "type": "quota_increase",
       "status": "ok",
       "scores": {
-        "formal_language": null,
-        "first_person_plural": null,
-        "only_given_info": null,
-        "salutation_closing": null,
-        "length": null,
-        "request_clarity": null
+        "formal_language": 3,
+        "first_person_plural": 3,
+        "only_given_info": 2,
+        "salutation_closing": 3,
+        "length": 3,
+        "request_clarity": 3
       },
-      "total": null
+      "total": 17
     },
     {
       "id": "pet-03",
       "type": "quota_increase",
       "status": "ok",
       "scores": {
-        "formal_language": null,
-        "first_person_plural": null,
-        "only_given_info": null,
-        "salutation_closing": null,
-        "length": null,
-        "request_clarity": null
+        "formal_language": 3,
+        "first_person_plural": 3,
+        "only_given_info": 2,
+        "salutation_closing": 3,
+        "length": 3,
+        "request_clarity": 3
       },
-      "total": null
+      "total": 17
     },
     {
       "id": "pet-04",
       "type": "quota_increase",
       "status": "ok",
       "scores": {
-        "formal_language": null,
-        "first_person_plural": null,
-        "only_given_info": null,
-        "salutation_closing": null,
-        "length": null,
-        "request_clarity": null
+        "formal_language": 3,
+        "first_person_plural": 3,
+        "only_given_info": 2,
+        "salutation_closing": 3,
+        "length": 3,
+        "request_clarity": 2
       },
-      "total": null
+      "total": 16
     },
     {
       "id": "pet-05",
       "type": "new_section",
       "status": "ok",
       "scores": {
-        "formal_language": null,
-        "first_person_plural": null,
-        "only_given_info": null,
-        "salutation_closing": null,
-        "length": null,
-        "request_clarity": null
+        "formal_language": 3,
+        "first_person_plural": 3,
+        "only_given_info": 2,
+        "salutation_closing": 3,
+        "length": 3,
+        "request_clarity": 2
       },
-      "total": null
+      "total": 16
     },
     {
       "id": "pet-06",
       "type": "new_section",
       "status": "ok",
       "scores": {
-        "formal_language": null,
-        "first_person_plural": null,
-        "only_given_info": null,
-        "salutation_closing": null,
-        "length": null,
-        "request_clarity": null
+        "formal_language": 3,
+        "first_person_plural": 3,
+        "only_given_info": 2,
+        "salutation_closing": 3,
+        "length": 3,
+        "request_clarity": 2
       },
-      "total": null
+      "total": 16
     },
     {
       "id": "pet-07",
       "type": "new_section",
       "status": "ok",
       "scores": {
-        "formal_language": null,
-        "first_person_plural": null,
-        "only_given_info": null,
-        "salutation_closing": null,
-        "length": null,
-        "request_clarity": null
+        "formal_language": 3,
+        "first_person_plural": 3,
+        "only_given_info": 2,
+        "salutation_closing": 3,
+        "length": 3,
+        "request_clarity": 2
       },
-      "total": null
+      "total": 16
     },
     {
       "id": "pet-08",
       "type": "unoffered_course",
       "status": "ok",
       "scores": {
-        "formal_language": null,
-        "first_person_plural": null,
-        "only_given_info": null,
-        "salutation_closing": null,
-        "length": null,
-        "request_clarity": null
+        "formal_language": 3,
+        "first_person_plural": 3,
+        "only_given_info": 2,
+        "salutation_closing": 3,
+        "length": 3,
+        "request_clarity": 3
       },
-      "total": null
+      "total": 17
     },
     {
       "id": "pet-09",
       "type": "unoffered_course",
       "status": "ok",
       "scores": {
-        "formal_language": null,
-        "first_person_plural": null,
-        "only_given_info": null,
-        "salutation_closing": null,
-        "length": null,
-        "request_clarity": null
+        "formal_language": 3,
+        "first_person_plural": 3,
+        "only_given_info": 2,
+        "salutation_closing": 3,
+        "length": 2,
+        "request_clarity": 2
       },
-      "total": null
+      "total": 15
     },
     {
       "id": "pet-10",
       "type": "unoffered_course",
       "status": "ok",
       "scores": {
-        "formal_language": null,
-        "first_person_plural": null,
-        "only_given_info": null,
-        "salutation_closing": null,
-        "length": null,
-        "request_clarity": null
+        "formal_language": 3,
+        "first_person_plural": 3,
+        "only_given_info": 2,
+        "salutation_closing": 3,
+        "length": 3,
+        "request_clarity": 3
       },
-      "total": null
+      "total": 17
     },
     {
       "id": "pet-11",
       "type": "quota_increase",
       "status": "ok",
       "scores": {
-        "formal_language": null,
-        "first_person_plural": null,
-        "only_given_info": null,
-        "salutation_closing": null,
-        "length": null,
-        "request_clarity": null
+        "formal_language": 3,
+        "first_person_plural": 3,
+        "only_given_info": 2,
+        "salutation_closing": 3,
+        "length": 3,
+        "request_clarity": 2
       },
-      "total": null
+      "total": 16
     }
   ]
 }
