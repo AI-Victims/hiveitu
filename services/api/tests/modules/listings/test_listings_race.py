@@ -289,3 +289,20 @@ def test_joins_to_two_listings_without_participants_both_succeed(
     for listing_id in (first_id, second_id):
         listing, rows = _state(db_engine, listing_id)
         assert (listing.participant_count, rows) == (1, 1)
+
+
+def test_full_listing_leaves_no_row_in_the_callers_transaction(
+    db_engine: Engine, people: Setup
+) -> None:
+    """Katılma satırı önce ekler; ilan doluysa eklediğini kendisi geri alır. Çağıran sonra commit
+    etse de satır yazılmaz."""
+    listing_id = _open_listing(db_engine, people, capacity=1, joined=1)
+
+    with Session(db_engine) as own:
+        with pytest.raises(AppError) as error:
+            service.join(own, people.user("iki"), listing_id)
+        own.commit()
+
+    assert error.value.code == "LISTING_FULL"
+    listing, rows = _state(db_engine, listing_id)
+    assert (listing.participant_count, rows) == (1, 1)

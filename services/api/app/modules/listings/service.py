@@ -11,7 +11,10 @@
 Eşzamanlılık (ADR-0014 §2.2): katılma, ayrılma, düzenleme ve iptal önce ilan satırını
 `FOR UPDATE` ile kilitler, sonra kontrol edip yazar. Kapasite ve katılımcı sayısı aynı satırda
 olduğu için iki istek son yeri, ya da katılma ile kapasite düşürme aynı yeri birlikte alamaz.
-Katılımcı satırı unique key ile korunur (`_insert_once`, yalnızca `1062`).
+Katılımcı satırı unique key ile korunur (`_insert_once`, yalnızca `1062`). Katılma satırı önce
+ekler, kapasiteye sonra bakar: eklemeden önce satırı kilitli okumak, katılımcısı olmayan iki
+ilanın unique index'teki ortak aralığını kilitler ve farklı ilanlara aynı anda katılan iki kişi
+birbirinin `INSERT`'ini bekler (deadlock; #269 incelemesi).
 """
 
 from datetime import UTC, datetime
@@ -51,7 +54,7 @@ def _in_past() -> AppError:
 
 
 def _started() -> ConflictError:
-    return ConflictError("LISTING_STARTED", "İlanın zamanı geçti; artık değiştirilemez.")
+    return ConflictError("LISTING_STARTED", "İlanın zamanı geçti.")
 
 
 def _cancelled() -> ConflictError:
@@ -95,21 +98,6 @@ def _locked(db: Session, listing_id: int) -> Listing:
     if listing is None:
         raise _not_found()
     return listing
-
-
-def _is_participant(db: Session, listing_id: int, user_id: int) -> bool:
-    """FOR SHARE: transaction'ın eski görüntüsü yerine son commit'i görür (istek, kimlik
-    doğrulamada görüntüyü ilan kilidinden önce sabitlemiştir)."""
-    return (
-        db.scalar(
-            select(ListingParticipant.id)
-            .where(
-                ListingParticipant.listing_id == listing_id, ListingParticipant.user_id == user_id
-            )
-            .with_for_update(read=True)
-        )
-        is not None
-    )
 
 
 def _require_upcoming(listing: Listing) -> None:
@@ -281,12 +269,12 @@ def join(db: Session, user: CurrentUser, listing_id: int) -> ListingOut:
     _require_upcoming(listing)
     if listing.author_id == user.id:
         raise ConflictError("CANNOT_JOIN_OWN_LISTING", "Kendi ilanınıza katılamazsınız.")
-    if not _is_participant(db, listing.id, user.id):
+    row = ListingParticipant(listing_id=listing.id, user_id=user.id, joined_at=_now())
+    if _insert_once(db, row):  # zaten katılımcıysa False: dolu ilanda da bir şey değişmez
         if listing.participant_count >= listing.capacity:
+            db.rollback()  # eklenen satır ve ilan kilidi
             raise ConflictError("LISTING_FULL", "İlanın kapasitesi doldu.")
-        row = ListingParticipant(listing_id=listing.id, user_id=user.id, joined_at=_now())
-        if _insert_once(db, row):
-            listing.participant_count += 1
+        listing.participant_count += 1
     db.commit()
     return _detail(db, user, listing)
 
