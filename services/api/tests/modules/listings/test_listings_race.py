@@ -7,7 +7,8 @@ commit edince güncel satırı görür ve sıralı bir isteğin alacağı sonucu
 
 İnceleyen için mutasyonlar (her biri en az bir testi kırmızıya çevirir): servisteki ilan kilidini
 kaldır; kilitten sonra durum/zaman kontrolünü kaldır; `CAPACITY_BELOW_PARTICIPANTS` kontrolünü
-kaldır; dolu kontrolünde `>=` yerine `>` yaz.
+kaldır; dolu kontrolünde `>=` yerine `>` yaz; katılmada eklemeden önce katılımcı satırını
+`FOR SHARE` ile oku (farklı ilanlara katılma testi).
 
 Testler DB'ye gerçekten yazar ve sonunda ilanları ve kullanıcıları siler.
 """
@@ -244,3 +245,47 @@ def test_lowering_capacity_waits_for_a_join_and_is_rejected(
     _error(result, "CAPACITY_BELOW_PARTICIPANTS")
     listing, rows = _state(db_engine, listing_id)
     assert (listing.capacity, listing.participant_count, rows) == (2, 2, 2)
+
+
+def test_joins_to_two_listings_without_participants_both_succeed(
+    db_engine: Engine, people: Setup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Hamza'nın #269 incelemesi: katılımcısı olmayan iki ilan unique index'te aynı aralığa
+    düşer. Katılma, eklemeden önce o aralığı kilitleyen bir okuma yaparsa iki istek birbirinin
+    `INSERT`'ini bekler ve MySQL birini geri alır (deadlock, 500). Bariyer, iki isteği de eklemenin
+    hemen önüne getirir: o ana kadar yaptıkları her şey yapılmış olur."""
+    first_id = _open_listing(db_engine, people, capacity=2)
+    second_id = _open_listing(db_engine, people, capacity=2)
+    barrier = threading.Barrier(2, timeout=10)
+    insert_once = service._insert_once
+
+    def insert_together(db: Session, row: object) -> bool:
+        barrier.wait()
+        return insert_once(db, row)
+
+    monkeypatch.setattr(service, "_insert_once", insert_together)
+    outcome: dict[str, object] = {}
+
+    def join(name: str, listing_id: int) -> None:
+        with Session(db_engine) as own:
+            try:
+                outcome[name] = service.join(own, people.user(name), listing_id)
+            except Exception as exc:  # noqa: BLE001 — sonucu karşılaştırmak için saklanır
+                own.rollback()
+                outcome[name] = exc
+
+    threads = [
+        threading.Thread(target=join, args=("bir", first_id)),
+        threading.Thread(target=join, args=("iki", second_id)),
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(30)
+    assert not any(thread.is_alive() for thread in threads), outcome
+
+    for name in ("bir", "iki"):
+        assert not isinstance(outcome[name], Exception), outcome[name]
+    for listing_id in (first_id, second_id):
+        listing, rows = _state(db_engine, listing_id)
+        assert (listing.participant_count, rows) == (1, 1)
