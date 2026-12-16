@@ -2453,6 +2453,12 @@ export interface components {
          * @enum {string}
          */
         ItemType: "thread" | "comment" | "answer";
+        /**
+         * ListingCategory
+         * @description İlan kategorileri. Değerler API'de döner; değiştirmek istemcileri bozar.
+         * @enum {string}
+         */
+        ListingCategory: "sport" | "game" | "other";
         /** ListingCreate */
         ListingCreate: {
             /**
@@ -2460,11 +2466,7 @@ export interface components {
              * @description Katılabilecek kişi sayısı; ilanı açan kişi dahil değil.
              */
             capacity: number;
-            /**
-             * Category
-             * @enum {string}
-             */
-            category: "sport" | "game" | "other";
+            category: components["schemas"]["ListingCategory"];
             /**
              * Description
              * @default
@@ -2494,11 +2496,7 @@ export interface components {
             can_manage: boolean;
             /** Capacity */
             capacity: number;
-            /**
-             * Category
-             * @enum {string}
-             */
-            category: "sport" | "game" | "other";
+            category: components["schemas"]["ListingCategory"];
             /**
              * Created At
              * Format: date-time
@@ -2535,11 +2533,7 @@ export interface components {
              * Format: date-time
              */
             starts_at: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "active" | "cancelled";
+            status: components["schemas"]["ListingStatus"];
             /**
              * Title
              * @description Moderatör kaldırdıysa (`is_removed`) boş.
@@ -2552,6 +2546,12 @@ export interface components {
             updated_at: string;
         };
         /**
+         * ListingStatus
+         * @description İlan durumu. Değerler API'de döner; değiştirmek istemcileri bozar.
+         * @enum {string}
+         */
+        ListingStatus: "active" | "cancelled";
+        /**
          * ListingUpdate
          * @description Yalnızca gönderilen alanlar değişir.
          */
@@ -2561,8 +2561,7 @@ export interface components {
              * @description Katılımcı sayısının altına inemez (409 `CAPACITY_BELOW_PARTICIPANTS`).
              */
             capacity?: number | null;
-            /** Category */
-            category?: ("sport" | "game" | "other") | null;
+            category?: components["schemas"]["ListingCategory"] | null;
             /** Description */
             description?: string | null;
             /** Place */
@@ -6006,7 +6005,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Kategori süzgeci */
-                category?: ("sport" | "game" | "other") | null;
+                category?: components["schemas"]["ListingCategory"] | null;
                 /** @description Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın. */
                 cursor?: string | null;
                 /** @description Sayfa başına öğe sayısı (en fazla 100). */

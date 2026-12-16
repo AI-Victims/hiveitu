@@ -5,7 +5,7 @@
 """
 
 from datetime import UTC, datetime
-from typing import Annotated, Literal, Self
+from typing import Annotated, Self
 
 from pydantic import (
     AfterValidator,
@@ -17,10 +17,15 @@ from pydantic import (
     model_validator,
 )
 
-from .models import CAPACITY_MAX, CAPACITY_MIN, DESCRIPTION_MAX, PLACE_MAX, TITLE_MAX
-
-CategoryValue = Literal["sport", "game", "other"]
-StatusValue = Literal["active", "cancelled"]
+from .models import (
+    CAPACITY_MAX,
+    CAPACITY_MIN,
+    DESCRIPTION_MAX,
+    PLACE_MAX,
+    TITLE_MAX,
+    ListingCategory,
+    ListingStatus,
+)
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -52,7 +57,7 @@ Capacity = Annotated[
 class ListingCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    category: CategoryValue
+    category: ListingCategory
     title: Title
     description: Description = ""
     place: Place = Field(description="Serbest metin (ör. halı saha, kafe).")
@@ -67,7 +72,7 @@ class ListingUpdate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    category: CategoryValue | None = None
+    category: ListingCategory | None = None
     title: Title | None = None
     description: Description | None = None
     place: Place | None = None
@@ -92,14 +97,14 @@ class ListingUserOut(BaseModel):
 
 class ListingOut(BaseModel):
     id: int
-    category: CategoryValue
+    category: ListingCategory
     title: str = Field(description="Moderatör kaldırdıysa (`is_removed`) boş.")
     description: str = Field(description="Moderatör kaldırdıysa boş.")
     place: str = Field(description="Moderatör kaldırdıysa boş.")
     starts_at: UtcDatetime
     capacity: int
     participant_count: int
-    status: StatusValue
+    status: ListingStatus
     is_removed: bool = Field(description="Moderatör kaldırdı (FR-42).")
     author: ListingUserOut
     can_manage: bool = Field(description="İstek sahibi ilanı açan kişi mi (düzenler, iptal eder).")

@@ -24,7 +24,7 @@ CAPACITY_MAX = 100
 _ENUM_MAX = 16
 
 
-class Category(StrEnum):
+class ListingCategory(StrEnum):
     """İlan kategorileri. Değerler API'de döner; değiştirmek istemcileri bozar."""
 
     SPORT = "sport"
@@ -33,6 +33,8 @@ class Category(StrEnum):
 
 
 class ListingStatus(StrEnum):
+    """İlan durumu. Değerler API'de döner; değiştirmek istemcileri bozar."""
+
     ACTIVE = "active"
     CANCELLED = "cancelled"
 

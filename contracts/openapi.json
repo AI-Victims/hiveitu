@@ -1788,6 +1788,16 @@
         "title": "ItemType",
         "type": "string"
       },
+      "ListingCategory": {
+        "description": "İlan kategorileri. Değerler API'de döner; değiştirmek istemcileri bozar.",
+        "enum": [
+          "sport",
+          "game",
+          "other"
+        ],
+        "title": "ListingCategory",
+        "type": "string"
+      },
       "ListingCreate": {
         "additionalProperties": false,
         "properties": {
@@ -1799,13 +1809,7 @@
             "type": "integer"
           },
           "category": {
-            "enum": [
-              "sport",
-              "game",
-              "other"
-            ],
-            "title": "Category",
-            "type": "string"
+            "$ref": "#/components/schemas/ListingCategory"
           },
           "description": {
             "default": "",
@@ -1858,13 +1862,7 @@
             "type": "integer"
           },
           "category": {
-            "enum": [
-              "sport",
-              "game",
-              "other"
-            ],
-            "title": "Category",
-            "type": "string"
+            "$ref": "#/components/schemas/ListingCategory"
           },
           "created_at": {
             "format": "date-time",
@@ -1919,12 +1917,7 @@
             "type": "string"
           },
           "status": {
-            "enum": [
-              "active",
-              "cancelled"
-            ],
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/ListingStatus"
           },
           "title": {
             "description": "Moderatör kaldırdıysa (`is_removed`) boş.",
@@ -1958,6 +1951,15 @@
         "title": "ListingOut",
         "type": "object"
       },
+      "ListingStatus": {
+        "description": "İlan durumu. Değerler API'de döner; değiştirmek istemcileri bozar.",
+        "enum": [
+          "active",
+          "cancelled"
+        ],
+        "title": "ListingStatus",
+        "type": "string"
+      },
       "ListingUpdate": {
         "additionalProperties": false,
         "description": "Yalnızca gönderilen alanlar değişir.",
@@ -1980,18 +1982,12 @@
           "category": {
             "anyOf": [
               {
-                "enum": [
-                  "sport",
-                  "game",
-                  "other"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/ListingCategory"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Category"
+            ]
           },
           "description": {
             "anyOf": [
@@ -7833,12 +7829,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "sport",
-                    "game",
-                    "other"
-                  ],
-                  "type": "string"
+                  "$ref": "#/components/schemas/ListingCategory"
                 },
                 {
                   "type": "null"

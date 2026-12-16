@@ -14,7 +14,8 @@ from app.modules.auth.public import CurrentUser, get_current_user, require_roles
 from app.modules.users.public import Role
 
 from . import service
-from .schemas import CategoryValue, ListingCreate, ListingOut, ListingUpdate
+from .models import ListingCategory
+from .schemas import ListingCreate, ListingOut, ListingUpdate
 
 router = APIRouter(prefix="/listings", tags=["listings"])
 
@@ -32,7 +33,7 @@ _students = require_roles(Role.STUDENT)
     ),
 )
 def list_listings(
-    category: CategoryValue | None = Query(default=None, description="Kategori süzgeci"),
+    category: ListingCategory | None = Query(default=None, description="Kategori süzgeci"),
     params: CursorParams = Depends(),
     user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
