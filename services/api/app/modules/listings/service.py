@@ -151,6 +151,11 @@ def _notify(
     )
 
 
+def _is_open(listing: Listing) -> bool:
+    """İptal edilmemiş ve kaldırılmamış ilan."""
+    return listing.status == ListingStatus.ACTIVE and listing.removed_at is None
+
+
 def _require_upcoming(listing: Listing) -> None:
     if listing.starts_at <= _now():
         raise _started()
@@ -383,8 +388,7 @@ def leave(db: Session, user: CurrentUser, listing_id: int) -> ListingOut:
     if deleted:
         listing.participant_count -= deleted
     # İptal edilmiş ya da kaldırılmış ilandan ayrılmak ilanı açanı ilgilendirmez.
-    notify_author = bool(deleted) and listing.status == ListingStatus.ACTIVE
-    notify_author = notify_author and listing.removed_at is None
+    notify_author = bool(deleted) and _is_open(listing)
     author_id, title = listing.author_id, listing.title
     db.commit()
     if notify_author:
