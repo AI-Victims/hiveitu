@@ -41,14 +41,15 @@ function fakeSubscription() {
 const EXPIRED: UnauthorizedReason = { status: 401, code: "SESSION_EXPIRED" };
 
 function Probe() {
-  const { status, signIn, signOut } = useSession();
+  const { status, lastEndedReason, signIn, signOut } = useSession();
   return (
     <>
       <Text testID="status">{status}</Text>
+      <Text testID="reason">{lastEndedReason?.code ?? "yok"}</Text>
       <Pressable onPress={() => signIn({ accessToken: "a-2", refreshToken: "r-2" })}>
         <Text>giriş</Text>
       </Pressable>
-      <Pressable onPress={() => signOut()}>
+      <Pressable onPress={() => signOut().catch(() => undefined)}>
         <Text>çıkış</Text>
       </Pressable>
     </>
@@ -185,4 +186,37 @@ test("kaldırılınca oturum kapanma aboneliğini bırakır", async () => {
 test("useSession provider dışında kullanılırsa açık bir hata verir", async () => {
   jest.spyOn(console, "error").mockImplementation(() => {});
   await expect(render(<Probe />)).rejects.toThrow(/SessionProvider/);
+});
+
+test("açılışta yalnızca refresh token varsa oturum kapalı sayılır ve depo temizlenir", async () => {
+  const tokens = fakeTokens({ accessToken: null, refreshToken: "r-1" });
+  await renderSession({ tokens, subscribe: fakeSubscription().subscribe });
+
+  expect(screen.getByTestId("status")).toHaveTextContent("signedOut");
+  expect(tokens.clearTokens).toHaveBeenCalled();
+  expect(tokens.read()).toEqual({ accessToken: null, refreshToken: null });
+});
+
+test("sunucunun oturum kapatma nedeni saklanır ve yeni girişte sıfırlanır", async () => {
+  const subscription = fakeSubscription();
+  await renderSession({
+    tokens: fakeTokens({ accessToken: "a-1", refreshToken: "r-1" }),
+    subscribe: subscription.subscribe,
+  });
+
+  await act(async () => subscription.end(EXPIRED));
+  expect(screen.getByTestId("reason")).toHaveTextContent("SESSION_EXPIRED");
+
+  await fireEvent.press(screen.getByText("giriş"));
+  expect(screen.getByTestId("reason")).toHaveTextContent("yok");
+});
+
+test("clearTokens hata verse de signOut oturumu kapatır", async () => {
+  const tokens = fakeTokens({ accessToken: "a-1", refreshToken: "r-1" });
+  (tokens.clearTokens as jest.Mock).mockRejectedValueOnce(new Error("keychain"));
+  await renderSession({ tokens, subscribe: fakeSubscription().subscribe });
+
+  await fireEvent.press(screen.getByText("çıkış"));
+
+  expect(screen.getByTestId("status")).toHaveTextContent("signedOut");
 });

@@ -5,6 +5,7 @@ import { ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY, createTokenStore } from "../secure
 // Testteki ve izole yüklenen modüllerdeki sahte SecureStore aynı depoyu görür.
 const mockItems = new Map<string, string>();
 jest.mock("expo-secure-store", () => ({
+  WHEN_UNLOCKED_THIS_DEVICE_ONLY: 6,
   getItemAsync: jest.fn(async (key: string) => mockItems.get(key) ?? null),
   setItemAsync: jest.fn(async (key: string, value: string) => {
     mockItems.set(key, value);
@@ -117,4 +118,47 @@ test("setTokens SecureStore'a yazamazsa hata çağırana döner", async () => {
   await expect(
     store.setTokens({ accessToken: "access-2", refreshToken: "refresh-2" }),
   ).rejects.toThrow("keychain kilitli");
+});
+
+test("yazma başarısız olursa bellek de temizlenir; sonraki istekler eski/yarım token taşımaz", async () => {
+  setItemAsync.mockRejectedValueOnce(new Error("keychain kilitli"));
+  const store = createTokenStore();
+
+  await expect(
+    store.setTokens({ accessToken: "access-2", refreshToken: "refresh-2" }),
+  ).rejects.toThrow();
+
+  await expect(store.getAccessToken()).resolves.toBeNull();
+  await expect(store.getRefreshToken()).resolves.toBeNull();
+});
+
+test("token'lar yedekle başka cihaza taşınmaz (WHEN_UNLOCKED_THIS_DEVICE_ONLY)", async () => {
+  const store = createTokenStore();
+  await store.setTokens({ accessToken: "a", refreshToken: "r" });
+
+  expect(setItemAsync).toHaveBeenCalledWith(ACCESS_TOKEN_KEY, "a", {
+    keychainAccessible: 6,
+  });
+});
+
+test("yenileme yazması sürerken çıkış yapılırsa silme yazmadan sonra çalışır, token kalmaz", async () => {
+  let release: () => void = () => undefined;
+  setItemAsync.mockImplementationOnce(
+    (key: string, value: string) =>
+      new Promise<void>((resolve) => {
+        release = () => {
+          items.set(key, value);
+          resolve();
+        };
+      }),
+  );
+  const store = createTokenStore();
+
+  const writing = store.setTokens({ accessToken: "a", refreshToken: "r" });
+  const clearing = store.clearTokens();
+  await Promise.resolve();
+  release();
+  await Promise.all([writing, clearing]);
+
+  expect(items.size).toBe(0);
 });

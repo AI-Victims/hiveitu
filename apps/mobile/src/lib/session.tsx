@@ -1,8 +1,9 @@
 /**
  * Oturum durumu: uygulama girişli mi? Kök düzendeki oturum kapısı (`app/_layout.tsx`) buna bakar.
  *
- * - Açılışta SecureStore'da refresh token varsa girişli sayılır; access token'ın süresi
- *   dolmuşsa paylaşılan istemci ilk istekte yeniler.
+ * - Açılışta SecureStore'da access VE refresh token birlikte varsa girişli sayılır (access
+ *   token'ın süresi dolmuşsa paylaşılan istemci ilk istekte yeniler). Yalnızca biri varsa
+ *   yarım kalmış bir yazmadır: depo temizlenir, oturum kapalı sayılır.
  * - Sunucu oturumu kapatınca (`onSessionEnded`) token'lar zaten silinmiştir; durum "çıkış" olur.
  * - `signIn` / `signOut` giriş ekranı ve profil (#9) içindir. `signOut` yalnızca yereldir;
  *   sunucudaki çıkış isteği #9'un işidir.
@@ -26,6 +27,8 @@ export type SessionStatus = "loading" | "signedIn" | "signedOut";
 
 export interface SessionContextValue {
   status: SessionStatus;
+  /** Sunucunun oturumu kapatma nedeni (ör. SESSION_EXPIRED); yeni girişte sıfırlanır. */
+  lastEndedReason: UnauthorizedReason | null;
   signIn: (tokens: AuthTokens) => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -52,6 +55,8 @@ export function SessionProvider({
   // Açılış okumasından sonra gelen her değişiklik (giriş, çıkış) o okumanın sonucunu geçersiz kılar.
   const changedRef = useRef(false);
 
+  const [lastEndedReason, setLastEndedReason] = useState<UnauthorizedReason | null>(null);
+
   const endSession = useCallback(() => {
     changedRef.current = true;
     setStatus("signedOut");
@@ -65,9 +70,12 @@ export function SessionProvider({
 
   useEffect(() => {
     let active = true;
-    tokens
-      .getRefreshToken()
-      .then((refreshToken) => (refreshToken ? "signedIn" : "signedOut"))
+    Promise.all([tokens.getAccessToken(), tokens.getRefreshToken()])
+      .then(async ([accessToken, refreshToken]): Promise<SessionStatus> => {
+        if (accessToken && refreshToken) return "signedIn";
+        if (accessToken || refreshToken) await tokens.clearTokens();
+        return "signedOut";
+      })
       .catch((): SessionStatus => "signedOut")
       .then((initial) => {
         if (active && !changedRef.current) setStatus(initial);
@@ -77,23 +85,37 @@ export function SessionProvider({
     };
   }, [tokens]);
 
-  useEffect(() => subscribe(() => endSession()), [subscribe, endSession]);
+  useEffect(
+    () =>
+      subscribe((reason) => {
+        setLastEndedReason(reason);
+        endSession();
+      }),
+    [subscribe, endSession],
+  );
 
   const signIn = useCallback(
     async (pair: AuthTokens) => {
       await tokens.setTokens(pair);
       changedRef.current = true;
+      setLastEndedReason(null);
       setStatus("signedIn");
     },
     [tokens],
   );
 
   const signOut = useCallback(async () => {
-    await tokens.clearTokens();
-    endSession();
+    try {
+      await tokens.clearTokens();
+    } finally {
+      endSession();
+    }
   }, [tokens, endSession]);
 
-  const value = useMemo(() => ({ status, signIn, signOut }), [status, signIn, signOut]);
+  const value = useMemo(
+    () => ({ status, lastEndedReason, signIn, signOut }),
+    [status, lastEndedReason, signIn, signOut],
+  );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 
