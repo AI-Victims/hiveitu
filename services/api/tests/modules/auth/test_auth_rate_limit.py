@@ -145,6 +145,7 @@ def test_expired_keys_are_dropped_first(frozen_clock) -> None:
     limiter.hit((RULE, "busy"))
     frozen_clock.advance(minutes=10)
     limiter.hit((RULE, "busy"))
+    limiter.hit((RULE, "busy"))
     limiter.hit((RULE, "new"))
 
     # `old` süresi dolduğu için silindi; dolu `busy` anahtarı kalır ve hâlâ sayılır.
