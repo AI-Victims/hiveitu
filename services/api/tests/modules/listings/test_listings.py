@@ -233,6 +233,22 @@ def test_list_does_not_show_participant_names(as_author: TestClient, as_joiner: 
     assert item["participants"] is None
 
 
+def test_list_marks_the_listings_the_user_joined(
+    as_author: TestClient, as_joiner: TestClient
+) -> None:
+    joined = create_listing(as_author, starts_at=later(1))
+    create_listing(as_author, starts_at=later(2))
+    ok(as_joiner.post(f"{API}/{joined['id']}/join"))
+
+    joiner_view = ok(as_joiner.get(API))["items"]
+    author_view = ok(as_author.get(API))["items"]
+
+    assert [item["is_participant"] for item in joiner_view] == [True, False]
+    assert [item["is_participant"] for item in author_view] == [False, False]
+    assert [item["can_manage"] for item in joiner_view] == [False, False]
+    assert [item["can_manage"] for item in author_view] == [True, True]
+
+
 def test_detail_of_a_missing_listing_is_404(as_author: TestClient) -> None:
     assert error_code(as_author.get(f"{API}/999999999"), 404) == "LISTING_NOT_FOUND"
 
@@ -306,6 +322,18 @@ def test_edit_without_changes_writes_nothing(
     edited = ok(as_author.patch(f"{API}/{listing['id']}", json=body))
 
     assert edited["updated_at"] == listing["updated_at"]
+
+
+def test_author_changes_the_category(as_author: TestClient, clock: Clock) -> None:
+    listing = create_listing(as_author, category="sport")
+    clock.at(60)
+
+    edited = ok(as_author.patch(f"{API}/{listing['id']}", json={"category": "game"}))
+
+    assert edited["category"] == "game"
+    assert edited["updated_at"] == iso(T0 + timedelta(seconds=60))
+    games = ok(as_author.get(API, params={"category": "game"}))["items"]
+    assert [item["id"] for item in games] == [listing["id"]]
 
 
 def test_only_the_author_edits(as_author: TestClient, as_joiner: TestClient) -> None:
