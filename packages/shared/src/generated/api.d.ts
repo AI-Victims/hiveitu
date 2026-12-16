@@ -3873,6 +3873,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Çok fazla istek gönderdiniz. Lütfen biraz bekleyin. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     auth_logout: {
@@ -3993,6 +4002,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Çok fazla istek gönderdiniz. Lütfen biraz bekleyin. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     auth_resend_verification: {
@@ -4019,6 +4037,15 @@ export interface operations {
             };
             /** @description Gönderilen veriler geçersiz. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Çok fazla istek gönderdiniz. Lütfen biraz bekleyin. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4079,6 +4106,15 @@ export interface operations {
             };
             /** @description Gönderilen veriler geçersiz. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Çok fazla istek gönderdiniz. Lütfen biraz bekleyin. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

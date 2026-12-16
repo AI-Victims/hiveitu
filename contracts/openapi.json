@@ -4764,6 +4764,16 @@
               }
             },
             "description": "Gönderilen veriler geçersiz."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Çok fazla istek gönderdiniz. Lütfen biraz bekleyin."
           }
         },
         "summary": "Login",
@@ -4905,6 +4915,16 @@
               }
             },
             "description": "Gönderilen veriler geçersiz."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Çok fazla istek gönderdiniz. Lütfen biraz bekleyin."
           }
         },
         "summary": "Register",
@@ -4946,6 +4966,16 @@
               }
             },
             "description": "Gönderilen veriler geçersiz."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Çok fazla istek gönderdiniz. Lütfen biraz bekleyin."
           },
           "503": {
             "content": {
@@ -5017,6 +5047,16 @@
               }
             },
             "description": "Gönderilen veriler geçersiz."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Çok fazla istek gönderdiniz. Lütfen biraz bekleyin."
           }
         },
         "summary": "Verify Email",
