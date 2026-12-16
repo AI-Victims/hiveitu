@@ -2,12 +2,18 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { PetitionApiError } from "../api";
 import { NewPetitionPage } from "./NewPetitionPage";
 
 const hooks = vi.hoisted(() => ({
   useCreatePetition: vi.fn(),
   useCourseSearch: vi.fn(),
+  usePetitionDraft: vi.fn(),
 }));
+
+function idleMutation(overrides: Record<string, unknown> = {}) {
+  return { mutate: vi.fn(), reset: vi.fn(), isPending: false, isSuccess: false, error: null, ...overrides };
+}
 
 vi.mock("../api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../api")>()),
@@ -27,7 +33,8 @@ function render(path = "/petitions/new") {
 
 describe("NewPetitionPage", () => {
   beforeEach(() => {
-    hooks.useCreatePetition.mockReturnValue({ mutate: vi.fn(), isPending: false, error: null });
+    hooks.useCreatePetition.mockReturnValue(idleMutation());
+    hooks.usePetitionDraft.mockReturnValue(idleMutation());
     hooks.useCourseSearch.mockReturnValue({ isError: false, data: undefined });
   });
 
@@ -52,12 +59,83 @@ describe("NewPetitionPage", () => {
   });
 
   it("oluşturma hatasını gösterir", () => {
-    hooks.useCreatePetition.mockReturnValue({
-      mutate: vi.fn(),
-      isPending: false,
-      error: new Error("Bu ders için zaten bir dilekçe açılmış."),
-    });
+    hooks.useCreatePetition.mockReturnValue(
+      idleMutation({ error: new Error("Bu ders için zaten bir dilekçe açılmış.") }),
+    );
 
     expect(render()).toContain("Bu ders için zaten bir dilekçe açılmış.");
+  });
+
+  it("AI taslak düğmesini gösterir", () => {
+    const html = render();
+
+    expect(html).toContain("AI ile taslak oluştur");
+    expect(html).not.toContain("Taslak hazırlanıyor");
+  });
+
+  it("taslak beklenirken yükleniyor durumu gösterir ve düğmeleri kilitler", () => {
+    hooks.usePetitionDraft.mockReturnValue(idleMutation({ isPending: true }));
+
+    const html = render();
+
+    expect(html).toContain("Taslak hazırlanıyor…");
+    expect(html).toContain('role="status"');
+    expect(html).toContain("bir dakika kadar sürebilir");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>.*Taslak hazırlanıyor…/s);
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled=""/);
+  });
+
+  it("taslak gelince düzenleme bilgisini gösterir", () => {
+    hooks.usePetitionDraft.mockReturnValue(idleMutation({ isSuccess: true }));
+
+    expect(render()).toContain("Yayımlamadan önce düzenleyebilirsiniz.");
+  });
+
+  it("503'te elle yazmaya devam mesajı gösterir, alanlar açık kalır", () => {
+    hooks.usePetitionDraft.mockReturnValue(
+      idleMutation({
+        error: new PetitionApiError("Servis şu anda kullanılamıyor.", 503, "LLM_UNAVAILABLE"),
+      }),
+    );
+
+    const html = render();
+
+    expect(html).toContain("elle yazmaya devam edebilirsiniz");
+    expect(html).toContain("MuiAlert-standardInfo");
+    expect(html).toContain("Dilekçe metni");
+    expect(html).not.toMatch(/<button[^>]*type="submit"[^>]*disabled=""/);
+  });
+
+  it("409'u ders alanının altında Türkçe gösterir", () => {
+    hooks.usePetitionDraft.mockReturnValue(
+      idleMutation({
+        error: new PetitionApiError(
+          "Bu ders için zaten bir dilekçe açılmış.",
+          409,
+          "PETITION_DUPLICATE_COURSE",
+        ),
+      }),
+    );
+
+    const html = render();
+
+    expect(html).toMatch(/Mui-error[^]*Bu ders için zaten bir dilekçe açılmış\./);
+    expect(html).not.toContain("En az 2 karakter yazın.");
+  });
+
+  it("422 alan hatasını ilgili alanda gösterir", () => {
+    hooks.usePetitionDraft.mockReturnValue(
+      idleMutation({
+        error: new PetitionApiError("Gönderilen veriler geçersiz.", 422, "VALIDATION_ERROR", {
+          fields: [{ loc: ["body", "reason"], msg: "String should have at least 1 character", type: "string_too_short" }],
+        }),
+      }),
+    );
+
+    const html = render();
+
+    expect(html).toContain("Bu alan gerekli.");
+    expect(html).not.toContain("Yapay zekâ taslağı bu gerekçeyle yazılır.");
+    expect(html).not.toContain("String should");
   });
 });

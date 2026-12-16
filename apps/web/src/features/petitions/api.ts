@@ -39,6 +39,7 @@ export class PetitionApiError extends Error {
     message: string,
     readonly status: number,
     readonly code: string | null,
+    readonly details: Record<string, unknown> | null = null,
   ) {
     super(message);
     this.name = "PetitionApiError";
@@ -48,7 +49,12 @@ export class PetitionApiError extends Error {
 function toError(error: unknown, response: Response): PetitionApiError {
   const body = error as Partial<ApiErrorBody> | undefined;
   const message = body?.error?.message ?? "İşlem tamamlanamadı. Lütfen tekrar deneyin.";
-  return new PetitionApiError(message, response.status, body?.error?.code ?? null);
+  return new PetitionApiError(
+    message,
+    response.status,
+    body?.error?.code ?? null,
+    body?.error?.details ?? null,
+  );
 }
 
 export function petitionListOptions(client: PetitionsApi, type: PetitionType | null) {

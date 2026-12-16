@@ -1,7 +1,9 @@
+import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import {
   Alert,
   Box,
   Button,
+  CircularProgress,
   FormControl,
   FormControlLabel,
   FormLabel,
@@ -14,10 +16,18 @@ import {
 import { type FormEvent, useState } from "react";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
 
-import { PETITION_TYPE_LABELS, type PetitionType, useCreatePetition } from "../api";
+import {
+  PETITION_TYPE_LABELS,
+  type PetitionType,
+  useCreatePetition,
+  usePetitionDraft,
+} from "../api";
 import { CourseSearchField } from "../components/CourseSearchField";
 import {
   LIMITS,
+  apiFeedback,
+  applyDraft,
+  buildDraftInput,
   buildPetitionCreate,
   emptyPetitionForm,
   isCatalogType,
@@ -29,21 +39,46 @@ import {
 export function NewPetitionPage() {
   const navigate = useNavigate();
   const create = useCreatePetition();
+  const draft = usePetitionDraft();
   const [form, setForm] = useState<PetitionFormState>(emptyPetitionForm);
-  const [errors, setErrors] = useState<PetitionFormErrors>({});
+  const [localErrors, setLocalErrors] = useState<PetitionFormErrors>({});
+
+  const draftFeedback = apiFeedback(draft.error, form.type);
+  const createFeedback = apiFeedback(create.error, form.type);
+  const errors: PetitionFormErrors = {
+    ...draftFeedback?.fields,
+    ...createFeedback?.fields,
+    ...localErrors,
+  };
+  const busy = draft.isPending || create.isPending;
 
   const update = <K extends keyof PetitionFormState>(key: K, value: PetitionFormState[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
-    setErrors((current) => ({ ...current, [key]: undefined }));
+    setLocalErrors((current) => ({ ...current, [key]: undefined }));
+    if (draft.error) draft.reset();
+    if (create.error) create.reset();
+  };
+
+  const requestDraft = () => {
+    const result = buildDraftInput(form);
+    if (!result.ok) {
+      setLocalErrors(result.errors);
+      return;
+    }
+    setLocalErrors({});
+    draft.mutate(result.value, {
+      onSuccess: (value) => setForm((current) => applyDraft(current, value)),
+    });
   };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const result = buildPetitionCreate(form);
     if (!result.ok) {
-      setErrors(result.errors);
+      setLocalErrors(result.errors);
       return;
     }
+    setLocalErrors({});
     create.mutate(result.value, {
       onSuccess: () => navigate("..", { relative: "path" }),
     });
@@ -115,12 +150,42 @@ export function NewPetitionPage() {
         label="Gerekçe"
         value={form.reason}
         onChange={(event) => update("reason", event.target.value)}
-        helperText="Yapay zekâ taslağı bu gerekçeyle yazılır."
+        error={Boolean(errors.reason)}
+        helperText={errors.reason ?? "Yapay zekâ taslağı bu gerekçeyle yazılır."}
         slotProps={{ htmlInput: { maxLength: LIMITS.reason } }}
         multiline
         minRows={2}
         fullWidth
       />
+
+      <Box>
+        <Button
+          variant="outlined"
+          onClick={requestDraft}
+          disabled={busy}
+          startIcon={
+            draft.isPending ? <CircularProgress size="1em" color="inherit" /> : <AutoAwesomeIcon />
+          }
+          sx={{ minHeight: 44 }}
+        >
+          {draft.isPending ? "Taslak hazırlanıyor…" : "AI ile taslak oluştur"}
+        </Button>
+        {draft.isPending && (
+          <Typography variant="body2" color="text.secondary" role="status" sx={{ mt: 1 }}>
+            Taslak hazırlanıyor; bu işlem bir dakika kadar sürebilir. Sayfadan ayrılmayın.
+          </Typography>
+        )}
+        {draft.isSuccess && (
+          <Alert severity="success" sx={{ mt: 1 }}>
+            Taslak aşağıya yazıldı. Yayımlamadan önce düzenleyebilirsiniz.
+          </Alert>
+        )}
+        {draftFeedback?.message && (
+          <Alert severity={draftFeedback.manualFallback ? "info" : "error"} sx={{ mt: 1 }}>
+            {draftFeedback.message}
+          </Alert>
+        )}
+      </Box>
 
       <TextField
         label="Başlık"
@@ -146,13 +211,13 @@ export function NewPetitionPage() {
         fullWidth
       />
 
-      {create.error && <Alert severity="error">{create.error.message}</Alert>}
+      {createFeedback?.message && <Alert severity="error">{createFeedback.message}</Alert>}
 
       <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end", flexWrap: "wrap" }}>
         <Button component={RouterLink} to=".." relative="path" sx={{ minHeight: 44 }}>
           Vazgeç
         </Button>
-        <Button type="submit" variant="contained" disabled={create.isPending} sx={{ minHeight: 44 }}>
+        <Button type="submit" variant="contained" disabled={busy} sx={{ minHeight: 44 }}>
           Yayımla
         </Button>
       </Box>
