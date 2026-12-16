@@ -121,7 +121,10 @@ def _locked(db: Session, listing_id: int) -> Listing:
 
 
 def _participant_ids(db: Session, listing_id: int) -> list[int]:
-    """İlanın katılımcıları. İlan kilitliyken okunur: katılma ve ayrılma da o kilidi bekler."""
+    """İlanın katılımcıları. Değişiklik commit edildikten sonra okunur: istek görüntüsünü kimlik
+    doğrulamada sabitlediği için kilitten önce okunursa ilan kilidini beklerken commit edilen
+    katılım görünmez (#273 incelemesi). Commit'ten hemen sonra katılan biri de bildirim alabilir;
+    zararsız."""
     return list(
         db.scalars(
             select(ListingParticipant.user_id).where(ListingParticipant.listing_id == listing_id)
@@ -309,14 +312,14 @@ def update_listing(
     rechecked = bool(changes.keys() & _TEXT_FIELDS)
     if rechecked:
         recheck_content(db, ItemType.LISTING, listing.id, None)
-    participants, title = _participant_ids(db, listing.id), listing.title
+    title = listing.title
     db.commit()
     _notify(
         db,
         NotificationEvent.LISTING_UPDATED,
         listing_id=listing_id,
         title=title,
-        to=participants,
+        to=_participant_ids(db, listing_id),
         by=user.id,
     )
     return _detail(db, user, listing), rechecked
@@ -330,7 +333,7 @@ def cancel_listing(db: Session, user: CurrentUser, listing_id: int) -> ListingOu
     if cancelled:
         listing.status = ListingStatus.CANCELLED
         listing.updated_at = _now()
-    participants, title = _participant_ids(db, listing.id), listing.title
+    title = listing.title
     db.commit()
     if cancelled:
         _notify(
@@ -338,7 +341,7 @@ def cancel_listing(db: Session, user: CurrentUser, listing_id: int) -> ListingOu
             NotificationEvent.LISTING_CANCELLED,
             listing_id=listing_id,
             title=title,
-            to=participants,
+            to=_participant_ids(db, listing_id),
             by=user.id,
         )
     return _detail(db, user, listing)
