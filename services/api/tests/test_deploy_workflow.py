@@ -541,3 +541,30 @@ def test_web_step_tests_need_a_bash_that_runs_scripts() -> None:
         test_web_check_fails_without_the_web_address,
     ):
         assert needs_script_bash.mark in getattr(test, "pytestmark", []), test.__name__
+
+
+@pytest.fixture
+def windows_newlines(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`Path.write_text`'i Windows gibi yapar: `newline` verilmezse `\\n` → `\\r\\n` yazılır."""
+    original = Path.write_text
+
+    def write_text(self: Path, data: str, encoding=None, errors=None, newline=None) -> int:
+        if newline is None:
+            data, newline = data.replace("\n", "\r\n"), ""
+        return original(self, data, encoding=encoding, errors=errors, newline=newline)
+
+    monkeypatch.setattr(Path, "write_text", write_text)
+
+
+@needs_script_bash
+def test_bash_probe_writes_the_script_with_unix_newlines(windows_newlines: None) -> None:
+    assert _bash_runs_scripts() is True
+
+
+@needs_script_bash
+def test_web_step_script_is_written_with_unix_newlines(
+    tmp_path: Path, windows_newlines: None
+) -> None:
+    proc = _run_web_step(tmp_path, WEB_URL="", SHA="a" * 40)
+
+    assert "::error::" in proc.stdout and "RAILWAY_WEB_URL" in proc.stdout
