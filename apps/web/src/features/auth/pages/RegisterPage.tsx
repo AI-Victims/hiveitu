@@ -35,6 +35,7 @@ export function RegisterPage() {
     setErrors(nextErrors);
     setFormError("");
     setRegistered(false);
+    setEmailSent(true);
     if (Object.keys(nextErrors).length > 0) return;
 
     setLoading(true);
@@ -77,15 +78,16 @@ export function RegisterPage() {
     >
       <Stack component="form" spacing={2} onSubmit={onSubmit} noValidate>
         {formError ? <Alert severity="error">{formError}</Alert> : null}
-        {registered && !formError ? (
+        {registered && !formError && emailSent ? (
           <Alert severity="success">
-            Hesabınız oluşturuldu. Giriş yapmadan önce e-postanıza gelen doğrulama linkini
-            kullanın.
+            Hesabınız oluşturuldu. Doğrulama linki e-postanıza gönderildi; gelen kutunuzda yoksa
+            Gereksiz (spam) klasörüne de bakın.
           </Alert>
         ) : null}
-        {registered && !emailSent ? (
+        {registered && !formError && !emailSent ? (
           <Alert severity="warning">
-            Doğrulama e-postası şu anda gönderilemedi. Aşağıdan yeniden deneyebilirsiniz.
+            Hesabınız oluşturuldu ancak doğrulama e-postası şu anda gönderilemedi. Aşağıdan
+            yeniden deneyebilirsiniz.
           </Alert>
         ) : null}
         {registered || formError ? <ResendVerification email={normalizeEmail(fields.email)} /> : null}
