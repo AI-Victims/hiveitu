@@ -14,6 +14,7 @@ import re
 import shutil
 import signal
 import subprocess
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -31,6 +32,37 @@ pytestmark = pytest.mark.skipif(
 # `os.killpg` yoktur; bu testler orada atlanır, Linux CI'da ve macOS'ta koşar (#127).
 needs_killpg = pytest.mark.skipif(
     not hasattr(os, "killpg"), reason="os.killpg gerekir (Windows'ta yok, #127)"
+)
+
+
+def _bash_runs_scripts(bash: str = "bash") -> bool:
+    """`bash` dosyadaki bir betiği ortam değişkenleriyle çalıştırabiliyor mu?
+
+    Windows'ta PATH'te önce WSL'in `System32` altındaki `bash.exe`'si bulunabilir: Windows
+    yolundaki betiği açamaz ve testin ortam değişkenlerini almaz. Git Bash, Linux ve macOS'ta
+    `True` döner.
+    """
+    with tempfile.TemporaryDirectory() as directory:
+        script = Path(directory) / "probe.sh"
+        # `newline`: Windows'ta varsayılan CRLF'dir; bash `\r`'yi komutun parçası sayar.
+        script.write_text('printf %s "$HIVEITU_PROBE"\n', encoding="utf-8", newline="\n")
+        try:
+            proc = subprocess.run(  # noqa: S603 (test dizinindeki sabit betik)
+                [bash, str(script)],
+                env={**os.environ, "HIVEITU_PROBE": "ok"},
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+    return proc.returncode == 0 and proc.stdout == "ok"
+
+
+# İş akışı adımını dosyadan gerçek bash'le çalıştıran testler. Böyle bir bash yoksa (ör. Windows'ta
+# yalnızca WSL'in bash.exe'si varsa) atlanır; CI'da (Linux) ve macOS'ta koşar.
+needs_script_bash = pytest.mark.skipif(
+    not _bash_runs_scripts(), reason="dosyadaki betiği çalıştırabilen bash gerekir (Git Bash)"
 )
 
 
@@ -437,7 +469,7 @@ def web_server(tmp_path: Path):
 
 def _run_web_step(tmp_path: Path, **env: str) -> subprocess.CompletedProcess[str]:
     script = tmp_path / "web.sh"
-    script.write_text(_web_step_script(), encoding="utf-8")
+    script.write_text(_web_step_script(), encoding="utf-8", newline="\n")  # Windows'ta da LF
     return subprocess.run(  # noqa: S603 (repodaki iş akışı betiği, test dizini)
         ["bash", str(script)],  # noqa: S607
         env={**os.environ, "GITHUB_STEP_SUMMARY": os.devnull, **env},
@@ -448,6 +480,7 @@ def _run_web_step(tmp_path: Path, **env: str) -> subprocess.CompletedProcess[str
 
 
 @needs_jq
+@needs_script_bash
 def test_web_check_passes_when_version_json_has_the_new_sha(tmp_path: Path, web_server) -> None:
     url, root = web_server
     sha = "a" * 40
@@ -459,8 +492,80 @@ def test_web_check_passes_when_version_json_has_the_new_sha(tmp_path: Path, web_
     assert sha in proc.stdout
 
 
+@needs_script_bash
 def test_web_check_fails_without_the_web_address(tmp_path: Path) -> None:
     proc = _run_web_step(tmp_path, WEB_URL="", SHA="a" * 40)
 
     assert proc.returncode != 0
+    assert "::error::" in proc.stdout and "RAILWAY_WEB_URL" in proc.stdout
+
+
+# `_bash_runs_scripts` kontrolünün testleri. Sahte "bash"lar `/bin/sh` betiğidir; çalıştırılabilir
+# betik POSIX ister (Windows'ta atlanır, kontrolün kendisi orada da çalışır).
+needs_posix = pytest.mark.skipif(os.name != "posix", reason="sahte bash için POSIX gerekir")
+
+
+def _fake_bash(tmp_path: Path, body: str) -> str:
+    fake = tmp_path / "fake-bash"
+    fake.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+    fake.chmod(0o755)
+    return str(fake)
+
+
+@needs_posix
+def test_bash_probe_accepts_a_bash_that_runs_the_script_with_the_environment(
+    tmp_path: Path,
+) -> None:
+    assert _bash_runs_scripts(_fake_bash(tmp_path, 'exec /bin/sh "$1"')) is True
+
+
+@needs_posix
+@pytest.mark.parametrize(
+    "body",
+    [
+        'echo "/bin/bash: $1: No such file or directory" >&2; exit 127',  # WSL bash.exe gibi
+        'exec env -i /bin/sh "$1"',  # betiği çalıştırıyor ama ortam değişkenlerini almıyor
+    ],
+    ids=["cannot-open-the-script", "drops-the-environment"],
+)
+def test_bash_probe_rejects_a_bash_that_cannot_run_the_script(tmp_path: Path, body: str) -> None:
+    assert _bash_runs_scripts(_fake_bash(tmp_path, body)) is False
+
+
+def test_bash_probe_rejects_a_missing_bash(tmp_path: Path) -> None:
+    assert _bash_runs_scripts(str(tmp_path / "no-such-bash")) is False
+
+
+def test_web_step_tests_need_a_bash_that_runs_scripts() -> None:
+    for test in (
+        test_web_check_passes_when_version_json_has_the_new_sha,
+        test_web_check_fails_without_the_web_address,
+    ):
+        assert needs_script_bash.mark in getattr(test, "pytestmark", []), test.__name__
+
+
+@pytest.fixture
+def windows_newlines(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`Path.write_text`'i Windows gibi yapar: `newline` verilmezse `\\n` → `\\r\\n` yazılır."""
+    original = Path.write_text
+
+    def write_text(self: Path, data: str, encoding=None, errors=None, newline=None) -> int:
+        if newline is None:
+            data, newline = data.replace("\n", "\r\n"), ""
+        return original(self, data, encoding=encoding, errors=errors, newline=newline)
+
+    monkeypatch.setattr(Path, "write_text", write_text)
+
+
+@needs_script_bash
+def test_bash_probe_writes_the_script_with_unix_newlines(windows_newlines: None) -> None:
+    assert _bash_runs_scripts() is True
+
+
+@needs_script_bash
+def test_web_step_script_is_written_with_unix_newlines(
+    tmp_path: Path, windows_newlines: None
+) -> None:
+    proc = _run_web_step(tmp_path, WEB_URL="", SHA="a" * 40)
+
     assert "::error::" in proc.stdout and "RAILWAY_WEB_URL" in proc.stdout
