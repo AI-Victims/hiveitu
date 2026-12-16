@@ -291,6 +291,23 @@ def test_author_edits_only_the_sent_fields(as_author: TestClient) -> None:
     assert edited["category"] == listing["category"]
 
 
+@pytest.mark.parametrize(
+    "body",
+    [{}, {"title": "Akşam halı saha", "capacity": 2, "starts_at": later()}],
+    ids=["empty", "same-values"],
+)
+def test_edit_without_changes_writes_nothing(
+    as_author: TestClient, clock: Clock, body: dict
+) -> None:
+    """Değişmeyen ilan düzenlenmiş sayılmaz: #23 PR 2'de düzenleme yeni AI kontrolü başlatacak."""
+    listing = create_listing(as_author)
+    clock.at(60)
+
+    edited = ok(as_author.patch(f"{API}/{listing['id']}", json=body))
+
+    assert edited["updated_at"] == listing["updated_at"]
+
+
 def test_only_the_author_edits(as_author: TestClient, as_joiner: TestClient) -> None:
     listing = create_listing(as_author)
 
