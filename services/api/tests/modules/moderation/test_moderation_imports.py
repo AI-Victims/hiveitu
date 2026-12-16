@@ -1,4 +1,5 @@
-"""#34: `communities` ile `moderation` birbirini çağırır; uygulama her sırayla yüklenebilmeli.
+"""#34, #23: `communities` ve `listings` ile `moderation` birbirini çağırır; uygulama her sırayla
+yüklenebilmeli.
 
 Her durum yeni bir yorumlayıcıda denenir: bu süreçte modüller zaten yüklüdür.
 """
@@ -12,6 +13,7 @@ import pytest
 API_DIR = Path(__file__).resolve().parents[3]
 COMMUNITIES = "app.modules.communities.public"
 MODERATION = "app.modules.moderation.public"
+LISTINGS = "app.modules.listings.public"
 
 
 @pytest.mark.parametrize(
@@ -22,6 +24,10 @@ MODERATION = "app.modules.moderation.public"
         (MODERATION, COMMUNITIES),
         ("app.modules.moderation.service", COMMUNITIES),
         ("app.modules.communities.router", "app.modules.moderation.router"),
+        (LISTINGS, MODERATION),
+        (MODERATION, LISTINGS),
+        ("app.modules.moderation.service", LISTINGS),
+        ("app.modules.listings.router", "app.modules.moderation.router"),
     ],
     ids=lambda modules: "+".join(m.removeprefix("app.modules.") for m in modules),
 )
