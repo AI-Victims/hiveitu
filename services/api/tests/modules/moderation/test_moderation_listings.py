@@ -139,6 +139,20 @@ def test_unchecked_listing_is_listed_for_admins_only(
     assert moderator_view == []
 
 
+def test_admin_queues_an_unchecked_listing_and_a_moderator_cannot(
+    check_llm, listing, as_admin, as_moderator
+) -> None:
+    (unchecked,) = as_admin.get(f"{API}/moderation/unchecked").json()["items"]
+    path = f"{API}/moderation/unchecked/{unchecked['id']}/queue"
+
+    assert as_moderator.post(path).status_code == 403
+    response = as_admin.post(path)
+
+    assert response.status_code == 200, response.text
+    row = row_of(as_admin, listing)
+    assert (row["state"], row["report_count"]) == ("open", 0)
+
+
 # --- Düzenleme ve yeniden kontrol (§2.6–2.7) -----------------------------------------------------
 @pytest.mark.parametrize(
     "fields",
@@ -235,6 +249,20 @@ def test_result_for_an_edited_version_is_not_written(
     check = check_of(listing)
     assert (check.check_status, check.content_version, check.score) == ("checked", 2, 0.1)
     assert "Yeni başlık" in check.checked_text
+
+
+def test_rejected_text_edit_leaves_the_check_untouched(
+    no_listing_task, check_of, listing, as_lister
+) -> None:
+    """İptal edilmiş ilanın metni düzenlenemez: sürüm artmaz, kontrol başlamaz."""
+    assert as_lister.post(f"{LISTINGS}/{listing.item_id}/cancel").status_code == 200
+
+    response = as_lister.patch(f"{LISTINGS}/{listing.item_id}", json={"title": "Yeni başlık"})
+
+    assert (response.status_code, code(response)) == (409, "LISTING_CANCELLED")
+    check = check_of(listing)
+    assert (check.check_status, check.content_version) == ("pending", 1)
+    assert no_listing_task == [("listing", listing.item_id)]
 
 
 def test_dismissed_listing_returns_when_an_edit_is_flagged(check_llm, as_lister, as_admin) -> None:
