@@ -4,7 +4,6 @@ Kulüp oluşturma ve temsilci atama yönetici uçlarıdır ve #34'tedir.
 """
 
 from fastapi import APIRouter, Depends, Query, status
-from pydantic import AwareDatetime
 from sqlalchemy.orm import Session
 
 from app.core.errors import error_responses
@@ -13,7 +12,7 @@ from app.db.session import get_db
 from app.modules.auth.public import CurrentUser, get_current_user
 
 from . import service
-from .schemas import ClubOut, EventCreate, EventOut, EventUpdate, to_naive_utc
+from .schemas import ClubOut, EventCreate, EventOut, EventUpdate, InputDatetime
 
 router = APIRouter(tags=["events"])
 
@@ -35,8 +34,9 @@ _WRITE_DOC = (
 )
 def list_events(
     happening_now: bool = Query(default=False, description="Yalnızca şu an sürenler."),
-    start: AwareDatetime | None = Query(default=None, alias="from", description="Aralık başı."),
-    end: AwareDatetime | None = Query(default=None, alias="to", description="Aralık sonu."),
+    # `InputDatetime`: dönüşüm doğrulama içinde; uç tarih 500 değil 422 döner (#270).
+    start: InputDatetime | None = Query(default=None, alias="from", description="Aralık başı."),
+    end: InputDatetime | None = Query(default=None, alias="to", description="Aralık sonu."),
     location_id: int | None = Query(default=None),
     club_id: int | None = Query(default=None),
     params: CursorParams = Depends(),
@@ -48,8 +48,8 @@ def list_events(
         user,
         params,
         happening_now=happening_now,
-        start=None if start is None else to_naive_utc(start),
-        end=None if end is None else to_naive_utc(end),
+        start=start,
+        end=end,
         location_id=location_id,
         club_id=club_id,
     )
