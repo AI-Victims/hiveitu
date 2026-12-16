@@ -16,6 +16,7 @@ from app.core.llm import LLMResult, LLMSlots, StopReason, get_llm_service
 
 from .chunking import Chunk, chunk_pages
 from .embedding import Embedder, SentenceTransformerEmbedder
+from .lexical import rank_by_keywords, reciprocal_rank_fusion
 from .pdf import ReaderFactory, pages
 from .vector_store import ChromaStore, ScoredChunk, VectorStore
 
@@ -23,7 +24,11 @@ logger = logging.getLogger(__name__)
 
 # Başlangıç değerleri; WBS-6.5 değerlendirme setinde ayarlanır.
 SIMILARITY_THRESHOLD = 0.35  # kosinüs benzerliği; altı "not covered" (ADR-0005 §3)
-TOP_K = 5
+# #231: 37 kapsam içi soruda beklenen sayfa, yalnız vektörle K=5'te 29, karma aramayla K=10'da 34.
+TOP_K = 10
+# Karma arama dokümanın bütün parçalarını getirir (BM25'in IDF'i hepsinden hesaplanır). Parça
+# sayısından büyük k ile Chroma 1.5.9 hatasız ve eksiksiz döner (8000 parçaya kadar denendi).
+CANDIDATE_LIMIT = 5000
 
 # Aynı anda AI'ı bekleyen soru sayısı (NFR-09, `LLMSlots`). Fazlası beklemez, 503 alır. Saklanan
 # cevaplar ve eşik altı sorular AI çağırmaz, yer de harcamaz.
@@ -58,7 +63,11 @@ def get_vector_store() -> VectorStore:
 
 @dataclass(frozen=True)
 class Retrieval:
-    """Bir sorunun açılan dokümandaki eşik üstü parçaları (en benzer önce)."""
+    """Bir sorunun açılan dokümandaki eşik üstü parçaları, karma arama sırasıyla (#231).
+
+    `ScoredChunk.similarity` kosinüs benzerliğidir; sıra ona göre değil, vektör ve kelime
+    sıralamalarının RRF birleşimine göredir.
+    """
 
     document_id: int
     document_version: int
@@ -172,18 +181,32 @@ def retrieve(
 ) -> Retrieval:
     """Yalnızca açılan dokümanın verilen sürümünde arar (FR-23); LLM çağırmaz.
 
+    Karma arama (#231): dokümanın bütün parçaları vektörle getirilir ve `threshold` altındakiler
+    elenir; eşiği geçen parça yoksa sonuç "not covered"dır (ADR-0005 §3). Kalanlar BM25 ile de
+    sıralanır (IDF bütün parçalardan, puanı 0 olan bu sıralamaya girmez), iki sıralama RRF ile
+    birleştirilir ve ilk `top_k` parça döner. Eşitlikte vektör sırası belirler.
+
     `vector` verilirse soru yeniden embed edilmez (soru önbelleği aynı vektörü kullanır).
     """
     store = store or get_vector_store()
     if vector is None:
         (vector,) = (embedder or get_embedder()).embed([question])
     hits = store.query(
-        course_id, vector, document_id=document_id, document_version=document_version, k=top_k
+        course_id,
+        vector,
+        document_id=document_id,
+        document_version=document_version,
+        k=max(top_k, CANDIDATE_LIMIT),
     )
+    by_vector = [i for i, hit in enumerate(hits) if hit.similarity >= threshold]
+    if not by_vector:
+        return Retrieval(document_id=document_id, document_version=document_version)
+    by_keyword = rank_by_keywords(question, [hit.chunk.text for hit in hits], candidates=by_vector)
+    order = reciprocal_rank_fusion([by_vector, by_keyword])
     return Retrieval(
         document_id=document_id,
         document_version=document_version,
-        chunks=[hit for hit in hits if hit.similarity >= threshold],
+        chunks=[hits[i] for i in order[:top_k]],
     )
 
 

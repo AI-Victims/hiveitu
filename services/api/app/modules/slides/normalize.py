@@ -13,8 +13,13 @@ import unicodedata
 _TURKISH_UPPER = str.maketrans({"İ": "i", "I": "ı"})
 
 
+def turkish_lower(text: str) -> str:
+    """NFKC, ardından Türkçe küçük harf (`İ`→`i`, `I`→`ı`, sonra `lower()`)."""
+    return unicodedata.normalize("NFKC", text).translate(_TURKISH_UPPER).lower()
+
+
 def normalize_question(question: str) -> str:
-    text = unicodedata.normalize("NFKC", question).translate(_TURKISH_UPPER).lower()
+    text = turkish_lower(question)
     text = "".join(ch for ch in text if not unicodedata.category(ch).startswith("P"))
     return " ".join(text.split())
 
