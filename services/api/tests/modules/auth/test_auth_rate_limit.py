@@ -5,7 +5,7 @@ from datetime import timedelta
 import pytest
 
 from app.main import create_app
-from app.modules.auth import limits
+from app.modules.auth import limits, service
 from app.modules.auth.limits import RateLimitedError, RateLimiter, Rule
 
 WRONG_PASSWORD = "Yanlis-Sifre-999"
@@ -196,6 +196,36 @@ def test_failures_for_unknown_and_normalized_addresses_are_counted_the_same(auth
     assert_rate_limited(auth.login(email="yok@itu.edu.tr", password=WRONG_PASSWORD))
 
 
+def test_login_attempt_is_counted_before_the_password_check(auth, monkeypatch) -> None:
+    # Sayım scrypt'ten sonra yapılsaydı aynı anda gelen yanlış denemelerin hepsi kontrolden
+    # geçerdi (thread havuzu kadar). Şifre kontrolü sürerken bu deneme zaten sayılmış olmalı.
+    for _ in range(9):
+        assert auth.login(password=WRONG_PASSWORD).status_code == 401
+    seen: list[bool] = []
+    real_login = service.login
+
+    def login_and_peek(db, payload):
+        limiter = auth.api.app.state.auth_rate_limiter
+        try:
+            limiter.check((limits.LOGIN_FAILURES_PER_EMAIL, auth.EMAIL))
+            seen.append(False)
+        except RateLimitedError:
+            seen.append(True)
+        return real_login(db, payload)
+
+    monkeypatch.setattr(service, "login", login_and_peek)
+    assert auth.login(password=WRONG_PASSWORD).status_code == 401
+
+    assert seen == [True]
+
+
+def test_correct_password_on_an_unverified_account_is_not_counted(auth) -> None:
+    assert auth.register().status_code == 201
+
+    for _ in range(12):
+        assert auth.code(auth.login()) == "EMAIL_NOT_VERIFIED"
+
+
 def test_successful_login_resets_the_failure_count(auth) -> None:
     auth.verified_user()
     for _ in range(2):
@@ -321,6 +351,21 @@ def test_without_x_real_ip_the_connection_address_is_used(auth) -> None:
         assert auth.api.post(f"{auth.API}/auth/verify-email", json=body).status_code == 400
 
     assert_rate_limited(auth.api.post(f"{auth.API}/auth/verify-email", json=body))
+
+
+def test_long_x_real_ip_values_are_cut_to_one_key(auth) -> None:
+    # Başlık sınırsız uzunlukta gelebilir; anahtar 64 karakterle kesilir (IPv6 en fazla 45).
+    body = {"token": "uydurma-token", "password": auth.PASSWORD}
+    prefix = "1" * 64
+    for n in range(30):
+        response = auth.api.post(
+            f"{auth.API}/auth/verify-email", json=body, headers=ip(f"{prefix}{n:04d}" * 50)
+        )
+        assert response.status_code == 400
+
+    assert_rate_limited(
+        auth.api.post(f"{auth.API}/auth/verify-email", json=body, headers=ip(prefix + "x"))
+    )
 
 
 # --- Sözleşme --------------------------------------------------------------------------
