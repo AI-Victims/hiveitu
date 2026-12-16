@@ -1,0 +1,382 @@
+/* @vitest-environment jsdom */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  createMockStudyGroupsClient,
+  errorResponse,
+  makeCommunity,
+  makeGroup,
+  makeInvitation,
+  noContentResponse,
+  okResponse,
+} from "../testData";
+import { StudyGroupsPage } from "./StudyGroupsPage";
+
+function renderStudyGroupsPage(
+  client: ReturnType<typeof createMockStudyGroupsClient>["client"],
+  initialEntry = "/study-groups",
+) {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false },
+    },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <Routes>
+          <Route
+            path="/study-groups"
+            element={<StudyGroupsPage client={client} />}
+          />
+          <Route
+            path="/study-groups/:groupId"
+            element={<div data-testid="detail-route">Detay</div>}
+          />
+          <Route
+            path="/embed/study-groups"
+            element={<StudyGroupsPage client={client} />}
+          />
+          <Route
+            path="/embed/study-groups/:groupId"
+            element={<div data-testid="embed-detail-route">Embed Detay</div>}
+          />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+afterEach(() => {
+  cleanup();
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("StudyGroupsPage", () => {
+  it("lists invitations, community groups (including removed state), and my groups", async () => {
+    const mock = createMockStudyGroupsClient();
+    const c1 = makeCommunity({ id: 1, code: "BLG 101E" });
+    const publicGroup = makeGroup({
+      id: 10,
+      name: "Açık Grup",
+      visibility: "public",
+      my_status: "none",
+    });
+    const removedGroup = makeGroup({
+      id: 11,
+      name: "Çıkarıldığım Açık Grup",
+      visibility: "public",
+      my_status: "removed",
+    });
+    const invitedGroup = makeGroup({
+      id: 12,
+      name: "Davetli Grup",
+      visibility: "private",
+      my_status: "invited",
+    });
+    const myGroup = makeGroup({
+      id: 13,
+      name: "Üyesi Olduğum Grup",
+      my_status: "member",
+    });
+
+    mock.GET.mockImplementation(async (path: string) => {
+      if (path === "/api/v1/communities/mine") {
+        return okResponse({ items: [c1], next_cursor: null });
+      }
+      if (path === "/api/v1/study-groups/invitations") {
+        return okResponse({
+          items: [makeInvitation(invitedGroup)],
+          next_cursor: null,
+        });
+      }
+      if (path === "/api/v1/study-groups/mine") {
+        return okResponse({ items: [myGroup], next_cursor: null });
+      }
+      if (path === "/api/v1/study-groups") {
+        return okResponse({
+          items: [publicGroup, removedGroup],
+          next_cursor: null,
+        });
+      }
+      throw new Error(`Unexpected GET ${path}`);
+    });
+
+    renderStudyGroupsPage(mock.client);
+
+    const invCard = await screen.findByTestId("invitation-item-12");
+    expect(within(invCard).getByText("Davetli Grup")).toBeTruthy();
+
+    const openCard = await screen.findByTestId("group-card-10");
+    expect(within(openCard).getByRole("button", { name: "Katıl" })).toBeTruthy();
+
+    const removedCard = await screen.findByTestId("group-card-11");
+    expect(
+      within(removedCard).getByText(/Gruptan çıkarıldınız/),
+    ).toBeTruthy();
+    expect(within(removedCard).queryByRole("button", { name: "Katıl" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Üyesi Olduğum Gruplar" }));
+    expect(await screen.findByText("Üyesi Olduğum Grup")).toBeTruthy();
+  });
+
+  it("creates a private group and navigates to its detail route", async () => {
+    const mock = createMockStudyGroupsClient();
+    const c1 = makeCommunity({ id: 1, code: "BLG 101E" });
+    const createdGroup = makeGroup({
+      id: 77,
+      name: "Özel Vize Grubu",
+      visibility: "private",
+      my_status: "owner",
+    });
+
+    mock.GET.mockImplementation(async (path: string) => {
+      if (path === "/api/v1/communities/mine") {
+        return okResponse({ items: [c1], next_cursor: null });
+      }
+      if (path === "/api/v1/study-groups/invitations") {
+        return okResponse({ items: [], next_cursor: null });
+      }
+      if (path === "/api/v1/study-groups/mine") {
+        return okResponse({ items: [], next_cursor: null });
+      }
+      if (path === "/api/v1/study-groups") {
+        return okResponse({ items: [], next_cursor: null });
+      }
+      throw new Error(`Unexpected GET ${path}`);
+    });
+    mock.POST.mockResolvedValueOnce(okResponse(createdGroup, 201));
+
+    renderStudyGroupsPage(mock.client);
+
+    const openDialogButton = await screen.findByRole("button", {
+      name: "Yeni grup oluştur",
+    });
+    await waitFor(() => {
+      expect((openDialogButton as HTMLButtonElement).disabled).toBe(false);
+    });
+    fireEvent.click(openDialogButton);
+
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(/Grup adı/), {
+      target: { value: "Özel Vize Grubu" },
+    });
+    fireEvent.change(within(dialog).getByLabelText(/Açıklama/), {
+      target: { value: "Kütüphane 2. kat" },
+    });
+    fireEvent.click(within(dialog).getByLabelText(/Özel/));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Grubu oluştur" }));
+
+    await waitFor(() => {
+      expect(mock.POST).toHaveBeenCalledWith("/api/v1/study-groups", {
+        body: {
+          community_id: 1,
+          name: "Özel Vize Grubu",
+          description: "Kütüphane 2. kat",
+          visibility: "private",
+        },
+      });
+    });
+
+    expect(await screen.findByTestId("detail-route")).toBeTruthy();
+  });
+
+  it("joins a public group and sends join request to a private group", async () => {
+    const mock = createMockStudyGroupsClient();
+    const c1 = makeCommunity({ id: 1 });
+    const openGroup = makeGroup({
+      id: 10,
+      name: "Açık Grup",
+      visibility: "public",
+      my_status: "none",
+    });
+    const privateGroup = makeGroup({
+      id: 20,
+      name: "Özel Grup",
+      visibility: "private",
+      my_status: "none",
+    });
+
+    mock.GET.mockImplementation(async (path: string) => {
+      if (path === "/api/v1/communities/mine") {
+        return okResponse({ items: [c1], next_cursor: null });
+      }
+      if (path === "/api/v1/study-groups/invitations") {
+        return okResponse({ items: [], next_cursor: null });
+      }
+      if (path === "/api/v1/study-groups/mine") {
+        return okResponse({ items: [], next_cursor: null });
+      }
+      if (path === "/api/v1/study-groups") {
+        return okResponse({
+          items: [openGroup, privateGroup],
+          next_cursor: null,
+        });
+      }
+      throw new Error(`Unexpected GET ${path}`);
+    });
+    mock.PUT.mockResolvedValueOnce(
+      okResponse({ ...openGroup, my_status: "member", member_count: 4 }),
+    );
+    mock.POST.mockResolvedValueOnce(noContentResponse());
+
+    renderStudyGroupsPage(mock.client);
+
+    const openCard = await screen.findByTestId("group-card-10");
+    fireEvent.click(within(openCard).getByRole("button", { name: "Katıl" }));
+    await waitFor(() => {
+      expect(mock.PUT).toHaveBeenCalledWith(
+        "/api/v1/study-groups/{group_id}/membership",
+        { params: { path: { group_id: 10 } } },
+      );
+    });
+
+    const privateCard = await screen.findByTestId("group-card-20");
+    fireEvent.click(
+      within(privateCard).getByRole("button", { name: "Katılma isteği gönder" }),
+    );
+    await waitFor(() => {
+      expect(mock.POST).toHaveBeenCalledWith(
+        "/api/v1/study-groups/{group_id}/join-requests",
+        { params: { path: { group_id: 20 } } },
+      );
+    });
+  });
+
+  it("disables invitation buttons while in-flight and handles 404 INVITATION_NOT_FOUND as info (#135)", async () => {
+    const mock = createMockStudyGroupsClient();
+    const c1 = makeCommunity({ id: 1 });
+    const invitedGroup = makeGroup({
+      id: 30,
+      name: "Eşzamanlı Davet Grubu",
+      visibility: "private",
+      my_status: "invited",
+    });
+
+    let invitationsFetches = 0;
+    let resolveAccept!: (value: unknown) => void;
+
+    mock.GET.mockImplementation(async (path: string) => {
+      if (path === "/api/v1/communities/mine") {
+        return okResponse({ items: [c1], next_cursor: null });
+      }
+      if (path === "/api/v1/study-groups/invitations") {
+        invitationsFetches += 1;
+        return okResponse({
+          items:
+            invitationsFetches === 1 ? [makeInvitation(invitedGroup)] : [],
+          next_cursor: null,
+        });
+      }
+      if (path === "/api/v1/study-groups/mine") {
+        return okResponse({ items: [], next_cursor: null });
+      }
+      if (path === "/api/v1/study-groups") {
+        return okResponse({ items: [], next_cursor: null });
+      }
+      throw new Error(`Unexpected GET ${path}`);
+    });
+
+    mock.POST.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveAccept = resolve;
+        }),
+    );
+
+    renderStudyGroupsPage(mock.client);
+
+    const invCard = await screen.findByTestId("invitation-item-30");
+    const acceptButton = within(invCard).getByRole("button", {
+      name: "Kabul et",
+    }) as HTMLButtonElement;
+    const declineButton = within(invCard).getByRole("button", {
+      name: "Reddet",
+    }) as HTMLButtonElement;
+
+    fireEvent.click(acceptButton);
+
+    await waitFor(() => {
+      expect(acceptButton.disabled).toBe(true);
+      expect(declineButton.disabled).toBe(true);
+    });
+
+    // İkinci tıklama devre dışı olduğundan yeni POST gönderilmez.
+    fireEvent.click(declineButton);
+    expect(mock.POST).toHaveBeenCalledTimes(1);
+
+    resolveAccept(errorResponse(404, "INVITATION_NOT_FOUND", "Davet bulunamadı."));
+
+    const infoText = await screen.findByText("Bu davet zaten yanıtlandı.");
+    expect(infoText).toBeTruthy();
+    const alertRoot = infoText.closest(".MuiAlert-root");
+    expect(alertRoot?.className).toContain("MuiAlert-colorInfo");
+    expect(alertRoot?.className).not.toContain("MuiAlert-colorError");
+
+    await waitFor(() => {
+      expect(invitationsFetches).toBeGreaterThanOrEqual(2);
+    });
+  });
+
+  it("preserves /embed/study-groups prefix for links and group creation navigation", async () => {
+    const mock = createMockStudyGroupsClient();
+    const c1 = makeCommunity({ id: 1 });
+    const group = makeGroup({ id: 44, name: "Embed Grubu", my_status: "member" });
+
+    mock.GET.mockImplementation(async (path: string) => {
+      if (path === "/api/v1/communities/mine") {
+        return okResponse({ items: [c1], next_cursor: null });
+      }
+      if (path === "/api/v1/study-groups/invitations") {
+        return okResponse({ items: [], next_cursor: null });
+      }
+      if (path === "/api/v1/study-groups/mine") {
+        return okResponse({ items: [group], next_cursor: null });
+      }
+      if (path === "/api/v1/study-groups") {
+        return okResponse({ items: [group], next_cursor: null });
+      }
+      throw new Error(`Unexpected GET ${path}`);
+    });
+    mock.POST.mockResolvedValueOnce(
+      okResponse(makeGroup({ id: 88, name: "Yeni Embed", my_status: "owner" }), 201),
+    );
+
+    renderStudyGroupsPage(mock.client, "/embed/study-groups");
+
+    const link = (await screen.findByRole("link", {
+      name: "Embed Grubu",
+    })) as HTMLAnchorElement;
+    expect(link.getAttribute("href")).toBe("/embed/study-groups/44");
+
+    const newGroupButton = screen.getByRole("button", {
+      name: "Yeni grup oluştur",
+    });
+    await waitFor(() => {
+      expect((newGroupButton as HTMLButtonElement).disabled).toBe(false);
+    });
+    fireEvent.click(newGroupButton);
+
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(/Grup adı/), {
+      target: { value: "Yeni Embed" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Grubu oluştur" }));
+
+    expect(await screen.findByTestId("embed-detail-route")).toBeTruthy();
+  });
+});
