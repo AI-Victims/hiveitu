@@ -13,7 +13,7 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import Select, exists, select, tuple_
+from sqlalchemy import Select, exists, or_, select, tuple_, update
 from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -167,6 +167,24 @@ def _lock_or_create_item(
         .with_for_update(of=ModerationItem)
         .execution_options(populate_existing=True)
     ).one()
+
+
+def _reopen_if_dismissed(db: Session, item_type: ItemType, item_id: int, *, now: datetime) -> None:
+    """§6.6: reddedilen öğe, düzenlenmiş sürümü işaretlenince ya da kontrol edilemeyip kuyruğa
+    alınınca yeniden açılır: reddeden insan eski metni gördü, yenisini görmedi. Yalnızca
+    düzenlenmiş sürüm (`content_version > 1`) için çağrılır; ilk sürümün geç gelen sonucu verilmiş
+    kararı açmaz. Koşullu UPDATE: reddedilmemiş öğeye dokunmaz."""
+    db.execute(
+        update(ModerationItem)
+        .where(
+            ModerationItem.item_type == item_type,
+            ModerationItem.item_id == item_id,
+            ModerationItem.answer_version == NO_VERSION,
+            ModerationItem.state == ItemState.DISMISSED,
+        )
+        .values(state=ItemState.OPEN, last_reported_at=now)
+        .execution_options(synchronize_session=False)
+    )
 
 
 def _content_version(db: Session, item_type: str, item_id: int) -> int:
@@ -376,11 +394,13 @@ def list_unchecked(
     db: Session, user: CurrentUser, params: CursorParams, *, community_id: int | None
 ) -> CursorPage[UncheckedItemOut]:
     """`unchecked` içerik, en eski önce. Kuyruğa bir kez girmiş öğe (reddedilmiş ya da kaldırılmış
-    olsa da) yer almaz: onu zaten bir insan görüyor ya da gördü."""
+    olsa da) yer almaz: onu zaten bir insan görüyor ya da gördü. İstisna: reddedildikten sonra
+    düzenlenen öğenin yeni metnini bir insan görmedi (§6.6), o yer alır."""
     queued = exists().where(
         ModerationItem.item_type == ModerationCheck.item_type,
         ModerationItem.item_id == ModerationCheck.item_id,
         ModerationItem.answer_version == NO_VERSION,
+        or_(ModerationItem.state != ItemState.DISMISSED, ModerationCheck.content_version == 1),
     )
     stmt = select(ModerationCheck).where(
         ModerationCheck.check_status == CheckStatus.UNCHECKED, ~queued
@@ -419,7 +439,8 @@ def list_unchecked(
 
 def queue_unchecked(db: Session, user: CurrentUser, check_id: int) -> QueueItemOut:
     """Kontrol edilemeyen içeriği bildirimsiz kuyruğa alır. Kuyrukta satırı varsa değişmeden döner:
-    verilmiş karar yeniden açılmaz."""
+    verilmiş karar yeniden açılmaz. İstisna: reddedildikten sonra düzenlenen öğe yeniden açılır
+    (§6.6, `list_unchecked`)."""
     check = db.get(ModerationCheck, check_id)
     if check is None:
         raise NotFoundError("CHECK_NOT_FOUND", "İçerik kontrolü bulunamadı.")
@@ -446,6 +467,14 @@ def queue_unchecked(db: Session, user: CurrentUser, check_id: int) -> QueueItemO
             now=_now(),
         )
         db.commit()
+    elif (
+        item.state == ItemState.DISMISSED
+        and check.content_version > 1
+        and check.check_status in (CheckStatus.UNCHECKED, CheckStatus.PENDING)
+    ):
+        _reopen_if_dismissed(db, ItemType(check.item_type), check.item_id, now=_now())
+        db.commit()
+        db.refresh(item)
     return _queue_outs(db, [item])[0]
 
 

@@ -39,10 +39,8 @@ from .models import (
     REASON_MAX,
     CheckCategory,
     CheckStatus,
-    ItemState,
     ItemType,
     ModerationCheck,
-    ModerationItem,
 )
 
 logger = logging.getLogger(__name__)
@@ -365,7 +363,7 @@ def _save(
 ) -> None:
     """AI yanıtının sonucunu yazar ve gerekiyorsa öğeyi işaretler. `verdict` yoksa yanıt
     geçersizdir."""
-    from .service import _lock_or_create_item  # döngü: `_check`'teki açıklama
+    from .service import _lock_or_create_item, _reopen_if_dismissed  # döngü: `_check`'teki açıklama
 
     now = _now()
     values: dict[str, object] = {
@@ -397,23 +395,6 @@ def _save(
         if content_version > 1:
             _reopen_if_dismissed(db, item_type, item_id, now=now)
     db.commit()
-
-
-def _reopen_if_dismissed(db: Session, item_type: ItemType, item_id: int, *, now: datetime) -> None:
-    """§6.6: reddedilen öğe, düzenlenip yeniden işaretlenirse kuyruğa döner. Satır bu transaction'da
-    kilitli. Yalnızca düzenlenmiş sürüm için çağrılır: her sürüm bir kez kontrol edilir, ilk
-    sürümün geç gelen sonucu verilmiş kararı açmaz."""
-    db.execute(
-        update(ModerationItem)
-        .where(
-            ModerationItem.item_type == item_type,
-            ModerationItem.item_id == item_id,
-            ModerationItem.answer_version == NO_VERSION,
-            ModerationItem.state == ItemState.DISMISSED,
-        )
-        .values(state=ItemState.OPEN, last_reported_at=now)
-        .execution_options(synchronize_session=False)
-    )
 
 
 # ---------------------------------------------------------------------------
