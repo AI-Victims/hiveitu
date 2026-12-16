@@ -10,7 +10,7 @@ GitHub main ──merge──▶ CI (ci.yml) ──yeşil──▶ deploy.yml �
                                                                           ├─ api    (services/api/Dockerfile, EXTRAS=[ai])
                                                                           │    └─ volume: /data/chroma (Chroma)
                                                                           ├─ MySQL  (Railway MySQL)
-                                                                          └─ web    (apps/web/Dockerfile: Vite + Caddy; şimdilik elle deploy, §3.4)
+                                                                          └─ web    (apps/web/Dockerfile: Vite + Caddy; deploy.yml, §3.4)
 ```
 
 - Tek Railway projesi, tek `production` ortamı. Staging yok (ADR-0012 §1).
@@ -73,26 +73,27 @@ Web uygulaması aynı projede ve aynı `production` ortamında **ayrı bir servi
    |---|---|---|
    | `RAILWAY_DOCKERFILE_PATH` | `apps/web/Dockerfile` | Kök yüklendiği için Dockerfile'ın yeri Railway'e söylenir. |
    | `VITE_API_URL` | `https://api-production-fbd71ded.up.railway.app` | **Build argümanı:** build sırasında koda gömülür; değişince yeniden build (redeploy) gerekir. Boşsa build durur. Sonda `/` yok. |
-   | `GIT_SHA` | Elle deploy'da `git rev-parse HEAD` | Build argümanı; `/version.json`'da `commit` olarak döner. Boşsa `null`. |
+   | `GIT_SHA` | `deploy.yml` yazar; elle deploy'da `git rev-parse HEAD` | Build argümanı; `/version.json`'da `commit` olarak döner. Boşsa `null`. |
 
    `PORT`'u Railway verir; ayarlama. Bu servisin sırrı yok: buradaki her şey tarayıcıya giden koda gömülür.
 4. **Settings → Deploy → Healthcheck Path:** `/healthz` (Caddy cevaplar; API'ye bağlı değil).
-5. **İlk deploy (CLI), repo kökünde, güncel `main`'den:** branch'ten deploy, prod'a merge edilmemiş kod koyar.
+5. **İlk deploy ya da yedek yol (CLI), repo kökünde, güncel `main`'den:** branch'ten deploy, prod'a merge edilmemiş kod koyar.
    ```bash
    git switch main && git pull
    railway link              # proje hiveitu, ortam production, servis web
    railway variable set "GIT_SHA=$(git rev-parse HEAD)" --service web --skip-deploys
    railway up . --path-as-root --service web --ci
    ```
-   `railway up` `.gitignore`'daki dosyaları (`node_modules`, `.env`) yüklemez. Otomatik deploy (`deploy.yml`) ayrı bir PR'da gelecek (#243); o zamana kadar web değişiklikleri bu komutla elle deploy edilir.
+   `railway up` `.gitignore`'daki dosyaları (`node_modules`, `.env`) yüklemez. Sonraki deploy'lar otomatik: `deploy.yml` web'in yolları değişince aynı iki komutu çalıştırır (§7). Elle deploy yalnızca Actions çalışmıyorsa gerekir; tercihen **Run workflow** → `web`.
 6. **Networking → Generate Domain**, hedef port **`8080`** (Railway'in verdiği `PORT`; imaj da varsayılan olarak 8080'i dinler). Adres: `https://web-production-3dcf5077.up.railway.app` (2026-12-15).
 7. **API'yi web'e bağla** (§4): `CORS_ORIGINS=["https://web-production-3dcf5077.up.railway.app"]` ve `WEB_BASE_URL=https://web-production-3dcf5077.up.railway.app`, ardından API'yi redeploy et (değişken değişikliği yeni deploy başlatır).
-8. **Kontrol:**
+8. **Otomatik deploy için GitHub değişkeni:** GitHub → Settings → Secrets and variables → Actions → Variables: `RAILWAY_WEB_URL` = web adresi (sonda `/` yok). `deploy.yml` prod'daki web commit'ini ve deploy sonrası kontrolü bu adresten okur; yoksa web her çalışmada deploy edilir ve kontrol kırmızı olur. Servisin adı `web` değilse `RAILWAY_WEB_SERVICE` de ayarlanır.
+9. **Kontrol:**
    - `https://web-production-3dcf5077.up.railway.app/healthz` → `ok`; `/version.json` → deploy edilen commit.
    - `https://web-production-3dcf5077.up.railway.app/auth/login` doğrudan açılıyor (SPA fallback; 404 değil).
    - Giriş yayındaki API ile çalışıyor; tarayıcı konsolunda CORS hatası yok.
    - Doğrulama e-postasındaki link (`WEB_BASE_URL/verify-email?token=…`) web'in doğrulama sayfasını açıyor.
-9. **Mobil:** `EXPO_PUBLIC_API_URL` = API adresi, `EXPO_PUBLIC_WEB_URL` = web adresi (ADR-0003).
+10. **Mobil:** `EXPO_PUBLIC_API_URL` = API adresi, `EXPO_PUBLIC_WEB_URL` = web adresi (ADR-0003).
 
 Yerelde aynı imaj:
 ```bash
@@ -179,24 +180,27 @@ Repo → Settings → Secrets and variables → Actions.
 | Secret | `RAILWAY_TOKEN` | Railway proje token'ı (`production` ortamı). Yusuf. |
 | Variable | `RAILWAY_API_SERVICE` | Railway'deki API servisinin adı (varsayılan `api`). |
 | Variable | `RAILWAY_API_URL` | API'nin public adresi, sonda `/` yok (ör. `https://api-xxx.up.railway.app`). |
+| Variable | `RAILWAY_WEB_SERVICE` | Railway'deki web servisinin adı (varsayılan `web`). |
+| Variable | `RAILWAY_WEB_URL` | Web'in public adresi, sonda `/` yok (§3.4). `verify-web` `/version.json`'ı buradan okur. |
 | Variable | `ENABLE_RAILWAY_DEPLOY` | `true`. **En son** girilir: Railway ve diğer değişkenler hazır olunca. |
 
 ## 7. İlk deploy ve her deploy sonrası kontrol
 
 1. §3–§6 tamamlandı mı kontrol et: özellikle `WEB_BASE_URL` (§4; yoksa `main`'in deploy'u sessizce başarısız olur) ve en son `ENABLE_RAILWAY_DEPLOY=true`.
 2. **İlk deploy (CLI):** `railway login` → `cd services/api && railway link` (proje `hiveitu`, ortam `production`, servis `api`) → `railway up . --path-as-root --service api --ci`. `railway link`'i `services/api` içinde yap: repo kökünde bağlanırsa kök yüklenir ve Railpack onu Node projesi sanıp build'i düşürür (2026-12-07). 2026-12-06'daki ilk deploy, `deploy.yml` henüz `main`'de olmadığı için böyle yapıldı (#87).
-   Sonraki elle deploy'lar: GitHub → Actions → **Deploy API to Railway → Run workflow** (`main`). `workflow_dispatch` yalnızca `main`'deki workflow ile çalışır.
-3. Workflow'un dört job'u: **API değişti mi?** (prod'daki commit health'ten okunur, `<prod>..<hedef>` aralığına bakılır; aşağıya bak) → **Railway Deploy** (önce `GIT_SHA` servis değişkenine deploy edilen commit yazılır, sonra `railway up . --path-as-root --ci`, build logları) → paralel iki kontrol: **Deploy ayarları kontrolü** (yeni deploy'un pre-deploy komutu ve healthcheck yolu §3.6'daki değerler mi; #115) ve **Deploy sonrası kontrol** (`/api/v1/health` 10 dk boyunca yoklanır; `"env":"prod"` ve `commit` = deploy edilen SHA beklenir, #88).
+   Sonraki elle deploy'lar: GitHub → Actions → **Deploy to Railway → Run workflow** (`main`); servis seçilir: `all`, `api` ya da `web`. `workflow_dispatch` yalnızca `main`'deki workflow ile çalışır.
+3. Workflow'un API job'ları: **API ya da web değişti mi?** (her servis için ayrı karar; API'de prod'daki commit health'ten okunur, `<prod>..<hedef>` aralığına bakılır; aşağıya bak) → **Railway Deploy** (önce `GIT_SHA` servis değişkenine deploy edilen commit yazılır, sonra `railway up . --path-as-root --ci`, build logları) → paralel iki kontrol: **Deploy ayarları kontrolü** (yeni deploy'un pre-deploy komutu ve healthcheck yolu §3.6'daki değerler mi; #115) ve **Deploy sonrası kontrol** (`/api/v1/health` 10 dk boyunca yoklanır; `"env":"prod"` ve `commit` = deploy edilen SHA beklenir, #88).
+   Web job'ları (#243): **Railway Deploy: web** (`GIT_SHA` web servisine yazılır, sonra repo kökünden `railway up`) → **Deploy sonrası kontrol (web /version.json)** (10 dk; `commit` = deploy edilen SHA). API de değiştiyse web, API'nin deploy sonrası kontrolü geçtikten sonra deploy edilir: yeni ekran, kullandığı uçtan önce yayına girmesin. API'nin deploy'u ya da kontrolü düşerse web de çıkmaz; sonraki çalışma yakalar. Yalnızca web değiştiyse API job'ları "skipped" görünür; web'in deploy'u ve kontrolü yine çalışır.
 4. Railway → api → **Deployments:** son deploy `Active` mi, pre-deploy (migration) logu temiz mi? Logda pre-deploy adımı hiç yoksa panel ayarı eksiktir (§3.6).
 5. Volume yazma izni (§3.3), yalnızca ilk deploy'da.
 6. `https://<api>/docs` açılıyor mu?
 
 **Yeni sürüm kontrolü (#88):** `/api/v1/health` çalışan imajın commit SHA'sını `commit` alanında döndürür (`GIT_SHA` build argümanı imaja `BUILD_GIT_SHA` olarak gömülür; verilmezse `null`). Ayrı ad kullanılır çünkü Railway servis değişkenlerini çalışma anında da verir: `GIT_SHA` adıyla gömülseydi servisteki değer imajdakini ezerdi. Böylece Rollback ve Redeploy sonrasında da health, o an çalışan imajın SHA'sını gösterir ([Railway: rollback](https://docs.railway.com/guides/roll-back-bad-deploy)). Pre-deploy migration'ı düşerse ya da uygulama açılmazsa (ör. `WEB_BASE_URL` eksik) Railway eski sürümle devam eder; health yine `ok` döner ama `commit` eski SHA olduğu için kontrol **kırmızı** olur ve gördüğü SHA'yı yazar. O zaman 4. adıma bak. `GIT_SHA` değişkenini elle değiştirme; `deploy.yml` her deploy'da yazar. CLI ile elle yapılan bir deploy'da (`railway up`) değişken güncellenmezse health eski SHA'yı gösterir: önce `railway variable set GIT_SHA=$(git rev-parse HEAD) --service api --skip-deploys`.
 
-Sonraki merge'lerde deploy otomatik: CI yeşilse ve prod'da çalışan commit'ten bu yana `services/api/**` ya da `deploy.yml` değiştiyse (`scripts/deploy_changes.py`, #88). Yalnızca son merge'e bakılmaz: art arda merge'lerde bekleyen bir deploy iptal edilse bile aradaki API değişikliği bir sonraki çalışmada deploy edilir.
-- Prod'daki commit okunamazsa (`RAILWAY_API_URL` yok, health'e ulaşılamıyor, `commit` null ya da repoda yok) **deploy edilir** (güvenli varsayılan).
+Sonraki merge'lerde deploy otomatik: CI yeşilse ve prod'da çalışan commit'ten bu yana servisin yolları değiştiyse (`scripts/deploy_changes.py`, #88). API: `services/api/**`. Web (#243): `apps/web/**`, `packages/shared/**`, `packages/tokens/**`, kökteki `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` (web imajının kopyaladıkları). İkisinde de `deploy.yml`. Yalnızca son merge'e bakılmaz: art arda merge'lerde bekleyen bir deploy iptal edilse bile aradaki değişiklik bir sonraki çalışmada deploy edilir.
+- Prod'daki commit okunamazsa (`RAILWAY_API_URL` ya da `RAILWAY_WEB_URL` yok, health'e ya da `/version.json`'a ulaşılamıyor, `commit` null ya da repoda yok) **deploy edilir** (güvenli varsayılan).
 - Prod zaten hedefteyse ya da hedeften **daha yeniyse atlanır** (geri dönüş olmasın).
-- Elle tetikleme (**Run workflow**) her zaman deploy eder.
+- Elle tetikleme (**Run workflow**) seçilen servisi (`all`, `api`, `web`) her zaman deploy eder.
 - Kararın gerekçesi job'un Step Summary'sinde yazar.
 
 ### 7.1 "Pre-deploy command failed"
@@ -206,6 +210,8 @@ Prod'da API açılırken ayarları kontrol eder: `JWT_SECRET` (#67), `WEB_BASE_U
 1. Railway → api → **Deployments** → düşen deploy → pre-deploy logundaki `ValidationError` mesajı (`Value error, Prod ortamında … ayarlanmalı`) hangi değişkeni söylüyor?
 2. Değişkeni düzelt, yeni bir deploy başlatmadan: `railway variable set <AD>=<değer> --service api --skip-deploys`. Gizli değerleri komut satırına değil panele gir.
 3. Düşen `deploy.yml` çalışmasını yeniden çalıştır (GitHub → Actions → çalışma → **Re-run all jobs**) ya da **Run workflow** (`main`). Health'te `commit` yeni SHA olmalı.
+
+**Anahtarlar kontrol edilmez:** Açılış kontrolü `ANTHROPIC_API_KEY`'e (ve `GEMINI_API_KEY`'e) bakmaz. Anahtar boş ya da hatalıysa deploy yeşil biter; sorun ilk AI isteğinde çıkar: logda sağlayıcı hatası ERROR olarak görünür (anahtar yok ya da 401), yedek sağlayıcı da çalışmazsa kullanıcı `503 LLM_UNAVAILABLE` alır. Anahtarı değiştirdikten sonra bir dilekçe taslağıyla dene.
 
 **2026-12-15:** `ce8daef`'in iki deploy'u bu yüzden düştü: #246 merge edildiğinde Railway'de `LLM_PRIMARY_PROVIDER` hâlâ `fake`'ti. Değişken `anthropic` yapılıp çalışma yeniden çalıştırılınca deploy geçti; prod o arada `6709526`'da çalışmaya devam etti.
 

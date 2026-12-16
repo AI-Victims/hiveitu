@@ -1,6 +1,7 @@
-name: Deploy API to Railway
+name: Deploy to Railway
 
-# main'e merge → CI → (yeşilse) Railway deploy (ADR-0012 §3, #43).
+# main'e merge → CI → (yeşilse) Railway deploy (ADR-0012 §3, #43). İki servis: `api` ve `web` (#243).
+# Her biri yalnızca kendi yolları değiştiyse deploy edilir (scripts/deploy_changes.py).
 # - Yalnızca CI'ın main'de başarıyla test ettiği commit deploy edilir (`workflow_run.head_sha`).
 # - Migration'lar Railway'in pre-deploy komutuyla (panel ayarı, #103) ve yedek olarak container açılırken
 #   (`MIGRATE_ON_START=true`, #114) çalışır: docs/deploy/railway.md §5.
@@ -13,6 +14,8 @@ name: Deploy API to Railway
 #   vars.ENABLE_RAILWAY_DEPLOY     "true" olunca deploy çalışır
 #   vars.RAILWAY_API_SERVICE       Railway'deki API servisinin adı (varsayılan: api)
 #   vars.RAILWAY_API_URL           API'nin public adresi, sonda `/` yok (prod'daki commit, deploy sonrası kontrol)
+#   vars.RAILWAY_WEB_SERVICE       Railway'deki web servisinin adı (varsayılan: web)
+#   vars.RAILWAY_WEB_URL           Web'in public adresi, sonda `/` yok (/version.json, deploy sonrası kontrol)
 
 on:
   workflow_run:
@@ -21,6 +24,12 @@ on:
     branches: [main]
   # Elle deploy (ilk kurulum, tekrar deneme). Yalnızca main'den çalıştırılır.
   workflow_dispatch:
+    inputs:
+      target:
+        description: "Deploy edilecek servis"
+        type: choice
+        options: [all, api, web]
+        default: all
 
 # Deploy'lar üst üste binmesin; çalışan yarıda kesilmesin. GitHub bir grupta en fazla bir bekleyen
 # tutar: yenisi gelince bekleyen iptal edilir. `changes` job'u prod'daki commit'e baktığı için iptal
@@ -34,7 +43,7 @@ permissions:
 
 jobs:
   changes:
-    name: "API değişti mi?"
+    name: "API ya da web değişti mi?"
     runs-on: ubuntu-latest
     if: >-
       vars.ENABLE_RAILWAY_DEPLOY == 'true' && (
@@ -46,6 +55,7 @@ jobs:
     outputs:
       sha: ${{ steps.target.outputs.sha }}
       api: ${{ steps.diff.outputs.api }}
+      web: ${{ steps.webdiff.outputs.web }}
     steps:
       - name: Deploy edilecek commit
         id: target
@@ -70,7 +80,17 @@ jobs:
         env:
           API_URL: ${{ vars.RAILWAY_API_URL }}
           TARGET: ${{ steps.target.outputs.sha }}
-        run: python3 scripts/deploy_changes.py --event "$GITHUB_EVENT_NAME" --target "$TARGET"
+          REQUESTED: ${{ inputs.target || 'all' }}
+        run: python3 scripts/deploy_changes.py --event "$GITHUB_EVENT_NAME" --target "$TARGET" --requested "$REQUESTED"
+
+      # Web: prod'daki commit /version.json'dan okunur; yollar apps/web/Dockerfile'ın kopyaladıkları.
+      - name: Web değişikliklerini kontrol et
+        id: webdiff
+        env:
+          WEB_URL: ${{ vars.RAILWAY_WEB_URL }}
+          TARGET: ${{ steps.target.outputs.sha }}
+          REQUESTED: ${{ inputs.target || 'all' }}
+        run: python3 scripts/deploy_changes.py --service web --event "$GITHUB_EVENT_NAME" --target "$TARGET" --requested "$REQUESTED"
 
   deploy:
     name: "Railway Deploy (main)"
@@ -194,4 +214,72 @@ jobs:
             sleep 10
           done
           echo "::error::10 dakika içinde yeni sürüm görülmedi. Beklenen $SHA, görülen $seen. Eski sürüm çalışıyor olabilir: Railway → api → Deployments (pre-deploy logu, WEB_BASE_URL; docs/deploy/railway.md §7)."
+          exit 1
+
+  # Web (#243): aynı sıra. Önce GIT_SHA servise yazılır (imaja gömülür, /version.json'da döner),
+  # sonra repo kökü yüklenir: web imajının build bağlamı repo kökü, Dockerfile yolu servisteki
+  # `RAILWAY_DOCKERFILE_PATH=apps/web/Dockerfile` (docs/deploy/railway.md §3.4).
+  # Web, API'nin yeni sürümü görüldükten sonra çıkar: aynı merge'de yeni bir uç ve onu kullanan
+  # ekran varsa ekran uçtan önce yayına girmesin. API değişmediyse `deploy` ve `verify` atlanır,
+  # web beklemeden çıkar. API'nin deploy'u düşerse `verify` "skipped" olur; bu yüzden ikisine de
+  # bakılır. Biri düşerse web de çıkmaz; prod'daki web eski commit'te kaldığı için sonraki
+  # çalışma yakalar (ortak inceleme, M-01).
+  deploy-web:
+    name: "Railway Deploy: web (main)"
+    needs: [changes, deploy, verify]
+    if: ${{ !cancelled() && needs.changes.outputs.web == 'true' && needs.deploy.result != 'failure' && needs.verify.result != 'failure' }}
+    runs-on: ubuntu-latest
+    container: ghcr.io/railwayapp/cli:5.77.2
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.changes.outputs.sha }}
+          persist-credentials: false
+
+      - name: Deploy edilecek SHA'yı web servisine yaz (GIT_SHA)
+        env:
+          SHA: ${{ needs.changes.outputs.sha }}
+        run: railway variable set "GIT_SHA=$SHA" --service "${{ vars.RAILWAY_WEB_SERVICE || 'web' }}" --skip-deploys
+
+      - name: Deploy apps/web
+        run: railway up . --path-as-root --service "${{ vars.RAILWAY_WEB_SERVICE || 'web' }}" --ci
+
+  verify-web:
+    name: "Deploy sonrası kontrol (web /version.json)"
+    needs: [changes, deploy-web]
+    # Örtük success() bütün zincire bakar: yalnızca web değiştiğinde `deploy` ve `verify`
+    # atlandığı için koşulsuz bu job da atlanırdı. Yalnızca web deploy'unun sonucuna bağlı.
+    if: ${{ !cancelled() && needs.deploy-web.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      # Yeni imaj yayına girdi mi: /version.json'daki `commit` deploy edilen SHA olmalı. Build ya da
+      # healthcheck (/healthz) düşerse Railway eski sürümle devam eder ve bu adım kırmızı olur.
+      - name: Web kontrolü (yeni SHA)
+        env:
+          WEB_URL: ${{ vars.RAILWAY_WEB_URL }}
+          SHA: ${{ needs.changes.outputs.sha }}
+        run: |
+          if [ -z "$WEB_URL" ]; then
+            echo "::error::vars.RAILWAY_WEB_URL tanımlı değil (bkz. docs/deploy/railway.md §3.4)."
+            exit 1
+          fi
+          start=$SECONDS
+          deadline=$((start + 600))
+          seen=""
+          i=0
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            i=$((i + 1))
+            body=$(curl -fsS --max-time 10 "$WEB_URL/version.json" || true)
+            seen=$(echo "$body" | jq -r '.commit // "null"' 2>/dev/null || echo "?")
+            if [ "$seen" = "$SHA" ]; then
+              echo "version.json: $body"
+              echo "Web version.json: \`$body\`" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Deneme $i ($((SECONDS - start))/600 sn): beklenen $SHA, görülen commit=$seen"
+            sleep 10
+          done
+          echo "::error::10 dakika içinde yeni web sürümü görülmedi. Beklenen $SHA, görülen $seen. Railway → web → Deployments (build logu, /healthz; docs/deploy/railway.md §3.4)."
           exit 1

@@ -6,12 +6,15 @@ karşı çalıştırılır. İlk "Deneme" satırı okununca süreç durdurulur; 
 süresini beklemesi gerekmez.
 """
 
+import functools
+import http.server
 import json
 import os
 import re
 import shutil
 import signal
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -308,3 +311,156 @@ def test_railway_token_is_given_only_to_the_settings_check_step() -> None:
 
     assert any(line.strip() == "RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}" for line in step), step
     assert not any("RAILWAY_TOKEN" in line for line in rest), rest
+
+
+# --- Web servisi (#243) ---------------------------------------------------------------------------
+# Web, API ile aynı workflow'da, aynı kurallarla deploy edilir: `changes` job'u iki servise de
+# bakar, `deploy-web` yalnızca web değiştiyse çalışır, `verify-web` `/version.json`'da yeni SHA'yı
+# bekler. API job'ları değişmez.
+
+WEB_STEP = "- name: Web kontrolü (yeni SHA)"
+
+
+def _job_text(job: str) -> str:
+    return "\n".join(_job_lines(job))
+
+
+def test_changes_job_reports_api_and_web() -> None:
+    text = _job_text("changes")
+
+    assert "api: ${{ steps.diff.outputs.api }}" in text
+    assert "web: ${{ steps.webdiff.outputs.web }}" in text
+    assert "--service web" in text
+    assert "WEB_URL: ${{ vars.RAILWAY_WEB_URL }}" in text
+
+
+def test_manual_dispatch_passes_the_requested_service() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+
+    assert "options: [all, api, web]" in text
+    assert text.count('--requested "$REQUESTED"') == 2
+    assert "REQUESTED: ${{ inputs.target || 'all' }}" in text
+
+
+def test_api_jobs_still_run_only_when_the_api_changed() -> None:
+    assert "if: needs.changes.outputs.api == 'true'" in _job_text("deploy")
+    assert "needs: [changes, deploy]" in _job_text("settings")
+    assert "needs: [changes, deploy]" in _job_text("verify")
+
+
+def test_web_deploy_runs_only_when_the_web_changed() -> None:
+    text = _job_text("deploy-web")
+
+    assert "needs.changes.outputs.web == 'true'" in text
+    assert "container: ghcr.io/railwayapp/cli:5.77.2" in text
+
+
+def test_web_deploy_waits_for_the_api_to_go_live() -> None:
+    """API ve web aynı merge'de değişirse web, API'nin yeni sürümü görüldükten sonra çıkar.
+
+    API değişmediyse `deploy` ve `verify` atlanır ve web hemen deploy edilir. API'nin deploy'u
+    düşerse `verify` "skipped" olur; bu yüzden ikisine de bakılır. Biri düşerse web de çıkmaz
+    (ikisi tutarlı kalır, sonraki çalışma yakalar).
+    """
+    lines = [line.strip() for line in _job_lines("deploy-web")]
+
+    assert "needs: [changes, deploy, verify]" in lines
+    assert (
+        "if: ${{ !cancelled() && needs.changes.outputs.web == 'true'"
+        " && needs.deploy.result != 'failure' && needs.verify.result != 'failure' }}"
+    ) in lines
+
+
+def test_web_deploy_writes_git_sha_before_uploading_the_repo_root() -> None:
+    lines = _job_lines("deploy-web")
+    service = "--service \"${{ vars.RAILWAY_WEB_SERVICE || 'web' }}\""
+    set_sha = next(i for i, line in enumerate(lines) if "railway variable set" in line)
+    upload = next(i for i, line in enumerate(lines) if "railway up" in line)
+
+    assert set_sha < upload
+    assert service in lines[set_sha] and "--skip-deploys" in lines[set_sha]
+    assert lines[upload].strip() == f"run: railway up . --path-as-root {service} --ci"
+    # Web imajının build bağlamı repo kökü (apps/web/Dockerfile): services/api'den yüklenmez.
+    assert not any("working-directory" in line for line in lines)
+
+
+def test_web_verify_waits_for_the_new_web_deploy() -> None:
+    text = _job_text("verify-web")
+
+    assert "needs: [changes, deploy-web]" in text
+    assert "WEB_URL: ${{ vars.RAILWAY_WEB_URL }}" in text
+
+
+def test_web_verify_runs_when_the_api_jobs_were_skipped() -> None:
+    # Örtük success() bütün zincire bakar: yalnızca web değiştiğinde `deploy` ve `verify`
+    # "skipped" olur ve koşulsuz bir verify-web de atlanır (#260 incelemesi). Kontrol yalnızca
+    # web deploy'unun kendi sonucuna bağlı olmalı.
+    assert "if: ${{ !cancelled() && needs.deploy-web.result == 'success' }}" in _job_text(
+        "verify-web"
+    )
+
+
+def test_railway_token_is_only_in_jobs_that_call_railway() -> None:
+    for job in ("changes", "verify", "verify-web"):
+        assert "RAILWAY_TOKEN" not in _job_text(job), job
+    for job in ("deploy", "deploy-web"):
+        assert "RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}" in _job_text(job), job
+
+
+def _web_step_script() -> str:
+    lines = _step_lines(WEB_STEP)
+    run = next(i for i, line in enumerate(lines) if line.strip() == "run: |")
+    indent = len(lines[run]) - len(lines[run].lstrip()) + 2
+    return "\n".join(line[indent:] for line in lines[run + 1 :]) + "\n"
+
+
+class _QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, format: str, *args: object) -> None:  # noqa: A002 (üst sınıfın imzası)
+        pass
+
+
+@pytest.fixture
+def web_server(tmp_path: Path):
+    """`/version.json`'ı sunan yerel bir HTTP sunucusu; (adres, dizin) döner."""
+    root = tmp_path / "srv"
+    root.mkdir()
+    handler = functools.partial(_QuietHandler, directory=str(root))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}", root
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def _run_web_step(tmp_path: Path, **env: str) -> subprocess.CompletedProcess[str]:
+    script = tmp_path / "web.sh"
+    script.write_text(_web_step_script(), encoding="utf-8")
+    return subprocess.run(  # noqa: S603 (repodaki iş akışı betiği, test dizini)
+        ["bash", str(script)],  # noqa: S607
+        env={**os.environ, "GITHUB_STEP_SUMMARY": os.devnull, **env},
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+
+
+@needs_jq
+def test_web_check_passes_when_version_json_has_the_new_sha(tmp_path: Path, web_server) -> None:
+    url, root = web_server
+    sha = "a" * 40
+    (root / "version.json").write_text(json.dumps({"commit": sha}), encoding="utf-8")
+
+    proc = _run_web_step(tmp_path, WEB_URL=url, SHA=sha)
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert sha in proc.stdout
+
+
+def test_web_check_fails_without_the_web_address(tmp_path: Path) -> None:
+    proc = _run_web_step(tmp_path, WEB_URL="", SHA="a" * 40)
+
+    assert proc.returncode != 0
+    assert "::error::" in proc.stdout and "RAILWAY_WEB_URL" in proc.stdout
