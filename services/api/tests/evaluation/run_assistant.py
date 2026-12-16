@@ -36,6 +36,7 @@ from app.core.llm import (
     LLMService,
     get_llm_service,
 )
+from app.core.logging import _HANDLER_NAME, APP_LOGGER
 from app.modules.courses.models import Course
 from app.modules.courses.public import import_course_csv, set_current_term
 from app.modules.slides import documents, qcache, service
@@ -185,6 +186,28 @@ class _CacheHits(logging.Handler):
             logger.removeHandler(self)
             logger.setLevel(level)
             logger.disabled = disabled
+
+
+@contextmanager
+def showing_app_problems() -> Iterator[None]:
+    """Uygulamanın WARNING ve ERROR kayıtları traceback ile stderr'e yazılır (#261).
+
+    `_CacheHits` bir handler taktığı için Python'un `lastResort` handler'ı devreye girmez ve bu
+    satırlar kaybolurdu. `create_app`'in handler'ı varsa ölçüm süresince çıkarılır: aynı satır iki
+    kez, INFO satırları da hiç yazılmasın.
+    """
+    logger = logging.getLogger(APP_LOGGER)
+    handlers = logger.handlers[:]
+    for own in [h for h in handlers if h.name == _HANDLER_NAME]:
+        logger.removeHandler(own)
+    handler = logging.StreamHandler()  # stderr
+    handler.setLevel(logging.WARNING)
+    handler.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
+    logger.addHandler(handler)
+    try:
+        yield
+    finally:
+        logger.handlers[:] = handlers
 
 
 def _record(
@@ -451,7 +474,7 @@ def _measure_command(args: argparse.Namespace) -> int:
     pdfs = _read_pdfs(items, args.documents)
     code = code_version()  # çağrılardan önce: ölçüm sürerken yapılan commit'i göstermesin
 
-    with eval_database() as sessions, open_index() as index:
+    with showing_app_problems(), eval_database() as sessions, open_index() as index:
         measured = {"code": asdict(code)} | measure(items, pdfs, sessions, index, llm)
         # Burada yazılır: DB temizliği başarısız olsa da ücretli cevaplar kaybolmasın.
         args.out.mkdir(parents=True, exist_ok=True)

@@ -6,8 +6,9 @@ PDF test sırasında üretilir. Ağ yok; `db` testleri yalnızca test DB'sine ba
 import copy
 import csv
 import json
+import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from types import SimpleNamespace
@@ -18,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.core.llm import LLMResult, LLMUnavailableError
+from app.core.logging import APP_LOGGER, configure_logging
 from app.modules.slides import qcache, service
 from app.modules.slides.documents import Index
 from app.modules.slides.embedding import FakeEmbedder
@@ -425,6 +427,106 @@ def test_wrong_pdf_stops_before_the_database(
             + ["--out", str(tmp_path / "out")]
         )
     assert sql == []
+
+
+# ---------------------------------------------------------------------------
+# Uygulamanın logları (#261): hatanın nedeni ölçüm sırasında görünsün
+# ---------------------------------------------------------------------------
+@pytest.fixture
+def app_logger() -> Iterator[logging.Logger]:
+    """`app` logger'ı yapılandırılmamış başlar (CLI gibi); sonunda eski haline döner."""
+    logger = logging.getLogger(APP_LOGGER)
+    handlers, level = logger.handlers[:], logger.level
+    logger.handlers.clear()
+    logger.setLevel(logging.NOTSET)
+    try:
+        yield logger
+    finally:
+        logger.handlers[:] = handlers
+        logger.setLevel(level)
+
+
+def _break_first_search(monkeypatch: pytest.MonkeyPatch) -> None:
+    query, calls = InMemoryStore.query, []
+
+    def broken(*args: object, **kwargs: object):
+        calls.append(None)
+        if len(calls) == 1:
+            raise RuntimeError("depo kapalı")
+        return query(*args, **kwargs)
+
+    monkeypatch.setattr(InMemoryStore, "query", broken)
+
+
+def _assert_no_question_or_answer(output: str) -> None:
+    for _, _, question, _ in QUESTIONS:
+        assert question not in output
+    assert "Cevap [" not in output
+
+
+@pytest.mark.parametrize("app_configured", [False, True], ids=["komut", "create_app"])
+def test_search_error_is_shown_once_with_its_traceback(
+    app_configured: bool,
+    run,
+    clock: Clock,
+    app_logger: logging.Logger,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    if app_configured:
+        configure_logging()  # `create_app`'in eklediği stdout handler'ı
+    _break_first_search(monkeypatch)
+
+    code, measured = run(StubLLM(clock))
+    out, err = capsys.readouterr()
+
+    assert err.count("Slayt araması yapılamadı") == 1
+    assert "Slayt araması yapılamadı" not in out
+    assert "Traceback (most recent call last)" in err
+    assert "RuntimeError: depo kapalı" in err
+    _assert_no_question_or_answer(out + err)
+    # Ölçüm durmadı; soru eskisi gibi kaydedildi.
+    results = _by_id(measured)
+    assert code == 1
+    assert results["asst-001"]["first"]["error"] == "SLIDES_INDEX_UNAVAILABLE"
+    assert len(results) == len(QUESTIONS)
+    assert results["asst-002"]["first"]["error"] is None
+
+
+@pytest.mark.parametrize("app_configured", [False, True], ids=["komut", "create_app"])
+def test_info_lines_stay_hidden_and_cache_hits_are_still_counted(
+    app_configured: bool,
+    run,
+    clock: Clock,
+    app_logger: logging.Logger,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    if app_configured:
+        configure_logging()
+
+    _, measured = run(StubLLM(clock))
+    out, err = capsys.readouterr()
+
+    for line in ("qcache hit", "LLM çağrısı", "AI kullanımı", "input_tokens="):
+        assert line not in out + err
+    _assert_no_question_or_answer(out + err)
+    results = _by_id(measured)
+    assert results["asst-001"]["second"]["source"] == "exact"
+    assert results["asst-005"]["first"]["source"] == "similar"
+
+
+@pytest.mark.parametrize("app_configured", [False, True], ids=["komut", "create_app"])
+def test_loggers_are_restored_after_the_measurement(
+    app_configured: bool, run, clock: Clock, app_logger: logging.Logger
+) -> None:
+    if app_configured:
+        configure_logging()
+    loggers = (app_logger, logging.getLogger("app.modules.slides.documents"))
+    before = [(logger.handlers[:], logger.level) for logger in loggers]
+
+    run(StubLLM(clock))
+
+    assert [(logger.handlers, logger.level) for logger in loggers] == before
 
 
 # ---------------------------------------------------------------------------
