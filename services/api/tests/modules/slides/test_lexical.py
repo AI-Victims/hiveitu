@@ -16,7 +16,7 @@ from app.modules.slides.lexical import (
     ("text", "expected"),
     [
         ("İŞ", ["iş"]),
-        ("IŞIK ışık", ["isik", "isik"]),
+        ("IŞIK ışık", ["işik", "işik"]),
         ("IP ISP", ["ip", "isp"]),
         ("ip isp", ["ip", "isp"]),
         ("TCP Handshake", ["tcp", "hands"]),
@@ -31,7 +31,7 @@ def test_tokenize_matches_suffixed_words_by_first_five_letters() -> None:
 
 
 def test_tokenize_splits_on_punctuation() -> None:
-    assert tokenize("TCP/IP, el-sıkışma.") == ["tcp", "ip", "el", "sikis"]
+    assert tokenize("TCP/IP, el-sıkışma.") == ["tcp", "ip", "el", "sikiş"]
 
 
 @pytest.mark.parametrize("text", ["", "   ", "?!.,;:-()"])
