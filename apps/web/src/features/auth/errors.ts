@@ -1,3 +1,6 @@
+export const NETWORK_ERROR_MESSAGE =
+  "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.";
+
 const MESSAGES: Record<string, string> = {
   EMAIL_ALREADY_REGISTERED:
     "Bu e-posta zaten kayıtlı. Giriş yapabilir veya doğrulama linkini yeniden isteyebilirsiniz.",
@@ -18,12 +21,21 @@ interface ErrorEnvelope {
   error?: {
     code?: string;
     message?: string;
+    details?: { new_link_sent?: boolean };
   };
 }
 
 export function errorMessage(error: unknown, fallback: string): string {
   const envelope = error as ErrorEnvelope | undefined;
   const code = envelope?.error?.code;
+  if (code === "VERIFICATION_LINK_EXPIRED") {
+    if (envelope?.error?.details?.new_link_sent === true) {
+      return "Doğrulama linkinin süresi dolmuş. Yeni bir doğrulama linki e-posta adresinize gönderildi.";
+    }
+    if (envelope?.error?.details?.new_link_sent === false) {
+      return MESSAGES[code] ?? "Doğrulama linkinin süresi dolmuş. Yeni bir link isteyin.";
+    }
+  }
   if (code && MESSAGES[code]) return MESSAGES[code];
   return envelope?.error?.message ?? fallback;
 }

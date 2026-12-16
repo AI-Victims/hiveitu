@@ -5,7 +5,7 @@ import { Link as RouterLink } from "react-router-dom";
 import { authApi } from "../api";
 import { AuthLayout } from "../components/AuthLayout";
 import { ResendVerification } from "../components/ResendVerification";
-import { errorMessage } from "../errors";
+import { NETWORK_ERROR_MESSAGE, errorMessage } from "../errors";
 import {
   normalizeEmail,
   validateRegistration,
@@ -38,25 +38,30 @@ export function RegisterPage() {
     if (Object.keys(nextErrors).length > 0) return;
 
     setLoading(true);
-    const result = await authApi.POST("/api/v1/auth/register", {
-      body: {
-        full_name: fields.fullName.trim(),
-        email: normalizeEmail(fields.email),
-        password: fields.password,
-      },
-    });
-    setLoading(false);
+    try {
+      const result = await authApi.POST("/api/v1/auth/register", {
+        body: {
+          full_name: fields.fullName.trim(),
+          email: normalizeEmail(fields.email),
+          password: fields.password,
+        },
+      });
 
-    if (result.error) {
-      if (result.error.error?.code === "EMAIL_ALREADY_REGISTERED") {
-        setRegistered(true);
+      if (result.error) {
+        if (result.error.error?.code === "EMAIL_ALREADY_REGISTERED") {
+          setRegistered(true);
+        }
+        setFormError(errorMessage(result.error, "Kayıt oluşturulamadı. Lütfen tekrar deneyin."));
+        return;
       }
-      setFormError(errorMessage(result.error, "Kayıt oluşturulamadı. Lütfen tekrar deneyin."));
-      return;
-    }
-    if (result.data) {
-      setRegistered(true);
-      setEmailSent(result.data.verification_email_sent);
+      if (result.data) {
+        setRegistered(true);
+        setEmailSent(result.data.verification_email_sent);
+      }
+    } catch {
+      setFormError(NETWORK_ERROR_MESSAGE);
+    } finally {
+      setLoading(false);
     }
   }
 

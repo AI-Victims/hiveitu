@@ -2,7 +2,7 @@ import { Alert, Button, Stack } from "@mui/material";
 import { useState } from "react";
 
 import { authApi } from "../api";
-import { errorMessage } from "../errors";
+import { NETWORK_ERROR_MESSAGE, errorMessage } from "../errors";
 
 interface ResendVerificationProps {
   email: string;
@@ -16,16 +16,21 @@ export function ResendVerification({ email, disabled = false }: ResendVerificati
   async function resend() {
     setState("sending");
     setMessage("");
-    const result = await authApi.POST("/api/v1/auth/resend-verification", {
-      body: { email },
-    });
-    if (result.error) {
+    try {
+      const result = await authApi.POST("/api/v1/auth/resend-verification", {
+        body: { email },
+      });
+      if (result.error) {
+        setState("error");
+        setMessage(errorMessage(result.error, "Doğrulama linki gönderilemedi."));
+        return;
+      }
+      setState("sent");
+      setMessage(result.data?.message ?? "Doğrulama linki gönderildi.");
+    } catch {
       setState("error");
-      setMessage(errorMessage(result.error, "Doğrulama linki gönderilemedi."));
-      return;
+      setMessage(NETWORK_ERROR_MESSAGE);
     }
-    setState("sent");
-    setMessage(result.data?.message ?? "Doğrulama linki gönderildi.");
   }
 
   return (

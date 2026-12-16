@@ -18,6 +18,31 @@ describe("auth error messages", () => {
     );
   });
 
+  it("reports whether an expired link already sent a new one", () => {
+    expect(
+      errorMessage(
+        {
+          error: {
+            code: "VERIFICATION_LINK_EXPIRED",
+            details: { new_link_sent: true },
+          },
+        },
+        "fallback",
+      ),
+    ).toContain("gönderildi");
+    expect(
+      errorMessage(
+        {
+          error: {
+            code: "VERIFICATION_LINK_EXPIRED",
+            details: { new_link_sent: false },
+          },
+        },
+        "fallback",
+      ),
+    ).toContain("Yeni bir link isteyin");
+  });
+
   it("uses the server message and then the fallback", () => {
     expect(errorMessage({ error: { code: "UNKNOWN", message: "Sunucu mesajı" } }, "fallback")).toBe(
       "Sunucu mesajı",

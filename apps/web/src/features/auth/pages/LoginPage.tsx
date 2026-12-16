@@ -5,7 +5,7 @@ import { Link as RouterLink, useNavigate } from "react-router-dom";
 import { authApi } from "../api";
 import { AuthLayout } from "../components/AuthLayout";
 import { ResendVerification } from "../components/ResendVerification";
-import { errorMessage } from "../errors";
+import { NETWORK_ERROR_MESSAGE, errorMessage } from "../errors";
 import { setTokens } from "../storage";
 import { normalizeEmail, validateLogin, type FieldErrors } from "../validation";
 
@@ -27,22 +27,27 @@ export function LoginPage() {
     if (Object.keys(nextErrors).length > 0) return;
 
     setLoading(true);
-    const result = await authApi.POST("/api/v1/auth/login", {
-      body: { email: normalizeEmail(email), password, client: "web" },
-    });
-    setLoading(false);
-
-    if (result.error) {
-      setNeedsVerification(result.error.error?.code === "EMAIL_NOT_VERIFIED");
-      setFormError(errorMessage(result.error, "Giriş yapılamadı. Lütfen tekrar deneyin."));
-      return;
-    }
-    if (result.data) {
-      setTokens({
-        accessToken: result.data.access_token,
-        refreshToken: result.data.refresh_token,
+    try {
+      const result = await authApi.POST("/api/v1/auth/login", {
+        body: { email: normalizeEmail(email), password, client: "web" },
       });
-      navigate("/auth/account", { replace: true });
+
+      if (result.error) {
+        setNeedsVerification(result.error.error?.code === "EMAIL_NOT_VERIFIED");
+        setFormError(errorMessage(result.error, "Giriş yapılamadı. Lütfen tekrar deneyin."));
+        return;
+      }
+      if (result.data) {
+        setTokens({
+          accessToken: result.data.access_token,
+          refreshToken: result.data.refresh_token,
+        });
+        navigate("/auth/account", { replace: true });
+      }
+    } catch {
+      setFormError(NETWORK_ERROR_MESSAGE);
+    } finally {
+      setLoading(false);
     }
   }
 

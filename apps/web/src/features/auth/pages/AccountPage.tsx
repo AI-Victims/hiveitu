@@ -1,10 +1,11 @@
-import { Button, CircularProgress, Divider, Stack, Typography } from "@mui/material";
+import { Alert, Button, CircularProgress, Divider, Stack, Typography } from "@mui/material";
 import type { components } from "@hiveitu/shared";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { authApi } from "../api";
 import { AuthLayout } from "../components/AuthLayout";
+import { NETWORK_ERROR_MESSAGE, errorMessage } from "../errors";
 import { clearTokens, hasSession } from "../storage";
 
 type User = components["schemas"]["UserOut"];
@@ -13,6 +14,7 @@ export function AccountPage() {
   const navigate = useNavigate();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     if (!hasSession()) {
@@ -20,16 +22,27 @@ export function AccountPage() {
       return;
     }
     let active = true;
-    void authApi.GET("/api/v1/users/me").then((result) => {
-      if (!active) return;
-      setLoading(false);
-      if (result.error) {
-        clearTokens();
-        navigate("/auth/login", { replace: true });
-        return;
+    void (async () => {
+      try {
+        const result = await authApi.GET("/api/v1/users/me");
+        if (!active) return;
+        if (result.error) {
+          const status = result.response?.status;
+          if (status === 401 || status === 403) {
+            clearTokens();
+            navigate("/auth/login", { replace: true });
+            return;
+          }
+          setLoadError(errorMessage(result.error, "Hesap bilgileri yüklenemedi."));
+          return;
+        }
+        setUser(result.data ?? null);
+      } catch {
+        if (active) setLoadError(NETWORK_ERROR_MESSAGE);
+      } finally {
+        if (active) setLoading(false);
       }
-      setUser(result.data ?? null);
-    });
+    })();
     return () => {
       active = false;
     };
@@ -56,6 +69,7 @@ export function AccountPage() {
           <Typography color="text.secondary">Hesap bilgileri yükleniyor…</Typography>
         </Stack>
       ) : null}
+      {loadError ? <Alert severity="error">{loadError}</Alert> : null}
       {user ? (
         <Stack spacing={1.5}>
           <div>

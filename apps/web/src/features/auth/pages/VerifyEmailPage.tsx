@@ -5,7 +5,7 @@ import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import { authApi } from "../api";
 import { AuthLayout } from "../components/AuthLayout";
 import { ResendVerification } from "../components/ResendVerification";
-import { errorMessage } from "../errors";
+import { NETWORK_ERROR_MESSAGE, errorMessage } from "../errors";
 
 export function VerifyEmailPage() {
   const [params] = useSearchParams();
@@ -29,15 +29,20 @@ export function VerifyEmailPage() {
     }
 
     setLoading(true);
-    const result = await authApi.POST("/api/v1/auth/verify-email", {
-      body: { token, password },
-    });
-    setLoading(false);
-    if (result.error) {
-      setError(errorMessage(result.error, "E-posta doğrulanamadı. Linki yeniden isteyin."));
-      return;
+    try {
+      const result = await authApi.POST("/api/v1/auth/verify-email", {
+        body: { token, password },
+      });
+      if (result.error) {
+        setError(errorMessage(result.error, "E-posta doğrulanamadı. Linki yeniden isteyin."));
+        return;
+      }
+      setVerified(true);
+    } catch {
+      setError(NETWORK_ERROR_MESSAGE);
+    } finally {
+      setLoading(false);
     }
-    setVerified(true);
   }
 
   return (
