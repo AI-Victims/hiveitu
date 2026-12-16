@@ -1783,7 +1783,8 @@
         "enum": [
           "thread",
           "comment",
-          "answer"
+          "answer",
+          "listing"
         ],
         "title": "ItemType",
         "type": "string"

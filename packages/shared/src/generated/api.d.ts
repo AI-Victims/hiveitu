@@ -2452,7 +2452,7 @@ export interface components {
          * @description Bildirilebilen içerik türleri. Değerler API'de döner; değiştirmek istemcileri bozar.
          * @enum {string}
          */
-        ItemType: "thread" | "comment" | "answer";
+        ItemType: "thread" | "comment" | "answer" | "listing";
         /**
          * ListingCategory
          * @description İlan kategorileri. Değerler API'de döner; değiştirmek istemcileri bozar.

@@ -10,7 +10,7 @@ kaldır; kilitten sonra durum/zaman kontrolünü kaldır; `CAPACITY_BELOW_PARTIC
 kaldır; dolu kontrolünde `>=` yerine `>` yaz; katılmada eklemeden önce katılımcı satırını
 `FOR SHARE` ile oku (farklı ilanlara katılma testi).
 
-Testler DB'ye gerçekten yazar ve sonunda ilanları ve kullanıcıları siler.
+Testler DB'ye gerçekten yazar ve sonunda ilanları, kontrol satırlarını ve kullanıcıları siler.
 """
 
 import threading
@@ -30,6 +30,7 @@ from app.modules.auth.public import CurrentUser
 from app.modules.listings import service
 from app.modules.listings.models import Listing, ListingParticipant, ListingStatus
 from app.modules.listings.schemas import ListingCreate, ListingUpdate
+from app.modules.moderation.models import ModerationCheck
 from app.modules.users.public import Role, User, create_user, mark_email_verified
 
 _NAMES = ("acan", "bir", "iki")
@@ -68,6 +69,13 @@ def people(db_engine: Engine) -> Iterator[Setup]:
         yield Setup(ids=ids, tag=tag)
     finally:
         with Session(db_engine) as cleanup:
+            listing_ids = select(Listing.id).where(Listing.author_id == ids["acan"])
+            cleanup.execute(
+                delete(ModerationCheck).where(
+                    ModerationCheck.item_type == "listing",
+                    ModerationCheck.item_id.in_(listing_ids.scalar_subquery()),
+                )
+            )
             cleanup.execute(delete(Listing).where(Listing.author_id == ids["acan"]))
             cleanup.execute(delete(User).where(User.id.in_(list(ids.values()))))
             cleanup.commit()
