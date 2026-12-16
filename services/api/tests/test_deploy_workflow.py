@@ -464,3 +464,47 @@ def test_web_check_fails_without_the_web_address(tmp_path: Path) -> None:
 
     assert proc.returncode != 0
     assert "::error::" in proc.stdout and "RAILWAY_WEB_URL" in proc.stdout
+
+
+# `_bash_runs_scripts` kontrolünün testleri. Sahte "bash"lar `/bin/sh` betiğidir; çalıştırılabilir
+# betik POSIX ister (Windows'ta atlanır, kontrolün kendisi orada da çalışır).
+needs_posix = pytest.mark.skipif(os.name != "posix", reason="sahte bash için POSIX gerekir")
+
+
+def _fake_bash(tmp_path: Path, body: str) -> str:
+    fake = tmp_path / "fake-bash"
+    fake.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+    fake.chmod(0o755)
+    return str(fake)
+
+
+@needs_posix
+def test_bash_probe_accepts_a_bash_that_runs_the_script_with_the_environment(
+    tmp_path: Path,
+) -> None:
+    assert _bash_runs_scripts(_fake_bash(tmp_path, 'exec /bin/sh "$1"')) is True
+
+
+@needs_posix
+@pytest.mark.parametrize(
+    "body",
+    [
+        'echo "/bin/bash: $1: No such file or directory" >&2; exit 127',  # WSL bash.exe gibi
+        'exec env -i /bin/sh "$1"',  # betiği çalıştırıyor ama ortam değişkenlerini almıyor
+    ],
+    ids=["cannot-open-the-script", "drops-the-environment"],
+)
+def test_bash_probe_rejects_a_bash_that_cannot_run_the_script(tmp_path: Path, body: str) -> None:
+    assert _bash_runs_scripts(_fake_bash(tmp_path, body)) is False
+
+
+def test_bash_probe_rejects_a_missing_bash(tmp_path: Path) -> None:
+    assert _bash_runs_scripts(str(tmp_path / "no-such-bash")) is False
+
+
+def test_web_step_tests_need_a_bash_that_runs_scripts() -> None:
+    for test in (
+        test_web_check_passes_when_version_json_has_the_new_sha,
+        test_web_check_fails_without_the_web_address,
+    ):
+        assert needs_script_bash.mark in getattr(test, "pytestmark", []), test.__name__
