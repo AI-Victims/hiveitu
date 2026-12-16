@@ -312,3 +312,32 @@ def test_retrieve_uses_default_dependencies(
 
     assert result.slide_numbers == [1]
     assert ask("TCP el sıkışması", 10, 1).is_not_covered
+
+
+def test_keyword_idf_uses_every_chunk_of_the_document(store) -> None:
+    # "kayan" eşik altındaki dört parçada da geçiyor, "pencere" yalnızca 3. parçada: IDF bütün
+    # parçalardan hesaplanınca 3. parça kelime sıralamasında 2.'nin önüne geçer ve RRF'te de öne
+    # çıkar (1/63 + 1/61 > 1/62 + 1/62). IDF yalnızca eşiği geçenlerden hesaplansaydı iki kelime
+    # eşit değerli olur, vektör sırası kazanırdı: [2, 3, 1].
+    _put(
+        store,
+        [
+            ("Konu başlığı", 0.90),
+            ("Kayan konu", 0.80),
+            ("Pencere konu", 0.70),
+            *[("Kayan şerit", 0.10)] * 4,
+        ],
+    )
+
+    result = _search(store)
+
+    assert [hit.chunk.slide_number for hit in result.chunks] == [3, 2, 1]
+
+
+def test_rrf_tie_is_won_by_vector_order(store) -> None:
+    # 1. parça vektörde 1., kelimede 2.; 2. parça tersi: RRF puanları eşit (1/61 + 1/62).
+    _put(store, [("Kayan konu başlığı uzun bir metin", 0.80), ("Kayan pencere", 0.70)])
+
+    result = _search(store)
+
+    assert [hit.chunk.slide_number for hit in result.chunks] == [1, 2]
