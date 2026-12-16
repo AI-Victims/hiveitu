@@ -14,6 +14,7 @@ import re
 import shutil
 import signal
 import subprocess
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -31,6 +32,36 @@ pytestmark = pytest.mark.skipif(
 # `os.killpg` yoktur; bu testler orada atlanır, Linux CI'da ve macOS'ta koşar (#127).
 needs_killpg = pytest.mark.skipif(
     not hasattr(os, "killpg"), reason="os.killpg gerekir (Windows'ta yok, #127)"
+)
+
+
+def _bash_runs_scripts(bash: str = "bash") -> bool:
+    """`bash` dosyadaki bir betiği ortam değişkenleriyle çalıştırabiliyor mu?
+
+    Windows'ta PATH'te önce WSL'in `System32` altındaki `bash.exe`'si bulunabilir: Windows
+    yolundaki betiği açamaz ve testin ortam değişkenlerini almaz. Git Bash, Linux ve macOS'ta
+    `True` döner.
+    """
+    with tempfile.TemporaryDirectory() as directory:
+        script = Path(directory) / "probe.sh"
+        script.write_text('printf %s "$HIVEITU_PROBE"\n', encoding="utf-8")
+        try:
+            proc = subprocess.run(  # noqa: S603 (test dizinindeki sabit betik)
+                [bash, str(script)],
+                env={**os.environ, "HIVEITU_PROBE": "ok"},
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+    return proc.returncode == 0 and proc.stdout == "ok"
+
+
+# İş akışı adımını dosyadan gerçek bash'le çalıştıran testler. Böyle bir bash yoksa (ör. Windows'ta
+# yalnızca WSL'in bash.exe'si varsa) atlanır; CI'da (Linux) ve macOS'ta koşar.
+needs_script_bash = pytest.mark.skipif(
+    not _bash_runs_scripts(), reason="dosyadaki betiği çalıştırabilen bash gerekir (Git Bash)"
 )
 
 
@@ -448,6 +479,7 @@ def _run_web_step(tmp_path: Path, **env: str) -> subprocess.CompletedProcess[str
 
 
 @needs_jq
+@needs_script_bash
 def test_web_check_passes_when_version_json_has_the_new_sha(tmp_path: Path, web_server) -> None:
     url, root = web_server
     sha = "a" * 40
@@ -459,6 +491,7 @@ def test_web_check_passes_when_version_json_has_the_new_sha(tmp_path: Path, web_
     assert sha in proc.stdout
 
 
+@needs_script_bash
 def test_web_check_fails_without_the_web_address(tmp_path: Path) -> None:
     proc = _run_web_step(tmp_path, WEB_URL="", SHA="a" * 40)
 
