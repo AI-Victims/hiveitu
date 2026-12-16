@@ -20,9 +20,13 @@ Moderasyon (FR-40–FR-42, ADR-0013): yeni ilan aynı transaction'da kontrole ka
 commit'ten sonra kontrolü başlatır. Başlık, yer ya da açıklaması değişen ilan yeniden kontrol
 edilir; düzenleme bu durumda önce kontrol satırını, sonra ilanı kilitler (`moderation.checks`
 açıklamasındaki kilit sırası). İlanı yalnızca adminler kaldırır (`remove_listing`).
+
+Bildirimler (FR-36 f, ADR-0009): katılma ve ayrılma ilanı açana, düzenleme ve iptal katılımcılara
+commit'ten sonra gider. Bir şey değiştirmeyen istek ve iptal edilmiş ya da kaldırılmış ilandan
+ayrılma bildirim üretmez. Kaldırılan ilanın başlığı bildirimlerden silinir.
 """
 
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -34,6 +38,12 @@ from app.core.errors import AppError, ConflictError, ForbiddenError, NotFoundErr
 from app.core.pagination import CursorPage, CursorParams, paginate
 from app.modules.auth.public import CurrentUser
 from app.modules.moderation.public import ItemType, lock_check, recheck_content, register_check
+from app.modules.notifications.public import (
+    NotificationEvent,
+    NotificationTarget,
+    clear_target_title,
+    notify_many,
+)
 
 from .models import Listing, ListingParticipant, ListingStatus
 from .schemas import ListingCreate, ListingOut, ListingUpdate, ListingUserOut
@@ -108,6 +118,37 @@ def _locked(db: Session, listing_id: int) -> Listing:
     if listing is None:
         raise _not_found()
     return listing
+
+
+def _participant_ids(db: Session, listing_id: int) -> list[int]:
+    """İlanın katılımcıları. İlan kilitliyken okunur: katılma ve ayrılma da o kilidi bekler."""
+    return list(
+        db.scalars(
+            select(ListingParticipant.user_id).where(ListingParticipant.listing_id == listing_id)
+        )
+    )
+
+
+def _notify(
+    db: Session,
+    event: NotificationEvent,
+    *,
+    listing_id: int,
+    title: str,
+    to: Iterable[int],
+    by: int,
+) -> None:
+    """İlan olayının bildirimi (FR-36 f); işlem commit edildikten sonra çağrılır (ADR-0009).
+    Başlık commit'ten önce okunur."""
+    notify_many(
+        db,
+        user_ids=to,
+        event=event,
+        target_type=NotificationTarget.LISTING,
+        target_id=listing_id,
+        actor_id=by,
+        target_title=title,
+    )
 
 
 def _require_upcoming(listing: Listing) -> None:
@@ -263,7 +304,16 @@ def update_listing(
     rechecked = bool(changes.keys() & _TEXT_FIELDS)
     if rechecked:
         recheck_content(db, ItemType.LISTING, listing.id, None)
+    participants, title = _participant_ids(db, listing.id), listing.title
     db.commit()
+    _notify(
+        db,
+        NotificationEvent.LISTING_UPDATED,
+        listing_id=listing_id,
+        title=title,
+        to=participants,
+        by=user.id,
+    )
     return _detail(db, user, listing), rechecked
 
 
@@ -271,10 +321,21 @@ def cancel_listing(db: Session, user: CurrentUser, listing_id: int) -> ListingOu
     """İlanı iptal eder; katılımcılar kalır. Zaten iptal edildiyse bir şey değişmez."""
     listing = _locked(db, listing_id)
     _require_editable(listing, user)
-    if listing.status != ListingStatus.CANCELLED:
+    cancelled = listing.status != ListingStatus.CANCELLED
+    if cancelled:
         listing.status = ListingStatus.CANCELLED
         listing.updated_at = _now()
+    participants, title = _participant_ids(db, listing.id), listing.title
     db.commit()
+    if cancelled:
+        _notify(
+            db,
+            NotificationEvent.LISTING_CANCELLED,
+            listing_id=listing_id,
+            title=title,
+            to=participants,
+            by=user.id,
+        )
     return _detail(db, user, listing)
 
 
@@ -289,12 +350,23 @@ def join(db: Session, user: CurrentUser, listing_id: int) -> ListingOut:
     if listing.author_id == user.id:
         raise ConflictError("CANNOT_JOIN_OWN_LISTING", "Kendi ilanınıza katılamazsınız.")
     row = ListingParticipant(listing_id=listing.id, user_id=user.id, joined_at=_now())
-    if _insert_once(db, row):  # zaten katılımcıysa False: dolu ilanda da bir şey değişmez
+    joined = _insert_once(db, row)  # zaten katılımcıysa False: dolu ilanda da bir şey değişmez
+    if joined:
         if listing.participant_count >= listing.capacity:
             db.rollback()  # eklenen satır ve ilan kilidi
             raise ConflictError("LISTING_FULL", "İlanın kapasitesi doldu.")
         listing.participant_count += 1
+    author_id, title = listing.author_id, listing.title
     db.commit()
+    if joined:
+        _notify(
+            db,
+            NotificationEvent.LISTING_JOINED,
+            listing_id=listing_id,
+            title=title,
+            to=[author_id],
+            by=user.id,
+        )
     return _detail(db, user, listing)
 
 
@@ -310,7 +382,20 @@ def leave(db: Session, user: CurrentUser, listing_id: int) -> ListingOut:
     ).rowcount
     if deleted:
         listing.participant_count -= deleted
+    # İptal edilmiş ya da kaldırılmış ilandan ayrılmak ilanı açanı ilgilendirmez.
+    notify_author = bool(deleted) and listing.status == ListingStatus.ACTIVE
+    notify_author = notify_author and listing.removed_at is None
+    author_id, title = listing.author_id, listing.title
     db.commit()
+    if notify_author:
+        _notify(
+            db,
+            NotificationEvent.LISTING_LEFT,
+            listing_id=listing_id,
+            title=title,
+            to=[author_id],
+            by=user.id,
+        )
     return _detail(db, user, listing)
 
 
@@ -351,9 +436,12 @@ def get_reportable_listings(
 
 
 def remove_listing(db: Session, listing_id: int) -> None:
-    """İlanı kaldırır (FR-42). Zaten kaldırılmışsa bir şey değişmez. Yalnızca `flush` yapar:
-    commit çağıranın transaction'ındadır. Katılımcılar kalır; ilan listede görünmez."""
+    """İlanı kaldırır (FR-42) ve ilanın bildirimlerindeki başlığı siler. Zaten kaldırılmışsa bir
+    şey değişmez. Commit etmez: çağıranın transaction'ındadır. Katılımcılar kalır; ilan listede
+    görünmez."""
     listing = _locked(db, listing_id)
     if listing.removed_at is None:
         listing.removed_at = listing.updated_at = _now()
         db.flush()
+        # Kaldırılan başlık bildirim merkezlerinde kalmasın (FR-42).
+        clear_target_title(db, target_type=NotificationTarget.LISTING, target_id=listing.id)
