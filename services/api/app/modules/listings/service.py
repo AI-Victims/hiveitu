@@ -236,7 +236,15 @@ def update_listing(
     _require_editable(listing, user)
     if listing.status == ListingStatus.CANCELLED:
         raise _cancelled()
-    changes = payload.model_dump(exclude_unset=True)
+    # Değişmeyen alanlar atılır: hiçbir şey değişmediyse ilan düzenlenmiş sayılmaz.
+    changes = {
+        field: value
+        for field, value in payload.model_dump(exclude_unset=True).items()
+        if getattr(listing, field) != value
+    }
+    if not changes:
+        db.commit()  # kilidi bırakır
+        return _detail(db, user, listing)
     if "starts_at" in changes and changes["starts_at"] <= _now():
         raise _in_past()
     if "capacity" in changes and changes["capacity"] < listing.participant_count:
