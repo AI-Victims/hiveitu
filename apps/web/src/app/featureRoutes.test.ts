@@ -8,6 +8,7 @@ describe("feature route discovery", () => {
   it("features/*/routes.tsx dosyalarını otomatik yükler", () => {
     expect(featureRoutes.length).toBeGreaterThan(0);
     expect(featureRoutes.some((route) => route.path === "auth/login")).toBe(true);
+    expect(featureRoutes.some((route) => route.path === "verify-email")).toBe(true);
   });
 
   it("embed işaretli route'ları ayırır", () => {

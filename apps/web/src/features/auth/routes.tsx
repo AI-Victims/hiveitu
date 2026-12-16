@@ -15,6 +15,10 @@ const routes: FeatureRoute[] = [
     element: <RegisterPage />,
   },
   {
+    path: "verify-email",
+    element: <VerifyEmailPage />,
+  },
+  {
     path: "auth/verify-email",
     element: <VerifyEmailPage />,
   },

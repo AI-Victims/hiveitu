@@ -33,7 +33,7 @@ export function LoginPage() {
     setLoading(false);
 
     if (result.error) {
-      setNeedsVerification(result.error.error?.code === "ACCOUNT_NOT_VERIFIED");
+      setNeedsVerification(result.error.error?.code === "EMAIL_NOT_VERIFIED");
       setFormError(errorMessage(result.error, "Giriş yapılamadı. Lütfen tekrar deneyin."));
       return;
     }

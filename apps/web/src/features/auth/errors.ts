@@ -1,14 +1,17 @@
 const MESSAGES: Record<string, string> = {
   EMAIL_ALREADY_REGISTERED:
     "Bu e-posta zaten kayıtlı. Giriş yapabilir veya doğrulama linkini yeniden isteyebilirsiniz.",
-  ACCOUNT_NOT_VERIFIED:
+  EMAIL_NOT_VERIFIED:
     "Hesabınız doğrulanmamış. E-postanıza gelen doğrulama linkini kullanın veya yeni bir link isteyin.",
   ACCOUNT_SUSPENDED: "Bu hesap askıya alınmış. Destek için üniversite yönetimine başvurun.",
   INVALID_CREDENTIALS: "E-posta veya şifre hatalı.",
-  INVALID_TOKEN: "Doğrulama linki geçersiz veya süresi dolmuş. Yeni bir link isteyin.",
-  TOKEN_EXPIRED: "Doğrulama linkinin süresi dolmuş. Yeni bir link isteyin.",
+  VERIFICATION_LINK_INVALID: "Doğrulama linki geçersiz. Yeni bir link isteyin.",
+  VERIFICATION_LINK_EXPIRED: "Doğrulama linkinin süresi dolmuş. Yeni bir link isteyin.",
+  EMAIL_DOMAIN_NOT_ALLOWED: "Yalnızca @itu.edu.tr adresleriyle kayıt olabilirsiniz.",
+  EMAIL_INVALID: "Geçerli bir e-posta adresi girin.",
+  EMAIL_SERVICE_UNAVAILABLE:
+    "Doğrulama e-postası şu anda gönderilemiyor. Lütfen daha sonra tekrar deneyin.",
   VALIDATION_ERROR: "Girdiğiniz bilgiler geçerli değil. Alanları kontrol edin.",
-  LLM_UNAVAILABLE: "Servis şu anda kullanılamıyor. Lütfen daha sonra tekrar deneyin.",
 };
 
 interface ErrorEnvelope {

@@ -10,6 +10,12 @@ describe("auth error messages", () => {
     expect(errorMessage({ error: { code: "INVALID_CREDENTIALS" } }, "fallback")).toBe(
       "E-posta veya şifre hatalı.",
     );
+    expect(errorMessage({ error: { code: "EMAIL_NOT_VERIFIED" } }, "fallback")).toContain(
+      "doğrulanmamış",
+    );
+    expect(errorMessage({ error: { code: "VERIFICATION_LINK_INVALID" } }, "fallback")).toContain(
+      "geçersiz",
+    );
   });
 
   it("uses the server message and then the fallback", () => {
