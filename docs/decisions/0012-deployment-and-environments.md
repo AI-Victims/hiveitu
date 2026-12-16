@@ -86,7 +86,7 @@
 | `DATABASE_URL` | `mysql+pymysql://…` built from the Railway MySQL service's connection values | `config.py` |
 | `CORS_ORIGINS` | The web service's public origin on Railway (Section 2.5; address in [`docs/deploy/railway.md`](../deploy/railway.md) §3.4, #243) | `config.py` |
 | `WEB_BASE_URL` | The web service's https address on Railway; the verification email link opens it (Section 2.5; #243) | `config.py` (#65) |
-| `BREVO_API_KEY`, `EMAIL_FROM` | Brevo key; sender address (`TBD`: a verified sender domain) | `.env.example` |
+| `BREVO_API_KEY`, `EMAIL_FROM` | Brevo key (restricted to transactional email); a sender verified in Brevo, `hiveitu.noreply@gmail.com` since 2026-12-16 (#249) | `.env.example` |
 | `LLM_PRIMARY_PROVIDER` | `anthropic`; the API refuses to start in `prod` with `fake` (#246) | ADR-0004; `config.py` |
 | `AI_MONTHLY_TOKEN_BUDGET` | Monthly token limit of all AI calls (Section 5.3); required in `prod` (#246) | `config.py` (#84) |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | Claude Haiku 5.5 | ADR-0004 |
@@ -98,6 +98,7 @@
 5. **Changing `JWT_SECRET` logs everyone out:** existing access tokens stop working, and users refresh or log in again. Session lengths of NFR-02 (1 day web, 30 days mobile) are enforced by the server-side sessions of ADR-0007, not by the secret. When and how the secret is rotated: `TBD`.
 6. **Railway account and `RAILWAY_TOKEN`: M-01** (PR #80, 2026-12-06). M-01 owns the Railway account and invites M-05 and M-03 to the project; M-05 sets up the services and variables (#43). Who owns the Anthropic, Google and Brevo accounts and who else can access those keys: `TBD` (team meeting).
    *Implementation note (#258, M-01, 2026-12-15):* the meeting of 2026-12-14 gave the Anthropic account and key to M-05, who also sets `AI_MONTHLY_TOKEN_BUDGET`. Production has used `LLM_PRIMARY_PROVIDER=anthropic` since 2026-12-15. Before that it ran with `fake` and no AI keys (#43). Since #246 the API, and with it the pre-deploy migration, does not start in `prod` with `fake` or without a token budget, so a forgotten variable stops the deploy instead of returning fake AI text ([`docs/deploy/railway.md`](../deploy/railway.md) §7.1). Google and Brevo account owners remain open (open question 4; Brevo: #249).
+   *Implementation note (#249, M-01, 2026-12-16):* M-01 owns the Brevo account (free plan) and its key. The key is restricted to transactional email and is entered only in the Railway dashboard. The sender is a project Gmail address verified as a single sender, because the team owns no domain and `itu.edu.tr` cannot be used (the team does not control its DNS, so mail would fail İTÜ's SPF/DKIM/DMARC checks). Brevo discourages free-mail senders. In the production test on 2026-12-16 the email was delivered but landed in the İTÜ junk folder; verification itself worked. This is accepted for the test period, with users told to check their junk folder. Whether to buy a domain before the demo is open question 9; if one is bought, it is authenticated in Brevo and only `EMAIL_FROM` changes. Details and checks: [`docs/deploy/railway.md`](../deploy/railway.md) §3.7.
 7. The step-by-step setup (services, variables, first deploy, checks) is in [`docs/deploy/railway.md`](../deploy/railway.md) (#43, PR #87).
 
 ### 5. Cost limits
@@ -107,6 +108,7 @@
 3. If the AI limit is reached, R-17's contingency applies: pause AI petition drafting and moderation calls (Project Plan v1.2 §6.2). The document assistant keeps returning stored answers (NFR-09, FR-24).
    *Implementation note (#258, M-01, 2026-12-15):* the application enforces the limit itself with `AI_MONTHLY_TOKEN_BUDGET` (#84), compared with the input and output tokens of all modules in the current UTC month. It is kept below the console limit, so the application stops spending and the console limit stays as a backstop; at the meeting's assumed average price (0.50 USD per million tokens), 40 million tokens would equal the 20 USD limit and leave no margin. When it is used up, all paid AI calls stop (#216 decision A, #244; ADR-0013 §3.4): petition drafts and new slide questions return `503 LLM_UNAVAILABLE`, moderation checks stay `unchecked`, and stored answers keep being returned. Only the console (item 2) alerts at 80%; the application does not. The value is in [`docs/deploy/railway.md`](../deploy/railway.md) §4 (4,000,000 tokens for the test period from 2026-12-15, raised before the demo).
 4. Brevo plan and daily email limit: `TBD`.
+   *Implementation note (#249, M-01, 2026-12-16):* Brevo free plan, 300 emails per day, no cost. This covers the regression runs, the field test and the demo; the per-address and per-IP limits on registration and resending (#86) keep abuse from using up the quota.
 
 ### 6. Mobile (Expo)
 
@@ -172,13 +174,18 @@
 
 4. *(Anthropic part)* ~~Who owns the Anthropic account and has access to its key?~~ M-05, who also sets the application's monthly token budget (Sections 4.6, 5.3, #258).
 
+### Answered on 2026-12-16 (#249, M-01)
+
+4. *(Brevo part)* ~~Who owns the Brevo account and has access to its key?~~ M-01 (Section 4.6).
+8. ~~Is a sender domain verified in Brevo for `EMAIL_FROM`, and what is the daily email limit?~~ No domain: a project Gmail address is verified as a single sender (Section 4.6). Free plan, 300 emails per day (Section 5.4).
+
 ### Open: for the team meeting
 
 2. Rollback procedure (Section 3.5) and who performs the deployment check after each merge (Section 3.4).
-4. *(remaining part)* Who owns the Google and Brevo accounts and has access to their keys (Brevo: #249)? How is the 20 USD AI limit split between Claude and Gemini?
+4. *(remaining part)* Who owns the Google account and has access to its key? How is the 20 USD AI limit split between Claude and Gemini?
 5. How do testers install the mobile app with Expo Go (tunnel, EAS Update)?
 6. Railway region, MySQL version, API instance size and volume size; are the database and the Chroma volume backed up?
    *Partly observed in #43:* EU West, MySQL 8.4.13, volume 500 MB, 1 replica (Sections 2.3, 2.4, 2.6). Still open: instance size, backups, and whether the team accepts these values.
 7. How is `EXTRAS="[ai]"` passed to the Railway build, and is the embedding model downloaded at build time? (PR #87 proposes an answer; open until the team accepts it.)
    *Observed in #43:* `EXTRAS=[ai]` is a service variable on `api`, and the build log shows the `ai` extras installed and the model downloaded at build time (Section 2.2). Open only until the team accepts this approach.
-8. Is a sender domain verified in Brevo for `EMAIL_FROM`, and what is the daily email limit?
+9. Should a domain be bought and authenticated in Brevo before the demo, so that verification emails stop landing in the İTÜ junk folder (Section 4.6, #249)? It needs a budget for the domain and access to its DNS.
