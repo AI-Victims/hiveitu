@@ -1,0 +1,64 @@
+import type { components } from "@hiveitu/shared";
+
+export const DEFAULT_PAGE_LIMIT = 20;
+export const SEARCH_MAX_LENGTH = 100;
+
+export interface CourseFilterState {
+  department: string | null;
+  onlyWithDemand: boolean;
+  onlyInMyList: boolean;
+}
+
+export const INITIAL_FILTER_STATE: CourseFilterState = {
+  department: null,
+  onlyWithDemand: false,
+  onlyInMyList: false,
+};
+
+export function extractDepartmentCode(courseCode: string): string | null {
+  const match = /^(\p{L}+)/u.exec(courseCode.trim());
+  const code = match?.[1];
+  return code ? code.toLocaleUpperCase("tr-TR") : null;
+}
+
+export function listDepartmentCodes(
+  courses: readonly components["schemas"]["CourseSummaryOut"][],
+): string[] {
+  const codes = new Set<string>();
+  for (const course of courses) {
+    const department = extractDepartmentCode(course.code);
+    if (department) codes.add(department);
+  }
+  return Array.from(codes).sort((a, b) => a.localeCompare(b, "tr"));
+}
+
+export function filterCourses(
+  courses: readonly components["schemas"]["CourseSummaryOut"][],
+  state: CourseFilterState,
+  myDemandIds?: ReadonlySet<number>,
+): components["schemas"]["CourseSummaryOut"][] {
+  return courses.filter((course) => {
+    if (state.department !== null && extractDepartmentCode(course.code) !== state.department) {
+      return false;
+    }
+    if (state.onlyWithDemand && course.demand_count <= 0) {
+      return false;
+    }
+    if (state.onlyInMyList && !myDemandIds?.has(course.id)) {
+      return false;
+    }
+    return true;
+  });
+}
+
+export function isEmbedPath(pathname: string): boolean {
+  return pathname === "/embed" || pathname.startsWith("/embed/");
+}
+
+export function catalogBasePath(pathname: string): string {
+  return isEmbedPath(pathname) ? "/embed/courses" : "/courses";
+}
+
+export function courseDetailPath(pathname: string, courseId: number): string {
+  return `${catalogBasePath(pathname)}/${courseId}`;
+}
