@@ -144,7 +144,11 @@ Doğrulama e-postaları Brevo'nun HTTP API'siyle gider (`services/api/app/module
 - **Anahtar:** `hiveitu-prod-api`, **Restricted**: yalnızca *Transactional email: All*, diğer her şey *None*. Süresi 2027-12-15'te ya da **90 gün hiç kullanılmazsa** dolar; dolarsa yeni anahtar oluşturulup Railway'e girilir. Anahtar yalnızca Railway panelinde (api → Variables) durur; komut satırına, repoya ya da gruba yazılmaz.
 - **Yeniden kurulum sırası:** Brevo'da telefon doğrulaması (yoksa gönderim açılmaz) → gönderici doğrulama → anahtar (yukarıdaki izinlerle) → Railway'de `EMAIL_FROM` (`railway variable set EMAIL_FROM=… --service api --skip-deploys`) → panelde `BREVO_API_KEY` ve deploy.
 
-**Kontrol:** Doğrulanmamış bir İTÜ hesabıyla kayıt ya da `POST /api/v1/auth/resend-verification` → e-posta İTÜ kutusuna ya da Gereksiz (spam) klasörüne gelmeli. Hiçbirinde yoksa:
+**Kontrol:** Doğrulanmamış bir İTÜ hesabıyla kayıt ya da `POST /api/v1/auth/resend-verification` → e-posta İTÜ kutusuna ya da Gereksiz (spam) klasörüne gelmeli. Önce iki beklenen durumu ele:
+- **Hesap zaten doğrulanmışsa** ya da son 60 saniyede e-posta gönderildiyse `resend-verification` yine 202 döner ama e-posta göndermez. Bilinçli: yanıt hesabın durumunu belli etmez.
+- **429 `TOO_MANY_REQUESTS`:** aynı adrese saatte en fazla 3 kayıt ve 3 yeniden gönderme isteği (#86). Yanıttaki `Retry-After` kadar beklenir; arıza değildir.
+
+Bunlar değilse ve e-posta hiçbir klasörde yoksa:
 1. API logunda `E-posta servisi <kod> döndü` ya da `E-posta servisine ulaşılamadı` var mı? `401` anahtarı, `400` genelde göndericiyi gösterir.
 2. Brevo → **Transactional → Logs**: e-posta Brevo'ya ulaştı mı, "Delivered", "Soft/Hard bounce" ya da "Blocked" mı?
 3. Brevo → Settings → **Security → Authorized IPs** açıksa Railway'in değişken IP'leri reddedilir; kapalı kalmalı.
