@@ -31,6 +31,7 @@ from app.modules.listings import service
 from app.modules.listings.models import Listing, ListingParticipant, ListingStatus
 from app.modules.listings.schemas import ListingCreate, ListingUpdate
 from app.modules.moderation.models import ModerationCheck
+from app.modules.notifications.models import Notification
 from app.modules.users.public import Role, User, create_user, mark_email_verified
 
 _NAMES = ("acan", "bir", "iki")
@@ -319,3 +320,52 @@ def test_full_listing_leaves_no_row_in_the_callers_transaction(
     assert error.value.code == "LISTING_FULL"
     listing, rows = _state(db_engine, listing_id)
     assert (listing.participant_count, rows) == (1, 1)
+
+
+@pytest.mark.parametrize(
+    ("event", "change"),
+    [
+        (
+            "listing_cancelled",
+            lambda db, user, listing_id: service.cancel_listing(db, user, listing_id),
+        ),
+        (
+            "listing_updated",
+            lambda db, user, listing_id: service.update_listing(
+                db, user, listing_id, ListingUpdate(capacity=3)
+            ),
+        ),
+    ],
+    ids=["cancel", "edit"],
+)
+def test_participant_who_joins_while_the_author_waits_is_notified(
+    db_engine: Engine,
+    people: Setup,
+    event: str,
+    change: Callable[[Session, CurrentUser, int], object],
+) -> None:
+    """Hamza'nın #273 incelemesi: istek, görüntüsünü kimlik doğrulamadaki ilk okumada sabitler.
+    O andan sonra commit edilen katılım düz okumada görünmez; katılımcılar commit'ten sonra
+    okunmazsa yeni katılan iptal ya da düzenleme bildirimini almaz."""
+    listing_id = _open_listing(db_engine, people, capacity=2, joined=1)
+
+    with Session(db_engine) as authors:
+        authors.execute(select(User.id).where(User.id == people.ids["acan"])).one()  # kimlik
+        with Session(db_engine) as joining:
+            service.join(joining, people.user("iki"), listing_id)
+        change(authors, people.user("acan"), listing_id)
+
+    with Session(db_engine) as check:
+        received = {
+            user_id: check.scalar(
+                select(func.count())
+                .select_from(Notification)
+                .where(
+                    Notification.user_id == user_id,
+                    Notification.event_type == event,
+                    Notification.target_id == listing_id,
+                )
+            )
+            for user_id in (people.ids["bir"], people.ids["iki"])
+        }
+    assert received == {people.ids["bir"]: 1, people.ids["iki"]: 1}
