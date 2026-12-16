@@ -1,4 +1,4 @@
-"""Yeni başlık ve yorumların AI kontrolü (FR-41; ADR-0013 §2–§4).
+"""Yeni başlık, yorum ve ilanların AI kontrolü (FR-41; ADR-0013 §2–§4).
 
 İçerik önce yayımlanır: sahibi modül aynı transaction'da `register_check`'i, commit'ten sonra da
 arka planda `check_and_flag_content`'i çağırır. Kontrol başarısız olursa içerik yayında kalır ve
@@ -8,6 +8,10 @@ yeniden dener.
 Kilitler (ADR-0014 §3): AI çağrısı sırasında kilit ya da bağlantı tutulmaz. İşaretleme,
 içeriğinkinden ayrı bir transaction'dadır ve başlık/yorum satırını kilitlemez; kaldırma önce öğe
 satırını, sonra içeriği kilitlediği için ters sıra deadlock olurdu.
+
+Düzenlenen içerik (#23, ilanlar) yeniden kontrol edilir: sahibi modül önce `lock_check` ile kontrol
+satırını, sonra içeriği kilitler ve metin değiştiyse `recheck_content`'i çağırır. Sıra her yerde
+kontrol satırı → kuyruk satırı → içeriktir.
 """
 
 import logging
@@ -21,6 +25,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 from sqlalchemy import insert, or_, select, update
+from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -29,7 +34,16 @@ from app.core.llm import LLMResult, LLMSlots, LLMUnavailableError, get_llm_servi
 from app.db.session import get_sessionmaker
 from app.modules.ai_usage.public import budget_exhausted, record_usage
 
-from .models import NO_VERSION, REASON_MAX, CheckCategory, CheckStatus, ItemType, ModerationCheck
+from .models import (
+    NO_VERSION,
+    REASON_MAX,
+    CheckCategory,
+    CheckStatus,
+    ItemState,
+    ItemType,
+    ModerationCheck,
+    ModerationItem,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -145,6 +159,50 @@ def register_check(
             check_status=CheckStatus.PENDING,
             check_started_at=_now(),
             content_version=1,
+        )
+    )
+
+
+def lock_check(db: Session, item_type: ItemType, item_id: int) -> None:
+    """Öğenin kontrol satırını `FOR UPDATE` ile kilitler (satır yoksa yerini). Commit etmez.
+
+    Düzenleme bunu içeriği kilitlemeden ÖNCE çağırır (kilit sırası, modül açıklaması): AI sonucunun
+    kaydı kontrol satırını tutarken içeriği beklemez, kaldırma da içeriği beklerken kontrol
+    satırını tutmaz.
+    """
+    db.execute(
+        select(ModerationCheck.id)
+        .where(ModerationCheck.item_type == item_type, ModerationCheck.item_id == item_id)
+        .with_for_update()
+    ).all()
+
+
+def recheck_content(
+    db: Session, item_type: ItemType, item_id: int, community_id: int | None
+) -> None:
+    """Düzenlenen içeriği yeniden `pending` yapar (§2.6). Commit etmez: düzenlemeyle aynı
+    transaction'dadır; commit'ten sonra `check_and_flag_content` çağrılır.
+
+    Sürüm artar: eski metnin sürmekte olan kontrolünün sonucu yazılmaz (§2.7). Yeni metin yeni
+    geçersiz yanıt hakkı alır; ödenen yanıt sınırı (#227) sıfırlanmaz. Kontrol satırı yoksa
+    (ör. bu sürümden önce açılmış ilan) oluşturulur.
+    """
+    now = _now()
+    db.execute(
+        mysql_insert(ModerationCheck)
+        .values(
+            item_type=item_type,
+            item_id=item_id,
+            community_id=community_id,
+            check_status=CheckStatus.PENDING,
+            check_started_at=now,
+            content_version=1,
+        )
+        .on_duplicate_key_update(
+            content_version=ModerationCheck.content_version + 1,
+            check_status=CheckStatus.PENDING,
+            check_started_at=now,
+            invalid_answers=0,
         )
     )
 
@@ -326,8 +384,8 @@ def _save(
     if not _finish(db, item_type, item_id, content_version, **values):
         return
     if verdict is not None and verdict.score >= get_settings().moderation_flag_threshold:
-        # Satır varsa hiçbir değeri değişmez: kaldırılmış ya da reddedilmiş öğe yeniden açılmaz,
-        # bildirim sayısı ve zamanı aynı kalır. Yoksa açık ve bildirimsiz oluşur.
+        # Satır varsa hiçbir değeri değişmez: kaldırılmış öğe yeniden açılmaz, bildirim sayısı
+        # aynı kalır. Yoksa açık ve bildirimsiz oluşur.
         _lock_or_create_item(
             db,
             item_type=item_type,
@@ -336,7 +394,26 @@ def _save(
             community_id=community_id,
             now=now,
         )
+        if content_version > 1:
+            _reopen_if_dismissed(db, item_type, item_id, now=now)
     db.commit()
+
+
+def _reopen_if_dismissed(db: Session, item_type: ItemType, item_id: int, *, now: datetime) -> None:
+    """§6.6: reddedilen öğe, düzenlenip yeniden işaretlenirse kuyruğa döner. Satır bu transaction'da
+    kilitli. Yalnızca düzenlenmiş sürüm için çağrılır: her sürüm bir kez kontrol edilir, ilk
+    sürümün geç gelen sonucu verilmiş kararı açmaz."""
+    db.execute(
+        update(ModerationItem)
+        .where(
+            ModerationItem.item_type == item_type,
+            ModerationItem.item_id == item_id,
+            ModerationItem.answer_version == NO_VERSION,
+            ModerationItem.state == ItemState.DISMISSED,
+        )
+        .values(state=ItemState.OPEN, last_reported_at=now)
+        .execution_options(synchronize_session=False)
+    )
 
 
 # ---------------------------------------------------------------------------

@@ -230,7 +230,6 @@ def test_report_needs_a_login(client, db) -> None:
         {"item_type": "thread", "item_id": 1},
         {"item_type": "thread", "item_id": 1, "reason": "   "},
         {"item_type": "thread", "item_id": 1, "reason": "x" * 501},
-        {"item_type": "listing", "item_id": 1, "reason": REASON},  # #23 ile gelecek
         {"item_type": "thread", "item_id": 0, "reason": REASON},
         {"item_type": "thread", "item_id": 2**31, "reason": REASON},
         {"item_type": "answer", "item_id": 1, "reason": REASON},

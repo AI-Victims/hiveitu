@@ -15,8 +15,15 @@ Katılımcı satırı unique key ile korunur (`_insert_once`, yalnızca `1062`).
 ekler, kapasiteye sonra bakar: eklemeden önce satırı kilitli okumak, katılımcısı olmayan iki
 ilanın unique index'teki ortak aralığını kilitler ve farklı ilanlara aynı anda katılan iki kişi
 birbirinin `INSERT`'ini bekler (deadlock; #269 incelemesi).
+
+Moderasyon (FR-40–FR-42, ADR-0013): yeni ilan aynı transaction'da kontrole kaydedilir; router
+commit'ten sonra kontrolü başlatır. Başlık, yer ya da açıklaması değişen ilan yeniden kontrol
+edilir; düzenleme bu durumda önce kontrol satırını, sonra ilanı kilitler (`moderation.checks`
+açıklamasındaki kilit sırası). İlanı yalnızca adminler kaldırır (`remove_listing`).
 """
 
+from collections.abc import Collection
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from sqlalchemy import delete, select
@@ -26,11 +33,14 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError, ConflictError, ForbiddenError, NotFoundError
 from app.core.pagination import CursorPage, CursorParams, paginate
 from app.modules.auth.public import CurrentUser
+from app.modules.moderation.public import ItemType, lock_check, recheck_content, register_check
 
 from .models import Listing, ListingParticipant, ListingStatus
 from .schemas import ListingCreate, ListingOut, ListingUpdate, ListingUserOut
 
 _MYSQL_DUPLICATE_ENTRY = 1062  # ER_DUP_ENTRY: unique ihlali
+# AI'a giden metnin alanları; yalnızca bunların değişmesi yeniden kontrol gerektirir.
+_TEXT_FIELDS = frozenset({"title", "place", "description"})
 
 
 def _now() -> datetime:
@@ -212,6 +222,8 @@ def create_listing(db: Session, user: CurrentUser, payload: ListingCreate) -> Li
         updated_at=now,
     )
     db.add(listing)
+    db.flush()
+    register_check(db, ItemType.LISTING, listing.id, None)
     db.commit()
     db.refresh(listing)
     return _detail(db, user, listing)
@@ -219,7 +231,11 @@ def create_listing(db: Session, user: CurrentUser, payload: ListingCreate) -> Li
 
 def update_listing(
     db: Session, user: CurrentUser, listing_id: int, payload: ListingUpdate
-) -> ListingOut:
+) -> tuple[ListingOut, bool]:
+    """İlanı düzenler. İkinci değer: metin değişti ve ilan yeniden kontrole girdi (router
+    commit'ten sonra kontrolü başlatır)."""
+    if payload.model_fields_set & _TEXT_FIELDS:
+        lock_check(db, ItemType.LISTING, listing_id)  # ilandan ÖNCE (kilit sırası)
     listing = _locked(db, listing_id)
     _require_editable(listing, user)
     if listing.status == ListingStatus.CANCELLED:
@@ -232,7 +248,7 @@ def update_listing(
     }
     if not changes:
         db.commit()  # kilidi bırakır
-        return _detail(db, user, listing)
+        return _detail(db, user, listing), False
     if "starts_at" in changes and changes["starts_at"] <= _now():
         raise _in_past()
     if "capacity" in changes and changes["capacity"] < listing.participant_count:
@@ -244,8 +260,11 @@ def update_listing(
     for field, value in changes.items():
         setattr(listing, field, value)
     listing.updated_at = _now()
+    rechecked = bool(changes.keys() & _TEXT_FIELDS)
+    if rechecked:
+        recheck_content(db, ItemType.LISTING, listing.id, None)
     db.commit()
-    return _detail(db, user, listing)
+    return _detail(db, user, listing), rechecked
 
 
 def cancel_listing(db: Session, user: CurrentUser, listing_id: int) -> ListingOut:
@@ -293,3 +312,48 @@ def leave(db: Session, user: CurrentUser, listing_id: int) -> ListingOut:
         listing.participant_count -= deleted
     db.commit()
     return _detail(db, user, listing)
+
+
+# ---------------------------------------------------------------------------
+# Diğer modüller için (public.py)
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class ReportableListing:
+    """Bildirilebilen ilan (#23). Kaldırılmış olsa da `text` doludur: yalnızca moderasyon kaydı
+    için. Topluluğu yoktur (`community_id` boş): yalnızca adminler görür (ADR-0013 §6.3)."""
+
+    id: int
+    author_id: int
+    text: str
+    is_removed: bool
+    community_id: None = None
+
+
+def _text(listing: Listing) -> str:
+    """AI'a ve moderasyon kaydına giden metin: başlık, yer, açıklama. Yazarın adı yoktur."""
+    return "\n\n".join(part for part in (listing.title, listing.place, listing.description) if part)
+
+
+def get_reportable_listings(
+    db: Session, listing_ids: Collection[int]
+) -> dict[int, ReportableListing]:
+    """İlanlar, id ile. Olmayan id sonuçta yer almaz. Hiçbir şey yazmaz."""
+    listings = db.scalars(select(Listing).where(Listing.id.in_(listing_ids)))
+    return {
+        listing.id: ReportableListing(
+            id=listing.id,
+            author_id=listing.author_id,
+            text=_text(listing),
+            is_removed=listing.removed_at is not None,
+        )
+        for listing in listings
+    }
+
+
+def remove_listing(db: Session, listing_id: int) -> None:
+    """İlanı kaldırır (FR-42). Zaten kaldırılmışsa bir şey değişmez. Yalnızca `flush` yapar:
+    commit çağıranın transaction'ındadır. Katılımcılar kalır; ilan listede görünmez."""
+    listing = _locked(db, listing_id)
+    if listing.removed_at is None:
+        listing.removed_at = listing.updated_at = _now()
+        db.flush()

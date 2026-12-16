@@ -30,6 +30,7 @@ from app.modules.communities.public import (
     remove_comment,
     remove_thread,
 )
+from app.modules.listings.public import get_reportable_listings, remove_listing
 from app.modules.notifications.public import (
     NotificationEvent,
     NotificationTarget,
@@ -78,7 +79,9 @@ def _now() -> datetime:
 class _Content:
     """Öğenin sahibi modülden okunan güncel hâli."""
 
-    community_id: int | None  # cevapta boş: dersin topluluğunu yalnızca `report_item` bulur
+    # Cevapta boş: dersin topluluğunu yalnızca `report_item` bulur. İlanda boş: topluluğu yoktur,
+    # yalnızca adminler görür (§6.3).
+    community_id: int | None
     author_id: int | None  # asistan cevabının yazarı yok
     text: str
     is_removed: bool
@@ -107,6 +110,7 @@ def _contents(db: Session, item_type: str, item_ids: Collection[int]) -> dict[in
     read = {
         ItemType.THREAD: get_reportable_threads,
         ItemType.COMMENT: get_reportable_comments,
+        ItemType.LISTING: get_reportable_listings,
     }[ItemType(item_type)]
     return {
         item_id: _Content(
@@ -165,6 +169,17 @@ def _lock_or_create_item(
     ).one()
 
 
+def _content_version(db: Session, item_type: str, item_id: int) -> int:
+    """Öğenin güncel metin sürümü (§6.2). Metinle aynı görüntüden okunur; kontrol satırı yoksa
+    (asistan cevabı) 1."""
+    version = db.scalar(
+        select(ModerationCheck.content_version).where(
+            ModerationCheck.item_type == item_type, ModerationCheck.item_id == item_id
+        )
+    )
+    return version or 1
+
+
 def report_item(db: Session, user: CurrentUser, payload: ReportIn) -> ModerationReport:
     """Öğeyi gerekçesiyle bildirir. Reddedilmiş öğe yeni bildirimle kuyruğa döner (§6.6)."""
     content = _contents(db, payload.item_type, [payload.item_id]).get(payload.item_id)
@@ -175,7 +190,8 @@ def report_item(db: Session, user: CurrentUser, payload: ReportIn) -> Moderation
         # Topluluğu olmayan bir derse admin doküman yükleyebilir: topluluk burada oluşur. Yalnızca
         # `flush` eder; aşağıda reddedilen bildirimle birlikte geri alınır.
         community_id = ensure_community_for_course(db, course_id=content.course_id).id
-    if not (
+    # Topluluğu olmayan öğeyi (ilan) her kullanıcı bildirebilir (FR-40).
+    if community_id is not None and not (
         is_community_member(db, user.id, community_id) or _can_moderate(db, user, community_id)
     ):
         raise ForbiddenError(
@@ -212,7 +228,7 @@ def report_item(db: Session, user: CurrentUser, payload: ReportIn) -> Moderation
         answer_version=answer_version,
         reason=payload.reason,
         reported_text=content.text,
-        content_version=1,
+        content_version=_content_version(db, payload.item_type, payload.item_id),
         created_at=now,
     )
     db.add(report)
@@ -478,6 +494,8 @@ def _remove_content(
         return _answer_text(removed.question_text, removed.answer_text), None, removed
     if item.item_type == ItemType.THREAD:
         remove_thread(db, item.item_id)
+    elif item.item_type == ItemType.LISTING:
+        remove_listing(db, item.item_id)
     else:
         remove_comment(db, item.item_id)
     # Kaldırmadan sonra okunur: satır artık bu transaction'da kilitli, metin değişemez.

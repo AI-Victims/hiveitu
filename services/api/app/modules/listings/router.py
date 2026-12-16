@@ -4,13 +4,14 @@ Okumak için giriş yeterlidir; ilan açmak, düzenlemek, iptal etmek, katılmak
 rolü ister.
 """
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.errors import error_responses
 from app.core.pagination import CursorParams, Page
 from app.db.session import get_db
 from app.modules.auth.public import CurrentUser, get_current_user, require_roles
+from app.modules.moderation.public import ItemType, check_and_flag_content
 from app.modules.users.public import Role
 
 from . import service
@@ -20,6 +21,14 @@ from .schemas import ListingCreate, ListingOut, ListingUpdate
 router = APIRouter(prefix="/listings", tags=["listings"])
 
 _students = require_roles(Role.STUDENT)
+
+
+def _check_later(db: Session, background_tasks: BackgroundTasks, listing_id: int) -> None:
+    """İlanın AI kontrolünü yanıttan sonraya bırakır (FR-41, ADR-0013 §1)."""
+    # FastAPI isteğin oturumunu ancak arka plan görevi bitince kapatır: yanıt için yapılan son
+    # okumanın transaction'ı burada bitmezse AI çağrısı boyunca bir bağlantı tutulur.
+    db.commit()
+    background_tasks.add_task(check_and_flag_content, ItemType.LISTING, listing_id)
 
 
 @router.get(
@@ -51,9 +60,14 @@ def list_listings(
     description="Zaman gelecekte olmalı (422 `LISTING_IN_PAST`). Açan kişi kapasiteye dahil değil.",
 )
 def create_listing(
-    payload: ListingCreate, user: CurrentUser = Depends(_students), db: Session = Depends(get_db)
+    payload: ListingCreate,
+    background_tasks: BackgroundTasks,
+    user: CurrentUser = Depends(_students),
+    db: Session = Depends(get_db),
 ) -> ListingOut:
-    return service.create_listing(db, user, payload)
+    listing = service.create_listing(db, user, payload)
+    _check_later(db, background_tasks, listing.id)
+    return listing
 
 
 @router.get(
@@ -83,10 +97,14 @@ def get_listing(
 def update_listing(
     listing_id: int,
     payload: ListingUpdate,
+    background_tasks: BackgroundTasks,
     user: CurrentUser = Depends(_students),
     db: Session = Depends(get_db),
 ) -> ListingOut:
-    return service.update_listing(db, user, listing_id, payload)
+    listing, rechecked = service.update_listing(db, user, listing_id, payload)
+    if rechecked:
+        _check_later(db, background_tasks, listing.id)
+    return listing
 
 
 @router.post(

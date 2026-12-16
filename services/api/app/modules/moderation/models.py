@@ -39,6 +39,7 @@ class ItemType(StrEnum):
     THREAD = "thread"
     COMMENT = "comment"
     ANSWER = "answer"
+    LISTING = "listing"
 
 
 class ItemState(StrEnum):
@@ -132,7 +133,8 @@ class ModerationReport(Base):
     item_id: Mapped[int] = mapped_column(Integer)
     answer_version: Mapped[int] = mapped_column(Integer, default=NO_VERSION)
     reason: Mapped[str] = mapped_column(String(REASON_MAX))
-    # Bildirildiği andaki metin ve sürümü (§6.2). İçerik düzenleme henüz yok: sürüm hep 1.
+    # Bildirildiği andaki metin ve sürümü (§6.2). Sürüm öğenin kontrol satırından gelir; kontrol
+    # satırı olmayan öğede (asistan cevabı) 1.
     reported_text: Mapped[str] = mapped_column(Text)
     content_version: Mapped[int] = mapped_column(Integer, default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -169,7 +171,8 @@ class ModerationCheck(Base):
     # Ücreti ödenen AI yanıtı sayısı (geçerli ya da geçersiz). Sonucu yazılamayan öğenin de sınırı
     # olsun diye sonuçtan önce artar; hiç azalmaz (#227).
     paid_answers: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    # İçerik düzenleme henüz yok: hep 1. Sonuç yalnızca kontrol edilen sürüme yazılır (§2.7).
+    # Her düzenlemede artar (`recheck_content`, #23). Sonuç yalnızca kontrol edilen sürüme yazılır
+    # (§2.7).
     content_version: Mapped[int] = mapped_column(Integer, default=1)
     score: Mapped[float | None] = mapped_column(Numeric(5, 4, asdecimal=False))
     category: Mapped[str | None] = mapped_column(String(_TYPE_MAX))
