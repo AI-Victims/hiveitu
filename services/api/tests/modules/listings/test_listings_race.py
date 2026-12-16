@@ -258,8 +258,10 @@ def test_joins_to_two_listings_without_participants_both_succeed(
     second_id = _open_listing(db_engine, people, capacity=2)
     barrier = threading.Barrier(2, timeout=10)
     insert_once = service._insert_once
+    calls: list[int] = []
 
     def insert_together(db: Session, row: object) -> bool:
+        calls.append(1)
         barrier.wait()
         return insert_once(db, row)
 
@@ -284,6 +286,9 @@ def test_joins_to_two_listings_without_participants_both_succeed(
         thread.join(30)
     assert not any(thread.is_alive() for thread in threads), outcome
 
+    # İki istek de bariyerden geçmeli; yoksa yarış sınanmadan geçer (join `_insert_once`'u
+    # bırakırsa bu test de güncellenmeli).
+    assert len(calls) == 2, outcome
     for name in ("bir", "iki"):
         assert not isinstance(outcome[name], Exception), outcome[name]
     for listing_id in (first_id, second_id):
