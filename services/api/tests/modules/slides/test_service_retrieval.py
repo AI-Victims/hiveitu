@@ -1,5 +1,7 @@
 """İndeksleme, silme ve getirme (service): FR-22, FR-23, ADR-0005 §3, ADR-0006 §1."""
 
+import math
+
 import pytest
 
 from app.modules.slides import service
@@ -165,7 +167,118 @@ def _extra_version(embedder):
 
 def test_defaults_match_decisions() -> None:
     assert service.SIMILARITY_THRESHOLD == 0.35
-    assert service.TOP_K == 5
+    assert service.TOP_K == 10  # #231 ölçümü
+    assert service.CANDIDATE_LIMIT == 5000
+
+
+# --- karma arama: vektör + kelime (BM25), RRF (#231) ----------------------------------------------
+# Vektörler elle verilir: soru [1, 0], parça [s, √(1−s²)] → kosinüs benzerliği tam olarak s.
+# Böylece vektör sırası ile kelime eşleşmesi birbirinden bağımsız kurulur.
+QUESTION = "Kayan pencere nedir"
+QUESTION_VECTOR = [1.0, 0.0]
+
+
+def _put(store, slides: list[tuple[str, float]], *, document_id: int = 10, version: int = 1):
+    """`(metin, benzerlik)` listesi; slayt numarası listedeki sırası (1'den)."""
+    from app.modules.slides.chunking import Chunk
+
+    chunks = [
+        Chunk(
+            id=f"{document_id}:{version}:{n}:0",
+            text=text,
+            metadata={
+                "course_id": COURSE,
+                "deck_id": 1,
+                "document_id": document_id,
+                "document_version": version,
+                "slide_number": n,
+            },
+        )
+        for n, (text, _) in enumerate(slides, start=1)
+    ]
+    vectors = [[s, math.sqrt(1 - s * s)] for _, s in slides]
+    store.upsert(COURSE, chunks, vectors)
+
+
+def _search(store, *, version: int = 1, **kw) -> service.Retrieval:
+    return service.retrieve(
+        QUESTION,
+        course_id=COURSE,
+        document_id=10,
+        document_version=version,
+        store=store,
+        vector=QUESTION_VECTOR,
+        **kw,
+    )
+
+
+def _filler(count: int, start: float = 0.90) -> list[tuple[str, float]]:
+    """Soruyla ortak kelimesi olmayan, benzerliği azalan parçalar."""
+    return [(f"Konu başlığı {i}", round(start - 0.01 * i, 2)) for i in range(count)]
+
+
+def test_retrieve_returns_ten_chunks_by_default(store) -> None:
+    _put(store, _filler(15))
+
+    result = _search(store)
+
+    assert len(result.chunks) == 10
+
+
+def test_keyword_match_outside_vector_top_ten_is_retrieved(store) -> None:
+    # 12. parça vektörde ilk 10'un dışında, ama sorunun kelimelerini içeriyor.
+    _put(store, [*_filler(11), ("Kayan pencere protokolü", 0.50)])
+
+    result = _search(store)
+
+    assert len(result.chunks) == 10
+    assert 12 in result.slide_numbers
+
+
+def test_keyword_match_moves_chunk_to_the_front(store) -> None:
+    _put(store, [*_filler(3), ("Kayan pencere protokolü", 0.50)])
+
+    result = _search(store)
+
+    assert [hit.chunk.slide_number for hit in result.chunks] == [4, 1, 2, 3]
+    assert result.chunks[0].similarity == pytest.approx(0.50)  # benzerlik kosinüs olarak kalır
+
+
+def test_without_keyword_match_order_is_vector_order(store) -> None:
+    _put(store, [("Konu A", 0.60), ("Konu B", 0.80), ("Konu C", 0.70)])
+
+    result = _search(store)
+
+    assert [hit.chunk.slide_number for hit in result.chunks] == [2, 3, 1]
+
+
+def test_keyword_match_below_threshold_is_not_retrieved(store) -> None:
+    # Eşik önce uygulanır: eşik altındaki parça kelimesi eşleşse de bir yer kaplamaz.
+    _put(store, [("Konu A", 0.80), ("Konu B", 0.70), ("Konu C", 0.60), ("Kayan pencere", 0.20)])
+
+    result = _search(store, top_k=3)
+
+    assert result.slide_numbers == [1, 2, 3]
+
+
+def test_only_keyword_match_below_threshold_is_not_covered(store) -> None:
+    _put(store, [("Kayan pencere protokolü", 0.20), ("Konu B", 0.10)])
+
+    result = _search(store)
+
+    assert result.is_not_covered
+
+
+def test_keyword_match_of_another_document_or_version_is_not_retrieved(store) -> None:
+    _put(store, [("Kayan pencere protokolü", 0.95)], document_id=20)
+    _put(store, [("Kayan pencere protokolü", 0.95)], version=1)
+    _put(store, _filler(3), version=2)
+
+    result = _search(store, version=2)
+
+    assert result.slide_numbers == [1, 2, 3]
+    assert {hit.chunk.metadata["document_version"] for hit in result.chunks} == {2}
+    assert {hit.chunk.metadata["document_id"] for hit in result.chunks} == {10}
 
 
 def test_default_dependencies_are_lazy_singletons() -> None:
