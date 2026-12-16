@@ -289,6 +289,54 @@ def test_dismissed_listing_stays_dismissed_when_an_edit_is_clean(
     assert row_of(as_admin, listing)["state"] == "dismissed"
 
 
+def _unchecked(client: TestClient) -> list[dict]:
+    response = client.get(f"{API}/moderation/unchecked")
+    assert response.status_code == 200, response.text
+    return response.json()["items"]
+
+
+def _dismissed_then_edited_unchecked(check_llm, check_of, as_lister, as_admin) -> Target:
+    """İşaretlenen ilan reddedilir; yeni metni AI kontrol edemez (Hamza'nın #272 incelemesi)."""
+    check_llm.reply = verdict(0.9)
+    listing = open_listing(as_lister)
+    dismissed(as_admin, listing)
+    check_llm.fails = True
+
+    edit(as_lister, listing, title="Yeni başlık")
+
+    check = check_of(listing)
+    assert (check.check_status, check.content_version) == ("unchecked", 2)
+    return listing
+
+
+def test_dismissed_listing_whose_edit_cannot_be_checked_is_listed_as_unchecked(
+    check_llm, check_of, as_lister, as_admin
+) -> None:
+    """Reddeden insan eski metni gördü, yenisini görmedi: yeni metin kontrol edilemeyenlerde."""
+    listing = _dismissed_then_edited_unchecked(check_llm, check_of, as_lister, as_admin)
+
+    (unchecked,) = _unchecked(as_admin)
+
+    assert (unchecked["item_type"], unchecked["item_id"]) == ("listing", listing.item_id)
+    assert unchecked["current_text"].startswith("Yeni başlık")
+
+
+def test_admin_reopens_a_dismissed_listing_whose_edit_cannot_be_checked(
+    check_llm, check_of, as_lister, as_admin, as_moderator
+) -> None:
+    listing = _dismissed_then_edited_unchecked(check_llm, check_of, as_lister, as_admin)
+    (unchecked,) = _unchecked(as_admin)
+    path = f"{API}/moderation/unchecked/{unchecked['id']}/queue"
+
+    assert as_moderator.post(path).status_code == 403
+    response = as_admin.post(path)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["state"] == "open"
+    assert row_of(as_admin, listing)["state"] == "open"
+    assert _unchecked(as_admin) == []
+
+
 def test_late_result_of_the_first_version_does_not_reopen(
     no_listing_task, check_llm, listing, as_admin, as_outsider
 ) -> None:
