@@ -219,3 +219,57 @@ test("aşağı çekince liste ve okunmamış sayısı yeniden yüklenir", async 
     await screen.findByRole("button", { name: "Tümünü okundu işaretle, 2 okunmamış" }),
   ).toBeOnTheScreen();
 });
+
+test("okundu işaretleme hatası, ardından tümünü okundu başarılı olunca kalkar (#293 inceleme 2)", async () => {
+  serve({ first: { items: [notification(2), notification(1)], next_cursor: null } });
+  await renderScreen();
+  mockClient.POST.mockImplementationOnce(async () =>
+    fail(404, "NOTIFICATION_NOT_FOUND", "Bildirim bulunamadı."),
+  );
+  await fireEvent.press(await screen.findByRole("button", { name: /İlan 2.*Okunmadı/ }));
+  expect(await screen.findByText("Bildirim bulunamadı.")).toBeOnTheScreen();
+
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Tümünü okundu işaretle, 2 okunmamış" }),
+  );
+
+  expect(
+    await screen.findByRole("button", { name: "Tümünü okundu işaretle, 0 okunmamış" }),
+  ).toBeOnTheScreen();
+  expect(screen.queryByText("Bildirim bulunamadı.")).toBeNull();
+});
+
+test("liste görünürken yenileme başarısız olursa mesaj çıkar, liste kalır (#293 inceleme 3)", async () => {
+  serve({ first: { items: [notification(1)], next_cursor: null } });
+  await renderScreen();
+  await screen.findByText('Ayşe Yılmaz "İlan 1" ilanınıza katıldı.');
+
+  mockClient.GET.mockImplementation(async (path: string) =>
+    path === "/api/v1/notifications/unread-count"
+      ? ok({ count: 1 })
+      : fail(500, "INTERNAL_ERROR", "Beklenmeyen bir hata oluştu."),
+  );
+  await act(async () => {
+    await screen.getByTestId("notifications-list").props.onRefresh();
+  });
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(/Beklenmeyen bir hata oluştu\./);
+  expect(screen.getByText('Ayşe Yılmaz "İlan 1" ilanınıza katıldı.')).toBeOnTheScreen();
+});
+
+test("okunmamış sayısı alınamazsa listedeki okunmamışlarla tümünü okundu çalışır (#293 inceleme 5)", async () => {
+  serve({ first: { items: [notification(2, { is_read: true }), notification(1)], next_cursor: null } });
+  const base = mockClient.GET.getMockImplementation()!;
+  mockClient.GET.mockImplementation(async (path: string, init?: unknown) =>
+    path === "/api/v1/notifications/unread-count"
+      ? fail(500, "INTERNAL_ERROR", "Beklenmeyen bir hata oluştu.")
+      : base(path, init),
+  );
+  await renderScreen();
+
+  const button = await screen.findByRole("button", { name: "Tümünü okundu işaretle, 1 okunmamış" });
+  expect(button).toBeEnabled();
+  await fireEvent.press(button);
+
+  expect(mockClient.POST).toHaveBeenCalledWith("/api/v1/notifications/read-all");
+});

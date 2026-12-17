@@ -1,5 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { router, Stack } from "expo-router";
+import { renderRouter } from "expo-router/testing-library";
 import type { ReactNode } from "react";
 
 import type { Profile } from "../api";
@@ -86,7 +88,12 @@ async function renderScreen() {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
-  return render(<ProfileScreen />, { wrapper });
+  // Sekme odağı (`useFocusEffect`) için gezinme bağlamı gerekir. `Stack`, sekmeler gibi ekranı
+  // başka sayfaya geçince de mount'lu tutar; `other` geri dönüş testleri için.
+  return renderRouter(
+    { _layout: () => <Stack screenOptions={{ headerShown: false }} />, index: ProfileScreen, other: () => null },
+    { initialUrl: "/", wrapper },
+  );
 }
 
 beforeEach(() => {
@@ -142,7 +149,10 @@ test("konum rozetlerini gizle anahtarı ayarı kaydeder", async () => {
   expect(mockClient.PUT).toHaveBeenCalledWith("/api/v1/profiles/me/settings", {
     body: { hide_location_badges: true },
   });
-  expect(await screen.findByRole("switch", { name: "Konum rozetlerimi gizle" })).toBeChecked();
+  // Router içinde ekran bir sonraki render'da güncellenir; anahtar zaten ekranda olduğu için beklenir.
+  await waitFor(() =>
+    expect(screen.getByRole("switch", { name: "Konum rozetlerimi gizle" })).toBeChecked(),
+  );
   // Kullanıcı kendi profilinde gizlediği rozetleri görmeye devam eder (FR-48).
   expect(screen.getByText("Merkez Kütüphane")).toBeOnTheScreen();
 });
@@ -183,6 +193,53 @@ test("aşağı çekince profil yeniden yüklenir", async () => {
   await act(async () => {
     await screen.getByTestId("profile-scroll").props.refreshControl.props.onRefresh();
   });
+
+  expect(await screen.findByText("YZK · Yapay Zekâ Kulübü")).toBeOnTheScreen();
+});
+
+function profileCalls() {
+  return mockClient.GET.mock.calls.filter(([path]) => path === "/api/v1/profiles/{user_id}");
+}
+
+test("kimlik yüklenemeyip tekrar denenince kimliksiz profil isteği gitmez (#293 inceleme 1)", async () => {
+  serve({ profile: profile() });
+  mockClient.GET.mockImplementationOnce(async () =>
+    fail(500, "INTERNAL_ERROR", "Beklenmeyen bir hata oluştu."),
+  );
+  await renderScreen();
+
+  await fireEvent.press(await screen.findByRole("button", { name: "Tekrar dene" }));
+
+  expect(await screen.findByRole("header", { name: "Ayşe Yılmaz" })).toBeOnTheScreen();
+  expect(profileCalls().length).toBeGreaterThan(0);
+  for (const [, init] of profileCalls()) expect(init.params.path.user_id).toBe(42);
+});
+
+test("profil görünürken yenileme başarısız olursa mesaj çıkar, profil kalır (#293 inceleme 3)", async () => {
+  serve({ profile: profile() });
+  await renderScreen();
+  await screen.findByText("YZK · Yapay Zekâ Kulübü");
+
+  mockClient.GET.mockImplementation(async (path: string) =>
+    path === "/api/v1/users/me" ? ok(ME) : fail(500, "INTERNAL_ERROR", "Beklenmeyen bir hata oluştu."),
+  );
+  await act(async () => {
+    await screen.getByTestId("profile-scroll").props.refreshControl.props.onRefresh();
+  });
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(/Beklenmeyen bir hata oluştu\./);
+  expect(screen.getByText("YZK · Yapay Zekâ Kulübü")).toBeOnTheScreen();
+});
+
+test("sekmeye dönünce profil yenilenir (#293 inceleme 4)", async () => {
+  const current = { profile: profile({ communities: [] }) };
+  serve(current);
+  await renderScreen();
+  await screen.findByText("Henüz bir topluluğa üye değilsiniz.");
+
+  current.profile = profile();
+  await act(async () => router.push("/other"));
+  await act(async () => router.back());
 
   expect(await screen.findByText("YZK · Yapay Zekâ Kulübü")).toBeOnTheScreen();
 });
