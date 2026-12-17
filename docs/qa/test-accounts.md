@@ -1,6 +1,7 @@
 # Test hesapları: rol atama ve askıya alma
 
-Rol atama ve askıya alma için henüz uç yok (admin paneli T-12'de gelecek). Tur 1 ve regresyon
+Rol atama ve askıya alma için admin uçları var (`PUT /api/v1/admin/users/{user_id}/roles` ve
+askıya alma), ama web'de bunları kullanan admin ekranı henüz yok. Tur 1 ve regresyon
 testlerinde (#47, #48, #50) moderatör, kulüp temsilcisi ve admin hesapları
 `services/api/scripts/manage_users.py` aracıyla hazırlanır (#81). Prod'daki **ilk admin** de
 yalnızca bu araçla atanır.
@@ -46,16 +47,28 @@ python scripts/manage_users.py set-roles test.moderator@itu.edu.tr student commu
 
 ## Prod (Railway)
 
-> **Doğrulanmadı.** Bu bölüm #43 (Railway kurulumu) bitince Railway'de denenecek ve güncellenecek.
-
 Railway'in iç veritabanı adresine yerel makineden erişilemediği için `railway run` yerine
-API servisinin içinde `railway ssh` ile çalıştırılır (servis adı #43'te belli olacak):
+araç API servisinin içinde `railway ssh` ile çalıştırılır (2026-12-17'de prod'da denendi, #281).
+Kurulum (SSH anahtarı, ilk bağlantı): `docs/deploy/railway.md` §3.5. Komutlar repo kökünden
+tek satırda çalışır; oturum imajın `/app` klasöründe açılır:
 
 ```bash
-railway ssh   # API servisini seç
-python scripts/manage_users.py set-roles <email> student admin
+railway ssh --service api -- python scripts/manage_users.py show <email>
+railway ssh --service api -- python scripts/manage_users.py set-roles <email> student club_representative
 ```
 
+- **Önce `show` ile mevcut rollere bak** (yalnızca okur). `set-roles` rolleri baştan yazar;
+  listeye mevcut rollerin hepsini ve yeni rolü yaz. İlk admin için: `set-roles <email> student admin`.
+- `<email>` yerine adresi doğrudan yaz (`ali@itu.edu.tr`). `<` ve `>` işaretleri kalırsa zsh
+  bunları dosya yönlendirmesi sanar ve komut sunucuya gitmez.
+- Komut modunda (`railway ssh --service api -- python …`) düz `python` uygulamanın ortamını
+  kullanır. Etkileşimli `railway ssh` oturumunda ise `/opt/venv/bin/python` gerekir; düz
+  `python` orada `ModuleNotFoundError` verir (`docs/deploy/railway.md` §3.5).
+- Anahtarın parolası varsa her komutta sorulur (2026-12-17'de denendi). `railway ssh` oturumu
+  root olarak açılır (`docs/deploy/railway.md`); araç yalnızca veritabanına yazdığı için bu
+  sorun değil (`set-roles` 2026-12-17'de bu oturumda çalıştı).
+- Rol bir sonraki istekte geçerli olur (roller her istekte veritabanından okunur); uygulamadaki
+  menüler için sayfayı yenilemek yeterli olabilir.
 - Prod'da rol atayan kişi, kime hangi rolü verdiğini ilgili PR'a ya da issue'ya yazar.
 - Ayrı bir staging ortamı yok: test turları ve regresyon testleri prod'da yapılır ve test
   hesapları da prod'da açılır. Sürümden önce veritabanı sıfırlanır ve yalnızca seed verisi
