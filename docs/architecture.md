@@ -187,7 +187,7 @@ flowchart LR
 | [0003](decisions/0003-hybrid-mobile-webview-auth-handoff.md) | Hibrit mobil, gömülü WebView ve tek kullanımlık auth handoff | Kabul edildi; handoff uçları yazıldı (#149) | — |
 | [0004](decisions/0004-llm-abstraction-claude-gemini-fallback.md) | LLM katmanı: Claude Haiku 5.5 birincil, Gemini yedek, fake sağlayıcı | Kabul edildi | — |
 | [0005](decisions/0005-slide-rag-chroma-isolation.md) | Slayt asistanı: ders bazlı Chroma koleksiyonu, yalnızca slayttan yanıt | Kabul edildi | — |
-| [0006](decisions/0006-question-cache.md) | Doküman sohbeti kaynağı ve soru önbelleği | Önerildi; kodu yazıldı (ayarlar #145, önbellek #147 ve #148) | belirlenmedi |
+| [0006](decisions/0006-question-cache.md) | Doküman sohbeti kaynağı ve soru önbelleği | Önerildi; kodu yazıldı (ayarlar #145, önbellek #147 ve #148); değerlendirme sonucu #36 | belirlenmedi |
 | [0007](decisions/0007-authentication-and-sessions.md) | Kimlik doğrulama ve oturumlar | Önerildi; kodu yazıldı (PR #65, #79) | 1 |
 | [0008](decisions/0008-api-conventions.md) | API kuralları: `/api/v1`, hata zarfı, cursor sayfalama | Önerildi; kodu yazıldı (PR #55, #82) | 1 |
 | [0009](decisions/0009-polling-and-in-app-notifications.md) | Polling ile canlı güncellemeler, yalnızca uygulama içi bildirimler | Önerildi; bildirimler ile topluluk yorumlarının ve çalışma grubu mesajlarının `since` polling'i yazıldı | 2 |

@@ -4,7 +4,7 @@ Moderasyon, dilekçe taslağı ve doküman asistanının yanıt kalitesini ölç
 
 ## Sonuçlar
 
-Claude Haiku 5.5 ile ölçüldü. Moderasyon ve dilekçe 15 Aralık 2026, asistan 16 Aralık 2026 ölçümüdür. `evidence: true` ölçümün geçerli olduğunu gösterir, hedefin tuttuğunu değil.
+Claude Haiku 5.5 ile ölçüldü. Moderasyon ve dilekçe 15 Aralık 2026, asistan 16 Aralık 2026 ölçümüdür. `evidence: true` ölçümün geçerli olduğunu gösterir, hedefin tuttuğunu değil. Set boyutları: asistan 54 soru (37 kapsam içi, 10 kapsam dışı, 7 benzer), moderasyon 120 içerik (45 uygunsuz, 75 uygun), dilekçe 11 girdi.
 
 | Ölçüm | Hedef | Sonuç | Kanıt durumu | Rapor |
 |---|---|---|---|---|
