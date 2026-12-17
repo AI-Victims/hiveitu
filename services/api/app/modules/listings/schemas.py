@@ -90,6 +90,20 @@ class ListingUpdate(BaseModel):
         return self
 
 
+class ListingSummaryOut(BaseModel):
+    """Profilde (#31, FR-38) kullanıcının açtığı aktif ilanın kısa hali."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    category: ListingCategory
+    title: str
+    place: str
+    starts_at: UtcDatetime
+    capacity: int
+    participant_count: int
+
+
 class ListingUserOut(BaseModel):
     id: int
     full_name: str
