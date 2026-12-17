@@ -3,6 +3,7 @@ import { Link as RouterLink } from "react-router-dom";
 
 import { useMyCommunities } from "../api";
 import { CourseSearch } from "../components/CourseSearch";
+import { retryPages } from "../errors";
 import { LoadMore, Loading, RetryAlert, useSlidesBase, wrapText } from "../components/common";
 
 export function CommunitiesPage() {
@@ -56,9 +57,7 @@ export function CommunitiesPage() {
       {communities.isError && items.length > 0 && (
         <RetryAlert
           error={communities.error}
-          onRetry={() =>
-            void (communities.isFetchNextPageError ? communities.fetchNextPage() : communities.refetch())
-          }
+          onRetry={() => void retryPages(communities)}
         />
       )}
       {communities.hasNextPage && !communities.isError && (

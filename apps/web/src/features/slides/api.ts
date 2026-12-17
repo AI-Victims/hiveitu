@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-query";
 
 import { api } from "../../app/api";
-import { SlidesApiError, errorCode, retryOnce } from "./errors";
+import { SlidesApiError, errorCode, errorText, retryOnce } from "./errors";
 import { multipart } from "./multipart";
 
 export type Community = components["schemas"]["CommunityOut"];
@@ -32,7 +32,7 @@ async function call<T>(request: () => Promise<Result<T>>): Promise<T> {
   }
   // 204 (kaldırma) gövdesizdir; diğer yanıtlarda veri yoksa hata sayılır.
   if (result.error !== undefined || (result.data === undefined && result.response?.status !== 204)) {
-    throw new SlidesApiError(result.response?.status ?? 0, errorCode(result.error));
+    throw new SlidesApiError(result.response?.status ?? 0, errorCode(result.error), errorText(result.error));
   }
   return result.data as T;
 }

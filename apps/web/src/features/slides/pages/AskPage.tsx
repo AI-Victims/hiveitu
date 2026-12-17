@@ -17,7 +17,7 @@ import { type Answer, useAskQuestion, useCourseDocuments } from "../api";
 import { JoinPrompt } from "../components/JoinPrompt";
 import { Markdown } from "../components/Markdown";
 import { BackLink, Loading, RetryAlert, parseId, useSlidesBase, wrapText } from "../components/common";
-import { errorMessage, isNotMember } from "../errors";
+import { errorMessage, isNotMember, retryPages } from "../errors";
 
 const QUESTION_MAX = 1000;
 
@@ -77,8 +77,7 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
   }
   if (!document) {
     if (documents.isError) {
-      const retry = documents.isFetchNextPageError ? fetchNextPage : documents.refetch;
-      return <RetryAlert error={documents.error} onRetry={() => void retry()} />;
+      return <RetryAlert error={documents.error} onRetry={() => void retryPages(documents)} />;
     }
     // Önbellekteki liste yenilenirken doküman henüz görünmeyebilir: "bulunamadı" ancak istek bitince.
     if (documents.isPending || isFetching || hasNextPage) return <Loading />;
@@ -114,7 +113,7 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
         </Typography>
       </Box>
 
-      <Stack spacing={2} aria-live="polite" aria-label="Soru ve cevaplar">
+      <Stack spacing={2} role="log" aria-live="polite" aria-label="Soru ve cevaplar">
         {exchanges.map(({ id, question: asked, answer }) => (
           <Paper key={id} variant="outlined" sx={{ p: 2, ...wrapText }}>
             <Typography variant="subtitle2" component="p" color="text.secondary" sx={wrapText}>
@@ -131,7 +130,7 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
                   <Markdown text={answer.answer_text} />
                 </Box>
                 {answer.page_refs.length > 0 && (
-                  <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", mt: 1 }} aria-label="Kaynak slaytlar">
+                  <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", mt: 1 }} role="group" aria-label="Kaynak slaytlar">
                     {answer.page_refs.map((page) => (
                       <Chip key={page} size="small" color="primary" variant="outlined" label={`Slayt ${page}`} />
                     ))}

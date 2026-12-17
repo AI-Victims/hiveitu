@@ -16,6 +16,8 @@ export class SlidesApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string | null,
+    /** Sunucunun Türkçe, gösterilebilir mesajı (ADR-0008); bilinmeyen kodlarda gösterilir. */
+    readonly serverMessage: string | null = null,
   ) {
     super(code ?? `HTTP ${status}`);
     this.name = "SlidesApiError";
@@ -25,6 +27,11 @@ export class SlidesApiError extends Error {
 export function errorCode(error: unknown): string | null {
   const code = (error as { error?: { code?: unknown } } | null)?.error?.code;
   return typeof code === "string" ? code : null;
+}
+
+export function errorText(error: unknown): string | null {
+  const message = (error as { error?: { message?: unknown } } | null)?.error?.message;
+  return typeof message === "string" && message.trim() !== "" ? message : null;
 }
 
 /** Doküman ekleme, değiştirme ve kaldırma; soruya özel `VALIDATION_ERROR` metnini de ezer. */
@@ -44,7 +51,19 @@ export function errorMessage(error: unknown, overrides: Record<string, string> =
   const apiError = error instanceof SlidesApiError ? error : null;
   // Kodsuz 413 gövdeyi okumayan bir vekil sunucudan gelebilir.
   const code = apiError?.code ?? (apiError?.status === 413 ? "DOCUMENT_TOO_LARGE" : null);
-  return (code && (overrides[code] ?? MESSAGES[code])) || "Bir hata oluştu. Lütfen tekrar deneyin.";
+  const known = code ? (overrides[code] ?? MESSAGES[code]) : undefined;
+  return known ?? apiError?.serverMessage ?? "Bir hata oluştu. Lütfen tekrar deneyin.";
+}
+
+/** Sonraki sayfa hatasında o sayfa yeniden istenir; imleç geçersizse liste baştan yüklenir. */
+export function retryPages(query: {
+  error: unknown;
+  isFetchNextPageError: boolean;
+  fetchNextPage: () => Promise<unknown>;
+  refetch: () => Promise<unknown>;
+}): Promise<unknown> {
+  const invalidCursor = query.error instanceof SlidesApiError && query.error.code === "INVALID_CURSOR";
+  return query.isFetchNextPageError && !invalidCursor ? query.fetchNextPage() : query.refetch();
 }
 
 export function isNotMember(error: unknown): boolean {

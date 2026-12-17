@@ -17,7 +17,7 @@ import {
   wrapText,
 } from "../components/common";
 import { RemoveDocumentDialog } from "../components/RemoveDocumentDialog";
-import { isNotMember } from "../errors";
+import { isNotMember, retryPages } from "../errors";
 
 type Dialog = { kind: "add" } | { kind: "replace" | "remove"; document: SlideDocument } | null;
 
@@ -82,7 +82,7 @@ function CourseDocuments({ courseId }: { courseId: number }) {
       {documents.isError && (
         <RetryAlert
           error={documents.error}
-          onRetry={() => void (documents.isFetchNextPageError ? documents.fetchNextPage() : documents.refetch())}
+          onRetry={() => void retryPages(documents)}
         />
       )}
       {documents.hasNextPage && !documents.isError && (
