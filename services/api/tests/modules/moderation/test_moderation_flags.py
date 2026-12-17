@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from moderation_testdata import API, Target, removed, reported, row_of, verdict
 
+from app.main import create_app
 from app.modules.listings import router as listings_router
 from app.modules.moderation import checks
 from app.modules.users.public import User
@@ -157,3 +158,10 @@ def test_removed_item_keeps_its_flags(check_llm, as_lister, as_admin) -> None:
     row = removed(as_admin, listing)
 
     assert _flags(row) == [(1, 0.9, "harassment", "Hakaret")]
+
+
+def test_ai_flags_is_required_in_the_contract() -> None:
+    """Sunucu alanı her zaman döner (boşsa `[]`); TS istemcisinde `ai_flags?` olmasın (#283)."""
+    schema = create_app().openapi()["components"]["schemas"]["QueueItemOut"]
+
+    assert "ai_flags" in schema["required"]
