@@ -6,10 +6,15 @@ os.environ.setdefault("LLM_PRIMARY_PROVIDER", "fake")
 # `with TestClient(...)` `lifespan`'i de çalıştırır: periyodik işler testte DB'ye yazmasın.
 os.environ.setdefault("PERIODIC_JOBS_ENABLED", "false")
 
-from collections.abc import Iterator  # noqa: E402
+import copy  # noqa: E402
+import itertools  # noqa: E402
+from collections.abc import Callable, Iterator  # noqa: E402
 from pathlib import Path  # noqa: E402
+from typing import Any  # noqa: E402
 
 import pytest  # noqa: E402
+from fastapi import Depends, FastAPI, Request  # noqa: E402
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import Engine, create_engine, make_url  # noqa: E402
 from sqlalchemy.exc import OperationalError  # noqa: E402
@@ -18,6 +23,9 @@ from sqlalchemy.orm import Session  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
 from app.db.session import get_db  # noqa: E402
 from app.main import create_app  # noqa: E402
+from app.modules.auth import security as auth_security  # noqa: E402
+from app.modules.auth import service as auth_service  # noqa: E402
+from app.modules.auth.public import CurrentUser, get_current_user  # noqa: E402
 
 API_DIR = Path(__file__).resolve().parents[1]
 
@@ -123,19 +131,121 @@ def db(db_engine: Engine) -> Iterator[Session]:
 
 
 # ---------------------------------------------------------------------------
-# HTTP istemcisi
+# Şifre hash'leme (tüm testlerde hızlı scrypt; prod testi monkeypatch.undo ile)
+# ---------------------------------------------------------------------------
+_FAST_SCRYPT_PARAMS = auth_security.ScryptParams(n=2**10, r=1, p=1)
+
+
+def _build_fast_dummy_hash() -> str:
+    original = auth_security.PASSWORD_HASH_PARAMS
+    auth_security.PASSWORD_HASH_PARAMS = _FAST_SCRYPT_PARAMS
+    try:
+        return auth_security.hash_password("hiveitu-olmayan-kullanici")
+    finally:
+        auth_security.PASSWORD_HASH_PARAMS = original
+
+
+_FAST_DUMMY_HASH = _build_fast_dummy_hash()
+
+
+@pytest.fixture(autouse=True)
+def fast_password_hashing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Testlerde scrypt maliyetini düşürür (~0,55 ms vs prod ~305 ms).
+
+    Prod parametreleri `tests/modules/auth/test_auth_security.py` içinde
+    `monkeypatch.undo()` ile ayrıca doğrulanır.
+    """
+    monkeypatch.setattr(auth_security, "PASSWORD_HASH_PARAMS", _FAST_SCRYPT_PARAMS)
+    monkeypatch.setattr(auth_service, "_DUMMY_PASSWORD_HASH", _FAST_DUMMY_HASH)
+
+
+# ---------------------------------------------------------------------------
+# Paylaşılan FastAPI uygulaması ve HTTP istemcileri
 # ---------------------------------------------------------------------------
 _NO_DB_MESSAGE = (
     "Bu test DB kullanan bir endpoint çağırıyor: test fonksiyonuna `db` fixture'ını ekleyin."
 )
+_ACTOR_HEADER = "X-Test-Actor"
+_TEST_BEARER = HTTPBearer(auto_error=False)
 
 
 def _db_not_requested() -> Session:
     raise RuntimeError(_NO_DB_MESSAGE)
 
 
+@pytest.fixture(scope="session")
+def _shared_app() -> FastAPI:
+    """Tüm test oturumu boyunca tek `create_app()` kurulumu."""
+    return create_app()
+
+
+@pytest.fixture(scope="session")
+def _openapi_schema(_shared_app: FastAPI) -> dict[str, Any]:
+    """Oturum başına bir kez üretilen ham OpenAPI şeması."""
+    return _shared_app.openapi()
+
+
 @pytest.fixture
-def client(request: pytest.FixtureRequest) -> TestClient:
+def openapi_schema(_openapi_schema: dict[str, Any]) -> dict[str, Any]:
+    """Her test için izole OpenAPI şeması kopyası (mutasyonlar testler arasına sızmaz)."""
+    return copy.deepcopy(_openapi_schema)
+
+
+def _reset_app_state(app: FastAPI, base_route_count: int) -> None:
+    app.dependency_overrides.clear()
+    if hasattr(app.state, "auth_rate_limiter"):
+        delattr(app.state, "auth_rate_limiter")
+    if len(app.router.routes) != base_route_count:
+        del app.router.routes[base_route_count:]
+        app.openapi_schema = None
+
+
+@pytest.fixture
+def test_app(_shared_app: FastAPI) -> Iterator[FastAPI]:
+    """Her test için temiz `dependency_overrides` ve `app.state` ile paylaşılan uygulama."""
+    base_routes = len(_shared_app.router.routes)
+    _reset_app_state(_shared_app, base_routes)
+    try:
+        yield _shared_app
+    finally:
+        _reset_app_state(_shared_app, base_routes)
+
+
+@pytest.fixture
+def make_actor_client(test_app: FastAPI) -> Callable[[CurrentUser | None], TestClient]:
+    """Paylaşılan `test_app` üzerinde aynı testte birden fazla kullanıcı için istemci üretir.
+
+    Her kullanıcı istemcisi benzersiz `X-Test-Actor` başlığı taşır. Başlık yoksa (ör. `anonymous`
+    veya kök `client`) gerçek `get_current_user`'a düşer, böylece 401/JWT kontrolleri aynı testte
+    birlikte çalışır.
+    """
+    actors: dict[str, CurrentUser] = {}
+    counter = itertools.count(1)
+
+    def _resolve_actor(
+        request: Request,
+        credentials: HTTPAuthorizationCredentials | None = Depends(_TEST_BEARER),
+        db: Session = Depends(get_db),
+    ) -> CurrentUser:
+        actor_key = request.headers.get(_ACTOR_HEADER)
+        if actor_key is not None and actor_key in actors:
+            return actors[actor_key]
+        return get_current_user(credentials=credentials, db=db)
+
+    test_app.dependency_overrides[get_current_user] = _resolve_actor
+
+    def _make(actor: CurrentUser | None) -> TestClient:
+        if actor is None:
+            return TestClient(test_app)
+        key = str(next(counter))
+        actors[key] = actor
+        return TestClient(test_app, headers={_ACTOR_HEADER: key})
+
+    return _make
+
+
+@pytest.fixture
+def client(request: pytest.FixtureRequest, test_app: FastAPI) -> TestClient:
     """Uygulama istemcisi.
 
     - Test `db` fixture'ını da kullanıyorsa `get_db` o oturuma bağlanır; endpoint'in
@@ -143,13 +253,12 @@ def client(request: pytest.FixtureRequest) -> TestClient:
     - Kullanmıyorsa `get_db` açık bir `RuntimeError` fırlatır: endpoint `DATABASE_URL`'e
       (dev DB'si dahil) asla bağlanmaz ve geri alınmayan yazılar testler arasına sızmaz.
     """
-    app = create_app()
     if "db" in request.fixturenames:
         session: Session = request.getfixturevalue("db")
-        app.dependency_overrides[get_db] = lambda: session
+        test_app.dependency_overrides[get_db] = lambda: session
     else:
-        app.dependency_overrides[get_db] = _db_not_requested
-    return TestClient(app)
+        test_app.dependency_overrides[get_db] = _db_not_requested
+    return TestClient(test_app)
 
 
 # F-03 kapsamında eklenecek: user_factory / auth_headers(role=...)

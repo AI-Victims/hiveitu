@@ -12,13 +12,13 @@ from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.main import create_app
-from app.modules.auth.public import CurrentUser, get_current_user
+from app.modules.auth.public import CurrentUser
 from app.modules.courses.models import Course
 from app.modules.courses.public import import_course_csv, set_current_term
 from app.modules.users.public import (
@@ -78,10 +78,14 @@ def make_user(db: Session) -> MakeUser:
 
 
 @pytest.fixture
-def client_for(db: Session) -> ClientFor:
+def client_for(
+    test_app: FastAPI,
+    make_actor_client: Callable[[CurrentUser | None], TestClient],
+    db: Session,
+) -> ClientFor:
+    test_app.dependency_overrides[get_db] = lambda: db
+
     def _client(user: User) -> TestClient:
-        app = create_app()
-        app.dependency_overrides[get_db] = lambda: db
         current = CurrentUser(
             id=user.id,
             email=user.email,
@@ -89,8 +93,7 @@ def client_for(db: Session) -> ClientFor:
             roles=user.role_set,
             session_id=1,
         )
-        app.dependency_overrides[get_current_user] = lambda: current
-        return TestClient(app)
+        return make_actor_client(current)
 
     return _client
 

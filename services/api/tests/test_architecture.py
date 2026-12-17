@@ -9,8 +9,6 @@ import ast
 import re
 from pathlib import Path
 
-from app.main import create_app
-
 APP_DIR = Path(__file__).resolve().parents[1] / "app"
 MODULES_DIR = APP_DIR / "modules"
 
@@ -65,9 +63,8 @@ def test_core_and_db_do_not_import_feature_modules() -> None:
     )
 
 
-def test_operation_ids_are_stable_snake_case_and_unique() -> None:
-    spec = create_app().openapi()
-    ids = [op["operationId"] for path in spec["paths"].values() for op in path.values()]
+def test_operation_ids_are_stable_snake_case_and_unique(openapi_schema) -> None:
+    ids = [op["operationId"] for path in openapi_schema["paths"].values() for op in path.values()]
     assert len(ids) == len(set(ids)), "Tekrarlanan operationId var"
     bad = [i for i in ids if not re.fullmatch(r"[a-z0-9_]+", i)]
     assert not bad, f"Geçersiz operationId: {bad}"

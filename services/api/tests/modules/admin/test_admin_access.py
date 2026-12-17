@@ -3,7 +3,6 @@
 import pytest
 from admin_testdata import ADMIN_API, ROWS, TERM_CODE, TERM_NAME, error, make_csv
 
-from app.main import create_app
 from app.modules.users.public import Role
 
 # Her uç geçerli bir istekle denenir: 401/403 gövde doğrulamasından gelmesin.
@@ -29,9 +28,9 @@ def _call(api, operation: tuple[str, str], user_id: int = 1, **kwargs):
     return api.request(method, url, **REQUESTS[operation], **kwargs)
 
 
-def test_every_admin_operation_is_covered_here() -> None:
+def test_every_admin_operation_is_covered_here(openapi_schema) -> None:
     """Yeni bir admin ucu bu listeye girmeden (yani 401/403 denenmeden) eklenemesin."""
-    paths = create_app().openapi()["paths"]
+    paths = openapi_schema["paths"]
     found = {
         (method.upper(), path.removeprefix(ADMIN_API))
         for path, methods in paths.items()
