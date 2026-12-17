@@ -573,10 +573,12 @@ def remove_item(db: Session, user: CurrentUser, moderation_item_id: int) -> Queu
             target_type=NotificationTarget(item.item_type),
             target_id=item.item_id,
         )
-    if item.item_type == ItemType.THREAD:
-        # `remove_thread` adı sildi; kaldırma commit edilirken yazılan bir yorum bildirimi onu
-        # yeniden taşıyabilir (#131).
-        clear_target_title(db, target_type=NotificationTarget.THREAD, target_id=item.item_id)
+    if item.item_type in (ItemType.THREAD, ItemType.LISTING):
+        # Kaldırma başlığı sildi; kaldırma commit edilirken yazılan bir bildirim onu yeniden
+        # taşıyabilir: konuda yorum (#131), ilanda katılma, ayrılma, düzenleme, iptal (#289).
+        clear_target_title(
+            db, target_type=NotificationTarget(item.item_type), target_id=item.item_id
+        )
         db.commit()
     if removed_answer is not None:
         delete_answer_vector(removed_answer.course_id, removed_answer.qa_id)
