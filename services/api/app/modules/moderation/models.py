@@ -180,3 +180,24 @@ class ModerationCheck(Base):
     # Kontrol edilen metnin kopyası (§6.2).
     checked_text: Mapped[str | None] = mapped_column(Text)
     checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ModerationFlag(Base):
+    """AI'ın işaretlediği bir sürüm (ADR-0013 §6.2, #274); sürüm başına tek satır.
+
+    Kontrol satırı öğe başına tektir ve her yeni sürümde ezilir. İşaret burada kalır: yazar
+    düzenleyerek işaretlenen metni kuyruktan gizleyemez. İçerik silinse de kalır (bildirimler gibi).
+    """
+
+    __tablename__ = "moderation_flags"
+    __table_args__ = (UniqueConstraint("item_type", "item_id", "content_version"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    item_type: Mapped[str] = mapped_column(String(_TYPE_MAX))
+    item_id: Mapped[int] = mapped_column(Integer)
+    content_version: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)
+    score: Mapped[float] = mapped_column(Numeric(5, 4, asdecimal=False))
+    category: Mapped[str] = mapped_column(String(_TYPE_MAX))
+    reason: Mapped[str] = mapped_column(String(REASON_MAX))
+    flagged_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

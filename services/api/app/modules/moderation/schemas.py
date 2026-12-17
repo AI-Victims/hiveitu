@@ -94,6 +94,21 @@ class ReportedTextOut(BaseModel):
     text: str
 
 
+class AiFlagOut(BaseModel):
+    """AI'ın işaretlediği bir sürüm (§6.2)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    content_version: int
+    text: str = Field(description="İşaretlenen metin. Cevapta soru ve cevap birlikte.")
+    score: float = Field(description="0 uygun, 1 uygunsuz; eşiğin üstünde.")
+    category: str = Field(
+        description="`harassment`, `hate`, `sexual`, `spam`, `other` ya da `none`."
+    )
+    reason: str = Field(description="AI'ın kısa Türkçe gerekçesi.")
+    flagged_at: UtcDatetime
+
+
 class QueueItemOut(BaseModel):
     """Kuyruktaki öğe (ADR-0013 §6). Yalnızca topluluğun moderatörleri ve adminler görür."""
 
@@ -133,6 +148,11 @@ class QueueItemOut(BaseModel):
     )
     ai_reason: str | None = Field(
         default=None, description="AI'ın kısa Türkçe gerekçesi; `ai_score` boşsa boş."
+    )
+    ai_flags: list[AiFlagOut] = Field(
+        default_factory=list,
+        description="AI'ın işaretlediği her sürüm, eskiden yeniye (§6.2). `ai_*` son kontrolü "
+        "gösterir; bunlar öğe düzenlense ya da yeni kontrol yapılamasa da kalır.",
     )
 
 

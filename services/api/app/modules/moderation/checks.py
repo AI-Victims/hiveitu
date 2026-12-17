@@ -41,6 +41,7 @@ from .models import (
     CheckStatus,
     ItemType,
     ModerationCheck,
+    ModerationFlag,
 )
 
 logger = logging.getLogger(__name__)
@@ -382,6 +383,20 @@ def _save(
     if not _finish(db, item_type, item_id, content_version, **values):
         return
     if verdict is not None and verdict.score >= get_settings().moderation_flag_threshold:
+        # Sürümün işareti ayrıca saklanır; kontrol satırı sonraki sürümde ezilir (§6.2, #274).
+        # `_finish` sürümü bir kez kapatır, bu yüzden sürüm başına tek satır eklenir.
+        db.add(
+            ModerationFlag(
+                item_type=item_type,
+                item_id=item_id,
+                content_version=content_version,
+                text=text,
+                score=verdict.score,
+                category=verdict.category,
+                reason=verdict.reason,
+                flagged_at=now,
+            )
+        )
         # Satır varsa hiçbir değeri değişmez: kaldırılmış öğe yeniden açılmaz, bildirim sayısı
         # aynı kalır. Yoksa açık ve bildirimsiz oluşur.
         _lock_or_create_item(
