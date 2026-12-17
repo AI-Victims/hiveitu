@@ -175,8 +175,10 @@ describe("add document", () => {
     vi.mocked(api.POST).mockReturnValue(new Promise(() => {}) as never);
     const dialog = await openAdd();
     fill(dialog);
-    submit(dialog);
-    submit(dialog);
+    // Düğme yeniden çizimden sonra devre dışı kalır; aynı anda gelen iki submit'i yalnızca kilit durdurur.
+    const form = dialog.querySelector("form") as HTMLFormElement;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
     expect(await within(dialog).findByText(/yükleniyor/)).toBeTruthy();
     expect(api.POST).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(dialog, { key: "Escape" });
