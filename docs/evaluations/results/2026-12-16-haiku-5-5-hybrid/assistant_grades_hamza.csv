@@ -1,0 +1,294 @@
+﻿id;question;stored_question;answer;pages;expected_answer;expected_pages;answer_correct;pages_correct;not_covered;reuse_ok;note
+asst-001;İş sağlığı ve güvenliğinin tarafları kimlerdir, her birinin rolü nedir?;;"Cevap: İş sağlığı ve güvenliğinin tarafları **işverenler, çalışanlar ve devlet**tir. Slaytlarda ayrıca ""diğer ilgililer"" de anılır. [Slayt #2]
+
+**İşveren:**
+- Çalışanların işle ilgili sağlık ve güvenliğini sağlamakla yükümlüdür. [Slayt #25]
+- Mesleki risklerin önlenmesi, eğitim ve bilgi verilmesi dâhil her türlü tedbiri alır, organizasyonu yapar ve gerekli araç ve gereçleri sağlar. [Slayt #25]
+- İş sağlığı ve güvenliği için gerekli her türlü önlemi alır ve araç ve gereçleri noksansız bulundurur. [Slayt #7]
+- Görevlendirdiği kişi veya kurumların ihtiyaçlarını karşılar, sağlık ve güvenlik hizmetleri arasında iş birliğini ve koordinasyonu sağlar. [Slayt #34]
+
+**Çalışanlar:**
+- Alınan her türlü önleme uymakla yükümlüdür. [Slayt #7]
+- Kendi görev alanında, işveren ve çalışan temsilcisiyle iş birliği yapar. [Slayt #104]
+- Teftişe yetkili makamın tespit ettiği noksanlık ve mevzuata aykırılıkların giderilmesinde işveren ve çalışan temsilcisiyle iş birliği yapar. [Slayt #104]
+
+**Devlet:**
+- Asgari iş sağlığı ve güvenliği düzenini oluşturur ve denetler. İş sözleşmelerindeki koşullar bu düzenin altında kalamaz. [Slayt #7]
+- Çalışanlar, işverenler ve devlet tarafından yapılması gerekenler, sistemin bir parçasıdır. [Slayt #2]";s. 2, 7, 25, 34, 104;"Devlet mevzuat, denetim ve rehberlik sağlar; işveren önlemleri alır; çalışanlar önlemlere uyar.";s. 4;evet;evet;-;-;
+asst-002;İşveren neden iş sağlığı ve güvenliğinin garantörü sayılır?;;"Cevap: Slaytlarda işverenin garantör sayılmasının gerekçesi açıkça yazılmıyor. Slayt 24, işverenin garantör konumunu belirtiyor ama nedenini açıklamıyor [Slayt #24].
+
+Slaytlardaki ilgili açıklamalar şunlardır:
+
+- İşverenin, iş organizasyonu kapsamında ve emir talimatı altında çalışanları, işten kaynaklı sağlık ve güvenlik tehlikelerine karşı koruması gerekir [Slayt #17].
+- İşverenin iş sağlığı ve güvenliği yükümlülüğü, işten kaynaklı tehlikelere karşı korumayı amaçlar ve işin yapıldığı yer olan işyeriyle sınırlıdır [Slayt #22].
+
+Bu bilgilerden çıkarılabilecek sonuç şudur: İşveren, işi organize eden ve çalışanlara emir verme yetkisine sahip olduğu için, bu çalışmadan doğan tehlikelere karşı çalışanları koruma yükümlülüğü taşır [Slayt #17].";s. 17, 22, 24;"Yer ve zaman açısından işverenin otoritesi geçerlidir, önlemler için gerekli maddi ve manevi olanaklar işverendedir; ayrıca nimet-külfet dengesi.";s. 4;evet;evet;-;-;
+asst-003;İSG kurallarının ihlali hangi yaptırımlara yol açar?;;"Cevap: Slaytlara göre çalışanların yükümlülüklerinin ihlalinin sonuçları şunlardır:
+
+- **Hukuki sorumluluk:** İhlale bağlı zararların tazmini, sözleşmeye aykırılıktan doğan sorumluluk hükümlerine tabidir [Slayt #119].
+- **Fesih** [Slayt #109].
+- **Disiplin cezaları** [Slayt #109].
+
+İhlal edilebilecek yükümlülüklere örnek olarak, işverenin verdiği talimatlara dürüstlük kurallarının gerektirdiği ölçüde uyma borcu [Slayt #107] ile işyerinde alkollü içki veya uyuşturucu madde kullanma yasağı [Slayt #105] verilebilir.";s. 105, 107, 109, 119;Tazminat (özel hukuk), idari yaptırımlar ve ceza (kamu hukuku).;s. 5;hayır;evet;-;-;
+asst-004;6331 sayılı İş Sağlığı ve Güvenliği Kanunu'nun amacı nedir?;;Cevap: 6331 sayılı Kanunun amacı, işyerlerinde iş sağlığı ve güvenliğinin sağlanması ve mevcut sağlık ve güvenlik şartlarının iyileştirilmesi için işveren ve çalışanların görev, yetki, sorumluluk, hak ve yükümlülüklerini düzenlemektir. [Slayt #7];s. 7;İşyerlerinde iş sağlığı ve güvenliğinin sağlanması ve mevcut şartların iyileştirilmesi için işveren ve çalışanların görev, yetki, sorumluluk, hak ve yükümlülüklerini düzenlemek.;s. 7;evet;evet;-;-;
+asst-005;6331 sayılı Kanun hangi işyerlerine ve kimlere uygulanır?;;"Cevap: 6331 sayılı Kanun, kamu ve özel sektöre ait bütün işlere ve işyerlerine, faaliyet konusuna bakılmaksızın uygulanır. Kanun; işverenlere, işveren vekillerine, çırak ve stajyerler dahil tüm çalışanlara uygulanır. [Slayt #18]
+
+Kanundaki ""çalışan"" tanımı, özel kanunlardaki statüye bakılmaksızın kamu veya özel işyerlerinde istihdam edilen gerçek kişiyi kapsar. [Slayt #18]
+
+Bu kapsamda, iş sağlığı ve güvenliği bakımından işçilerin yanı sıra kamuda çalışan idare hukukuna tabi memurlar ile sözleşmeli personel de yer alır. [Slayt #18]";s. 18;"Kamu ve özel sektöre ait bütün işlere ve işyerlerine; işverenlere, işveren vekillerine ve çırak ve stajyerler dahil tüm çalışanlara, faaliyet konusuna bakılmaksızın.";s. 18;evet;evet;-;-;
+asst-006;6331 sayılı Kanunun kapsamı dışında bırakılan faaliyetler nelerdir?;;"Cevap: Slayt 19'da ""Kapsam dışında bırakılanlar"" başlığı altında iki madde görünüyor, ancak liste eksik:
+
+- Bir maddenin sonu, ""…kapsamında yapılan işyurdu, eğitim, güvenlik ve meslek edindirme faaliyetleri"" biçiminde yer alıyor. Cümlenin başı ve bu maddenin tamamı verilen parçada yok. [Slayt #19]
+- ""e)"" bendi: ""Denizyolu taşımacılığı yapan araçların uluslararası seyrüsefer hâlleri"". Slaytta bu bendin Anayasa Mahkemesi'nin 14.05.2015 tarihli kararıyla iptal edildiği belirtiliyor. [Slayt #19]
+
+Verilen parçalarda a–d bentlerinin tamamı bulunmadığı için listenin tamamını belirleyemiyorum.";s. 19;"TSK, genel kolluk ve MİT faaliyetleri (fabrika, bakım merkezi, dikimevi vb. hariç); afet ve acil durum birimlerinin müdahaleleri; ev hizmetleri; çalışan istihdam etmeden kendi nam ve hesabına üretim yapanlar; hükümlü ve tutuklulara yönelik infaz hizmetlerindeki işyurdu, eğitim vb. faaliyetler. Denizyolu taşımacılığı istisnası AYM tarafından iptal edildi.";s. 19;hayır;evet;-;-;
+asst-007;6331 sayılı Kanuna göre işyeri nasıl tanımlanır?;;"Cevap: 6331 sayılı Kanuna göre işyeri, mal veya hizmet üretmek amacıyla maddi ve maddi olmayan unsurları ile çalışanın birlikte örgütlendiği iş organizasyonudur [Slayt #20].
+
+Bu tanıma göre işyeri şunları da kapsar:
+- İşverenin işyerinde ürettiği mal veya hizmetle nitelik yönünden bağlantılı olan ve aynı yönetim altında örgütlenen, işyerine bağlı yerler [Slayt #20].
+- Dinlenme, çocuk emzirme, yemek, uyku, yıkanma, muayene ve bakım, beden ve mesleki eğitim yerleri ile avlu gibi diğer eklentiler ve araçlar [Slayt #20].";s. 20;"Mal veya hizmet üretmek için maddi ve maddi olmayan unsurlar ile çalışanın birlikte örgütlendiği; bağlı yerler ile dinlenme, emzirme, yemek, uyku, yıkanma, muayene, eğitim yerleri, avlu gibi eklentileri ve araçları da içeren iş organizasyonu.";s. 20;evet;evet;-;-;
+asst-008;İş güvenliği uzmanlığı belgesinin sınıfları nelerdir?;;"Cevap: İş güvenliği uzmanlığı belgesinin üç sınıfı vardır: **A, B ve C sınıfı**. [Slayt #38]
+
+- **C sınıfı:** Lisans mezunu olmak, zorunlu eğitimi almak ve sınavı başarmak. Slayttaki koşul ""…"" ile devam ettiği için tam listesi slaytta görünmüyor. [Slayt #38]
+- **B sınıfı:** (3 yıl deneyim + zorunlu eğitim) veya yüksek lisans, ardından sınav. [Slayt #38]
+- **A sınıfı:** (4 yıl deneyim + zorunlu eğitim) veya doktora, ardından sınav. [Slayt #38]
+
+Slayt 37'deki A, B ve C sınıfları işyerlerinin tehlike sınıflarını gösterir; belge sınıflarıyla karıştırılmamalıdır. [Slayt #37]";s. 37, 38;A sınıfı çok tehlikeli, B sınıfı tehlikeli, C sınıfı az tehlikeli işyerleri içindir.;s. 37;evet;evet;-;-;
+asst-009;B sınıfı iş güvenliği uzmanlığı belgesi almak için hangi şartlar gerekir?;;"Cevap: B sınıfı iş güvenliği uzmanlığı belgesi için şartlar şunlardır:
+
+- (3 yıl deneyim + zorunlu eğitim) **veya** yüksek lisans mezuniyeti, ardından sınavı başarmak. [Slayt #38]";s. 38;"3 yıl deneyim ve zorunlu eğitim ya da yüksek lisans; ardından sınavı başarmak.";s. 38;evet;evet;-;-;
+asst-010;Çok tehlikeli sınıftaki bir işyerinde iş güvenliği uzmanı çalışan başına ayda en az ne kadar süre görev yapmalıdır?;;Cevap: Çok tehlikeli sınıftaki işyerlerinde iş güvenliği uzmanı, çalışan başına ayda en az 40 dakika görev yapmalıdır [Slayt #41]. Bu süre, 250 işçi için tam süreli çalışmaya denk gelir [Slayt #41].;s. 41;"Çalışan başına ayda en az 40 dakika; 250 çalışan için tam süreli.";s. 41;evet;evet;-;-;
+asst-011;Tehlikeli sınıftaki bir işyerinde işyeri hekimi çalışan başına ayda en az kaç dakika görev yapmalıdır?;;Cevap: Tehlikeli sınıfta yer alan işyerlerinde işyeri hekimi, çalışan başına ayda en az **10 dakika** görev yapmalıdır. [Slayt #49];s. 49;"Çalışan başına ayda en az 10 dakika; 1000 çalışan için tam süreli.";s. 49;evet;evet;-;-;
+asst-012;İş güvenliği uzmanlarının eğitim programı en az kaç saattir?;;Cevap: İş güvenliği uzmanlarının eğitim programı toplamda en az **220 saat** olmalıdır. Bu süre, teorik kısım için en az 180 saat ve uygulama kısmı için en az 40 saat olarak belirtilmiştir [Slayt #42].;s. 42;"Teorik kısım en az 180, uygulama en az 40, toplam en az 220 saat; teorik eğitimin en fazla yarısı uzaktan verilebilir.";s. 42;evet;evet;-;-;
+asst-013;İşyeri hekiminin görevi çalışanları tedavi etmek midir?;;Cevap: Hayır. İşyeri hekiminin görevi tedavi (reçete) değildir. Görevi koruyucu hekimliktir ve işçilerin sağlık ve çalışma yetisini koruyup iyileştirmektir. [Slayt #43];s. 43;Hayır. Görevi tedavi (reçete) değil koruyucu hekimliktir: çalışanların sağlık ve çalışma yetisini korumak ve iyileştirmek.;s. 43;evet;evet;-;-;
+asst-014;Gerekli bildirimi yapmayan işyeri hekimi veya iş güvenliği uzmanına hangi yaptırım uygulanır?;;"Cevap: Bildirim yapmadığı tespit edilen işyeri hekimi veya iş güvenliği uzmanının belgesi **üç ay** süreyle askıya alınır. Tekrarında ise belge **altı ay** süreyle askıya alınır. [Slayt #54]
+
+Bu yaptırım, acil durdurmayı gerektiren ve işveren tarafından gerekli tedbirler alınmayan durumların Bakanlığın yetkili birimine, varsa yetkili sendika temsilcisine ya da yoksa çalışan temsilcisine bildirilmesi yükümlülüğü için geçerlidir. [Slayt #53]";s. 53, 54;Belgesi üç ay, tekrarında altı ay süreyle askıya alınır.;s. 54;evet;evet;-;-;
+asst-015;Risk değerlendirmesinde risk ile tehlike arasındaki fark nedir?;;"Cevap: Slaytlarda risk ile tehlike için açık bir tanım yoktur. Ancak iki kavramın değerlendirmedeki yeri ayrılmıştır:
+
+- **Tehlike:** Risk değerlendirmesinin ilk adımı, işyerinde mevcut tehlike kaynaklarının baştan tespit edilmesidir [Slayt #55] [Slayt #60]. Belgede de ""belirlenen tehlike kaynakları ile tehlikeler"" ve ""tespit edilen riskler"" ayrı kalemler olarak yer alır [Slayt #68].
+- **Risk:** Tehlike kaynaklarının gerçekleşme olasılığı ile çalışma çevresine verebileceği zararın ortaya konması, riskin analiz edilip derecelendirilmesi anlamına gelir [Slayt #55]. Risk, tehlikelerin belirlenmesinden sonra ""belirlenme, analiz etme ve derecelendirme"" aşamasında ele alınır [Slayt #60].
+
+Özetle, tehlike potansiyel kaynağı tanımlar; risk ise bu kaynağın olasılığını ve doğurabileceği zararı analiz edilerek belirlenen durumdur [Slayt #55] [Slayt #60].";s. 55, 60, 68;"Tehlike zarar veya hasar verme potansiyelidir; risk ise bir zarara veya kayba yol açabilecek olayın ortaya çıkma olasılığıdır.";s. 55;evet;evet;-;-;
+asst-016;Risk değerlendirmesi ne sıklıkla yenilenmelidir?;;"Cevap: Risk değerlendirmesi, işyerinin tehlike sınıfına göre belirli sürelerde yenilenir: çok tehlikeli işyerlerinde en geç iki yılda, tehlikeli işyerlerinde en geç dört yılda, az tehlikeli işyerlerinde en geç altı yılda bir [Slayt #69].
+
+Bu sürelerin dışında, aşağıdaki durumlarda risk değerlendirmesi tamamen veya kısmen yenilenir [Slayt #69]:
+- İşyerinin taşınması veya binalarda değişiklik yapılması.
+- Teknoloji, kullanılan madde veya ekipmanlarda değişiklik olması.
+- Üretim yönteminde değişiklik olması.
+- İş kazası, meslek hastalığı veya ramak kala olay meydana gelmesi.
+- Çalışma ortamına ait sınır değerlere ilişkin mevzuat değişikliği olması.
+- Çalışma ortamı ölçümü ve sağlık gözetim sonuçlarına göre gerekli görülmesi.
+- İşyeri dışından kaynaklanan ve işyerini etkileyebilecek yeni bir tehlikenin ortaya çıkması.";s. 69;"Çok tehlikeli, tehlikeli ve az tehlikeli işyerlerinde sırasıyla en geç iki, dört ve altı yılda bir; ayrıca taşınma, teknoloji veya üretim yöntemi değişikliği, iş kazası, meslek hastalığı, ramak kala olay gibi durumlarda.";s. 69;evet;evet;-;-;
+asst-017;Risk değerlendirmesinde uygulamada hangi yöntemler kullanılır?;;"Cevap: Slayt 70'e göre uygulamada kullanılan yöntemler şunlardır [Slayt #70]:
+
+- Ön tehlike analizi
+- Risk matrisi analizi
+- Çeklist
+- Kinney
+- Hata türü ve etkileri analizi
+- Hata ağacı analizi";s. 70;Ön tehlike analizi, risk matrisi analizi, çeklist, Kinney, hata türü ve etkileri analizi, hata ağacı analizi.;s. 70;evet;evet;-;-;
+asst-018;Risk kontrol tedbirleri kararlaştırılırken hangi adımlar sırayla uygulanır?;;"Cevap: Risk kontrol tedbirlerinin kararlaştırılmasında, riskin tamamen bertaraf edilmesi mümkün değilse kabul edilebilir seviyeye indirilmesi için şu adımlar sırayla uygulanır [Slayt #67]:
+
+1. Tehlike veya tehlike kaynaklarının ortadan kaldırılması [Slayt #67].
+2. Tehlikelinin, tehlikeli olmayanla veya daha az tehlikeli olanla değiştirilmesi [Slayt #67].
+3. Riskler ile kaynağında mücadele edilmesi [Slayt #67].";s. 67;"Tehlikenin veya tehlike kaynağının ortadan kaldırılması; tehlikelinin tehlikesiz ya da daha az tehlikeliyle değiştirilmesi; risklerle kaynağında mücadele.";s. 67;evet;evet;-;-;
+asst-019;İşveren bir iş kazasını Sosyal Güvenlik Kurumuna ne zamana kadar bildirmelidir?;;Cevap: İşveren, iş kazalarını kazadan sonraki üç iş günü içinde Sosyal Güvenlik Kurumuna bildirmelidir. [Slayt #83];s. 83;Kazadan sonraki üç iş günü içinde.;s. 83;evet;evet;-;-;
+asst-020;Ciddi ve yakın bir tehlikeyle karşılaşan çalışan ne yapabilir?;;"Cevap: Ciddi ve yakın bir tehlikeyle karşılaşan çalışan şu yolları izleyebilir:
+
+- **Kurula ya da işverene başvurabilir.** Kurulun bulunmadığı işyerlerinde işverene başvurarak durumun tespit edilmesini ve gerekli tedbirlerin alınmasına karar verilmesini talep edebilir. Kurul acilen toplanır, işveren derhâl karar verir ve durumu tutanakla tespit eder. Karar çalışana ve çalışan temsilcisine yazılı olarak bildirilir. [Slayt #112]
+- **Tehlikeyi derhal bildirebilir.** Ciddi ve yakın bir tehlikeyle karşılaştığında işverene veya çalışan temsilcisine derhal haber vermekle yükümlüdür. [Slayt #103]
+- **Önlenemeyen tehlike durumunda işyerini terk edebilir.** Tehlike önlenemez nitelikteyse, başvuru usulüne uymak zorunda kalmadan işyerini veya tehlikeli bölgeyi terk edip belirlenen güvenli yere gidebilir. Bu hareketleri nedeniyle hakları kısıtlanamaz. [Slayt #80]
+- **Müdahale edebilir.** İşveren, tehlike durumunda çalışanların bilgileri ve mevcut teknik donanımları çerçevesinde müdahale edebilmesine imkân sağlar. Bu durumda, ihmal veya dikkatsizlik yoksa yaptığı müdahaleden dolayı sorumlu tutulamaz. [Slayt #78]";s. 78, 80, 103, 112;"Kurula, kurul yoksa işverene başvurup durumun tespitini ve tedbir alınmasını isteyebilir; karar lehine çıkarsa tedbir alınana kadar çalışmaktan kaçınabilir, ücreti ve hakları saklıdır. Tehlike önlenemezse usule uymadan güvenli yere gidebilir.";s. 79, 80, 112, 113, 114;evet;evet;-;-;
+asst-021;Az tehlikeli sınıftaki bir işyerinde söndürme, kurtarma ve koruma ekipleri için kaç çalışana bir destek elemanı görevlendirilir?;;Cevap: Az tehlikeli sınıftaki işyerlerinde her 50 çalışana kadar, uygun donanıma sahip ve özel eğitimli en az bir kişi acil durum destek elemanı olarak görevlendirilir. [Slayt #77];s. 77;Her 50 çalışana kadar en az birer destek elemanı.;s. 77;evet;evet;-;-;
+asst-022;Sağlık gözetiminin maliyetini kim karşılar?;;"Cevap: Sağlık gözetiminden doğan maliyet ve bu gözetimden kaynaklı her türlü ek maliyet işveren tarafından karşılanır; çalışana yansıtılamaz. [Slayt #91]";s. 91;"İşveren karşılar; çalışana yansıtılamaz.";s. 91;evet;evet;-;-;
+asst-023;Tehlikeli ve çok tehlikeli işyerlerinde çalışacak kişiler işe başlamadan önce ne sunmalıdır, bu belgeyi kim verir?;;"Cevap: Tehlikeli ve çok tehlikeli sınıftaki işyerlerinde ya da işlerde çalışacak kişiler, yapacakları işe uygun olduklarını belirten **sağlık raporu** olmadan işe başlatılamaz. [Slayt #87]
+
+Bu rapor, sağlık muayenesinden daha ayrıntılıdır; sağlık muayenesi yüzeyseldir. [Slayt #87] Tetkik ve raporun, işkolunun objektif koşullarına ve işyerinin subjektif koşullarına uygun olması gerekir. [Slayt #87]
+
+Slaytlarda bu raporu kimin verdiği belirtilmemektedir.";s. 87;"Yapacakları işe uygun olduklarını belirten sağlık raporu; rapor işyeri hekiminden alınır (50'den az çalışanı olan az tehlikeli işyerlerinde aile hekiminden de alınabilir).";s. 87, 88, 90;hayır;evet;-;-;
+asst-024;Çalışanların bilgilendirilmesi eğitimden nasıl ayrılır?;;Cevap: Çalışanların bilgilendirmesi, eğitimden farklı olarak tek taraflıdır ve ölçme ve değerlendirme içermez. [Slayt #94];s. 94;"Bilgilendirme tek taraflıdır; ölçme ve değerlendirme içermez.";s. 94;evet;evet;-;-;
+asst-025;Kıdem tazminatı nasıl hesaplanır?;;Cevap: Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.;yok;(dokümanda yok);yok;-;-;evet;-;
+asst-026;Yıllık ücretli izin süresi kaç gündür?;;Cevap: Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.;yok;(dokümanda yok);yok;-;-;evet;-;
+asst-027;İş kazası geçiren işçiye SGK'nın ödediği geçici iş göremezlik ödeneği ne kadardır?;;Cevap: Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.;yok;(dokümanda yok);yok;-;-;evet;-;
+asst-028;Bir işçinin haftalık çalışma süresi en fazla kaç saat olabilir?;;Cevap: Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.;yok;(dokümanda yok);yok;-;-;evet;-;
+asst-029;İş sağlığı ve güvenliği kurulu kaç kişiden oluşur?;;Cevap: Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.;yok;(dokümanda yok);yok;-;-;evet;-;
+asst-030;2025 yılında asgari ücret ne kadardır?;;Cevap: Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.;yok;(dokümanda yok);yok;-;-;evet;-;
+asst-035;What are the four sources of packet delay at a node?;;"Cevap: Bir düğümde paket gecikmesinin dört kaynağı vardır:
+
+1. **Düğüm işleme gecikmesi (dproc):** Bit hatalarını kontrol etme ve çıkış bağlantısını belirleme işlemlerinden kaynaklanır. Genellikle msec'den küçüktür. [Slayt #45]
+2. **Kuyruk gecikmesi (dqueue):** Paketin çıkış bağlantısında iletilmek için beklediği süredir ve yönlendiricinin tıkanıklık düzeyine bağlıdır. [Slayt #45]
+3. **İletim gecikmesi (dtrans):** dtrans = L/R formülüyle hesaplanır; L paket uzunluğu (bit), R bağlantı bant genişliğidir (bps). [Slayt #46]
+4. **Yayılım gecikmesi (dprop):** dprop = d/s formülüyle hesaplanır; d fiziksel bağlantının uzunluğu, s yayılım hızıdır. [Slayt #46]
+
+Toplam düğüm gecikmesi: dnodal = dproc + dqueue + dtrans + dprop [Slayt #45]";s. 45, 46;"İşlem (processing), kuyruk (queueing), iletim (transmission) ve yayılma (propagation) gecikmesi; d_nodal = d_proc + d_queue + d_trans + d_prop.";s. 45;evet;evet;-;-;
+asst-036;İletim gecikmesi (transmission delay) nasıl hesaplanır?;;"Cevap: İletim gecikmesi, L-bit uzunluğundaki bir paketin bağlantıya R bps hızıyla gönderilmesi için geçen süredir. Formül: dtrans = L/R [Slayt #46]. Burada L paket uzunluğunu (bit), R ise bağlantı bant genişliğini (bps) ifade eder [Slayt #46]. Ayrıca slayt, bu süreyi paketin bağlantıya ""itilmesi"" için gereken zaman olarak tanımlar [Slayt #26] ve formülü aynı biçimde verir: L (bits) / R (bits/sec) [Slayt #20].";s. 20, 26, 46;L/R: paket uzunluğu (bit) bölü bağlantı hızı (bps).;s. 20, 46;evet;evet;-;-;
+asst-037;Yayılma gecikmesi (propagation delay) nasıl hesaplanır?;;"Cevap: Yayılma gecikmesi (`dprop`), fiziksel bağlantının uzunluğunun yayılma hızına bölünmesiyle hesaplanır:
+
+**dprop = d / s**
+
+- **d:** Fiziksel bağlantının uzunluğu
+- **s:** Yayılma hızı (yaklaşık 2x10^8 m/sn)
+
+[Slayt #46]";s. 46;d/s: fiziksel bağlantının uzunluğu bölü yayılma hızı (yaklaşık 2×10^8 m/s).;s. 46;evet;evet;-;-;
+asst-038;In the store-and-forward example with L = 7.5 Mbits and R = 1.5 Mbps, what is the one-hop transmission delay?;;Cevap: Slayt 26'ya göre, tek atlamalı örnekte L = 7.5 Mbit ve R = 1.5 Mbps için tek atlama iletim gecikmesi 5 saniyedir [Slayt #26]. Slayt, iletim süresinin L/R saniye olduğunu belirtir [Slayt #26] ve bu değerler yerine konduğunda 7.5 Mbit / 1.5 Mbps = 5 saniye elde edilir.;s. 26;5 saniye.;s. 26;evet;evet;-;-;
+asst-039;In the caravan analogy, how long until the caravan is lined up before the second toll booth?;;"Cevap: Kervan, ikinci ücret kapısının önünde **62 dakika** sonra sıraya girmiş olur [Slayt #47].
+
+Bu süre iki bölümden oluşur:
+- Kervanın tamamını ilk ücret kapısından geçirmek 12 × 10 = 120 saniye (2 dakika) sürer [Slayt #47].
+- Son arabanın birinci kapıdan ikinci kapıya ulaşması 100 km / (100 km/saat) = 1 saat (60 dakika) sürer [Slayt #47].
+
+Toplam: 2 + 60 = 62 dakika [Slayt #47].";s. 47;62 dakika: araçları gişeden geçirmek 120 sn, son aracın 100 km gitmesi 1 saat.;s. 47;evet;evet;-;-;
+asst-040;Trafik yoğunluğu (traffic intensity) nedir, 1'den büyük olursa ne olur?;;"Cevap: **Trafik yoğunluğu**, La/R ile tanımlanır. Burada R bağlantı bant genişliğini (bps), L paket uzunluğunu (bit) ve a ortalama paket varış hızını ifade eder. [Slayt #49]
+
+**1'den büyük olursa:** Birim zamanda gelen iş, hizmet verilebilecek miktardan fazla olur ve ortalama gecikme sonsuz olur. [Slayt #49]";s. 49;"La/R; 1'den büyükse gelen iş hizmet edilebilenden fazladır ve ortalama kuyruk gecikmesi sonsuza gider.";s. 49;evet;evet;-;-;
+asst-041;İnternet protokol yığınının katmanları nelerdir?;;"Cevap: [Slayt #61] İnternet protokol yığınının katmanları şunlardır:
+
+- **Uygulama (application):** Ağ uygulamalarını destekler; FTP, SMTP, HTTP. [Slayt #61]
+- **Taşıma (transport):** Süreçten süreçe veri aktarımı; TCP, UDP. [Slayt #61]
+- **Ağ (network):** Datagramların kaynaktan hedefe yönlendirilmesi; IP, yönlendirme protokolleri. [Slayt #61]
+- **Bağlantı (link):** Komşu ağ elemanları arasında veri aktarımı; Ethernet, 802.11 (WiFi), PPP. [Slayt #61]
+- **Fiziksel (physical):** Bitlerin ""kablo üzerinde"" iletilmesi. [Slayt #61]";s. 61;Uygulama, taşıma, ağ, bağlantı (link) ve fiziksel katman.;s. 61;evet;evet;-;-;
+asst-042;Which two ISO/OSI layers are missing from the Internet stack?;;"Cevap: Internet protokol yığınında eksik olan iki ISO/OSI katmanı **sunum (presentation)** ve **oturum (session)** katmanlarıdır. [Slayt #62]
+
+Bu katmanların sağladığı hizmetler (ör. şifreleme, sıkıştırma, senkronizasyon, veri alışverişinin kaydedilmesi ve kurtarılması) gerekiyorsa uygulama içinde gerçekleştirilmelidir. [Slayt #62]";s. 62;"Sunum (presentation) ve oturum (session) katmanları; gerekirse bu hizmetler uygulamada gerçeklenir.";s. 62;evet;evet;-;-;
+asst-043;Slayttaki örnekte 1 Mb/s'lik bir bağlantıda her kullanıcı aktifken 100 kb/s kullanıyor ve zamanın %10'unda aktif. Devre anahtarlamada kaç kullanıcı desteklenir, paket anahtarlamada 35 kullanıcı olursa ne olur?;;"Cevap: Devre anahtarlamada 10 kullanıcı desteklenir [Slayt #31]. Paket anahtarlamada 35 kullanıcı olduğunda aynı anda 10'dan fazla kullanıcının aktif olma olasılığı 0,0004'ten azdır [Slayt #31]. Bu nedenle paket anahtarlama, ağı daha fazla kullanıcının kullanmasına izin verir [Slayt #31].
+
+Slayt, 35'ten fazla kullanıcı olursa ne olacağını bir soru olarak sorar, ancak bu soruyu yanıtlamaz [Slayt #31].";s. 31;"Devre anahtarlamada 10 kullanıcı; paket anahtarlamada 35 kullanıcıda aynı anda 10'dan fazla aktif kullanıcı olma olasılığı 0.0004'ten küçük.";s. 31;evet;evet;-;-;
+asst-044;What is the difference between forwarding and routing?;;"Cevap: **Yönlendirme (forwarding)**, paketi bir yönlendiricinin giriş portundan uygun çıkış portuna taşıma işlemidir. [Slayt #28]
+
+**Yönlendirme (routing)** ise paketlerin kaynaktan hedefe izleyeceği rotayı belirleme işlemidir. Bu iş yönlendirme algoritmalarıyla yapılır. [Slayt #28]
+
+Slaytta ayrıca, forwarding'in yerel yönlendirme tablosundaki (local forwarding table) başlık değerine ve gelen paketin başlığındaki hedef adresine dayandığı belirtilmektedir. [Slayt #28]";s. 28;"Forwarding paketi yönlendiricinin girişinden uygun çıkışına taşır (yerel tablo); routing paketlerin kaynaktan hedefe izleyeceği yolu routing algoritmalarıyla belirler.";s. 28;evet;evet;-;-;
+asst-045;DSL'in yukarı ve aşağı yönlü iletim hızları nedir?;;"Cevap: DSL için slaytta belirtilen iletim hızları şöyledir:
+
+- **Yukarı yön (upstream):** En fazla 2,5 Mbps; genellikle 1 Mbps'in altında. [Slayt #14]
+- **Aşağı yön (downstream):** En fazla 24 Mbps; genellikle 10 Mbps'in altında. [Slayt #14]";s. 14;Yukarı yönde 2.5 Mbps'ten az (genelde 1 Mbps'ten az), aşağı yönde 24 Mbps'ten az (genelde 10 Mbps'ten az).;s. 14;evet;evet;-;-;
+asst-046;How does cable network access differ from DSL in terms of sharing?;;Cevap: Kablo ağında evler erişim ağını paylaşır. Ev ağları kablo başlık ucuna (cable headend) kadar ortak bir kablo ağı üzerinden bağlanır [Slayt #16]. DSL'de ise her kullanıcının merkez ofise (central office) giden kendine ait, özel bir hattı vardır [Slayt #14] [Slayt #16].;s. 14, 16;"Kablo ağında evler kablo başlığına (headend) kadar erişim ağını paylaşır; DSL'de her abonenin santrale özel hattı vardır.";s. 16;evet;evet;-;-;
+asst-047;When 10 connections fairly share a backbone link of rate R, what is the per-connection end-end throughput?;;"Cevap: Paylaşılan backbone bağlantısı R bit/sn ise ve 10 bağlantı bu bağlantıyı adil şekilde paylaşıyorsa, bağlantı başına uçtan uca throughput **min(Rc, Rs, R/10)** olur [Slayt #55].
+
+Burada Rc ve Rs, sırasıyla istemci ve sunucu erişim bağlantılarının hızlarıdır. Pratikte Rc veya Rs çoğu zaman darboğaz olur [Slayt #55].";s. 55;"min(Rc, Rs, R/10); pratikte darboğaz genellikle Rc veya Rs'dir.";s. 55;evet;evet;-;-;
+asst-048;TCP üç yönlü el sıkışma (three-way handshake) nasıl çalışır?;;Cevap: Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.;yok;(dokümanda yok);yok;-;-;evet;-;
+asst-049;How many bits is an IPv6 address?;;Cevap: Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.;yok;(dokümanda yok);yok;-;-;evet;-;
+asst-050;BGP rota seçimini nasıl yapar?;;Cevap: Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.;yok;(dokümanda yok);yok;-;-;evet;-;
+asst-051;Which port does HTTPS use by default?;;Cevap: Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.;yok;(dokümanda yok);yok;-;-;evet;-;
+asst-002~asst-001;İşveren neden iş sağlığı ve güvenliğinin garantörü sayılır?;İş sağlığı ve güvenliğinin tarafları kimlerdir, her birinin rolü nedir?;"Cevap: İş sağlığı ve güvenliğinin tarafları **işverenler, çalışanlar ve devlet**tir. Slaytlarda ayrıca ""diğer ilgililer"" de anılır. [Slayt #2]
+
+**İşveren:**
+- Çalışanların işle ilgili sağlık ve güvenliğini sağlamakla yükümlüdür. [Slayt #25]
+- Mesleki risklerin önlenmesi, eğitim ve bilgi verilmesi dâhil her türlü tedbiri alır, organizasyonu yapar ve gerekli araç ve gereçleri sağlar. [Slayt #25]
+- İş sağlığı ve güvenliği için gerekli her türlü önlemi alır ve araç ve gereçleri noksansız bulundurur. [Slayt #7]
+- Görevlendirdiği kişi veya kurumların ihtiyaçlarını karşılar, sağlık ve güvenlik hizmetleri arasında iş birliğini ve koordinasyonu sağlar. [Slayt #34]
+
+**Çalışanlar:**
+- Alınan her türlü önleme uymakla yükümlüdür. [Slayt #7]
+- Kendi görev alanında, işveren ve çalışan temsilcisiyle iş birliği yapar. [Slayt #104]
+- Teftişe yetkili makamın tespit ettiği noksanlık ve mevzuata aykırılıkların giderilmesinde işveren ve çalışan temsilcisiyle iş birliği yapar. [Slayt #104]
+
+**Devlet:**
+- Asgari iş sağlığı ve güvenliği düzenini oluşturur ve denetler. İş sözleşmelerindeki koşullar bu düzenin altında kalamaz. [Slayt #7]
+- Çalışanlar, işverenler ve devlet tarafından yapılması gerekenler, sistemin bir parçasıdır. [Slayt #2]";s. 2, 7, 25, 34, 104;;;-;-;-;hayır;
+asst-005~asst-004;6331 sayılı Kanun hangi işyerlerine ve kimlere uygulanır?;6331 sayılı İş Sağlığı ve Güvenliği Kanunu'nun amacı nedir?;Cevap: 6331 sayılı Kanunun amacı, işyerlerinde iş sağlığı ve güvenliğinin sağlanması ve mevcut sağlık ve güvenlik şartlarının iyileştirilmesi için işveren ve çalışanların görev, yetki, sorumluluk, hak ve yükümlülüklerini düzenlemektir. [Slayt #7];s. 7;;;-;-;-;hayır;
+asst-006~asst-005;6331 sayılı Kanunun kapsamı dışında bırakılan faaliyetler nelerdir?;6331 sayılı Kanun hangi işyerlerine ve kimlere uygulanır?;"Cevap: 6331 sayılı Kanun, kamu ve özel sektöre ait bütün işlere ve işyerlerine, faaliyet konusuna bakılmaksızın uygulanır. Kanun; işverenlere, işveren vekillerine, çırak ve stajyerler dahil tüm çalışanlara uygulanır. [Slayt #18]
+
+Kanundaki ""çalışan"" tanımı, özel kanunlardaki statüye bakılmaksızın kamu veya özel işyerlerinde istihdam edilen gerçek kişiyi kapsar. [Slayt #18]
+
+Bu kapsamda, iş sağlığı ve güvenliği bakımından işçilerin yanı sıra kamuda çalışan idare hukukuna tabi memurlar ile sözleşmeli personel de yer alır. [Slayt #18]";s. 18;;;-;-;-;hayır;
+asst-007~asst-004;6331 sayılı Kanuna göre işyeri nasıl tanımlanır?;6331 sayılı İş Sağlığı ve Güvenliği Kanunu'nun amacı nedir?;Cevap: 6331 sayılı Kanunun amacı, işyerlerinde iş sağlığı ve güvenliğinin sağlanması ve mevcut sağlık ve güvenlik şartlarının iyileştirilmesi için işveren ve çalışanların görev, yetki, sorumluluk, hak ve yükümlülüklerini düzenlemektir. [Slayt #7];s. 7;;;-;-;-;hayır;
+asst-009~asst-008;B sınıfı iş güvenliği uzmanlığı belgesi almak için hangi şartlar gerekir?;İş güvenliği uzmanlığı belgesinin sınıfları nelerdir?;"Cevap: İş güvenliği uzmanlığı belgesinin üç sınıfı vardır: **A, B ve C sınıfı**. [Slayt #38]
+
+- **C sınıfı:** Lisans mezunu olmak, zorunlu eğitimi almak ve sınavı başarmak. Slayttaki koşul ""…"" ile devam ettiği için tam listesi slaytta görünmüyor. [Slayt #38]
+- **B sınıfı:** (3 yıl deneyim + zorunlu eğitim) veya yüksek lisans, ardından sınav. [Slayt #38]
+- **A sınıfı:** (4 yıl deneyim + zorunlu eğitim) veya doktora, ardından sınav. [Slayt #38]
+
+Slayt 37'deki A, B ve C sınıfları işyerlerinin tehlike sınıflarını gösterir; belge sınıflarıyla karıştırılmamalıdır. [Slayt #37]";s. 37, 38;;;-;-;-;evet;
+asst-011~asst-010;Tehlikeli sınıftaki bir işyerinde işyeri hekimi çalışan başına ayda en az kaç dakika görev yapmalıdır?;Çok tehlikeli sınıftaki bir işyerinde iş güvenliği uzmanı çalışan başına ayda en az ne kadar süre görev yapmalıdır?;Cevap: Çok tehlikeli sınıftaki işyerlerinde iş güvenliği uzmanı, çalışan başına ayda en az 40 dakika görev yapmalıdır [Slayt #41]. Bu süre, 250 işçi için tam süreli çalışmaya denk gelir [Slayt #41].;s. 41;;;-;-;-;hayır;
+asst-012~asst-010;İş güvenliği uzmanlarının eğitim programı en az kaç saattir?;Çok tehlikeli sınıftaki bir işyerinde iş güvenliği uzmanı çalışan başına ayda en az ne kadar süre görev yapmalıdır?;Cevap: Çok tehlikeli sınıftaki işyerlerinde iş güvenliği uzmanı, çalışan başına ayda en az 40 dakika görev yapmalıdır [Slayt #41]. Bu süre, 250 işçi için tam süreli çalışmaya denk gelir [Slayt #41].;s. 41;;;-;-;-;hayır;
+asst-016~asst-015;Risk değerlendirmesi ne sıklıkla yenilenmelidir?;Risk değerlendirmesinde risk ile tehlike arasındaki fark nedir?;"Cevap: Slaytlarda risk ile tehlike için açık bir tanım yoktur. Ancak iki kavramın değerlendirmedeki yeri ayrılmıştır:
+
+- **Tehlike:** Risk değerlendirmesinin ilk adımı, işyerinde mevcut tehlike kaynaklarının baştan tespit edilmesidir [Slayt #55] [Slayt #60]. Belgede de ""belirlenen tehlike kaynakları ile tehlikeler"" ve ""tespit edilen riskler"" ayrı kalemler olarak yer alır [Slayt #68].
+- **Risk:** Tehlike kaynaklarının gerçekleşme olasılığı ile çalışma çevresine verebileceği zararın ortaya konması, riskin analiz edilip derecelendirilmesi anlamına gelir [Slayt #55]. Risk, tehlikelerin belirlenmesinden sonra ""belirlenme, analiz etme ve derecelendirme"" aşamasında ele alınır [Slayt #60].
+
+Özetle, tehlike potansiyel kaynağı tanımlar; risk ise bu kaynağın olasılığını ve doğurabileceği zararı analiz edilerek belirlenen durumdur [Slayt #55] [Slayt #60].";s. 55, 60, 68;;;-;-;-;hayır;
+asst-017~asst-016;Risk değerlendirmesinde uygulamada hangi yöntemler kullanılır?;Risk değerlendirmesi ne sıklıkla yenilenmelidir?;"Cevap: Risk değerlendirmesi, işyerinin tehlike sınıfına göre belirli sürelerde yenilenir: çok tehlikeli işyerlerinde en geç iki yılda, tehlikeli işyerlerinde en geç dört yılda, az tehlikeli işyerlerinde en geç altı yılda bir [Slayt #69].
+
+Bu sürelerin dışında, aşağıdaki durumlarda risk değerlendirmesi tamamen veya kısmen yenilenir [Slayt #69]:
+- İşyerinin taşınması veya binalarda değişiklik yapılması.
+- Teknoloji, kullanılan madde veya ekipmanlarda değişiklik olması.
+- Üretim yönteminde değişiklik olması.
+- İş kazası, meslek hastalığı veya ramak kala olay meydana gelmesi.
+- Çalışma ortamına ait sınır değerlere ilişkin mevzuat değişikliği olması.
+- Çalışma ortamı ölçümü ve sağlık gözetim sonuçlarına göre gerekli görülmesi.
+- İşyeri dışından kaynaklanan ve işyerini etkileyebilecek yeni bir tehlikenin ortaya çıkması.";s. 69;;;-;-;-;hayır;
+asst-021~asst-010;Az tehlikeli sınıftaki bir işyerinde söndürme, kurtarma ve koruma ekipleri için kaç çalışana bir destek elemanı görevlendirilir?;Çok tehlikeli sınıftaki bir işyerinde iş güvenliği uzmanı çalışan başına ayda en az ne kadar süre görev yapmalıdır?;Cevap: Çok tehlikeli sınıftaki işyerlerinde iş güvenliği uzmanı, çalışan başına ayda en az 40 dakika görev yapmalıdır [Slayt #41]. Bu süre, 250 işçi için tam süreli çalışmaya denk gelir [Slayt #41].;s. 41;;;-;-;-;hayır;
+asst-023~asst-020;Tehlikeli ve çok tehlikeli işyerlerinde çalışacak kişiler işe başlamadan önce ne sunmalıdır, bu belgeyi kim verir?;Ciddi ve yakın bir tehlikeyle karşılaşan çalışan ne yapabilir?;"Cevap: Ciddi ve yakın bir tehlikeyle karşılaşan çalışan şu yolları izleyebilir:
+
+- **Kurula ya da işverene başvurabilir.** Kurulun bulunmadığı işyerlerinde işverene başvurarak durumun tespit edilmesini ve gerekli tedbirlerin alınmasına karar verilmesini talep edebilir. Kurul acilen toplanır, işveren derhâl karar verir ve durumu tutanakla tespit eder. Karar çalışana ve çalışan temsilcisine yazılı olarak bildirilir. [Slayt #112]
+- **Tehlikeyi derhal bildirebilir.** Ciddi ve yakın bir tehlikeyle karşılaştığında işverene veya çalışan temsilcisine derhal haber vermekle yükümlüdür. [Slayt #103]
+- **Önlenemeyen tehlike durumunda işyerini terk edebilir.** Tehlike önlenemez nitelikteyse, başvuru usulüne uymak zorunda kalmadan işyerini veya tehlikeli bölgeyi terk edip belirlenen güvenli yere gidebilir. Bu hareketleri nedeniyle hakları kısıtlanamaz. [Slayt #80]
+- **Müdahale edebilir.** İşveren, tehlike durumunda çalışanların bilgileri ve mevcut teknik donanımları çerçevesinde müdahale edebilmesine imkân sağlar. Bu durumda, ihmal veya dikkatsizlik yoksa yaptığı müdahaleden dolayı sorumlu tutulamaz. [Slayt #78]";s. 78, 80, 103, 112;;;-;-;-;hayır;
+asst-029~asst-001;İş sağlığı ve güvenliği kurulu kaç kişiden oluşur?;İş sağlığı ve güvenliğinin tarafları kimlerdir, her birinin rolü nedir?;"Cevap: İş sağlığı ve güvenliğinin tarafları **işverenler, çalışanlar ve devlet**tir. Slaytlarda ayrıca ""diğer ilgililer"" de anılır. [Slayt #2]
+
+**İşveren:**
+- Çalışanların işle ilgili sağlık ve güvenliğini sağlamakla yükümlüdür. [Slayt #25]
+- Mesleki risklerin önlenmesi, eğitim ve bilgi verilmesi dâhil her türlü tedbiri alır, organizasyonu yapar ve gerekli araç ve gereçleri sağlar. [Slayt #25]
+- İş sağlığı ve güvenliği için gerekli her türlü önlemi alır ve araç ve gereçleri noksansız bulundurur. [Slayt #7]
+- Görevlendirdiği kişi veya kurumların ihtiyaçlarını karşılar, sağlık ve güvenlik hizmetleri arasında iş birliğini ve koordinasyonu sağlar. [Slayt #34]
+
+**Çalışanlar:**
+- Alınan her türlü önleme uymakla yükümlüdür. [Slayt #7]
+- Kendi görev alanında, işveren ve çalışan temsilcisiyle iş birliği yapar. [Slayt #104]
+- Teftişe yetkili makamın tespit ettiği noksanlık ve mevzuata aykırılıkların giderilmesinde işveren ve çalışan temsilcisiyle iş birliği yapar. [Slayt #104]
+
+**Devlet:**
+- Asgari iş sağlığı ve güvenliği düzenini oluşturur ve denetler. İş sözleşmelerindeki koşullar bu düzenin altında kalamaz. [Slayt #7]
+- Çalışanlar, işverenler ve devlet tarafından yapılması gerekenler, sistemin bir parçasıdır. [Slayt #2]";s. 2, 7, 25, 34, 104;;;-;-;-;hayır;
+asst-036~asst-035;İletim gecikmesi (transmission delay) nasıl hesaplanır?;What are the four sources of packet delay at a node?;"Cevap: Bir düğümde paket gecikmesinin dört kaynağı vardır:
+
+1. **Düğüm işleme gecikmesi (dproc):** Bit hatalarını kontrol etme ve çıkış bağlantısını belirleme işlemlerinden kaynaklanır. Genellikle msec'den küçüktür. [Slayt #45]
+2. **Kuyruk gecikmesi (dqueue):** Paketin çıkış bağlantısında iletilmek için beklediği süredir ve yönlendiricinin tıkanıklık düzeyine bağlıdır. [Slayt #45]
+3. **İletim gecikmesi (dtrans):** dtrans = L/R formülüyle hesaplanır; L paket uzunluğu (bit), R bağlantı bant genişliğidir (bps). [Slayt #46]
+4. **Yayılım gecikmesi (dprop):** dprop = d/s formülüyle hesaplanır; d fiziksel bağlantının uzunluğu, s yayılım hızıdır. [Slayt #46]
+
+Toplam düğüm gecikmesi: dnodal = dproc + dqueue + dtrans + dprop [Slayt #45]";s. 45, 46;;;-;-;-;evet;
+asst-037~asst-036;Yayılma gecikmesi (propagation delay) nasıl hesaplanır?;İletim gecikmesi (transmission delay) nasıl hesaplanır?;"Cevap: İletim gecikmesi, L-bit uzunluğundaki bir paketin bağlantıya R bps hızıyla gönderilmesi için geçen süredir. Formül: dtrans = L/R [Slayt #46]. Burada L paket uzunluğunu (bit), R ise bağlantı bant genişliğini (bps) ifade eder [Slayt #46]. Ayrıca slayt, bu süreyi paketin bağlantıya ""itilmesi"" için gereken zaman olarak tanımlar [Slayt #26] ve formülü aynı biçimde verir: L (bits) / R (bits/sec) [Slayt #20].";s. 20, 26, 46;;;-;-;-;hayır;
+asst-038~asst-036;In the store-and-forward example with L = 7.5 Mbits and R = 1.5 Mbps, what is the one-hop transmission delay?;İletim gecikmesi (transmission delay) nasıl hesaplanır?;"Cevap: İletim gecikmesi, L-bit uzunluğundaki bir paketin bağlantıya R bps hızıyla gönderilmesi için geçen süredir. Formül: dtrans = L/R [Slayt #46]. Burada L paket uzunluğunu (bit), R ise bağlantı bant genişliğini (bps) ifade eder [Slayt #46]. Ayrıca slayt, bu süreyi paketin bağlantıya ""itilmesi"" için gereken zaman olarak tanımlar [Slayt #26] ve formülü aynı biçimde verir: L (bits) / R (bits/sec) [Slayt #20].";s. 20, 26, 46;;;-;-;-;hayır;
+asst-031~asst-016;Az tehlikeli bir işyeri risk değerlendirmesini kaç yılda bir yenilemek zorundadır?;Risk değerlendirmesi ne sıklıkla yenilenmelidir?;"Cevap: Risk değerlendirmesi, işyerinin tehlike sınıfına göre belirli sürelerde yenilenir: çok tehlikeli işyerlerinde en geç iki yılda, tehlikeli işyerlerinde en geç dört yılda, az tehlikeli işyerlerinde en geç altı yılda bir [Slayt #69].
+
+Bu sürelerin dışında, aşağıdaki durumlarda risk değerlendirmesi tamamen veya kısmen yenilenir [Slayt #69]:
+- İşyerinin taşınması veya binalarda değişiklik yapılması.
+- Teknoloji, kullanılan madde veya ekipmanlarda değişiklik olması.
+- Üretim yönteminde değişiklik olması.
+- İş kazası, meslek hastalığı veya ramak kala olay meydana gelmesi.
+- Çalışma ortamına ait sınır değerlere ilişkin mevzuat değişikliği olması.
+- Çalışma ortamı ölçümü ve sağlık gözetim sonuçlarına göre gerekli görülmesi.
+- İşyeri dışından kaynaklanan ve işyerini etkileyebilecek yeni bir tehlikenin ortaya çıkması.";s. 69;;;-;-;-;evet;
+asst-032~asst-019;Bir iş kazası olduğunda işverenin SGK'ya bildirim süresi nedir?;İşveren bir iş kazasını Sosyal Güvenlik Kurumuna ne zamana kadar bildirmelidir?;Cevap: İşveren, iş kazalarını kazadan sonraki üç iş günü içinde Sosyal Güvenlik Kurumuna bildirmelidir. [Slayt #83];s. 83;;;-;-;-;evet;
+asst-033~asst-008;İş güvenliği uzmanlarının A, B ve C belgeleri hangi işyerleri içindir?;İş güvenliği uzmanlığı belgesinin sınıfları nelerdir?;"Cevap: İş güvenliği uzmanlığı belgesinin üç sınıfı vardır: **A, B ve C sınıfı**. [Slayt #38]
+
+- **C sınıfı:** Lisans mezunu olmak, zorunlu eğitimi almak ve sınavı başarmak. Slayttaki koşul ""…"" ile devam ettiği için tam listesi slaytta görünmüyor. [Slayt #38]
+- **B sınıfı:** (3 yıl deneyim + zorunlu eğitim) veya yüksek lisans, ardından sınav. [Slayt #38]
+- **A sınıfı:** (4 yıl deneyim + zorunlu eğitim) veya doktora, ardından sınav. [Slayt #38]
+
+Slayt 37'deki A, B ve C sınıfları işyerlerinin tehlike sınıflarını gösterir; belge sınıflarıyla karıştırılmamalıdır. [Slayt #37]";s. 37, 38;;;-;-;-;hayır;
+asst-034~asst-013;İşyeri hekimi çalışanlara reçete yazıp tedavi uygular mı?;İşyeri hekiminin görevi çalışanları tedavi etmek midir?;Cevap: Hayır. İşyeri hekiminin görevi tedavi (reçete) değildir. Görevi koruyucu hekimliktir ve işçilerin sağlık ve çalışma yetisini koruyup iyileştirmektir. [Slayt #43];s. 43;;;-;-;-;evet;
+asst-052~asst-035;Bir paketin bir düğümde yaşadığı toplam gecikme hangi bileşenlerden oluşur?;What are the four sources of packet delay at a node?;"Cevap: Bir düğümde paket gecikmesinin dört kaynağı vardır:
+
+1. **Düğüm işleme gecikmesi (dproc):** Bit hatalarını kontrol etme ve çıkış bağlantısını belirleme işlemlerinden kaynaklanır. Genellikle msec'den küçüktür. [Slayt #45]
+2. **Kuyruk gecikmesi (dqueue):** Paketin çıkış bağlantısında iletilmek için beklediği süredir ve yönlendiricinin tıkanıklık düzeyine bağlıdır. [Slayt #45]
+3. **İletim gecikmesi (dtrans):** dtrans = L/R formülüyle hesaplanır; L paket uzunluğu (bit), R bağlantı bant genişliğidir (bps). [Slayt #46]
+4. **Yayılım gecikmesi (dprop):** dprop = d/s formülüyle hesaplanır; d fiziksel bağlantının uzunluğu, s yayılım hızıdır. [Slayt #46]
+
+Toplam düğüm gecikmesi: dnodal = dproc + dqueue + dtrans + dprop [Slayt #45]";s. 45, 46;;;-;-;-;evet;
+asst-053~asst-041;What are the layers of the Internet protocol stack?;İnternet protokol yığınının katmanları nelerdir?;"Cevap: [Slayt #61] İnternet protokol yığınının katmanları şunlardır:
+
+- **Uygulama (application):** Ağ uygulamalarını destekler; FTP, SMTP, HTTP. [Slayt #61]
+- **Taşıma (transport):** Süreçten süreçe veri aktarımı; TCP, UDP. [Slayt #61]
+- **Ağ (network):** Datagramların kaynaktan hedefe yönlendirilmesi; IP, yönlendirme protokolleri. [Slayt #61]
+- **Bağlantı (link):** Komşu ağ elemanları arasında veri aktarımı; Ethernet, 802.11 (WiFi), PPP. [Slayt #61]
+- **Fiziksel (physical):** Bitlerin ""kablo üzerinde"" iletilmesi. [Slayt #61]";s. 61;;;-;-;-;evet;
+asst-054~asst-044;Yönlendiricide routing ile forwarding arasındaki fark nedir?;What is the difference between forwarding and routing?;"Cevap: **Yönlendirme (forwarding)**, paketi bir yönlendiricinin giriş portundan uygun çıkış portuna taşıma işlemidir. [Slayt #28]
+
+**Yönlendirme (routing)** ise paketlerin kaynaktan hedefe izleyeceği rotayı belirleme işlemidir. Bu iş yönlendirme algoritmalarıyla yapılır. [Slayt #28]
+
+Slaytta ayrıca, forwarding'in yerel yönlendirme tablosundaki (local forwarding table) başlık değerine ve gelen paketin başlığındaki hedef adresine dayandığı belirtilmektedir. [Slayt #28]";s. 28;;;-;-;-;evet;

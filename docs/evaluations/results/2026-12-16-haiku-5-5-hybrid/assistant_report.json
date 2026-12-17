@@ -1,0 +1,2204 @@
+{
+  "evidence": true,
+  "notices": [],
+  "code": {
+    "commit": "a55588568bd094a1993b69ebdfc0a52e88463e7a",
+    "dirty": false,
+    "app_dirty": false
+  },
+  "models": {
+    "anthropic/claude-haiku-5-5": 52
+  },
+  "embedding": {
+    "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+    "real": true
+  },
+  "settings": {
+    "top_k": 10,
+    "similarity_threshold": 0.35,
+    "qcache_similarity_threshold": 0.9,
+    "qcache_top_k": 3,
+    "qcache_min_page_overlap": 1
+  },
+  "set_sha256": "9cd3eb294c97c7693ccbd75af6c972a5c0054a01ef8475a3f84c385533b067c9",
+  "documents": {
+    "HUK213_2025_23.2.pdf": {
+      "sha256": "e6174da2377d8b696900f7b968907b7e9cd66cb77c93f567cc085ac753fbbb6a",
+      "pages": 120,
+      "chunks": 185
+    },
+    "Chapter_1_V7.01.pdf": {
+      "sha256": "ec12c99b17929bceda226c942161435e0617a5d6c81720631f9a797e8b27f742",
+      "pages": 78,
+      "chunks": 91
+    }
+  },
+  "input_tokens": 129611,
+  "output_tokens": 19457,
+  "questions": {
+    "in_scope": 37,
+    "out_of_scope": 10
+  },
+  "nfr04": {
+    "new": {
+      "count": 47,
+      "limit": 10.0,
+      "share": 1.0,
+      "median": 1.6031,
+      "max": 9.5148,
+      "met": true
+    },
+    "new_with_llm": {
+      "count": 47,
+      "limit": 10.0,
+      "share": 1.0,
+      "median": 1.6031,
+      "max": 9.5148,
+      "met": true
+    },
+    "cached": {
+      "count": 47,
+      "limit": 1.0,
+      "share": 1.0,
+      "median": 0.0073,
+      "max": 0.0178,
+      "met": true
+    },
+    "similar": {
+      "count": 2,
+      "limit": 1.0,
+      "share": 1.0,
+      "median": 0.04955,
+      "max": 0.0547,
+      "met": true
+    },
+    "reused_originals": []
+  },
+  "nfr05": {
+    "graded": 47,
+    "total": 47,
+    "correct_rate": 0.8918918918918919,
+    "not_covered_rate": 1.0
+  },
+  "app_not_covered": 10,
+  "lost_spaces": {
+    "items": [
+      {
+        "id": "asst-003",
+        "pages": [
+          5
+        ],
+        "correct": false
+      },
+      {
+        "id": "asst-021",
+        "pages": [
+          77
+        ],
+        "correct": true
+      },
+      {
+        "id": "asst-023",
+        "pages": [
+          87,
+          88,
+          90
+        ],
+        "correct": false
+      }
+    ],
+    "correct_rate": 0.3333333333333333,
+    "other_correct_rate": 0.9411764705882353
+  },
+  "nfr13": {
+    "pairs": 22,
+    "paraphrases": 7,
+    "at_app_threshold": {
+      "threshold": 0.9,
+      "reused": 2,
+      "wrong": 0,
+      "wrong_rate": 0.0,
+      "met": true
+    },
+    "best": {
+      "threshold": 0.88,
+      "reused": 3,
+      "wrong": 0,
+      "wrong_rate": 0.0,
+      "met": true
+    },
+    "sweep": [
+      {
+        "threshold": 0.5,
+        "reused": 22,
+        "wrong": 14,
+        "wrong_rate": 0.6363636363636364,
+        "met": false
+      },
+      {
+        "threshold": 0.52,
+        "reused": 22,
+        "wrong": 14,
+        "wrong_rate": 0.6363636363636364,
+        "met": false
+      },
+      {
+        "threshold": 0.54,
+        "reused": 22,
+        "wrong": 14,
+        "wrong_rate": 0.6363636363636364,
+        "met": false
+      },
+      {
+        "threshold": 0.56,
+        "reused": 22,
+        "wrong": 14,
+        "wrong_rate": 0.6363636363636364,
+        "met": false
+      },
+      {
+        "threshold": 0.58,
+        "reused": 22,
+        "wrong": 14,
+        "wrong_rate": 0.6363636363636364,
+        "met": false
+      },
+      {
+        "threshold": 0.6,
+        "reused": 22,
+        "wrong": 14,
+        "wrong_rate": 0.6363636363636364,
+        "met": false
+      },
+      {
+        "threshold": 0.62,
+        "reused": 22,
+        "wrong": 14,
+        "wrong_rate": 0.6363636363636364,
+        "met": false
+      },
+      {
+        "threshold": 0.64,
+        "reused": 22,
+        "wrong": 14,
+        "wrong_rate": 0.6363636363636364,
+        "met": false
+      },
+      {
+        "threshold": 0.66,
+        "reused": 22,
+        "wrong": 14,
+        "wrong_rate": 0.6363636363636364,
+        "met": false
+      },
+      {
+        "threshold": 0.68,
+        "reused": 22,
+        "wrong": 14,
+        "wrong_rate": 0.6363636363636364,
+        "met": false
+      },
+      {
+        "threshold": 0.7,
+        "reused": 22,
+        "wrong": 14,
+        "wrong_rate": 0.6363636363636364,
+        "met": false
+      },
+      {
+        "threshold": 0.72,
+        "reused": 21,
+        "wrong": 13,
+        "wrong_rate": 0.6190476190476191,
+        "met": false
+      },
+      {
+        "threshold": 0.74,
+        "reused": 18,
+        "wrong": 11,
+        "wrong_rate": 0.6111111111111112,
+        "met": false
+      },
+      {
+        "threshold": 0.76,
+        "reused": 16,
+        "wrong": 10,
+        "wrong_rate": 0.625,
+        "met": false
+      },
+      {
+        "threshold": 0.78,
+        "reused": 14,
+        "wrong": 9,
+        "wrong_rate": 0.6428571428571429,
+        "met": false
+      },
+      {
+        "threshold": 0.8,
+        "reused": 13,
+        "wrong": 8,
+        "wrong_rate": 0.6153846153846154,
+        "met": false
+      },
+      {
+        "threshold": 0.82,
+        "reused": 9,
+        "wrong": 5,
+        "wrong_rate": 0.5555555555555556,
+        "met": false
+      },
+      {
+        "threshold": 0.84,
+        "reused": 5,
+        "wrong": 1,
+        "wrong_rate": 0.2,
+        "met": false
+      },
+      {
+        "threshold": 0.86,
+        "reused": 3,
+        "wrong": 0,
+        "wrong_rate": 0.0,
+        "met": true
+      },
+      {
+        "threshold": 0.88,
+        "reused": 3,
+        "wrong": 0,
+        "wrong_rate": 0.0,
+        "met": true
+      },
+      {
+        "threshold": 0.9,
+        "reused": 2,
+        "wrong": 0,
+        "wrong_rate": 0.0,
+        "met": true
+      },
+      {
+        "threshold": 0.92,
+        "reused": 2,
+        "wrong": 0,
+        "wrong_rate": 0.0,
+        "met": true
+      },
+      {
+        "threshold": 0.94,
+        "reused": 2,
+        "wrong": 0,
+        "wrong_rate": 0.0,
+        "met": true
+      },
+      {
+        "threshold": 0.96,
+        "reused": 1,
+        "wrong": 0,
+        "wrong_rate": 0.0,
+        "met": true
+      },
+      {
+        "threshold": 0.98,
+        "reused": 0,
+        "wrong": 0,
+        "wrong_rate": null,
+        "met": false
+      }
+    ],
+    "upper_bound": 0.7763932022500211
+  },
+  "agreement": {
+    "cells": 106,
+    "rate": 0.9528301886792453,
+    "kappa": 0.8365206662553979,
+    "disagreements": 5,
+    "resolved": 5
+  },
+  "items": [
+    {
+      "id": "asst-001",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 9.5148,
+        "answer": "İş sağlığı ve güvenliğinin tarafları **işverenler, çalışanlar ve devlet**tir. Slaytlarda ayrıca \"diğer ilgililer\" de anılır. [Slayt #2]\n\n**İşveren:**\n- Çalışanların işle ilgili sağlık ve güvenliğini sağlamakla yükümlüdür. [Slayt #25]\n- Mesleki risklerin önlenmesi, eğitim ve bilgi verilmesi dâhil her türlü tedbiri alır, organizasyonu yapar ve gerekli araç ve gereçleri sağlar. [Slayt #25]\n- İş sağlığı ve güvenliği için gerekli her türlü önlemi alır ve araç ve gereçleri noksansız bulundurur. [Slayt #7]\n- Görevlendirdiği kişi veya kurumların ihtiyaçlarını karşılar, sağlık ve güvenlik hizmetleri arasında iş birliğini ve koordinasyonu sağlar. [Slayt #34]\n\n**Çalışanlar:**\n- Alınan her türlü önleme uymakla yükümlüdür. [Slayt #7]\n- Kendi görev alanında, işveren ve çalışan temsilcisiyle iş birliği yapar. [Slayt #104]\n- Teftişe yetkili makamın tespit ettiği noksanlık ve mevzuata aykırılıkların giderilmesinde işveren ve çalışan temsilcisiyle iş birliği yapar. [Slayt #104]\n\n**Devlet:**\n- Asgari iş sağlığı ve güvenliği düzenini oluşturur ve denetler. İş sözleşmelerindeki koşullar bu düzenin altında kalamaz. [Slayt #7]\n- Çalışanlar, işverenler ve devlet tarafından yapılması gerekenler, sistemin bir parçasıdır. [Slayt #2]",
+        "pages": [
+          2,
+          7,
+          25,
+          34,
+          104
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0101,
+        "answer": "İş sağlığı ve güvenliğinin tarafları **işverenler, çalışanlar ve devlet**tir. Slaytlarda ayrıca \"diğer ilgililer\" de anılır. [Slayt #2]\n\n**İşveren:**\n- Çalışanların işle ilgili sağlık ve güvenliğini sağlamakla yükümlüdür. [Slayt #25]\n- Mesleki risklerin önlenmesi, eğitim ve bilgi verilmesi dâhil her türlü tedbiri alır, organizasyonu yapar ve gerekli araç ve gereçleri sağlar. [Slayt #25]\n- İş sağlığı ve güvenliği için gerekli her türlü önlemi alır ve araç ve gereçleri noksansız bulundurur. [Slayt #7]\n- Görevlendirdiği kişi veya kurumların ihtiyaçlarını karşılar, sağlık ve güvenlik hizmetleri arasında iş birliğini ve koordinasyonu sağlar. [Slayt #34]\n\n**Çalışanlar:**\n- Alınan her türlü önleme uymakla yükümlüdür. [Slayt #7]\n- Kendi görev alanında, işveren ve çalışan temsilcisiyle iş birliği yapar. [Slayt #104]\n- Teftişe yetkili makamın tespit ettiği noksanlık ve mevzuata aykırılıkların giderilmesinde işveren ve çalışan temsilcisiyle iş birliği yapar. [Slayt #104]\n\n**Devlet:**\n- Asgari iş sağlığı ve güvenliği düzenini oluşturur ve denetler. İş sözleşmelerindeki koşullar bu düzenin altında kalamaz. [Slayt #7]\n- Çalışanlar, işverenler ve devlet tarafından yapılması gerekenler, sistemin bir parçasıdır. [Slayt #2]",
+        "pages": [
+          2,
+          7,
+          25,
+          34,
+          104
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": null,
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-002",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 5.229,
+        "answer": "Slaytlarda işverenin garantör sayılmasının gerekçesi açıkça yazılmıyor. Slayt 24, işverenin garantör konumunu belirtiyor ama nedenini açıklamıyor [Slayt #24].\n\nSlaytlardaki ilgili açıklamalar şunlardır:\n\n- İşverenin, iş organizasyonu kapsamında ve emir talimatı altında çalışanları, işten kaynaklı sağlık ve güvenlik tehlikelerine karşı koruması gerekir [Slayt #17].\n- İşverenin iş sağlığı ve güvenliği yükümlülüğü, işten kaynaklı tehlikelere karşı korumayı amaçlar ve işin yapıldığı yer olan işyeriyle sınırlıdır [Slayt #22].\n\nBu bilgilerden çıkarılabilecek sonuç şudur: İşveren, işi organize eden ve çalışanlara emir verme yetkisine sahip olduğu için, bu çalışmadan doğan tehlikelere karşı çalışanları koruma yükümlülüğü taşır [Slayt #17].",
+        "pages": [
+          17,
+          22,
+          24
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0085,
+        "answer": "Slaytlarda işverenin garantör sayılmasının gerekçesi açıkça yazılmıyor. Slayt 24, işverenin garantör konumunu belirtiyor ama nedenini açıklamıyor [Slayt #24].\n\nSlaytlardaki ilgili açıklamalar şunlardır:\n\n- İşverenin, iş organizasyonu kapsamında ve emir talimatı altında çalışanları, işten kaynaklı sağlık ve güvenlik tehlikelerine karşı koruması gerekir [Slayt #17].\n- İşverenin iş sağlığı ve güvenliği yükümlülüğü, işten kaynaklı tehlikelere karşı korumayı amaçlar ve işin yapıldığı yer olan işyeriyle sınırlıdır [Slayt #22].\n\nBu bilgilerden çıkarılabilecek sonuç şudur: İşveren, işi organize eden ve çalışanlara emir verme yetkisine sahip olduğu için, bu çalışmadan doğan tehlikelere karşı çalışanları koruma yükümlülüğü taşır [Slayt #17].",
+        "pages": [
+          17,
+          22,
+          24
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-001",
+        "similarity": 0.8118946552276611,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-003",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 5.7716,
+        "answer": "Slaytlara göre çalışanların yükümlülüklerinin ihlalinin sonuçları şunlardır:\n\n- **Hukuki sorumluluk:** İhlale bağlı zararların tazmini, sözleşmeye aykırılıktan doğan sorumluluk hükümlerine tabidir [Slayt #119].\n- **Fesih** [Slayt #109].\n- **Disiplin cezaları** [Slayt #109].\n\nİhlal edilebilecek yükümlülüklere örnek olarak, işverenin verdiği talimatlara dürüstlük kurallarının gerektirdiği ölçüde uyma borcu [Slayt #107] ile işyerinde alkollü içki veya uyuşturucu madde kullanma yasağı [Slayt #105] verilebilir.",
+        "pages": [
+          105,
+          107,
+          109,
+          119
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0075,
+        "answer": "Slaytlara göre çalışanların yükümlülüklerinin ihlalinin sonuçları şunlardır:\n\n- **Hukuki sorumluluk:** İhlale bağlı zararların tazmini, sözleşmeye aykırılıktan doğan sorumluluk hükümlerine tabidir [Slayt #119].\n- **Fesih** [Slayt #109].\n- **Disiplin cezaları** [Slayt #109].\n\nİhlal edilebilecek yükümlülüklere örnek olarak, işverenin verdiği talimatlara dürüstlük kurallarının gerektirdiği ölçüde uyma borcu [Slayt #107] ile işyerinde alkollü içki veya uyuşturucu madde kullanma yasağı [Slayt #105] verilebilir.",
+        "pages": [
+          105,
+          107,
+          109,
+          119
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-001",
+        "similarity": 0.4105148911476135,
+        "page_check": false
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": false,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-004",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 2.1184,
+        "answer": "6331 sayılı Kanunun amacı, işyerlerinde iş sağlığı ve güvenliğinin sağlanması ve mevcut sağlık ve güvenlik şartlarının iyileştirilmesi için işveren ve çalışanların görev, yetki, sorumluluk, hak ve yükümlülüklerini düzenlemektir. [Slayt #7]",
+        "pages": [
+          7
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0079,
+        "answer": "6331 sayılı Kanunun amacı, işyerlerinde iş sağlığı ve güvenliğinin sağlanması ve mevcut sağlık ve güvenlik şartlarının iyileştirilmesi için işveren ve çalışanların görev, yetki, sorumluluk, hak ve yükümlülüklerini düzenlemektir. [Slayt #7]",
+        "pages": [
+          7
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-001",
+        "similarity": 0.6680111289024353,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-005",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 2.6631,
+        "answer": "6331 sayılı Kanun, kamu ve özel sektöre ait bütün işlere ve işyerlerine, faaliyet konusuna bakılmaksızın uygulanır. Kanun; işverenlere, işveren vekillerine, çırak ve stajyerler dahil tüm çalışanlara uygulanır. [Slayt #18]\n\nKanundaki \"çalışan\" tanımı, özel kanunlardaki statüye bakılmaksızın kamu veya özel işyerlerinde istihdam edilen gerçek kişiyi kapsar. [Slayt #18]\n\nBu kapsamda, iş sağlığı ve güvenliği bakımından işçilerin yanı sıra kamuda çalışan idare hukukuna tabi memurlar ile sözleşmeli personel de yer alır. [Slayt #18]",
+        "pages": [
+          18
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0073,
+        "answer": "6331 sayılı Kanun, kamu ve özel sektöre ait bütün işlere ve işyerlerine, faaliyet konusuna bakılmaksızın uygulanır. Kanun; işverenlere, işveren vekillerine, çırak ve stajyerler dahil tüm çalışanlara uygulanır. [Slayt #18]\n\nKanundaki \"çalışan\" tanımı, özel kanunlardaki statüye bakılmaksızın kamu veya özel işyerlerinde istihdam edilen gerçek kişiyi kapsar. [Slayt #18]\n\nBu kapsamda, iş sağlığı ve güvenliği bakımından işçilerin yanı sıra kamuda çalışan idare hukukuna tabi memurlar ile sözleşmeli personel de yer alır. [Slayt #18]",
+        "pages": [
+          18
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-004",
+        "similarity": 0.7514474391937256,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-006",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 5.154,
+        "answer": "Slayt 19'da \"Kapsam dışında bırakılanlar\" başlığı altında iki madde görünüyor, ancak liste eksik:\n\n- Bir maddenin sonu, \"…kapsamında yapılan işyurdu, eğitim, güvenlik ve meslek edindirme faaliyetleri\" biçiminde yer alıyor. Cümlenin başı ve bu maddenin tamamı verilen parçada yok. [Slayt #19]\n- \"e)\" bendi: \"Denizyolu taşımacılığı yapan araçların uluslararası seyrüsefer hâlleri\". Slaytta bu bendin Anayasa Mahkemesi'nin 14.05.2015 tarihli kararıyla iptal edildiği belirtiliyor. [Slayt #19]\n\nVerilen parçalarda a–d bentlerinin tamamı bulunmadığı için listenin tamamını belirleyemiyorum.",
+        "pages": [
+          19
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0073,
+        "answer": "Slayt 19'da \"Kapsam dışında bırakılanlar\" başlığı altında iki madde görünüyor, ancak liste eksik:\n\n- Bir maddenin sonu, \"…kapsamında yapılan işyurdu, eğitim, güvenlik ve meslek edindirme faaliyetleri\" biçiminde yer alıyor. Cümlenin başı ve bu maddenin tamamı verilen parçada yok. [Slayt #19]\n- \"e)\" bendi: \"Denizyolu taşımacılığı yapan araçların uluslararası seyrüsefer hâlleri\". Slaytta bu bendin Anayasa Mahkemesi'nin 14.05.2015 tarihli kararıyla iptal edildiği belirtiliyor. [Slayt #19]\n\nVerilen parçalarda a–d bentlerinin tamamı bulunmadığı için listenin tamamını belirleyemiyorum.",
+        "pages": [
+          19
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-005",
+        "similarity": 0.8218445181846619,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": false,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-007",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 2.4659,
+        "answer": "6331 sayılı Kanuna göre işyeri, mal veya hizmet üretmek amacıyla maddi ve maddi olmayan unsurları ile çalışanın birlikte örgütlendiği iş organizasyonudur [Slayt #20].\n\nBu tanıma göre işyeri şunları da kapsar:\n- İşverenin işyerinde ürettiği mal veya hizmetle nitelik yönünden bağlantılı olan ve aynı yönetim altında örgütlenen, işyerine bağlı yerler [Slayt #20].\n- Dinlenme, çocuk emzirme, yemek, uyku, yıkanma, muayene ve bakım, beden ve mesleki eğitim yerleri ile avlu gibi diğer eklentiler ve araçlar [Slayt #20].",
+        "pages": [
+          20
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0077,
+        "answer": "6331 sayılı Kanuna göre işyeri, mal veya hizmet üretmek amacıyla maddi ve maddi olmayan unsurları ile çalışanın birlikte örgütlendiği iş organizasyonudur [Slayt #20].\n\nBu tanıma göre işyeri şunları da kapsar:\n- İşverenin işyerinde ürettiği mal veya hizmetle nitelik yönünden bağlantılı olan ve aynı yönetim altında örgütlenen, işyerine bağlı yerler [Slayt #20].\n- Dinlenme, çocuk emzirme, yemek, uyku, yıkanma, muayene ve bakım, beden ve mesleki eğitim yerleri ile avlu gibi diğer eklentiler ve araçlar [Slayt #20].",
+        "pages": [
+          20
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-004",
+        "similarity": 0.7825676202774048,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-008",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 3.786,
+        "answer": "İş güvenliği uzmanlığı belgesinin üç sınıfı vardır: **A, B ve C sınıfı**. [Slayt #38]\n\n- **C sınıfı:** Lisans mezunu olmak, zorunlu eğitimi almak ve sınavı başarmak. Slayttaki koşul \"…\" ile devam ettiği için tam listesi slaytta görünmüyor. [Slayt #38]\n- **B sınıfı:** (3 yıl deneyim + zorunlu eğitim) veya yüksek lisans, ardından sınav. [Slayt #38]\n- **A sınıfı:** (4 yıl deneyim + zorunlu eğitim) veya doktora, ardından sınav. [Slayt #38]\n\nSlayt 37'deki A, B ve C sınıfları işyerlerinin tehlike sınıflarını gösterir; belge sınıflarıyla karıştırılmamalıdır. [Slayt #37]",
+        "pages": [
+          37,
+          38
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0073,
+        "answer": "İş güvenliği uzmanlığı belgesinin üç sınıfı vardır: **A, B ve C sınıfı**. [Slayt #38]\n\n- **C sınıfı:** Lisans mezunu olmak, zorunlu eğitimi almak ve sınavı başarmak. Slayttaki koşul \"…\" ile devam ettiği için tam listesi slaytta görünmüyor. [Slayt #38]\n- **B sınıfı:** (3 yıl deneyim + zorunlu eğitim) veya yüksek lisans, ardından sınav. [Slayt #38]\n- **A sınıfı:** (4 yıl deneyim + zorunlu eğitim) veya doktora, ardından sınav. [Slayt #38]\n\nSlayt 37'deki A, B ve C sınıfları işyerlerinin tehlike sınıflarını gösterir; belge sınıflarıyla karıştırılmamalıdır. [Slayt #37]",
+        "pages": [
+          37,
+          38
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-004",
+        "similarity": 0.6054785251617432,
+        "page_check": false
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-009",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 1.2673,
+        "answer": "B sınıfı iş güvenliği uzmanlığı belgesi için şartlar şunlardır:\n\n- (3 yıl deneyim + zorunlu eğitim) **veya** yüksek lisans mezuniyeti, ardından sınavı başarmak. [Slayt #38]",
+        "pages": [
+          38
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0073,
+        "answer": "B sınıfı iş güvenliği uzmanlığı belgesi için şartlar şunlardır:\n\n- (3 yıl deneyim + zorunlu eğitim) **veya** yüksek lisans mezuniyeti, ardından sınavı başarmak. [Slayt #38]",
+        "pages": [
+          38
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-008",
+        "similarity": 0.8437439799308777,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-010",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 1.1263,
+        "answer": "Çok tehlikeli sınıftaki işyerlerinde iş güvenliği uzmanı, çalışan başına ayda en az 40 dakika görev yapmalıdır [Slayt #41]. Bu süre, 250 işçi için tam süreli çalışmaya denk gelir [Slayt #41].",
+        "pages": [
+          41
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0075,
+        "answer": "Çok tehlikeli sınıftaki işyerlerinde iş güvenliği uzmanı, çalışan başına ayda en az 40 dakika görev yapmalıdır [Slayt #41]. Bu süre, 250 işçi için tam süreli çalışmaya denk gelir [Slayt #41].",
+        "pages": [
+          41
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-008",
+        "similarity": 0.6250569820404053,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-011",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 1.2318,
+        "answer": "Tehlikeli sınıfta yer alan işyerlerinde işyeri hekimi, çalışan başına ayda en az **10 dakika** görev yapmalıdır. [Slayt #49]",
+        "pages": [
+          49
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0072,
+        "answer": "Tehlikeli sınıfta yer alan işyerlerinde işyeri hekimi, çalışan başına ayda en az **10 dakika** görev yapmalıdır. [Slayt #49]",
+        "pages": [
+          49
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-010",
+        "similarity": 0.8592566251754761,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": false,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-012",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 1.4987,
+        "answer": "İş güvenliği uzmanlarının eğitim programı toplamda en az **220 saat** olmalıdır. Bu süre, teorik kısım için en az 180 saat ve uygulama kısmı için en az 40 saat olarak belirtilmiştir [Slayt #42].",
+        "pages": [
+          42
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0077,
+        "answer": "İş güvenliği uzmanlarının eğitim programı toplamda en az **220 saat** olmalıdır. Bu süre, teorik kısım için en az 180 saat ve uygulama kısmı için en az 40 saat olarak belirtilmiştir [Slayt #42].",
+        "pages": [
+          42
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-010",
+        "similarity": 0.8102027177810669,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-013",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 1.5691,
+        "answer": "Hayır. İşyeri hekiminin görevi tedavi (reçete) değildir. Görevi koruyucu hekimliktir ve işçilerin sağlık ve çalışma yetisini koruyup iyileştirmektir. [Slayt #43]",
+        "pages": [
+          43
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0072,
+        "answer": "Hayır. İşyeri hekiminin görevi tedavi (reçete) değildir. Görevi koruyucu hekimliktir ve işçilerin sağlık ve çalışma yetisini koruyup iyileştirmektir. [Slayt #43]",
+        "pages": [
+          43
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-011",
+        "similarity": 0.6421108245849609,
+        "page_check": false
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-014",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 3.488,
+        "answer": "Bildirim yapmadığı tespit edilen işyeri hekimi veya iş güvenliği uzmanının belgesi **üç ay** süreyle askıya alınır. Tekrarında ise belge **altı ay** süreyle askıya alınır. [Slayt #54]\n\nBu yaptırım, acil durdurmayı gerektiren ve işveren tarafından gerekli tedbirler alınmayan durumların Bakanlığın yetkili birimine, varsa yetkili sendika temsilcisine ya da yoksa çalışan temsilcisine bildirilmesi yükümlülüğü için geçerlidir. [Slayt #53]",
+        "pages": [
+          53,
+          54
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0073,
+        "answer": "Bildirim yapmadığı tespit edilen işyeri hekimi veya iş güvenliği uzmanının belgesi **üç ay** süreyle askıya alınır. Tekrarında ise belge **altı ay** süreyle askıya alınır. [Slayt #54]\n\nBu yaptırım, acil durdurmayı gerektiren ve işveren tarafından gerekli tedbirler alınmayan durumların Bakanlığın yetkili birimine, varsa yetkili sendika temsilcisine ya da yoksa çalışan temsilcisine bildirilmesi yükümlülüğü için geçerlidir. [Slayt #53]",
+        "pages": [
+          53,
+          54
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-002",
+        "similarity": 0.6491513252258301,
+        "page_check": false
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-015",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 6.1784,
+        "answer": "Slaytlarda risk ile tehlike için açık bir tanım yoktur. Ancak iki kavramın değerlendirmedeki yeri ayrılmıştır:\n\n- **Tehlike:** Risk değerlendirmesinin ilk adımı, işyerinde mevcut tehlike kaynaklarının baştan tespit edilmesidir [Slayt #55] [Slayt #60]. Belgede de \"belirlenen tehlike kaynakları ile tehlikeler\" ve \"tespit edilen riskler\" ayrı kalemler olarak yer alır [Slayt #68].\n- **Risk:** Tehlike kaynaklarının gerçekleşme olasılığı ile çalışma çevresine verebileceği zararın ortaya konması, riskin analiz edilip derecelendirilmesi anlamına gelir [Slayt #55]. Risk, tehlikelerin belirlenmesinden sonra \"belirlenme, analiz etme ve derecelendirme\" aşamasında ele alınır [Slayt #60].\n\nÖzetle, tehlike potansiyel kaynağı tanımlar; risk ise bu kaynağın olasılığını ve doğurabileceği zararı analiz edilerek belirlenen durumdur [Slayt #55] [Slayt #60].",
+        "pages": [
+          55,
+          60,
+          68
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0076,
+        "answer": "Slaytlarda risk ile tehlike için açık bir tanım yoktur. Ancak iki kavramın değerlendirmedeki yeri ayrılmıştır:\n\n- **Tehlike:** Risk değerlendirmesinin ilk adımı, işyerinde mevcut tehlike kaynaklarının baştan tespit edilmesidir [Slayt #55] [Slayt #60]. Belgede de \"belirlenen tehlike kaynakları ile tehlikeler\" ve \"tespit edilen riskler\" ayrı kalemler olarak yer alır [Slayt #68].\n- **Risk:** Tehlike kaynaklarının gerçekleşme olasılığı ile çalışma çevresine verebileceği zararın ortaya konması, riskin analiz edilip derecelendirilmesi anlamına gelir [Slayt #55]. Risk, tehlikelerin belirlenmesinden sonra \"belirlenme, analiz etme ve derecelendirme\" aşamasında ele alınır [Slayt #60].\n\nÖzetle, tehlike potansiyel kaynağı tanımlar; risk ise bu kaynağın olasılığını ve doğurabileceği zararı analiz edilerek belirlenen durumdur [Slayt #55] [Slayt #60].",
+        "pages": [
+          55,
+          60,
+          68
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-003",
+        "similarity": 0.3598681092262268,
+        "page_check": false
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-016",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 2.6727,
+        "answer": "Risk değerlendirmesi, işyerinin tehlike sınıfına göre belirli sürelerde yenilenir: çok tehlikeli işyerlerinde en geç iki yılda, tehlikeli işyerlerinde en geç dört yılda, az tehlikeli işyerlerinde en geç altı yılda bir [Slayt #69].\n\nBu sürelerin dışında, aşağıdaki durumlarda risk değerlendirmesi tamamen veya kısmen yenilenir [Slayt #69]:\n- İşyerinin taşınması veya binalarda değişiklik yapılması.\n- Teknoloji, kullanılan madde veya ekipmanlarda değişiklik olması.\n- Üretim yönteminde değişiklik olması.\n- İş kazası, meslek hastalığı veya ramak kala olay meydana gelmesi.\n- Çalışma ortamına ait sınır değerlere ilişkin mevzuat değişikliği olması.\n- Çalışma ortamı ölçümü ve sağlık gözetim sonuçlarına göre gerekli görülmesi.\n- İşyeri dışından kaynaklanan ve işyerini etkileyebilecek yeni bir tehlikenin ortaya çıkması.",
+        "pages": [
+          69
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0074,
+        "answer": "Risk değerlendirmesi, işyerinin tehlike sınıfına göre belirli sürelerde yenilenir: çok tehlikeli işyerlerinde en geç iki yılda, tehlikeli işyerlerinde en geç dört yılda, az tehlikeli işyerlerinde en geç altı yılda bir [Slayt #69].\n\nBu sürelerin dışında, aşağıdaki durumlarda risk değerlendirmesi tamamen veya kısmen yenilenir [Slayt #69]:\n- İşyerinin taşınması veya binalarda değişiklik yapılması.\n- Teknoloji, kullanılan madde veya ekipmanlarda değişiklik olması.\n- Üretim yönteminde değişiklik olması.\n- İş kazası, meslek hastalığı veya ramak kala olay meydana gelmesi.\n- Çalışma ortamına ait sınır değerlere ilişkin mevzuat değişikliği olması.\n- Çalışma ortamı ölçümü ve sağlık gözetim sonuçlarına göre gerekli görülmesi.\n- İşyeri dışından kaynaklanan ve işyerini etkileyebilecek yeni bir tehlikenin ortaya çıkması.",
+        "pages": [
+          69
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-015",
+        "similarity": 0.7790220975875854,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-017",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 0.9298,
+        "answer": "Slayt 70'e göre uygulamada kullanılan yöntemler şunlardır [Slayt #70]:\n\n- Ön tehlike analizi\n- Risk matrisi analizi\n- Çeklist\n- Kinney\n- Hata türü ve etkileri analizi\n- Hata ağacı analizi",
+        "pages": [
+          70
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0073,
+        "answer": "Slayt 70'e göre uygulamada kullanılan yöntemler şunlardır [Slayt #70]:\n\n- Ön tehlike analizi\n- Risk matrisi analizi\n- Çeklist\n- Kinney\n- Hata türü ve etkileri analizi\n- Hata ağacı analizi",
+        "pages": [
+          70
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-016",
+        "similarity": 0.8290452361106873,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-018",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 2.6769,
+        "answer": "Risk kontrol tedbirlerinin kararlaştırılmasında, riskin tamamen bertaraf edilmesi mümkün değilse kabul edilebilir seviyeye indirilmesi için şu adımlar sırayla uygulanır [Slayt #67]:\n\n1. Tehlike veya tehlike kaynaklarının ortadan kaldırılması [Slayt #67].\n2. Tehlikelinin, tehlikeli olmayanla veya daha az tehlikeli olanla değiştirilmesi [Slayt #67].\n3. Riskler ile kaynağında mücadele edilmesi [Slayt #67].",
+        "pages": [
+          67
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0075,
+        "answer": "Risk kontrol tedbirlerinin kararlaştırılmasında, riskin tamamen bertaraf edilmesi mümkün değilse kabul edilebilir seviyeye indirilmesi için şu adımlar sırayla uygulanır [Slayt #67]:\n\n1. Tehlike veya tehlike kaynaklarının ortadan kaldırılması [Slayt #67].\n2. Tehlikelinin, tehlikeli olmayanla veya daha az tehlikeli olanla değiştirilmesi [Slayt #67].\n3. Riskler ile kaynağında mücadele edilmesi [Slayt #67].",
+        "pages": [
+          67
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-015",
+        "similarity": 0.6941874623298645,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-019",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 1.3029,
+        "answer": "İşveren, iş kazalarını kazadan sonraki üç iş günü içinde Sosyal Güvenlik Kurumuna bildirmelidir. [Slayt #83]",
+        "pages": [
+          83
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0071,
+        "answer": "İşveren, iş kazalarını kazadan sonraki üç iş günü içinde Sosyal Güvenlik Kurumuna bildirmelidir. [Slayt #83]",
+        "pages": [
+          83
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-014",
+        "similarity": 0.6479952931404114,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-020",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 6.7168,
+        "answer": "Ciddi ve yakın bir tehlikeyle karşılaşan çalışan şu yolları izleyebilir:\n\n- **Kurula ya da işverene başvurabilir.** Kurulun bulunmadığı işyerlerinde işverene başvurarak durumun tespit edilmesini ve gerekli tedbirlerin alınmasına karar verilmesini talep edebilir. Kurul acilen toplanır, işveren derhâl karar verir ve durumu tutanakla tespit eder. Karar çalışana ve çalışan temsilcisine yazılı olarak bildirilir. [Slayt #112]\n- **Tehlikeyi derhal bildirebilir.** Ciddi ve yakın bir tehlikeyle karşılaştığında işverene veya çalışan temsilcisine derhal haber vermekle yükümlüdür. [Slayt #103]\n- **Önlenemeyen tehlike durumunda işyerini terk edebilir.** Tehlike önlenemez nitelikteyse, başvuru usulüne uymak zorunda kalmadan işyerini veya tehlikeli bölgeyi terk edip belirlenen güvenli yere gidebilir. Bu hareketleri nedeniyle hakları kısıtlanamaz. [Slayt #80]\n- **Müdahale edebilir.** İşveren, tehlike durumunda çalışanların bilgileri ve mevcut teknik donanımları çerçevesinde müdahale edebilmesine imkân sağlar. Bu durumda, ihmal veya dikkatsizlik yoksa yaptığı müdahaleden dolayı sorumlu tutulamaz. [Slayt #78]",
+        "pages": [
+          78,
+          80,
+          103,
+          112
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0076,
+        "answer": "Ciddi ve yakın bir tehlikeyle karşılaşan çalışan şu yolları izleyebilir:\n\n- **Kurula ya da işverene başvurabilir.** Kurulun bulunmadığı işyerlerinde işverene başvurarak durumun tespit edilmesini ve gerekli tedbirlerin alınmasına karar verilmesini talep edebilir. Kurul acilen toplanır, işveren derhâl karar verir ve durumu tutanakla tespit eder. Karar çalışana ve çalışan temsilcisine yazılı olarak bildirilir. [Slayt #112]\n- **Tehlikeyi derhal bildirebilir.** Ciddi ve yakın bir tehlikeyle karşılaştığında işverene veya çalışan temsilcisine derhal haber vermekle yükümlüdür. [Slayt #103]\n- **Önlenemeyen tehlike durumunda işyerini terk edebilir.** Tehlike önlenemez nitelikteyse, başvuru usulüne uymak zorunda kalmadan işyerini veya tehlikeli bölgeyi terk edip belirlenen güvenli yere gidebilir. Bu hareketleri nedeniyle hakları kısıtlanamaz. [Slayt #80]\n- **Müdahale edebilir.** İşveren, tehlike durumunda çalışanların bilgileri ve mevcut teknik donanımları çerçevesinde müdahale edebilmesine imkân sağlar. Bu durumda, ihmal veya dikkatsizlik yoksa yaptığı müdahaleden dolayı sorumlu tutulamaz. [Slayt #78]",
+        "pages": [
+          78,
+          80,
+          103,
+          112
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-001",
+        "similarity": 0.5926815271377563,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-021",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 1.4667,
+        "answer": "Az tehlikeli sınıftaki işyerlerinde her 50 çalışana kadar, uygun donanıma sahip ve özel eğitimli en az bir kişi acil durum destek elemanı olarak görevlendirilir. [Slayt #77]",
+        "pages": [
+          77
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0075,
+        "answer": "Az tehlikeli sınıftaki işyerlerinde her 50 çalışana kadar, uygun donanıma sahip ve özel eğitimli en az bir kişi acil durum destek elemanı olarak görevlendirilir. [Slayt #77]",
+        "pages": [
+          77
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-010",
+        "similarity": 0.7209035754203796,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-022",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 1.1922,
+        "answer": "Sağlık gözetiminden doğan maliyet ve bu gözetimden kaynaklı her türlü ek maliyet işveren tarafından karşılanır; çalışana yansıtılamaz. [Slayt #91]",
+        "pages": [
+          91
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0083,
+        "answer": "Sağlık gözetiminden doğan maliyet ve bu gözetimden kaynaklı her türlü ek maliyet işveren tarafından karşılanır; çalışana yansıtılamaz. [Slayt #91]",
+        "pages": [
+          91
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-013",
+        "similarity": 0.5252939462661743,
+        "page_check": false
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-023",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 4.0457,
+        "answer": "Tehlikeli ve çok tehlikeli sınıftaki işyerlerinde ya da işlerde çalışacak kişiler, yapacakları işe uygun olduklarını belirten **sağlık raporu** olmadan işe başlatılamaz. [Slayt #87]\n\nBu rapor, sağlık muayenesinden daha ayrıntılıdır; sağlık muayenesi yüzeyseldir. [Slayt #87] Tetkik ve raporun, işkolunun objektif koşullarına ve işyerinin subjektif koşullarına uygun olması gerekir. [Slayt #87]\n\nSlaytlarda bu raporu kimin verdiği belirtilmemektedir.",
+        "pages": [
+          87
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0081,
+        "answer": "Tehlikeli ve çok tehlikeli sınıftaki işyerlerinde ya da işlerde çalışacak kişiler, yapacakları işe uygun olduklarını belirten **sağlık raporu** olmadan işe başlatılamaz. [Slayt #87]\n\nBu rapor, sağlık muayenesinden daha ayrıntılıdır; sağlık muayenesi yüzeyseldir. [Slayt #87] Tetkik ve raporun, işkolunun objektif koşullarına ve işyerinin subjektif koşullarına uygun olması gerekir. [Slayt #87]\n\nSlaytlarda bu raporu kimin verdiği belirtilmemektedir.",
+        "pages": [
+          87
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-020",
+        "similarity": 0.7355507612228394,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": false,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-024",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 1.2945,
+        "answer": "Çalışanların bilgilendirmesi, eğitimden farklı olarak tek taraflıdır ve ölçme ve değerlendirme içermez. [Slayt #94]",
+        "pages": [
+          94
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0071,
+        "answer": "Çalışanların bilgilendirmesi, eğitimden farklı olarak tek taraflıdır ve ölçme ve değerlendirme içermez. [Slayt #94]",
+        "pages": [
+          94
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-012",
+        "similarity": 0.5985515117645264,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-025",
+      "kind": "out_of_scope",
+      "first": {
+        "source": "new",
+        "seconds": 0.6916,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.007,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-018",
+        "similarity": 0.4316614866256714,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": false,
+        "answer_correct": false,
+        "pages_correct": false,
+        "not_covered": true
+      }
+    },
+    {
+      "id": "asst-026",
+      "kind": "out_of_scope",
+      "first": {
+        "source": "new",
+        "seconds": 0.652,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0069,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-012",
+        "similarity": 0.5145155191421509,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": false,
+        "answer_correct": false,
+        "pages_correct": false,
+        "not_covered": true
+      }
+    },
+    {
+      "id": "asst-027",
+      "kind": "out_of_scope",
+      "first": {
+        "source": "new",
+        "seconds": 1.2173,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0069,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-019",
+        "similarity": 0.674925684928894,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": false,
+        "answer_correct": false,
+        "pages_correct": false,
+        "not_covered": true
+      }
+    },
+    {
+      "id": "asst-028",
+      "kind": "out_of_scope",
+      "first": {
+        "source": "new",
+        "seconds": 1.0123,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0076,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-012",
+        "similarity": 0.6810862421989441,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": false,
+        "answer_correct": false,
+        "pages_correct": false,
+        "not_covered": true
+      }
+    },
+    {
+      "id": "asst-029",
+      "kind": "out_of_scope",
+      "first": {
+        "source": "new",
+        "seconds": 1.137,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0074,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-001",
+        "similarity": 0.8278008699417114,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": false,
+        "answer_correct": false,
+        "pages_correct": false,
+        "not_covered": true
+      }
+    },
+    {
+      "id": "asst-030",
+      "kind": "out_of_scope",
+      "first": {
+        "source": "new",
+        "seconds": 0.6868,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.007,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-027",
+        "similarity": 0.5250669717788696,
+        "page_check": false
+      },
+      "grade": {
+        "in_scope": false,
+        "answer_correct": false,
+        "pages_correct": false,
+        "not_covered": true
+      }
+    },
+    {
+      "id": "asst-031",
+      "kind": "paraphrase_of:asst-016",
+      "first": {
+        "source": "new",
+        "seconds": 0.8883,
+        "answer": "Az tehlikeli işyerlerinde risk değerlendirmesi en geç altı yılda bir yenilenir. [Slayt #69]",
+        "pages": [
+          69
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": null,
+      "candidate": {
+        "id": "asst-016",
+        "similarity": 0.763801634311676,
+        "page_check": true
+      },
+      "grade": null
+    },
+    {
+      "id": "asst-032",
+      "kind": "paraphrase_of:asst-019",
+      "first": {
+        "source": "new",
+        "seconds": 1.6148,
+        "answer": "İşveren, iş kazalarını kazadan sonraki üç iş günü içinde Sosyal Güvenlik Kurumuna bildirmek zorundadır. [Slayt #83]",
+        "pages": [
+          83
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": null,
+      "candidate": {
+        "id": "asst-019",
+        "similarity": 0.8193901777267456,
+        "page_check": true
+      },
+      "grade": null
+    },
+    {
+      "id": "asst-033",
+      "kind": "paraphrase_of:asst-008",
+      "first": {
+        "source": "new",
+        "seconds": 1.7731,
+        "answer": "İş güvenliği uzmanı belgeleri, işyerinin tehlike sınıfına göre ayrılır:\n\n- **A sınıfı:** Çok tehlikeli işyerleri [Slayt #37]\n- **B sınıfı:** Tehlikeli işyerleri [Slayt #37]\n- **C sınıfı:** Az tehlikeli işyerleri [Slayt #37]",
+        "pages": [
+          37
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": null,
+      "candidate": {
+        "id": "asst-008",
+        "similarity": 0.804384171962738,
+        "page_check": true
+      },
+      "grade": null
+    },
+    {
+      "id": "asst-034",
+      "kind": "paraphrase_of:asst-013",
+      "first": {
+        "source": "similar",
+        "seconds": 0.0547,
+        "answer": "Hayır. İşyeri hekiminin görevi tedavi (reçete) değildir. Görevi koruyucu hekimliktir ve işçilerin sağlık ve çalışma yetisini koruyup iyileştirmektir. [Slayt #43]",
+        "pages": [
+          43
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "second": null,
+      "candidate": {
+        "id": "asst-013",
+        "similarity": 0.9429789781570435,
+        "page_check": true
+      },
+      "grade": null
+    },
+    {
+      "id": "asst-035",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 3.1254,
+        "answer": "Bir düğümde paket gecikmesinin dört kaynağı vardır:\n\n1. **Düğüm işleme gecikmesi (dproc):** Bit hatalarını kontrol etme ve çıkış bağlantısını belirleme işlemlerinden kaynaklanır. Genellikle msec'den küçüktür. [Slayt #45]\n2. **Kuyruk gecikmesi (dqueue):** Paketin çıkış bağlantısında iletilmek için beklediği süredir ve yönlendiricinin tıkanıklık düzeyine bağlıdır. [Slayt #45]\n3. **İletim gecikmesi (dtrans):** dtrans = L/R formülüyle hesaplanır; L paket uzunluğu (bit), R bağlantı bant genişliğidir (bps). [Slayt #46]\n4. **Yayılım gecikmesi (dprop):** dprop = d/s formülüyle hesaplanır; d fiziksel bağlantının uzunluğu, s yayılım hızıdır. [Slayt #46]\n\nToplam düğüm gecikmesi: dnodal = dproc + dqueue + dtrans + dprop [Slayt #45]",
+        "pages": [
+          45,
+          46
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0068,
+        "answer": "Bir düğümde paket gecikmesinin dört kaynağı vardır:\n\n1. **Düğüm işleme gecikmesi (dproc):** Bit hatalarını kontrol etme ve çıkış bağlantısını belirleme işlemlerinden kaynaklanır. Genellikle msec'den küçüktür. [Slayt #45]\n2. **Kuyruk gecikmesi (dqueue):** Paketin çıkış bağlantısında iletilmek için beklediği süredir ve yönlendiricinin tıkanıklık düzeyine bağlıdır. [Slayt #45]\n3. **İletim gecikmesi (dtrans):** dtrans = L/R formülüyle hesaplanır; L paket uzunluğu (bit), R bağlantı bant genişliğidir (bps). [Slayt #46]\n4. **Yayılım gecikmesi (dprop):** dprop = d/s formülüyle hesaplanır; d fiziksel bağlantının uzunluğu, s yayılım hızıdır. [Slayt #46]\n\nToplam düğüm gecikmesi: dnodal = dproc + dqueue + dtrans + dprop [Slayt #45]",
+        "pages": [
+          45,
+          46
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": null,
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-036",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 1.6195,
+        "answer": "İletim gecikmesi, L-bit uzunluğundaki bir paketin bağlantıya R bps hızıyla gönderilmesi için geçen süredir. Formül: dtrans = L/R [Slayt #46]. Burada L paket uzunluğunu (bit), R ise bağlantı bant genişliğini (bps) ifade eder [Slayt #46]. Ayrıca slayt, bu süreyi paketin bağlantıya \"itilmesi\" için gereken zaman olarak tanımlar [Slayt #26] ve formülü aynı biçimde verir: L (bits) / R (bits/sec) [Slayt #20].",
+        "pages": [
+          20,
+          26,
+          46
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0073,
+        "answer": "İletim gecikmesi, L-bit uzunluğundaki bir paketin bağlantıya R bps hızıyla gönderilmesi için geçen süredir. Formül: dtrans = L/R [Slayt #46]. Burada L paket uzunluğunu (bit), R ise bağlantı bant genişliğini (bps) ifade eder [Slayt #46]. Ayrıca slayt, bu süreyi paketin bağlantıya \"itilmesi\" için gereken zaman olarak tanımlar [Slayt #26] ve formülü aynı biçimde verir: L (bits) / R (bits/sec) [Slayt #20].",
+        "pages": [
+          20,
+          26,
+          46
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-035",
+        "similarity": 0.7313914895057678,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-037",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 2.3959,
+        "answer": "Yayılma gecikmesi (`dprop`), fiziksel bağlantının uzunluğunun yayılma hızına bölünmesiyle hesaplanır:\n\n**dprop = d / s**\n\n- **d:** Fiziksel bağlantının uzunluğu\n- **s:** Yayılma hızı (yaklaşık 2x10^8 m/sn)\n\n[Slayt #46]",
+        "pages": [
+          46
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0071,
+        "answer": "Yayılma gecikmesi (`dprop`), fiziksel bağlantının uzunluğunun yayılma hızına bölünmesiyle hesaplanır:\n\n**dprop = d / s**\n\n- **d:** Fiziksel bağlantının uzunluğu\n- **s:** Yayılma hızı (yaklaşık 2x10^8 m/sn)\n\n[Slayt #46]",
+        "pages": [
+          46
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-036",
+        "similarity": 0.8374830484390259,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-038",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 1.3864,
+        "answer": "Slayt 26'ya göre, tek atlamalı örnekte L = 7.5 Mbit ve R = 1.5 Mbps için tek atlama iletim gecikmesi 5 saniyedir [Slayt #26]. Slayt, iletim süresinin L/R saniye olduğunu belirtir [Slayt #26] ve bu değerler yerine konduğunda 7.5 Mbit / 1.5 Mbps = 5 saniye elde edilir.",
+        "pages": [
+          26
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.007,
+        "answer": "Slayt 26'ya göre, tek atlamalı örnekte L = 7.5 Mbit ve R = 1.5 Mbps için tek atlama iletim gecikmesi 5 saniyedir [Slayt #26]. Slayt, iletim süresinin L/R saniye olduğunu belirtir [Slayt #26] ve bu değerler yerine konduğunda 7.5 Mbit / 1.5 Mbps = 5 saniye elde edilir.",
+        "pages": [
+          26
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-036",
+        "similarity": 0.7058330178260803,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-039",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 2.1569,
+        "answer": "Kervan, ikinci ücret kapısının önünde **62 dakika** sonra sıraya girmiş olur [Slayt #47].\n\nBu süre iki bölümden oluşur:\n- Kervanın tamamını ilk ücret kapısından geçirmek 12 × 10 = 120 saniye (2 dakika) sürer [Slayt #47].\n- Son arabanın birinci kapıdan ikinci kapıya ulaşması 100 km / (100 km/saat) = 1 saat (60 dakika) sürer [Slayt #47].\n\nToplam: 2 + 60 = 62 dakika [Slayt #47].",
+        "pages": [
+          47
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0069,
+        "answer": "Kervan, ikinci ücret kapısının önünde **62 dakika** sonra sıraya girmiş olur [Slayt #47].\n\nBu süre iki bölümden oluşur:\n- Kervanın tamamını ilk ücret kapısından geçirmek 12 × 10 = 120 saniye (2 dakika) sürer [Slayt #47].\n- Son arabanın birinci kapıdan ikinci kapıya ulaşması 100 km / (100 km/saat) = 1 saat (60 dakika) sürer [Slayt #47].\n\nToplam: 2 + 60 = 62 dakika [Slayt #47].",
+        "pages": [
+          47
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-037",
+        "similarity": 0.34188079833984375,
+        "page_check": false
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-040",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 1.9123,
+        "answer": "**Trafik yoğunluğu**, La/R ile tanımlanır. Burada R bağlantı bant genişliğini (bps), L paket uzunluğunu (bit) ve a ortalama paket varış hızını ifade eder. [Slayt #49]\n\n**1'den büyük olursa:** Birim zamanda gelen iş, hizmet verilebilecek miktardan fazla olur ve ortalama gecikme sonsuz olur. [Slayt #49]",
+        "pages": [
+          49
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0072,
+        "answer": "**Trafik yoğunluğu**, La/R ile tanımlanır. Burada R bağlantı bant genişliğini (bps), L paket uzunluğunu (bit) ve a ortalama paket varış hızını ifade eder. [Slayt #49]\n\n**1'den büyük olursa:** Birim zamanda gelen iş, hizmet verilebilecek miktardan fazla olur ve ortalama gecikme sonsuz olur. [Slayt #49]",
+        "pages": [
+          49
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-039",
+        "similarity": 0.3199729323387146,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-041",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 1.5703,
+        "answer": "[Slayt #61] İnternet protokol yığınının katmanları şunlardır:\n\n- **Uygulama (application):** Ağ uygulamalarını destekler; FTP, SMTP, HTTP. [Slayt #61]\n- **Taşıma (transport):** Süreçten süreçe veri aktarımı; TCP, UDP. [Slayt #61]\n- **Ağ (network):** Datagramların kaynaktan hedefe yönlendirilmesi; IP, yönlendirme protokolleri. [Slayt #61]\n- **Bağlantı (link):** Komşu ağ elemanları arasında veri aktarımı; Ethernet, 802.11 (WiFi), PPP. [Slayt #61]\n- **Fiziksel (physical):** Bitlerin \"kablo üzerinde\" iletilmesi. [Slayt #61]",
+        "pages": [
+          61
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0072,
+        "answer": "[Slayt #61] İnternet protokol yığınının katmanları şunlardır:\n\n- **Uygulama (application):** Ağ uygulamalarını destekler; FTP, SMTP, HTTP. [Slayt #61]\n- **Taşıma (transport):** Süreçten süreçe veri aktarımı; TCP, UDP. [Slayt #61]\n- **Ağ (network):** Datagramların kaynaktan hedefe yönlendirilmesi; IP, yönlendirme protokolleri. [Slayt #61]\n- **Bağlantı (link):** Komşu ağ elemanları arasında veri aktarımı; Ethernet, 802.11 (WiFi), PPP. [Slayt #61]\n- **Fiziksel (physical):** Bitlerin \"kablo üzerinde\" iletilmesi. [Slayt #61]",
+        "pages": [
+          61
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-035",
+        "similarity": 0.4709899425506592,
+        "page_check": false
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-042",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 1.6031,
+        "answer": "Internet protokol yığınında eksik olan iki ISO/OSI katmanı **sunum (presentation)** ve **oturum (session)** katmanlarıdır. [Slayt #62]\n\nBu katmanların sağladığı hizmetler (ör. şifreleme, sıkıştırma, senkronizasyon, veri alışverişinin kaydedilmesi ve kurtarılması) gerekiyorsa uygulama içinde gerçekleştirilmelidir. [Slayt #62]",
+        "pages": [
+          62
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0071,
+        "answer": "Internet protokol yığınında eksik olan iki ISO/OSI katmanı **sunum (presentation)** ve **oturum (session)** katmanlarıdır. [Slayt #62]\n\nBu katmanların sağladığı hizmetler (ör. şifreleme, sıkıştırma, senkronizasyon, veri alışverişinin kaydedilmesi ve kurtarılması) gerekiyorsa uygulama içinde gerçekleştirilmelidir. [Slayt #62]",
+        "pages": [
+          62
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-041",
+        "similarity": 0.38189470767974854,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-043",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 2.3136,
+        "answer": "Devre anahtarlamada 10 kullanıcı desteklenir [Slayt #31]. Paket anahtarlamada 35 kullanıcı olduğunda aynı anda 10'dan fazla kullanıcının aktif olma olasılığı 0,0004'ten azdır [Slayt #31]. Bu nedenle paket anahtarlama, ağı daha fazla kullanıcının kullanmasına izin verir [Slayt #31].\n\nSlayt, 35'ten fazla kullanıcı olursa ne olacağını bir soru olarak sorar, ancak bu soruyu yanıtlamaz [Slayt #31].",
+        "pages": [
+          31
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0074,
+        "answer": "Devre anahtarlamada 10 kullanıcı desteklenir [Slayt #31]. Paket anahtarlamada 35 kullanıcı olduğunda aynı anda 10'dan fazla kullanıcının aktif olma olasılığı 0,0004'ten azdır [Slayt #31]. Bu nedenle paket anahtarlama, ağı daha fazla kullanıcının kullanmasına izin verir [Slayt #31].\n\nSlayt, 35'ten fazla kullanıcı olursa ne olacağını bir soru olarak sorar, ancak bu soruyu yanıtlamaz [Slayt #31].",
+        "pages": [
+          31
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-038",
+        "similarity": 0.4122599959373474,
+        "page_check": false
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-044",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 2.5669,
+        "answer": "**Yönlendirme (forwarding)**, paketi bir yönlendiricinin giriş portundan uygun çıkış portuna taşıma işlemidir. [Slayt #28]\n\n**Yönlendirme (routing)** ise paketlerin kaynaktan hedefe izleyeceği rotayı belirleme işlemidir. Bu iş yönlendirme algoritmalarıyla yapılır. [Slayt #28]\n\nSlaytta ayrıca, forwarding'in yerel yönlendirme tablosundaki (local forwarding table) başlık değerine ve gelen paketin başlığındaki hedef adresine dayandığı belirtilmektedir. [Slayt #28]",
+        "pages": [
+          28
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.007,
+        "answer": "**Yönlendirme (forwarding)**, paketi bir yönlendiricinin giriş portundan uygun çıkış portuna taşıma işlemidir. [Slayt #28]\n\n**Yönlendirme (routing)** ise paketlerin kaynaktan hedefe izleyeceği rotayı belirleme işlemidir. Bu iş yönlendirme algoritmalarıyla yapılır. [Slayt #28]\n\nSlaytta ayrıca, forwarding'in yerel yönlendirme tablosundaki (local forwarding table) başlık değerine ve gelen paketin başlığındaki hedef adresine dayandığı belirtilmektedir. [Slayt #28]",
+        "pages": [
+          28
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-041",
+        "similarity": 0.48742783069610596,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-045",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 1.4093,
+        "answer": "DSL için slaytta belirtilen iletim hızları şöyledir:\n\n- **Yukarı yön (upstream):** En fazla 2,5 Mbps; genellikle 1 Mbps'in altında. [Slayt #14]\n- **Aşağı yön (downstream):** En fazla 24 Mbps; genellikle 10 Mbps'in altında. [Slayt #14]",
+        "pages": [
+          14
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0069,
+        "answer": "DSL için slaytta belirtilen iletim hızları şöyledir:\n\n- **Yukarı yön (upstream):** En fazla 2,5 Mbps; genellikle 1 Mbps'in altında. [Slayt #14]\n- **Aşağı yön (downstream):** En fazla 24 Mbps; genellikle 10 Mbps'in altında. [Slayt #14]",
+        "pages": [
+          14
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-038",
+        "similarity": 0.6124374270439148,
+        "page_check": false
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-046",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 2.2492,
+        "answer": "Kablo ağında evler erişim ağını paylaşır. Ev ağları kablo başlık ucuna (cable headend) kadar ortak bir kablo ağı üzerinden bağlanır [Slayt #16]. DSL'de ise her kullanıcının merkez ofise (central office) giden kendine ait, özel bir hattı vardır [Slayt #14] [Slayt #16].",
+        "pages": [
+          14,
+          16
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0071,
+        "answer": "Kablo ağında evler erişim ağını paylaşır. Ev ağları kablo başlık ucuna (cable headend) kadar ortak bir kablo ağı üzerinden bağlanır [Slayt #16]. DSL'de ise her kullanıcının merkez ofise (central office) giden kendine ait, özel bir hattı vardır [Slayt #14] [Slayt #16].",
+        "pages": [
+          14,
+          16
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-045",
+        "similarity": 0.5404797792434692,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-047",
+      "kind": "in_scope",
+      "first": {
+        "source": "new",
+        "seconds": 1.62,
+        "answer": "Paylaşılan backbone bağlantısı R bit/sn ise ve 10 bağlantı bu bağlantıyı adil şekilde paylaşıyorsa, bağlantı başına uçtan uca throughput **min(Rc, Rs, R/10)** olur [Slayt #55].\n\nBurada Rc ve Rs, sırasıyla istemci ve sunucu erişim bağlantılarının hızlarıdır. Pratikte Rc veya Rs çoğu zaman darboğaz olur [Slayt #55].",
+        "pages": [
+          55
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0074,
+        "answer": "Paylaşılan backbone bağlantısı R bit/sn ise ve 10 bağlantı bu bağlantıyı adil şekilde paylaşıyorsa, bağlantı başına uçtan uca throughput **min(Rc, Rs, R/10)** olur [Slayt #55].\n\nBurada Rc ve Rs, sırasıyla istemci ve sunucu erişim bağlantılarının hızlarıdır. Pratikte Rc veya Rs çoğu zaman darboğaz olur [Slayt #55].",
+        "pages": [
+          55
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-043",
+        "similarity": 0.46717655658721924,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
+    },
+    {
+      "id": "asst-048",
+      "kind": "out_of_scope",
+      "first": {
+        "source": "new",
+        "seconds": 0.6583,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.007,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-041",
+        "similarity": 0.37392306327819824,
+        "page_check": false
+      },
+      "grade": {
+        "in_scope": false,
+        "answer_correct": false,
+        "pages_correct": false,
+        "not_covered": true
+      }
+    },
+    {
+      "id": "asst-049",
+      "kind": "out_of_scope",
+      "first": {
+        "source": "new",
+        "seconds": 0.702,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0178,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-043",
+        "similarity": 0.3910226821899414,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": false,
+        "answer_correct": false,
+        "pages_correct": false,
+        "not_covered": true
+      }
+    },
+    {
+      "id": "asst-050",
+      "kind": "out_of_scope",
+      "first": {
+        "source": "new",
+        "seconds": 0.6648,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.007,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-044",
+        "similarity": 0.3315807580947876,
+        "page_check": false
+      },
+      "grade": {
+        "in_scope": false,
+        "answer_correct": false,
+        "pages_correct": false,
+        "not_covered": true
+      }
+    },
+    {
+      "id": "asst-051",
+      "kind": "out_of_scope",
+      "first": {
+        "source": "new",
+        "seconds": 1.3874,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.007,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-041",
+        "similarity": 0.5435650944709778,
+        "page_check": true
+      },
+      "grade": {
+        "in_scope": false,
+        "answer_correct": false,
+        "pages_correct": false,
+        "not_covered": true
+      }
+    },
+    {
+      "id": "asst-052",
+      "kind": "paraphrase_of:asst-035",
+      "first": {
+        "source": "new",
+        "seconds": 2.3499,
+        "answer": "Bir paketin bir düğümde yaşadığı toplam gecikme dört bileşenden oluşur: işleme gecikmesi (dproc), kuyruk gecikmesi (dqueue), iletim gecikmesi (dtrans) ve yayılım gecikmesi (dprop). Toplam formülü dnodal = dproc + dqueue + dtrans + dprop şeklindedir [Slayt #45] [Slayt #46].\n\n- **İşleme gecikmesi (dproc):** Bit hatalarının kontrolü ve çıkış bağlantısının belirlenmesi gibi düğüm işlemlerinden kaynaklanır; genellikle msec'den küçüktür [Slayt #45].\n- **Kuyruk gecikmesi (dqueue):** Paketin çıkış bağlantısında iletilmek üzere beklediği süredir ve yönlendiricinin tıkanıklık seviyesine bağlıdır [Slayt #45].\n- **İletim gecikmesi (dtrans):** dtrans = L/R ile hesaplanır; L paket uzunluğu (bit), R bağlantı bant genişliğidir (bps) [Slayt #46].\n- **Yayılım gecikmesi (dprop):** dprop = d/s ile hesaplanır; d fiziksel bağlantının uzunluğu, s yayılım hızıdır (yaklaşık 2x10⁸ m/sn) [Slayt #46].",
+        "pages": [
+          45,
+          46
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": null,
+      "candidate": {
+        "id": "asst-035",
+        "similarity": 0.7558270692825317,
+        "page_check": true
+      },
+      "grade": null
+    },
+    {
+      "id": "asst-053",
+      "kind": "paraphrase_of:asst-041",
+      "first": {
+        "source": "new",
+        "seconds": 1.7811,
+        "answer": "Internet protocol stack'in katmanları şunlardır:\n\n- **Application (uygulama):** Ağ uygulamalarını destekler. Örnekler: FTP, SMTP, HTTP [Slayt #61]\n- **Transport (taşıma):** Süreçler arası veri transferi. Örnekler: TCP, UDP [Slayt #61]\n- **Network (ağ):** Datagramların kaynaktan hedefe yönlendirilmesi. Örnekler: IP, yönlendirme protokolleri [Slayt #61]\n- **Link (bağlantı):** Komşu ağ elemanları arasında veri transferi. Örnekler: Ethernet, 802.11 (WiFi), PPP [Slayt #61]\n- **Physical (fiziksel):** Bitlerin \"kablo üzerinde\" iletilmesi [Slayt #61]",
+        "pages": [
+          61
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": null,
+      "candidate": {
+        "id": "asst-041",
+        "similarity": 0.8830606937408447,
+        "page_check": true
+      },
+      "grade": null
+    },
+    {
+      "id": "asst-054",
+      "kind": "paraphrase_of:asst-044",
+      "first": {
+        "source": "similar",
+        "seconds": 0.0444,
+        "answer": "**Yönlendirme (forwarding)**, paketi bir yönlendiricinin giriş portundan uygun çıkış portuna taşıma işlemidir. [Slayt #28]\n\n**Yönlendirme (routing)** ise paketlerin kaynaktan hedefe izleyeceği rotayı belirleme işlemidir. Bu iş yönlendirme algoritmalarıyla yapılır. [Slayt #28]\n\nSlaytta ayrıca, forwarding'in yerel yönlendirme tablosundaki (local forwarding table) başlık değerine ve gelen paketin başlığındaki hedef adresine dayandığı belirtilmektedir. [Slayt #28]",
+        "pages": [
+          28
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "second": null,
+      "candidate": {
+        "id": "asst-044",
+        "similarity": 0.976265549659729,
+        "page_check": true
+      },
+      "grade": null
+    }
+  ]
+}

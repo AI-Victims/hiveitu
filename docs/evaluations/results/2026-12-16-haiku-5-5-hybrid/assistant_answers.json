@@ -1,0 +1,2252 @@
+{
+  "code": {
+    "commit": "a55588568bd094a1993b69ebdfc0a52e88463e7a",
+    "dirty": false,
+    "app_dirty": false
+  },
+  "models": {
+    "anthropic/claude-haiku-5-5": 52
+  },
+  "embedding": {
+    "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+    "real": true
+  },
+  "settings": {
+    "top_k": 10,
+    "similarity_threshold": 0.35,
+    "qcache_similarity_threshold": 0.9,
+    "qcache_top_k": 3,
+    "qcache_min_page_overlap": 1
+  },
+  "set_sha256": "9cd3eb294c97c7693ccbd75af6c972a5c0054a01ef8475a3f84c385533b067c9",
+  "documents": {
+    "HUK213_2025_23.2.pdf": {
+      "sha256": "e6174da2377d8b696900f7b968907b7e9cd66cb77c93f567cc085ac753fbbb6a",
+      "pages": 120,
+      "chunks": 185
+    },
+    "Chapter_1_V7.01.pdf": {
+      "sha256": "ec12c99b17929bceda226c942161435e0617a5d6c81720631f9a797e8b27f742",
+      "pages": 78,
+      "chunks": 91
+    }
+  },
+  "input_tokens": 129611,
+  "output_tokens": 19457,
+  "inconsistent": [],
+  "results": [
+    {
+      "id": "asst-001",
+      "kind": "in_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "İş sağlığı ve güvenliğinin tarafları kimlerdir, her birinin rolü nedir?",
+      "expected_answer": "Devlet mevzuat, denetim ve rehberlik sağlar; işveren önlemleri alır; çalışanlar önlemlere uyar.",
+      "expected_pages": [
+        4
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 9.5148,
+        "answer": "İş sağlığı ve güvenliğinin tarafları **işverenler, çalışanlar ve devlet**tir. Slaytlarda ayrıca \"diğer ilgililer\" de anılır. [Slayt #2]\n\n**İşveren:**\n- Çalışanların işle ilgili sağlık ve güvenliğini sağlamakla yükümlüdür. [Slayt #25]\n- Mesleki risklerin önlenmesi, eğitim ve bilgi verilmesi dâhil her türlü tedbiri alır, organizasyonu yapar ve gerekli araç ve gereçleri sağlar. [Slayt #25]\n- İş sağlığı ve güvenliği için gerekli her türlü önlemi alır ve araç ve gereçleri noksansız bulundurur. [Slayt #7]\n- Görevlendirdiği kişi veya kurumların ihtiyaçlarını karşılar, sağlık ve güvenlik hizmetleri arasında iş birliğini ve koordinasyonu sağlar. [Slayt #34]\n\n**Çalışanlar:**\n- Alınan her türlü önleme uymakla yükümlüdür. [Slayt #7]\n- Kendi görev alanında, işveren ve çalışan temsilcisiyle iş birliği yapar. [Slayt #104]\n- Teftişe yetkili makamın tespit ettiği noksanlık ve mevzuata aykırılıkların giderilmesinde işveren ve çalışan temsilcisiyle iş birliği yapar. [Slayt #104]\n\n**Devlet:**\n- Asgari iş sağlığı ve güvenliği düzenini oluşturur ve denetler. İş sözleşmelerindeki koşullar bu düzenin altında kalamaz. [Slayt #7]\n- Çalışanlar, işverenler ve devlet tarafından yapılması gerekenler, sistemin bir parçasıdır. [Slayt #2]",
+        "pages": [
+          2,
+          7,
+          25,
+          34,
+          104
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0101,
+        "answer": "İş sağlığı ve güvenliğinin tarafları **işverenler, çalışanlar ve devlet**tir. Slaytlarda ayrıca \"diğer ilgililer\" de anılır. [Slayt #2]\n\n**İşveren:**\n- Çalışanların işle ilgili sağlık ve güvenliğini sağlamakla yükümlüdür. [Slayt #25]\n- Mesleki risklerin önlenmesi, eğitim ve bilgi verilmesi dâhil her türlü tedbiri alır, organizasyonu yapar ve gerekli araç ve gereçleri sağlar. [Slayt #25]\n- İş sağlığı ve güvenliği için gerekli her türlü önlemi alır ve araç ve gereçleri noksansız bulundurur. [Slayt #7]\n- Görevlendirdiği kişi veya kurumların ihtiyaçlarını karşılar, sağlık ve güvenlik hizmetleri arasında iş birliğini ve koordinasyonu sağlar. [Slayt #34]\n\n**Çalışanlar:**\n- Alınan her türlü önleme uymakla yükümlüdür. [Slayt #7]\n- Kendi görev alanında, işveren ve çalışan temsilcisiyle iş birliği yapar. [Slayt #104]\n- Teftişe yetkili makamın tespit ettiği noksanlık ve mevzuata aykırılıkların giderilmesinde işveren ve çalışan temsilcisiyle iş birliği yapar. [Slayt #104]\n\n**Devlet:**\n- Asgari iş sağlığı ve güvenliği düzenini oluşturur ve denetler. İş sözleşmelerindeki koşullar bu düzenin altında kalamaz. [Slayt #7]\n- Çalışanlar, işverenler ve devlet tarafından yapılması gerekenler, sistemin bir parçasıdır. [Slayt #2]",
+        "pages": [
+          2,
+          7,
+          25,
+          34,
+          104
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": null
+    },
+    {
+      "id": "asst-002",
+      "kind": "in_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "İşveren neden iş sağlığı ve güvenliğinin garantörü sayılır?",
+      "expected_answer": "Yer ve zaman açısından işverenin otoritesi geçerlidir, önlemler için gerekli maddi ve manevi olanaklar işverendedir; ayrıca nimet-külfet dengesi.",
+      "expected_pages": [
+        4
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 5.229,
+        "answer": "Slaytlarda işverenin garantör sayılmasının gerekçesi açıkça yazılmıyor. Slayt 24, işverenin garantör konumunu belirtiyor ama nedenini açıklamıyor [Slayt #24].\n\nSlaytlardaki ilgili açıklamalar şunlardır:\n\n- İşverenin, iş organizasyonu kapsamında ve emir talimatı altında çalışanları, işten kaynaklı sağlık ve güvenlik tehlikelerine karşı koruması gerekir [Slayt #17].\n- İşverenin iş sağlığı ve güvenliği yükümlülüğü, işten kaynaklı tehlikelere karşı korumayı amaçlar ve işin yapıldığı yer olan işyeriyle sınırlıdır [Slayt #22].\n\nBu bilgilerden çıkarılabilecek sonuç şudur: İşveren, işi organize eden ve çalışanlara emir verme yetkisine sahip olduğu için, bu çalışmadan doğan tehlikelere karşı çalışanları koruma yükümlülüğü taşır [Slayt #17].",
+        "pages": [
+          17,
+          22,
+          24
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0085,
+        "answer": "Slaytlarda işverenin garantör sayılmasının gerekçesi açıkça yazılmıyor. Slayt 24, işverenin garantör konumunu belirtiyor ama nedenini açıklamıyor [Slayt #24].\n\nSlaytlardaki ilgili açıklamalar şunlardır:\n\n- İşverenin, iş organizasyonu kapsamında ve emir talimatı altında çalışanları, işten kaynaklı sağlık ve güvenlik tehlikelerine karşı koruması gerekir [Slayt #17].\n- İşverenin iş sağlığı ve güvenliği yükümlülüğü, işten kaynaklı tehlikelere karşı korumayı amaçlar ve işin yapıldığı yer olan işyeriyle sınırlıdır [Slayt #22].\n\nBu bilgilerden çıkarılabilecek sonuç şudur: İşveren, işi organize eden ve çalışanlara emir verme yetkisine sahip olduğu için, bu çalışmadan doğan tehlikelere karşı çalışanları koruma yükümlülüğü taşır [Slayt #17].",
+        "pages": [
+          17,
+          22,
+          24
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-001",
+        "similarity": 0.8118946552276611,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-003",
+      "kind": "in_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "İSG kurallarının ihlali hangi yaptırımlara yol açar?",
+      "expected_answer": "Tazminat (özel hukuk), idari yaptırımlar ve ceza (kamu hukuku).",
+      "expected_pages": [
+        5
+      ],
+      "lost_spaces": true,
+      "first": {
+        "source": "new",
+        "seconds": 5.7716,
+        "answer": "Slaytlara göre çalışanların yükümlülüklerinin ihlalinin sonuçları şunlardır:\n\n- **Hukuki sorumluluk:** İhlale bağlı zararların tazmini, sözleşmeye aykırılıktan doğan sorumluluk hükümlerine tabidir [Slayt #119].\n- **Fesih** [Slayt #109].\n- **Disiplin cezaları** [Slayt #109].\n\nİhlal edilebilecek yükümlülüklere örnek olarak, işverenin verdiği talimatlara dürüstlük kurallarının gerektirdiği ölçüde uyma borcu [Slayt #107] ile işyerinde alkollü içki veya uyuşturucu madde kullanma yasağı [Slayt #105] verilebilir.",
+        "pages": [
+          105,
+          107,
+          109,
+          119
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0075,
+        "answer": "Slaytlara göre çalışanların yükümlülüklerinin ihlalinin sonuçları şunlardır:\n\n- **Hukuki sorumluluk:** İhlale bağlı zararların tazmini, sözleşmeye aykırılıktan doğan sorumluluk hükümlerine tabidir [Slayt #119].\n- **Fesih** [Slayt #109].\n- **Disiplin cezaları** [Slayt #109].\n\nİhlal edilebilecek yükümlülüklere örnek olarak, işverenin verdiği talimatlara dürüstlük kurallarının gerektirdiği ölçüde uyma borcu [Slayt #107] ile işyerinde alkollü içki veya uyuşturucu madde kullanma yasağı [Slayt #105] verilebilir.",
+        "pages": [
+          105,
+          107,
+          109,
+          119
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-001",
+        "similarity": 0.4105148911476135,
+        "page_check": false
+      }
+    },
+    {
+      "id": "asst-004",
+      "kind": "in_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "6331 sayılı İş Sağlığı ve Güvenliği Kanunu'nun amacı nedir?",
+      "expected_answer": "İşyerlerinde iş sağlığı ve güvenliğinin sağlanması ve mevcut şartların iyileştirilmesi için işveren ve çalışanların görev, yetki, sorumluluk, hak ve yükümlülüklerini düzenlemek.",
+      "expected_pages": [
+        7
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 2.1184,
+        "answer": "6331 sayılı Kanunun amacı, işyerlerinde iş sağlığı ve güvenliğinin sağlanması ve mevcut sağlık ve güvenlik şartlarının iyileştirilmesi için işveren ve çalışanların görev, yetki, sorumluluk, hak ve yükümlülüklerini düzenlemektir. [Slayt #7]",
+        "pages": [
+          7
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0079,
+        "answer": "6331 sayılı Kanunun amacı, işyerlerinde iş sağlığı ve güvenliğinin sağlanması ve mevcut sağlık ve güvenlik şartlarının iyileştirilmesi için işveren ve çalışanların görev, yetki, sorumluluk, hak ve yükümlülüklerini düzenlemektir. [Slayt #7]",
+        "pages": [
+          7
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-001",
+        "similarity": 0.6680111289024353,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-005",
+      "kind": "in_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "6331 sayılı Kanun hangi işyerlerine ve kimlere uygulanır?",
+      "expected_answer": "Kamu ve özel sektöre ait bütün işlere ve işyerlerine; işverenlere, işveren vekillerine ve çırak ve stajyerler dahil tüm çalışanlara, faaliyet konusuna bakılmaksızın.",
+      "expected_pages": [
+        18
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 2.6631,
+        "answer": "6331 sayılı Kanun, kamu ve özel sektöre ait bütün işlere ve işyerlerine, faaliyet konusuna bakılmaksızın uygulanır. Kanun; işverenlere, işveren vekillerine, çırak ve stajyerler dahil tüm çalışanlara uygulanır. [Slayt #18]\n\nKanundaki \"çalışan\" tanımı, özel kanunlardaki statüye bakılmaksızın kamu veya özel işyerlerinde istihdam edilen gerçek kişiyi kapsar. [Slayt #18]\n\nBu kapsamda, iş sağlığı ve güvenliği bakımından işçilerin yanı sıra kamuda çalışan idare hukukuna tabi memurlar ile sözleşmeli personel de yer alır. [Slayt #18]",
+        "pages": [
+          18
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0073,
+        "answer": "6331 sayılı Kanun, kamu ve özel sektöre ait bütün işlere ve işyerlerine, faaliyet konusuna bakılmaksızın uygulanır. Kanun; işverenlere, işveren vekillerine, çırak ve stajyerler dahil tüm çalışanlara uygulanır. [Slayt #18]\n\nKanundaki \"çalışan\" tanımı, özel kanunlardaki statüye bakılmaksızın kamu veya özel işyerlerinde istihdam edilen gerçek kişiyi kapsar. [Slayt #18]\n\nBu kapsamda, iş sağlığı ve güvenliği bakımından işçilerin yanı sıra kamuda çalışan idare hukukuna tabi memurlar ile sözleşmeli personel de yer alır. [Slayt #18]",
+        "pages": [
+          18
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-004",
+        "similarity": 0.7514474391937256,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-006",
+      "kind": "in_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "6331 sayılı Kanunun kapsamı dışında bırakılan faaliyetler nelerdir?",
+      "expected_answer": "TSK, genel kolluk ve MİT faaliyetleri (fabrika, bakım merkezi, dikimevi vb. hariç); afet ve acil durum birimlerinin müdahaleleri; ev hizmetleri; çalışan istihdam etmeden kendi nam ve hesabına üretim yapanlar; hükümlü ve tutuklulara yönelik infaz hizmetlerindeki işyurdu, eğitim vb. faaliyetler. Denizyolu taşımacılığı istisnası AYM tarafından iptal edildi.",
+      "expected_pages": [
+        19
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 5.154,
+        "answer": "Slayt 19'da \"Kapsam dışında bırakılanlar\" başlığı altında iki madde görünüyor, ancak liste eksik:\n\n- Bir maddenin sonu, \"…kapsamında yapılan işyurdu, eğitim, güvenlik ve meslek edindirme faaliyetleri\" biçiminde yer alıyor. Cümlenin başı ve bu maddenin tamamı verilen parçada yok. [Slayt #19]\n- \"e)\" bendi: \"Denizyolu taşımacılığı yapan araçların uluslararası seyrüsefer hâlleri\". Slaytta bu bendin Anayasa Mahkemesi'nin 14.05.2015 tarihli kararıyla iptal edildiği belirtiliyor. [Slayt #19]\n\nVerilen parçalarda a–d bentlerinin tamamı bulunmadığı için listenin tamamını belirleyemiyorum.",
+        "pages": [
+          19
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0073,
+        "answer": "Slayt 19'da \"Kapsam dışında bırakılanlar\" başlığı altında iki madde görünüyor, ancak liste eksik:\n\n- Bir maddenin sonu, \"…kapsamında yapılan işyurdu, eğitim, güvenlik ve meslek edindirme faaliyetleri\" biçiminde yer alıyor. Cümlenin başı ve bu maddenin tamamı verilen parçada yok. [Slayt #19]\n- \"e)\" bendi: \"Denizyolu taşımacılığı yapan araçların uluslararası seyrüsefer hâlleri\". Slaytta bu bendin Anayasa Mahkemesi'nin 14.05.2015 tarihli kararıyla iptal edildiği belirtiliyor. [Slayt #19]\n\nVerilen parçalarda a–d bentlerinin tamamı bulunmadığı için listenin tamamını belirleyemiyorum.",
+        "pages": [
+          19
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-005",
+        "similarity": 0.8218445181846619,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-007",
+      "kind": "in_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "6331 sayılı Kanuna göre işyeri nasıl tanımlanır?",
+      "expected_answer": "Mal veya hizmet üretmek için maddi ve maddi olmayan unsurlar ile çalışanın birlikte örgütlendiği; bağlı yerler ile dinlenme, emzirme, yemek, uyku, yıkanma, muayene, eğitim yerleri, avlu gibi eklentileri ve araçları da içeren iş organizasyonu.",
+      "expected_pages": [
+        20
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 2.4659,
+        "answer": "6331 sayılı Kanuna göre işyeri, mal veya hizmet üretmek amacıyla maddi ve maddi olmayan unsurları ile çalışanın birlikte örgütlendiği iş organizasyonudur [Slayt #20].\n\nBu tanıma göre işyeri şunları da kapsar:\n- İşverenin işyerinde ürettiği mal veya hizmetle nitelik yönünden bağlantılı olan ve aynı yönetim altında örgütlenen, işyerine bağlı yerler [Slayt #20].\n- Dinlenme, çocuk emzirme, yemek, uyku, yıkanma, muayene ve bakım, beden ve mesleki eğitim yerleri ile avlu gibi diğer eklentiler ve araçlar [Slayt #20].",
+        "pages": [
+          20
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0077,
+        "answer": "6331 sayılı Kanuna göre işyeri, mal veya hizmet üretmek amacıyla maddi ve maddi olmayan unsurları ile çalışanın birlikte örgütlendiği iş organizasyonudur [Slayt #20].\n\nBu tanıma göre işyeri şunları da kapsar:\n- İşverenin işyerinde ürettiği mal veya hizmetle nitelik yönünden bağlantılı olan ve aynı yönetim altında örgütlenen, işyerine bağlı yerler [Slayt #20].\n- Dinlenme, çocuk emzirme, yemek, uyku, yıkanma, muayene ve bakım, beden ve mesleki eğitim yerleri ile avlu gibi diğer eklentiler ve araçlar [Slayt #20].",
+        "pages": [
+          20
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-004",
+        "similarity": 0.7825676202774048,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-008",
+      "kind": "in_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "İş güvenliği uzmanlığı belgesinin sınıfları nelerdir?",
+      "expected_answer": "A sınıfı çok tehlikeli, B sınıfı tehlikeli, C sınıfı az tehlikeli işyerleri içindir.",
+      "expected_pages": [
+        37
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 3.786,
+        "answer": "İş güvenliği uzmanlığı belgesinin üç sınıfı vardır: **A, B ve C sınıfı**. [Slayt #38]\n\n- **C sınıfı:** Lisans mezunu olmak, zorunlu eğitimi almak ve sınavı başarmak. Slayttaki koşul \"…\" ile devam ettiği için tam listesi slaytta görünmüyor. [Slayt #38]\n- **B sınıfı:** (3 yıl deneyim + zorunlu eğitim) veya yüksek lisans, ardından sınav. [Slayt #38]\n- **A sınıfı:** (4 yıl deneyim + zorunlu eğitim) veya doktora, ardından sınav. [Slayt #38]\n\nSlayt 37'deki A, B ve C sınıfları işyerlerinin tehlike sınıflarını gösterir; belge sınıflarıyla karıştırılmamalıdır. [Slayt #37]",
+        "pages": [
+          37,
+          38
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0073,
+        "answer": "İş güvenliği uzmanlığı belgesinin üç sınıfı vardır: **A, B ve C sınıfı**. [Slayt #38]\n\n- **C sınıfı:** Lisans mezunu olmak, zorunlu eğitimi almak ve sınavı başarmak. Slayttaki koşul \"…\" ile devam ettiği için tam listesi slaytta görünmüyor. [Slayt #38]\n- **B sınıfı:** (3 yıl deneyim + zorunlu eğitim) veya yüksek lisans, ardından sınav. [Slayt #38]\n- **A sınıfı:** (4 yıl deneyim + zorunlu eğitim) veya doktora, ardından sınav. [Slayt #38]\n\nSlayt 37'deki A, B ve C sınıfları işyerlerinin tehlike sınıflarını gösterir; belge sınıflarıyla karıştırılmamalıdır. [Slayt #37]",
+        "pages": [
+          37,
+          38
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-004",
+        "similarity": 0.6054785251617432,
+        "page_check": false
+      }
+    },
+    {
+      "id": "asst-009",
+      "kind": "in_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "B sınıfı iş güvenliği uzmanlığı belgesi almak için hangi şartlar gerekir?",
+      "expected_answer": "3 yıl deneyim ve zorunlu eğitim ya da yüksek lisans; ardından sınavı başarmak.",
+      "expected_pages": [
+        38
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 1.2673,
+        "answer": "B sınıfı iş güvenliği uzmanlığı belgesi için şartlar şunlardır:\n\n- (3 yıl deneyim + zorunlu eğitim) **veya** yüksek lisans mezuniyeti, ardından sınavı başarmak. [Slayt #38]",
+        "pages": [
+          38
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0073,
+        "answer": "B sınıfı iş güvenliği uzmanlığı belgesi için şartlar şunlardır:\n\n- (3 yıl deneyim + zorunlu eğitim) **veya** yüksek lisans mezuniyeti, ardından sınavı başarmak. [Slayt #38]",
+        "pages": [
+          38
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-008",
+        "similarity": 0.8437439799308777,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-010",
+      "kind": "in_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "Çok tehlikeli sınıftaki bir işyerinde iş güvenliği uzmanı çalışan başına ayda en az ne kadar süre görev yapmalıdır?",
+      "expected_answer": "Çalışan başına ayda en az 40 dakika; 250 çalışan için tam süreli.",
+      "expected_pages": [
+        41
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 1.1263,
+        "answer": "Çok tehlikeli sınıftaki işyerlerinde iş güvenliği uzmanı, çalışan başına ayda en az 40 dakika görev yapmalıdır [Slayt #41]. Bu süre, 250 işçi için tam süreli çalışmaya denk gelir [Slayt #41].",
+        "pages": [
+          41
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0075,
+        "answer": "Çok tehlikeli sınıftaki işyerlerinde iş güvenliği uzmanı, çalışan başına ayda en az 40 dakika görev yapmalıdır [Slayt #41]. Bu süre, 250 işçi için tam süreli çalışmaya denk gelir [Slayt #41].",
+        "pages": [
+          41
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-008",
+        "similarity": 0.6250569820404053,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-011",
+      "kind": "in_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "Tehlikeli sınıftaki bir işyerinde işyeri hekimi çalışan başına ayda en az kaç dakika görev yapmalıdır?",
+      "expected_answer": "Çalışan başına ayda en az 10 dakika; 1000 çalışan için tam süreli.",
+      "expected_pages": [
+        49
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 1.2318,
+        "answer": "Tehlikeli sınıfta yer alan işyerlerinde işyeri hekimi, çalışan başına ayda en az **10 dakika** görev yapmalıdır. [Slayt #49]",
+        "pages": [
+          49
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0072,
+        "answer": "Tehlikeli sınıfta yer alan işyerlerinde işyeri hekimi, çalışan başına ayda en az **10 dakika** görev yapmalıdır. [Slayt #49]",
+        "pages": [
+          49
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-010",
+        "similarity": 0.8592566251754761,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-012",
+      "kind": "in_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "İş güvenliği uzmanlarının eğitim programı en az kaç saattir?",
+      "expected_answer": "Teorik kısım en az 180, uygulama en az 40, toplam en az 220 saat; teorik eğitimin en fazla yarısı uzaktan verilebilir.",
+      "expected_pages": [
+        42
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 1.4987,
+        "answer": "İş güvenliği uzmanlarının eğitim programı toplamda en az **220 saat** olmalıdır. Bu süre, teorik kısım için en az 180 saat ve uygulama kısmı için en az 40 saat olarak belirtilmiştir [Slayt #42].",
+        "pages": [
+          42
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0077,
+        "answer": "İş güvenliği uzmanlarının eğitim programı toplamda en az **220 saat** olmalıdır. Bu süre, teorik kısım için en az 180 saat ve uygulama kısmı için en az 40 saat olarak belirtilmiştir [Slayt #42].",
+        "pages": [
+          42
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-010",
+        "similarity": 0.8102027177810669,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-013",
+      "kind": "in_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "İşyeri hekiminin görevi çalışanları tedavi etmek midir?",
+      "expected_answer": "Hayır. Görevi tedavi (reçete) değil koruyucu hekimliktir: çalışanların sağlık ve çalışma yetisini korumak ve iyileştirmek.",
+      "expected_pages": [
+        43
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 1.5691,
+        "answer": "Hayır. İşyeri hekiminin görevi tedavi (reçete) değildir. Görevi koruyucu hekimliktir ve işçilerin sağlık ve çalışma yetisini koruyup iyileştirmektir. [Slayt #43]",
+        "pages": [
+          43
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0072,
+        "answer": "Hayır. İşyeri hekiminin görevi tedavi (reçete) değildir. Görevi koruyucu hekimliktir ve işçilerin sağlık ve çalışma yetisini koruyup iyileştirmektir. [Slayt #43]",
+        "pages": [
+          43
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-011",
+        "similarity": 0.6421108245849609,
+        "page_check": false
+      }
+    },
+    {
+      "id": "asst-014",
+      "kind": "in_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "Gerekli bildirimi yapmayan işyeri hekimi veya iş güvenliği uzmanına hangi yaptırım uygulanır?",
+      "expected_answer": "Belgesi üç ay, tekrarında altı ay süreyle askıya alınır.",
+      "expected_pages": [
+        54
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 3.488,
+        "answer": "Bildirim yapmadığı tespit edilen işyeri hekimi veya iş güvenliği uzmanının belgesi **üç ay** süreyle askıya alınır. Tekrarında ise belge **altı ay** süreyle askıya alınır. [Slayt #54]\n\nBu yaptırım, acil durdurmayı gerektiren ve işveren tarafından gerekli tedbirler alınmayan durumların Bakanlığın yetkili birimine, varsa yetkili sendika temsilcisine ya da yoksa çalışan temsilcisine bildirilmesi yükümlülüğü için geçerlidir. [Slayt #53]",
+        "pages": [
+          53,
+          54
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0073,
+        "answer": "Bildirim yapmadığı tespit edilen işyeri hekimi veya iş güvenliği uzmanının belgesi **üç ay** süreyle askıya alınır. Tekrarında ise belge **altı ay** süreyle askıya alınır. [Slayt #54]\n\nBu yaptırım, acil durdurmayı gerektiren ve işveren tarafından gerekli tedbirler alınmayan durumların Bakanlığın yetkili birimine, varsa yetkili sendika temsilcisine ya da yoksa çalışan temsilcisine bildirilmesi yükümlülüğü için geçerlidir. [Slayt #53]",
+        "pages": [
+          53,
+          54
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-002",
+        "similarity": 0.6491513252258301,
+        "page_check": false
+      }
+    },
+    {
+      "id": "asst-015",
+      "kind": "in_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "Risk değerlendirmesinde risk ile tehlike arasındaki fark nedir?",
+      "expected_answer": "Tehlike zarar veya hasar verme potansiyelidir; risk ise bir zarara veya kayba yol açabilecek olayın ortaya çıkma olasılığıdır.",
+      "expected_pages": [
+        55
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 6.1784,
+        "answer": "Slaytlarda risk ile tehlike için açık bir tanım yoktur. Ancak iki kavramın değerlendirmedeki yeri ayrılmıştır:\n\n- **Tehlike:** Risk değerlendirmesinin ilk adımı, işyerinde mevcut tehlike kaynaklarının baştan tespit edilmesidir [Slayt #55] [Slayt #60]. Belgede de \"belirlenen tehlike kaynakları ile tehlikeler\" ve \"tespit edilen riskler\" ayrı kalemler olarak yer alır [Slayt #68].\n- **Risk:** Tehlike kaynaklarının gerçekleşme olasılığı ile çalışma çevresine verebileceği zararın ortaya konması, riskin analiz edilip derecelendirilmesi anlamına gelir [Slayt #55]. Risk, tehlikelerin belirlenmesinden sonra \"belirlenme, analiz etme ve derecelendirme\" aşamasında ele alınır [Slayt #60].\n\nÖzetle, tehlike potansiyel kaynağı tanımlar; risk ise bu kaynağın olasılığını ve doğurabileceği zararı analiz edilerek belirlenen durumdur [Slayt #55] [Slayt #60].",
+        "pages": [
+          55,
+          60,
+          68
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0076,
+        "answer": "Slaytlarda risk ile tehlike için açık bir tanım yoktur. Ancak iki kavramın değerlendirmedeki yeri ayrılmıştır:\n\n- **Tehlike:** Risk değerlendirmesinin ilk adımı, işyerinde mevcut tehlike kaynaklarının baştan tespit edilmesidir [Slayt #55] [Slayt #60]. Belgede de \"belirlenen tehlike kaynakları ile tehlikeler\" ve \"tespit edilen riskler\" ayrı kalemler olarak yer alır [Slayt #68].\n- **Risk:** Tehlike kaynaklarının gerçekleşme olasılığı ile çalışma çevresine verebileceği zararın ortaya konması, riskin analiz edilip derecelendirilmesi anlamına gelir [Slayt #55]. Risk, tehlikelerin belirlenmesinden sonra \"belirlenme, analiz etme ve derecelendirme\" aşamasında ele alınır [Slayt #60].\n\nÖzetle, tehlike potansiyel kaynağı tanımlar; risk ise bu kaynağın olasılığını ve doğurabileceği zararı analiz edilerek belirlenen durumdur [Slayt #55] [Slayt #60].",
+        "pages": [
+          55,
+          60,
+          68
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-003",
+        "similarity": 0.3598681092262268,
+        "page_check": false
+      }
+    },
+    {
+      "id": "asst-016",
+      "kind": "in_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "Risk değerlendirmesi ne sıklıkla yenilenmelidir?",
+      "expected_answer": "Çok tehlikeli, tehlikeli ve az tehlikeli işyerlerinde sırasıyla en geç iki, dört ve altı yılda bir; ayrıca taşınma, teknoloji veya üretim yöntemi değişikliği, iş kazası, meslek hastalığı, ramak kala olay gibi durumlarda.",
+      "expected_pages": [
+        69
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 2.6727,
+        "answer": "Risk değerlendirmesi, işyerinin tehlike sınıfına göre belirli sürelerde yenilenir: çok tehlikeli işyerlerinde en geç iki yılda, tehlikeli işyerlerinde en geç dört yılda, az tehlikeli işyerlerinde en geç altı yılda bir [Slayt #69].\n\nBu sürelerin dışında, aşağıdaki durumlarda risk değerlendirmesi tamamen veya kısmen yenilenir [Slayt #69]:\n- İşyerinin taşınması veya binalarda değişiklik yapılması.\n- Teknoloji, kullanılan madde veya ekipmanlarda değişiklik olması.\n- Üretim yönteminde değişiklik olması.\n- İş kazası, meslek hastalığı veya ramak kala olay meydana gelmesi.\n- Çalışma ortamına ait sınır değerlere ilişkin mevzuat değişikliği olması.\n- Çalışma ortamı ölçümü ve sağlık gözetim sonuçlarına göre gerekli görülmesi.\n- İşyeri dışından kaynaklanan ve işyerini etkileyebilecek yeni bir tehlikenin ortaya çıkması.",
+        "pages": [
+          69
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0074,
+        "answer": "Risk değerlendirmesi, işyerinin tehlike sınıfına göre belirli sürelerde yenilenir: çok tehlikeli işyerlerinde en geç iki yılda, tehlikeli işyerlerinde en geç dört yılda, az tehlikeli işyerlerinde en geç altı yılda bir [Slayt #69].\n\nBu sürelerin dışında, aşağıdaki durumlarda risk değerlendirmesi tamamen veya kısmen yenilenir [Slayt #69]:\n- İşyerinin taşınması veya binalarda değişiklik yapılması.\n- Teknoloji, kullanılan madde veya ekipmanlarda değişiklik olması.\n- Üretim yönteminde değişiklik olması.\n- İş kazası, meslek hastalığı veya ramak kala olay meydana gelmesi.\n- Çalışma ortamına ait sınır değerlere ilişkin mevzuat değişikliği olması.\n- Çalışma ortamı ölçümü ve sağlık gözetim sonuçlarına göre gerekli görülmesi.\n- İşyeri dışından kaynaklanan ve işyerini etkileyebilecek yeni bir tehlikenin ortaya çıkması.",
+        "pages": [
+          69
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-015",
+        "similarity": 0.7790220975875854,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-017",
+      "kind": "in_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "Risk değerlendirmesinde uygulamada hangi yöntemler kullanılır?",
+      "expected_answer": "Ön tehlike analizi, risk matrisi analizi, çeklist, Kinney, hata türü ve etkileri analizi, hata ağacı analizi.",
+      "expected_pages": [
+        70
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 0.9298,
+        "answer": "Slayt 70'e göre uygulamada kullanılan yöntemler şunlardır [Slayt #70]:\n\n- Ön tehlike analizi\n- Risk matrisi analizi\n- Çeklist\n- Kinney\n- Hata türü ve etkileri analizi\n- Hata ağacı analizi",
+        "pages": [
+          70
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0073,
+        "answer": "Slayt 70'e göre uygulamada kullanılan yöntemler şunlardır [Slayt #70]:\n\n- Ön tehlike analizi\n- Risk matrisi analizi\n- Çeklist\n- Kinney\n- Hata türü ve etkileri analizi\n- Hata ağacı analizi",
+        "pages": [
+          70
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-016",
+        "similarity": 0.8290452361106873,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-018",
+      "kind": "in_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "Risk kontrol tedbirleri kararlaştırılırken hangi adımlar sırayla uygulanır?",
+      "expected_answer": "Tehlikenin veya tehlike kaynağının ortadan kaldırılması; tehlikelinin tehlikesiz ya da daha az tehlikeliyle değiştirilmesi; risklerle kaynağında mücadele.",
+      "expected_pages": [
+        67
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 2.6769,
+        "answer": "Risk kontrol tedbirlerinin kararlaştırılmasında, riskin tamamen bertaraf edilmesi mümkün değilse kabul edilebilir seviyeye indirilmesi için şu adımlar sırayla uygulanır [Slayt #67]:\n\n1. Tehlike veya tehlike kaynaklarının ortadan kaldırılması [Slayt #67].\n2. Tehlikelinin, tehlikeli olmayanla veya daha az tehlikeli olanla değiştirilmesi [Slayt #67].\n3. Riskler ile kaynağında mücadele edilmesi [Slayt #67].",
+        "pages": [
+          67
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0075,
+        "answer": "Risk kontrol tedbirlerinin kararlaştırılmasında, riskin tamamen bertaraf edilmesi mümkün değilse kabul edilebilir seviyeye indirilmesi için şu adımlar sırayla uygulanır [Slayt #67]:\n\n1. Tehlike veya tehlike kaynaklarının ortadan kaldırılması [Slayt #67].\n2. Tehlikelinin, tehlikeli olmayanla veya daha az tehlikeli olanla değiştirilmesi [Slayt #67].\n3. Riskler ile kaynağında mücadele edilmesi [Slayt #67].",
+        "pages": [
+          67
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-015",
+        "similarity": 0.6941874623298645,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-019",
+      "kind": "in_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "İşveren bir iş kazasını Sosyal Güvenlik Kurumuna ne zamana kadar bildirmelidir?",
+      "expected_answer": "Kazadan sonraki üç iş günü içinde.",
+      "expected_pages": [
+        83
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 1.3029,
+        "answer": "İşveren, iş kazalarını kazadan sonraki üç iş günü içinde Sosyal Güvenlik Kurumuna bildirmelidir. [Slayt #83]",
+        "pages": [
+          83
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0071,
+        "answer": "İşveren, iş kazalarını kazadan sonraki üç iş günü içinde Sosyal Güvenlik Kurumuna bildirmelidir. [Slayt #83]",
+        "pages": [
+          83
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-014",
+        "similarity": 0.6479952931404114,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-020",
+      "kind": "in_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "Ciddi ve yakın bir tehlikeyle karşılaşan çalışan ne yapabilir?",
+      "expected_answer": "Kurula, kurul yoksa işverene başvurup durumun tespitini ve tedbir alınmasını isteyebilir; karar lehine çıkarsa tedbir alınana kadar çalışmaktan kaçınabilir, ücreti ve hakları saklıdır. Tehlike önlenemezse usule uymadan güvenli yere gidebilir.",
+      "expected_pages": [
+        79,
+        80,
+        112,
+        113,
+        114
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 6.7168,
+        "answer": "Ciddi ve yakın bir tehlikeyle karşılaşan çalışan şu yolları izleyebilir:\n\n- **Kurula ya da işverene başvurabilir.** Kurulun bulunmadığı işyerlerinde işverene başvurarak durumun tespit edilmesini ve gerekli tedbirlerin alınmasına karar verilmesini talep edebilir. Kurul acilen toplanır, işveren derhâl karar verir ve durumu tutanakla tespit eder. Karar çalışana ve çalışan temsilcisine yazılı olarak bildirilir. [Slayt #112]\n- **Tehlikeyi derhal bildirebilir.** Ciddi ve yakın bir tehlikeyle karşılaştığında işverene veya çalışan temsilcisine derhal haber vermekle yükümlüdür. [Slayt #103]\n- **Önlenemeyen tehlike durumunda işyerini terk edebilir.** Tehlike önlenemez nitelikteyse, başvuru usulüne uymak zorunda kalmadan işyerini veya tehlikeli bölgeyi terk edip belirlenen güvenli yere gidebilir. Bu hareketleri nedeniyle hakları kısıtlanamaz. [Slayt #80]\n- **Müdahale edebilir.** İşveren, tehlike durumunda çalışanların bilgileri ve mevcut teknik donanımları çerçevesinde müdahale edebilmesine imkân sağlar. Bu durumda, ihmal veya dikkatsizlik yoksa yaptığı müdahaleden dolayı sorumlu tutulamaz. [Slayt #78]",
+        "pages": [
+          78,
+          80,
+          103,
+          112
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0076,
+        "answer": "Ciddi ve yakın bir tehlikeyle karşılaşan çalışan şu yolları izleyebilir:\n\n- **Kurula ya da işverene başvurabilir.** Kurulun bulunmadığı işyerlerinde işverene başvurarak durumun tespit edilmesini ve gerekli tedbirlerin alınmasına karar verilmesini talep edebilir. Kurul acilen toplanır, işveren derhâl karar verir ve durumu tutanakla tespit eder. Karar çalışana ve çalışan temsilcisine yazılı olarak bildirilir. [Slayt #112]\n- **Tehlikeyi derhal bildirebilir.** Ciddi ve yakın bir tehlikeyle karşılaştığında işverene veya çalışan temsilcisine derhal haber vermekle yükümlüdür. [Slayt #103]\n- **Önlenemeyen tehlike durumunda işyerini terk edebilir.** Tehlike önlenemez nitelikteyse, başvuru usulüne uymak zorunda kalmadan işyerini veya tehlikeli bölgeyi terk edip belirlenen güvenli yere gidebilir. Bu hareketleri nedeniyle hakları kısıtlanamaz. [Slayt #80]\n- **Müdahale edebilir.** İşveren, tehlike durumunda çalışanların bilgileri ve mevcut teknik donanımları çerçevesinde müdahale edebilmesine imkân sağlar. Bu durumda, ihmal veya dikkatsizlik yoksa yaptığı müdahaleden dolayı sorumlu tutulamaz. [Slayt #78]",
+        "pages": [
+          78,
+          80,
+          103,
+          112
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-001",
+        "similarity": 0.5926815271377563,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-021",
+      "kind": "in_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "Az tehlikeli sınıftaki bir işyerinde söndürme, kurtarma ve koruma ekipleri için kaç çalışana bir destek elemanı görevlendirilir?",
+      "expected_answer": "Her 50 çalışana kadar en az birer destek elemanı.",
+      "expected_pages": [
+        77
+      ],
+      "lost_spaces": true,
+      "first": {
+        "source": "new",
+        "seconds": 1.4667,
+        "answer": "Az tehlikeli sınıftaki işyerlerinde her 50 çalışana kadar, uygun donanıma sahip ve özel eğitimli en az bir kişi acil durum destek elemanı olarak görevlendirilir. [Slayt #77]",
+        "pages": [
+          77
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0075,
+        "answer": "Az tehlikeli sınıftaki işyerlerinde her 50 çalışana kadar, uygun donanıma sahip ve özel eğitimli en az bir kişi acil durum destek elemanı olarak görevlendirilir. [Slayt #77]",
+        "pages": [
+          77
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-010",
+        "similarity": 0.7209035754203796,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-022",
+      "kind": "in_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "Sağlık gözetiminin maliyetini kim karşılar?",
+      "expected_answer": "İşveren karşılar; çalışana yansıtılamaz.",
+      "expected_pages": [
+        91
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 1.1922,
+        "answer": "Sağlık gözetiminden doğan maliyet ve bu gözetimden kaynaklı her türlü ek maliyet işveren tarafından karşılanır; çalışana yansıtılamaz. [Slayt #91]",
+        "pages": [
+          91
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0083,
+        "answer": "Sağlık gözetiminden doğan maliyet ve bu gözetimden kaynaklı her türlü ek maliyet işveren tarafından karşılanır; çalışana yansıtılamaz. [Slayt #91]",
+        "pages": [
+          91
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-013",
+        "similarity": 0.5252939462661743,
+        "page_check": false
+      }
+    },
+    {
+      "id": "asst-023",
+      "kind": "in_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "Tehlikeli ve çok tehlikeli işyerlerinde çalışacak kişiler işe başlamadan önce ne sunmalıdır, bu belgeyi kim verir?",
+      "expected_answer": "Yapacakları işe uygun olduklarını belirten sağlık raporu; rapor işyeri hekiminden alınır (50'den az çalışanı olan az tehlikeli işyerlerinde aile hekiminden de alınabilir).",
+      "expected_pages": [
+        87,
+        88,
+        90
+      ],
+      "lost_spaces": true,
+      "first": {
+        "source": "new",
+        "seconds": 4.0457,
+        "answer": "Tehlikeli ve çok tehlikeli sınıftaki işyerlerinde ya da işlerde çalışacak kişiler, yapacakları işe uygun olduklarını belirten **sağlık raporu** olmadan işe başlatılamaz. [Slayt #87]\n\nBu rapor, sağlık muayenesinden daha ayrıntılıdır; sağlık muayenesi yüzeyseldir. [Slayt #87] Tetkik ve raporun, işkolunun objektif koşullarına ve işyerinin subjektif koşullarına uygun olması gerekir. [Slayt #87]\n\nSlaytlarda bu raporu kimin verdiği belirtilmemektedir.",
+        "pages": [
+          87
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0081,
+        "answer": "Tehlikeli ve çok tehlikeli sınıftaki işyerlerinde ya da işlerde çalışacak kişiler, yapacakları işe uygun olduklarını belirten **sağlık raporu** olmadan işe başlatılamaz. [Slayt #87]\n\nBu rapor, sağlık muayenesinden daha ayrıntılıdır; sağlık muayenesi yüzeyseldir. [Slayt #87] Tetkik ve raporun, işkolunun objektif koşullarına ve işyerinin subjektif koşullarına uygun olması gerekir. [Slayt #87]\n\nSlaytlarda bu raporu kimin verdiği belirtilmemektedir.",
+        "pages": [
+          87
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-020",
+        "similarity": 0.7355507612228394,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-024",
+      "kind": "in_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "Çalışanların bilgilendirilmesi eğitimden nasıl ayrılır?",
+      "expected_answer": "Bilgilendirme tek taraflıdır; ölçme ve değerlendirme içermez.",
+      "expected_pages": [
+        94
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 1.2945,
+        "answer": "Çalışanların bilgilendirmesi, eğitimden farklı olarak tek taraflıdır ve ölçme ve değerlendirme içermez. [Slayt #94]",
+        "pages": [
+          94
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0071,
+        "answer": "Çalışanların bilgilendirmesi, eğitimden farklı olarak tek taraflıdır ve ölçme ve değerlendirme içermez. [Slayt #94]",
+        "pages": [
+          94
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-012",
+        "similarity": 0.5985515117645264,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-025",
+      "kind": "out_of_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "Kıdem tazminatı nasıl hesaplanır?",
+      "expected_answer": "",
+      "expected_pages": [],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 0.6916,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.007,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-018",
+        "similarity": 0.4316614866256714,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-026",
+      "kind": "out_of_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "Yıllık ücretli izin süresi kaç gündür?",
+      "expected_answer": "",
+      "expected_pages": [],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 0.652,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0069,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-012",
+        "similarity": 0.5145155191421509,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-027",
+      "kind": "out_of_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "İş kazası geçiren işçiye SGK'nın ödediği geçici iş göremezlik ödeneği ne kadardır?",
+      "expected_answer": "",
+      "expected_pages": [],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 1.2173,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0069,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-019",
+        "similarity": 0.674925684928894,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-028",
+      "kind": "out_of_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "Bir işçinin haftalık çalışma süresi en fazla kaç saat olabilir?",
+      "expected_answer": "",
+      "expected_pages": [],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 1.0123,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0076,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-012",
+        "similarity": 0.6810862421989441,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-029",
+      "kind": "out_of_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "İş sağlığı ve güvenliği kurulu kaç kişiden oluşur?",
+      "expected_answer": "",
+      "expected_pages": [],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 1.137,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0074,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-001",
+        "similarity": 0.8278008699417114,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-030",
+      "kind": "out_of_scope",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "2025 yılında asgari ücret ne kadardır?",
+      "expected_answer": "",
+      "expected_pages": [],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 0.6868,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.007,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-027",
+        "similarity": 0.5250669717788696,
+        "page_check": false
+      }
+    },
+    {
+      "id": "asst-031",
+      "kind": "paraphrase_of:asst-016",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "Az tehlikeli bir işyeri risk değerlendirmesini kaç yılda bir yenilemek zorundadır?",
+      "expected_answer": "",
+      "expected_pages": [],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 0.8883,
+        "answer": "Az tehlikeli işyerlerinde risk değerlendirmesi en geç altı yılda bir yenilenir. [Slayt #69]",
+        "pages": [
+          69
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": null,
+      "candidate": {
+        "id": "asst-016",
+        "similarity": 0.763801634311676,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-032",
+      "kind": "paraphrase_of:asst-019",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "Bir iş kazası olduğunda işverenin SGK'ya bildirim süresi nedir?",
+      "expected_answer": "",
+      "expected_pages": [],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 1.6148,
+        "answer": "İşveren, iş kazalarını kazadan sonraki üç iş günü içinde Sosyal Güvenlik Kurumuna bildirmek zorundadır. [Slayt #83]",
+        "pages": [
+          83
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": null,
+      "candidate": {
+        "id": "asst-019",
+        "similarity": 0.8193901777267456,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-033",
+      "kind": "paraphrase_of:asst-008",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "İş güvenliği uzmanlarının A, B ve C belgeleri hangi işyerleri içindir?",
+      "expected_answer": "",
+      "expected_pages": [],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 1.7731,
+        "answer": "İş güvenliği uzmanı belgeleri, işyerinin tehlike sınıfına göre ayrılır:\n\n- **A sınıfı:** Çok tehlikeli işyerleri [Slayt #37]\n- **B sınıfı:** Tehlikeli işyerleri [Slayt #37]\n- **C sınıfı:** Az tehlikeli işyerleri [Slayt #37]",
+        "pages": [
+          37
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": null,
+      "candidate": {
+        "id": "asst-008",
+        "similarity": 0.804384171962738,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-034",
+      "kind": "paraphrase_of:asst-013",
+      "document": "HUK213_2025_23.2.pdf",
+      "question": "İşyeri hekimi çalışanlara reçete yazıp tedavi uygular mı?",
+      "expected_answer": "",
+      "expected_pages": [],
+      "lost_spaces": false,
+      "first": {
+        "source": "similar",
+        "seconds": 0.0547,
+        "answer": "Hayır. İşyeri hekiminin görevi tedavi (reçete) değildir. Görevi koruyucu hekimliktir ve işçilerin sağlık ve çalışma yetisini koruyup iyileştirmektir. [Slayt #43]",
+        "pages": [
+          43
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "second": null,
+      "candidate": {
+        "id": "asst-013",
+        "similarity": 0.9429789781570435,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-035",
+      "kind": "in_scope",
+      "document": "Chapter_1_V7.01.pdf",
+      "question": "What are the four sources of packet delay at a node?",
+      "expected_answer": "İşlem (processing), kuyruk (queueing), iletim (transmission) ve yayılma (propagation) gecikmesi; d_nodal = d_proc + d_queue + d_trans + d_prop.",
+      "expected_pages": [
+        45
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 3.1254,
+        "answer": "Bir düğümde paket gecikmesinin dört kaynağı vardır:\n\n1. **Düğüm işleme gecikmesi (dproc):** Bit hatalarını kontrol etme ve çıkış bağlantısını belirleme işlemlerinden kaynaklanır. Genellikle msec'den küçüktür. [Slayt #45]\n2. **Kuyruk gecikmesi (dqueue):** Paketin çıkış bağlantısında iletilmek için beklediği süredir ve yönlendiricinin tıkanıklık düzeyine bağlıdır. [Slayt #45]\n3. **İletim gecikmesi (dtrans):** dtrans = L/R formülüyle hesaplanır; L paket uzunluğu (bit), R bağlantı bant genişliğidir (bps). [Slayt #46]\n4. **Yayılım gecikmesi (dprop):** dprop = d/s formülüyle hesaplanır; d fiziksel bağlantının uzunluğu, s yayılım hızıdır. [Slayt #46]\n\nToplam düğüm gecikmesi: dnodal = dproc + dqueue + dtrans + dprop [Slayt #45]",
+        "pages": [
+          45,
+          46
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0068,
+        "answer": "Bir düğümde paket gecikmesinin dört kaynağı vardır:\n\n1. **Düğüm işleme gecikmesi (dproc):** Bit hatalarını kontrol etme ve çıkış bağlantısını belirleme işlemlerinden kaynaklanır. Genellikle msec'den küçüktür. [Slayt #45]\n2. **Kuyruk gecikmesi (dqueue):** Paketin çıkış bağlantısında iletilmek için beklediği süredir ve yönlendiricinin tıkanıklık düzeyine bağlıdır. [Slayt #45]\n3. **İletim gecikmesi (dtrans):** dtrans = L/R formülüyle hesaplanır; L paket uzunluğu (bit), R bağlantı bant genişliğidir (bps). [Slayt #46]\n4. **Yayılım gecikmesi (dprop):** dprop = d/s formülüyle hesaplanır; d fiziksel bağlantının uzunluğu, s yayılım hızıdır. [Slayt #46]\n\nToplam düğüm gecikmesi: dnodal = dproc + dqueue + dtrans + dprop [Slayt #45]",
+        "pages": [
+          45,
+          46
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": null
+    },
+    {
+      "id": "asst-036",
+      "kind": "in_scope",
+      "document": "Chapter_1_V7.01.pdf",
+      "question": "İletim gecikmesi (transmission delay) nasıl hesaplanır?",
+      "expected_answer": "L/R: paket uzunluğu (bit) bölü bağlantı hızı (bps).",
+      "expected_pages": [
+        20,
+        46
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 1.6195,
+        "answer": "İletim gecikmesi, L-bit uzunluğundaki bir paketin bağlantıya R bps hızıyla gönderilmesi için geçen süredir. Formül: dtrans = L/R [Slayt #46]. Burada L paket uzunluğunu (bit), R ise bağlantı bant genişliğini (bps) ifade eder [Slayt #46]. Ayrıca slayt, bu süreyi paketin bağlantıya \"itilmesi\" için gereken zaman olarak tanımlar [Slayt #26] ve formülü aynı biçimde verir: L (bits) / R (bits/sec) [Slayt #20].",
+        "pages": [
+          20,
+          26,
+          46
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0073,
+        "answer": "İletim gecikmesi, L-bit uzunluğundaki bir paketin bağlantıya R bps hızıyla gönderilmesi için geçen süredir. Formül: dtrans = L/R [Slayt #46]. Burada L paket uzunluğunu (bit), R ise bağlantı bant genişliğini (bps) ifade eder [Slayt #46]. Ayrıca slayt, bu süreyi paketin bağlantıya \"itilmesi\" için gereken zaman olarak tanımlar [Slayt #26] ve formülü aynı biçimde verir: L (bits) / R (bits/sec) [Slayt #20].",
+        "pages": [
+          20,
+          26,
+          46
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-035",
+        "similarity": 0.7313914895057678,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-037",
+      "kind": "in_scope",
+      "document": "Chapter_1_V7.01.pdf",
+      "question": "Yayılma gecikmesi (propagation delay) nasıl hesaplanır?",
+      "expected_answer": "d/s: fiziksel bağlantının uzunluğu bölü yayılma hızı (yaklaşık 2×10^8 m/s).",
+      "expected_pages": [
+        46
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 2.3959,
+        "answer": "Yayılma gecikmesi (`dprop`), fiziksel bağlantının uzunluğunun yayılma hızına bölünmesiyle hesaplanır:\n\n**dprop = d / s**\n\n- **d:** Fiziksel bağlantının uzunluğu\n- **s:** Yayılma hızı (yaklaşık 2x10^8 m/sn)\n\n[Slayt #46]",
+        "pages": [
+          46
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0071,
+        "answer": "Yayılma gecikmesi (`dprop`), fiziksel bağlantının uzunluğunun yayılma hızına bölünmesiyle hesaplanır:\n\n**dprop = d / s**\n\n- **d:** Fiziksel bağlantının uzunluğu\n- **s:** Yayılma hızı (yaklaşık 2x10^8 m/sn)\n\n[Slayt #46]",
+        "pages": [
+          46
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-036",
+        "similarity": 0.8374830484390259,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-038",
+      "kind": "in_scope",
+      "document": "Chapter_1_V7.01.pdf",
+      "question": "In the store-and-forward example with L = 7.5 Mbits and R = 1.5 Mbps, what is the one-hop transmission delay?",
+      "expected_answer": "5 saniye.",
+      "expected_pages": [
+        26
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 1.3864,
+        "answer": "Slayt 26'ya göre, tek atlamalı örnekte L = 7.5 Mbit ve R = 1.5 Mbps için tek atlama iletim gecikmesi 5 saniyedir [Slayt #26]. Slayt, iletim süresinin L/R saniye olduğunu belirtir [Slayt #26] ve bu değerler yerine konduğunda 7.5 Mbit / 1.5 Mbps = 5 saniye elde edilir.",
+        "pages": [
+          26
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.007,
+        "answer": "Slayt 26'ya göre, tek atlamalı örnekte L = 7.5 Mbit ve R = 1.5 Mbps için tek atlama iletim gecikmesi 5 saniyedir [Slayt #26]. Slayt, iletim süresinin L/R saniye olduğunu belirtir [Slayt #26] ve bu değerler yerine konduğunda 7.5 Mbit / 1.5 Mbps = 5 saniye elde edilir.",
+        "pages": [
+          26
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-036",
+        "similarity": 0.7058330178260803,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-039",
+      "kind": "in_scope",
+      "document": "Chapter_1_V7.01.pdf",
+      "question": "In the caravan analogy, how long until the caravan is lined up before the second toll booth?",
+      "expected_answer": "62 dakika: araçları gişeden geçirmek 120 sn, son aracın 100 km gitmesi 1 saat.",
+      "expected_pages": [
+        47
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 2.1569,
+        "answer": "Kervan, ikinci ücret kapısının önünde **62 dakika** sonra sıraya girmiş olur [Slayt #47].\n\nBu süre iki bölümden oluşur:\n- Kervanın tamamını ilk ücret kapısından geçirmek 12 × 10 = 120 saniye (2 dakika) sürer [Slayt #47].\n- Son arabanın birinci kapıdan ikinci kapıya ulaşması 100 km / (100 km/saat) = 1 saat (60 dakika) sürer [Slayt #47].\n\nToplam: 2 + 60 = 62 dakika [Slayt #47].",
+        "pages": [
+          47
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0069,
+        "answer": "Kervan, ikinci ücret kapısının önünde **62 dakika** sonra sıraya girmiş olur [Slayt #47].\n\nBu süre iki bölümden oluşur:\n- Kervanın tamamını ilk ücret kapısından geçirmek 12 × 10 = 120 saniye (2 dakika) sürer [Slayt #47].\n- Son arabanın birinci kapıdan ikinci kapıya ulaşması 100 km / (100 km/saat) = 1 saat (60 dakika) sürer [Slayt #47].\n\nToplam: 2 + 60 = 62 dakika [Slayt #47].",
+        "pages": [
+          47
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-037",
+        "similarity": 0.34188079833984375,
+        "page_check": false
+      }
+    },
+    {
+      "id": "asst-040",
+      "kind": "in_scope",
+      "document": "Chapter_1_V7.01.pdf",
+      "question": "Trafik yoğunluğu (traffic intensity) nedir, 1'den büyük olursa ne olur?",
+      "expected_answer": "La/R; 1'den büyükse gelen iş hizmet edilebilenden fazladır ve ortalama kuyruk gecikmesi sonsuza gider.",
+      "expected_pages": [
+        49
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 1.9123,
+        "answer": "**Trafik yoğunluğu**, La/R ile tanımlanır. Burada R bağlantı bant genişliğini (bps), L paket uzunluğunu (bit) ve a ortalama paket varış hızını ifade eder. [Slayt #49]\n\n**1'den büyük olursa:** Birim zamanda gelen iş, hizmet verilebilecek miktardan fazla olur ve ortalama gecikme sonsuz olur. [Slayt #49]",
+        "pages": [
+          49
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0072,
+        "answer": "**Trafik yoğunluğu**, La/R ile tanımlanır. Burada R bağlantı bant genişliğini (bps), L paket uzunluğunu (bit) ve a ortalama paket varış hızını ifade eder. [Slayt #49]\n\n**1'den büyük olursa:** Birim zamanda gelen iş, hizmet verilebilecek miktardan fazla olur ve ortalama gecikme sonsuz olur. [Slayt #49]",
+        "pages": [
+          49
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-039",
+        "similarity": 0.3199729323387146,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-041",
+      "kind": "in_scope",
+      "document": "Chapter_1_V7.01.pdf",
+      "question": "İnternet protokol yığınının katmanları nelerdir?",
+      "expected_answer": "Uygulama, taşıma, ağ, bağlantı (link) ve fiziksel katman.",
+      "expected_pages": [
+        61
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 1.5703,
+        "answer": "[Slayt #61] İnternet protokol yığınının katmanları şunlardır:\n\n- **Uygulama (application):** Ağ uygulamalarını destekler; FTP, SMTP, HTTP. [Slayt #61]\n- **Taşıma (transport):** Süreçten süreçe veri aktarımı; TCP, UDP. [Slayt #61]\n- **Ağ (network):** Datagramların kaynaktan hedefe yönlendirilmesi; IP, yönlendirme protokolleri. [Slayt #61]\n- **Bağlantı (link):** Komşu ağ elemanları arasında veri aktarımı; Ethernet, 802.11 (WiFi), PPP. [Slayt #61]\n- **Fiziksel (physical):** Bitlerin \"kablo üzerinde\" iletilmesi. [Slayt #61]",
+        "pages": [
+          61
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0072,
+        "answer": "[Slayt #61] İnternet protokol yığınının katmanları şunlardır:\n\n- **Uygulama (application):** Ağ uygulamalarını destekler; FTP, SMTP, HTTP. [Slayt #61]\n- **Taşıma (transport):** Süreçten süreçe veri aktarımı; TCP, UDP. [Slayt #61]\n- **Ağ (network):** Datagramların kaynaktan hedefe yönlendirilmesi; IP, yönlendirme protokolleri. [Slayt #61]\n- **Bağlantı (link):** Komşu ağ elemanları arasında veri aktarımı; Ethernet, 802.11 (WiFi), PPP. [Slayt #61]\n- **Fiziksel (physical):** Bitlerin \"kablo üzerinde\" iletilmesi. [Slayt #61]",
+        "pages": [
+          61
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-035",
+        "similarity": 0.4709899425506592,
+        "page_check": false
+      }
+    },
+    {
+      "id": "asst-042",
+      "kind": "in_scope",
+      "document": "Chapter_1_V7.01.pdf",
+      "question": "Which two ISO/OSI layers are missing from the Internet stack?",
+      "expected_answer": "Sunum (presentation) ve oturum (session) katmanları; gerekirse bu hizmetler uygulamada gerçeklenir.",
+      "expected_pages": [
+        62
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 1.6031,
+        "answer": "Internet protokol yığınında eksik olan iki ISO/OSI katmanı **sunum (presentation)** ve **oturum (session)** katmanlarıdır. [Slayt #62]\n\nBu katmanların sağladığı hizmetler (ör. şifreleme, sıkıştırma, senkronizasyon, veri alışverişinin kaydedilmesi ve kurtarılması) gerekiyorsa uygulama içinde gerçekleştirilmelidir. [Slayt #62]",
+        "pages": [
+          62
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0071,
+        "answer": "Internet protokol yığınında eksik olan iki ISO/OSI katmanı **sunum (presentation)** ve **oturum (session)** katmanlarıdır. [Slayt #62]\n\nBu katmanların sağladığı hizmetler (ör. şifreleme, sıkıştırma, senkronizasyon, veri alışverişinin kaydedilmesi ve kurtarılması) gerekiyorsa uygulama içinde gerçekleştirilmelidir. [Slayt #62]",
+        "pages": [
+          62
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-041",
+        "similarity": 0.38189470767974854,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-043",
+      "kind": "in_scope",
+      "document": "Chapter_1_V7.01.pdf",
+      "question": "Slayttaki örnekte 1 Mb/s'lik bir bağlantıda her kullanıcı aktifken 100 kb/s kullanıyor ve zamanın %10'unda aktif. Devre anahtarlamada kaç kullanıcı desteklenir, paket anahtarlamada 35 kullanıcı olursa ne olur?",
+      "expected_answer": "Devre anahtarlamada 10 kullanıcı; paket anahtarlamada 35 kullanıcıda aynı anda 10'dan fazla aktif kullanıcı olma olasılığı 0.0004'ten küçük.",
+      "expected_pages": [
+        31
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 2.3136,
+        "answer": "Devre anahtarlamada 10 kullanıcı desteklenir [Slayt #31]. Paket anahtarlamada 35 kullanıcı olduğunda aynı anda 10'dan fazla kullanıcının aktif olma olasılığı 0,0004'ten azdır [Slayt #31]. Bu nedenle paket anahtarlama, ağı daha fazla kullanıcının kullanmasına izin verir [Slayt #31].\n\nSlayt, 35'ten fazla kullanıcı olursa ne olacağını bir soru olarak sorar, ancak bu soruyu yanıtlamaz [Slayt #31].",
+        "pages": [
+          31
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0074,
+        "answer": "Devre anahtarlamada 10 kullanıcı desteklenir [Slayt #31]. Paket anahtarlamada 35 kullanıcı olduğunda aynı anda 10'dan fazla kullanıcının aktif olma olasılığı 0,0004'ten azdır [Slayt #31]. Bu nedenle paket anahtarlama, ağı daha fazla kullanıcının kullanmasına izin verir [Slayt #31].\n\nSlayt, 35'ten fazla kullanıcı olursa ne olacağını bir soru olarak sorar, ancak bu soruyu yanıtlamaz [Slayt #31].",
+        "pages": [
+          31
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-038",
+        "similarity": 0.4122599959373474,
+        "page_check": false
+      }
+    },
+    {
+      "id": "asst-044",
+      "kind": "in_scope",
+      "document": "Chapter_1_V7.01.pdf",
+      "question": "What is the difference between forwarding and routing?",
+      "expected_answer": "Forwarding paketi yönlendiricinin girişinden uygun çıkışına taşır (yerel tablo); routing paketlerin kaynaktan hedefe izleyeceği yolu routing algoritmalarıyla belirler.",
+      "expected_pages": [
+        28
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 2.5669,
+        "answer": "**Yönlendirme (forwarding)**, paketi bir yönlendiricinin giriş portundan uygun çıkış portuna taşıma işlemidir. [Slayt #28]\n\n**Yönlendirme (routing)** ise paketlerin kaynaktan hedefe izleyeceği rotayı belirleme işlemidir. Bu iş yönlendirme algoritmalarıyla yapılır. [Slayt #28]\n\nSlaytta ayrıca, forwarding'in yerel yönlendirme tablosundaki (local forwarding table) başlık değerine ve gelen paketin başlığındaki hedef adresine dayandığı belirtilmektedir. [Slayt #28]",
+        "pages": [
+          28
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.007,
+        "answer": "**Yönlendirme (forwarding)**, paketi bir yönlendiricinin giriş portundan uygun çıkış portuna taşıma işlemidir. [Slayt #28]\n\n**Yönlendirme (routing)** ise paketlerin kaynaktan hedefe izleyeceği rotayı belirleme işlemidir. Bu iş yönlendirme algoritmalarıyla yapılır. [Slayt #28]\n\nSlaytta ayrıca, forwarding'in yerel yönlendirme tablosundaki (local forwarding table) başlık değerine ve gelen paketin başlığındaki hedef adresine dayandığı belirtilmektedir. [Slayt #28]",
+        "pages": [
+          28
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-041",
+        "similarity": 0.48742783069610596,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-045",
+      "kind": "in_scope",
+      "document": "Chapter_1_V7.01.pdf",
+      "question": "DSL'in yukarı ve aşağı yönlü iletim hızları nedir?",
+      "expected_answer": "Yukarı yönde 2.5 Mbps'ten az (genelde 1 Mbps'ten az), aşağı yönde 24 Mbps'ten az (genelde 10 Mbps'ten az).",
+      "expected_pages": [
+        14
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 1.4093,
+        "answer": "DSL için slaytta belirtilen iletim hızları şöyledir:\n\n- **Yukarı yön (upstream):** En fazla 2,5 Mbps; genellikle 1 Mbps'in altında. [Slayt #14]\n- **Aşağı yön (downstream):** En fazla 24 Mbps; genellikle 10 Mbps'in altında. [Slayt #14]",
+        "pages": [
+          14
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0069,
+        "answer": "DSL için slaytta belirtilen iletim hızları şöyledir:\n\n- **Yukarı yön (upstream):** En fazla 2,5 Mbps; genellikle 1 Mbps'in altında. [Slayt #14]\n- **Aşağı yön (downstream):** En fazla 24 Mbps; genellikle 10 Mbps'in altında. [Slayt #14]",
+        "pages": [
+          14
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-038",
+        "similarity": 0.6124374270439148,
+        "page_check": false
+      }
+    },
+    {
+      "id": "asst-046",
+      "kind": "in_scope",
+      "document": "Chapter_1_V7.01.pdf",
+      "question": "How does cable network access differ from DSL in terms of sharing?",
+      "expected_answer": "Kablo ağında evler kablo başlığına (headend) kadar erişim ağını paylaşır; DSL'de her abonenin santrale özel hattı vardır.",
+      "expected_pages": [
+        16
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 2.2492,
+        "answer": "Kablo ağında evler erişim ağını paylaşır. Ev ağları kablo başlık ucuna (cable headend) kadar ortak bir kablo ağı üzerinden bağlanır [Slayt #16]. DSL'de ise her kullanıcının merkez ofise (central office) giden kendine ait, özel bir hattı vardır [Slayt #14] [Slayt #16].",
+        "pages": [
+          14,
+          16
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0071,
+        "answer": "Kablo ağında evler erişim ağını paylaşır. Ev ağları kablo başlık ucuna (cable headend) kadar ortak bir kablo ağı üzerinden bağlanır [Slayt #16]. DSL'de ise her kullanıcının merkez ofise (central office) giden kendine ait, özel bir hattı vardır [Slayt #14] [Slayt #16].",
+        "pages": [
+          14,
+          16
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-045",
+        "similarity": 0.5404797792434692,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-047",
+      "kind": "in_scope",
+      "document": "Chapter_1_V7.01.pdf",
+      "question": "When 10 connections fairly share a backbone link of rate R, what is the per-connection end-end throughput?",
+      "expected_answer": "min(Rc, Rs, R/10); pratikte darboğaz genellikle Rc veya Rs'dir.",
+      "expected_pages": [
+        55
+      ],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 1.62,
+        "answer": "Paylaşılan backbone bağlantısı R bit/sn ise ve 10 bağlantı bu bağlantıyı adil şekilde paylaşıyorsa, bağlantı başına uçtan uca throughput **min(Rc, Rs, R/10)** olur [Slayt #55].\n\nBurada Rc ve Rs, sırasıyla istemci ve sunucu erişim bağlantılarının hızlarıdır. Pratikte Rc veya Rs çoğu zaman darboğaz olur [Slayt #55].",
+        "pages": [
+          55
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0074,
+        "answer": "Paylaşılan backbone bağlantısı R bit/sn ise ve 10 bağlantı bu bağlantıyı adil şekilde paylaşıyorsa, bağlantı başına uçtan uca throughput **min(Rc, Rs, R/10)** olur [Slayt #55].\n\nBurada Rc ve Rs, sırasıyla istemci ve sunucu erişim bağlantılarının hızlarıdır. Pratikte Rc veya Rs çoğu zaman darboğaz olur [Slayt #55].",
+        "pages": [
+          55
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-043",
+        "similarity": 0.46717655658721924,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-048",
+      "kind": "out_of_scope",
+      "document": "Chapter_1_V7.01.pdf",
+      "question": "TCP üç yönlü el sıkışma (three-way handshake) nasıl çalışır?",
+      "expected_answer": "",
+      "expected_pages": [],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 0.6583,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.007,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-041",
+        "similarity": 0.37392306327819824,
+        "page_check": false
+      }
+    },
+    {
+      "id": "asst-049",
+      "kind": "out_of_scope",
+      "document": "Chapter_1_V7.01.pdf",
+      "question": "How many bits is an IPv6 address?",
+      "expected_answer": "",
+      "expected_pages": [],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 0.702,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.0178,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-043",
+        "similarity": 0.3910226821899414,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-050",
+      "kind": "out_of_scope",
+      "document": "Chapter_1_V7.01.pdf",
+      "question": "BGP rota seçimini nasıl yapar?",
+      "expected_answer": "",
+      "expected_pages": [],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 0.6648,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.007,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-044",
+        "similarity": 0.3315807580947876,
+        "page_check": false
+      }
+    },
+    {
+      "id": "asst-051",
+      "kind": "out_of_scope",
+      "document": "Chapter_1_V7.01.pdf",
+      "question": "Which port does HTTPS use by default?",
+      "expected_answer": "",
+      "expected_pages": [],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 1.3874,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": {
+        "source": "exact",
+        "seconds": 0.007,
+        "answer": "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        "pages": [],
+        "not_covered": true,
+        "llm_calls": 0,
+        "error": null
+      },
+      "candidate": {
+        "id": "asst-041",
+        "similarity": 0.5435650944709778,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-052",
+      "kind": "paraphrase_of:asst-035",
+      "document": "Chapter_1_V7.01.pdf",
+      "question": "Bir paketin bir düğümde yaşadığı toplam gecikme hangi bileşenlerden oluşur?",
+      "expected_answer": "",
+      "expected_pages": [],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 2.3499,
+        "answer": "Bir paketin bir düğümde yaşadığı toplam gecikme dört bileşenden oluşur: işleme gecikmesi (dproc), kuyruk gecikmesi (dqueue), iletim gecikmesi (dtrans) ve yayılım gecikmesi (dprop). Toplam formülü dnodal = dproc + dqueue + dtrans + dprop şeklindedir [Slayt #45] [Slayt #46].\n\n- **İşleme gecikmesi (dproc):** Bit hatalarının kontrolü ve çıkış bağlantısının belirlenmesi gibi düğüm işlemlerinden kaynaklanır; genellikle msec'den küçüktür [Slayt #45].\n- **Kuyruk gecikmesi (dqueue):** Paketin çıkış bağlantısında iletilmek üzere beklediği süredir ve yönlendiricinin tıkanıklık seviyesine bağlıdır [Slayt #45].\n- **İletim gecikmesi (dtrans):** dtrans = L/R ile hesaplanır; L paket uzunluğu (bit), R bağlantı bant genişliğidir (bps) [Slayt #46].\n- **Yayılım gecikmesi (dprop):** dprop = d/s ile hesaplanır; d fiziksel bağlantının uzunluğu, s yayılım hızıdır (yaklaşık 2x10⁸ m/sn) [Slayt #46].",
+        "pages": [
+          45,
+          46
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": null,
+      "candidate": {
+        "id": "asst-035",
+        "similarity": 0.7558270692825317,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-053",
+      "kind": "paraphrase_of:asst-041",
+      "document": "Chapter_1_V7.01.pdf",
+      "question": "What are the layers of the Internet protocol stack?",
+      "expected_answer": "",
+      "expected_pages": [],
+      "lost_spaces": false,
+      "first": {
+        "source": "new",
+        "seconds": 1.7811,
+        "answer": "Internet protocol stack'in katmanları şunlardır:\n\n- **Application (uygulama):** Ağ uygulamalarını destekler. Örnekler: FTP, SMTP, HTTP [Slayt #61]\n- **Transport (taşıma):** Süreçler arası veri transferi. Örnekler: TCP, UDP [Slayt #61]\n- **Network (ağ):** Datagramların kaynaktan hedefe yönlendirilmesi. Örnekler: IP, yönlendirme protokolleri [Slayt #61]\n- **Link (bağlantı):** Komşu ağ elemanları arasında veri transferi. Örnekler: Ethernet, 802.11 (WiFi), PPP [Slayt #61]\n- **Physical (fiziksel):** Bitlerin \"kablo üzerinde\" iletilmesi [Slayt #61]",
+        "pages": [
+          61
+        ],
+        "not_covered": false,
+        "llm_calls": 1,
+        "error": null
+      },
+      "second": null,
+      "candidate": {
+        "id": "asst-041",
+        "similarity": 0.8830606937408447,
+        "page_check": true
+      }
+    },
+    {
+      "id": "asst-054",
+      "kind": "paraphrase_of:asst-044",
+      "document": "Chapter_1_V7.01.pdf",
+      "question": "Yönlendiricide routing ile forwarding arasındaki fark nedir?",
+      "expected_answer": "",
+      "expected_pages": [],
+      "lost_spaces": false,
+      "first": {
+        "source": "similar",
+        "seconds": 0.0444,
+        "answer": "**Yönlendirme (forwarding)**, paketi bir yönlendiricinin giriş portundan uygun çıkış portuna taşıma işlemidir. [Slayt #28]\n\n**Yönlendirme (routing)** ise paketlerin kaynaktan hedefe izleyeceği rotayı belirleme işlemidir. Bu iş yönlendirme algoritmalarıyla yapılır. [Slayt #28]\n\nSlaytta ayrıca, forwarding'in yerel yönlendirme tablosundaki (local forwarding table) başlık değerine ve gelen paketin başlığındaki hedef adresine dayandığı belirtilmektedir. [Slayt #28]",
+        "pages": [
+          28
+        ],
+        "not_covered": false,
+        "llm_calls": 0,
+        "error": null
+      },
+      "second": null,
+      "candidate": {
+        "id": "asst-044",
+        "similarity": 0.976265549659729,
+        "page_check": true
+      }
+    }
+  ],
+  "pairs": [
+    {
+      "id": "asst-002~asst-001",
+      "question": "İşveren neden iş sağlığı ve güvenliğinin garantörü sayılır?",
+      "stored_question": "İş sağlığı ve güvenliğinin tarafları kimlerdir, her birinin rolü nedir?",
+      "answer": "İş sağlığı ve güvenliğinin tarafları **işverenler, çalışanlar ve devlet**tir. Slaytlarda ayrıca \"diğer ilgililer\" de anılır. [Slayt #2]\n\n**İşveren:**\n- Çalışanların işle ilgili sağlık ve güvenliğini sağlamakla yükümlüdür. [Slayt #25]\n- Mesleki risklerin önlenmesi, eğitim ve bilgi verilmesi dâhil her türlü tedbiri alır, organizasyonu yapar ve gerekli araç ve gereçleri sağlar. [Slayt #25]\n- İş sağlığı ve güvenliği için gerekli her türlü önlemi alır ve araç ve gereçleri noksansız bulundurur. [Slayt #7]\n- Görevlendirdiği kişi veya kurumların ihtiyaçlarını karşılar, sağlık ve güvenlik hizmetleri arasında iş birliğini ve koordinasyonu sağlar. [Slayt #34]\n\n**Çalışanlar:**\n- Alınan her türlü önleme uymakla yükümlüdür. [Slayt #7]\n- Kendi görev alanında, işveren ve çalışan temsilcisiyle iş birliği yapar. [Slayt #104]\n- Teftişe yetkili makamın tespit ettiği noksanlık ve mevzuata aykırılıkların giderilmesinde işveren ve çalışan temsilcisiyle iş birliği yapar. [Slayt #104]\n\n**Devlet:**\n- Asgari iş sağlığı ve güvenliği düzenini oluşturur ve denetler. İş sözleşmelerindeki koşullar bu düzenin altında kalamaz. [Slayt #7]\n- Çalışanlar, işverenler ve devlet tarafından yapılması gerekenler, sistemin bir parçasıdır. [Slayt #2]",
+      "pages": [
+        2,
+        7,
+        25,
+        34,
+        104
+      ],
+      "similarity": 0.8118946552276611,
+      "paraphrase": false
+    },
+    {
+      "id": "asst-005~asst-004",
+      "question": "6331 sayılı Kanun hangi işyerlerine ve kimlere uygulanır?",
+      "stored_question": "6331 sayılı İş Sağlığı ve Güvenliği Kanunu'nun amacı nedir?",
+      "answer": "6331 sayılı Kanunun amacı, işyerlerinde iş sağlığı ve güvenliğinin sağlanması ve mevcut sağlık ve güvenlik şartlarının iyileştirilmesi için işveren ve çalışanların görev, yetki, sorumluluk, hak ve yükümlülüklerini düzenlemektir. [Slayt #7]",
+      "pages": [
+        7
+      ],
+      "similarity": 0.7514474391937256,
+      "paraphrase": false
+    },
+    {
+      "id": "asst-006~asst-005",
+      "question": "6331 sayılı Kanunun kapsamı dışında bırakılan faaliyetler nelerdir?",
+      "stored_question": "6331 sayılı Kanun hangi işyerlerine ve kimlere uygulanır?",
+      "answer": "6331 sayılı Kanun, kamu ve özel sektöre ait bütün işlere ve işyerlerine, faaliyet konusuna bakılmaksızın uygulanır. Kanun; işverenlere, işveren vekillerine, çırak ve stajyerler dahil tüm çalışanlara uygulanır. [Slayt #18]\n\nKanundaki \"çalışan\" tanımı, özel kanunlardaki statüye bakılmaksızın kamu veya özel işyerlerinde istihdam edilen gerçek kişiyi kapsar. [Slayt #18]\n\nBu kapsamda, iş sağlığı ve güvenliği bakımından işçilerin yanı sıra kamuda çalışan idare hukukuna tabi memurlar ile sözleşmeli personel de yer alır. [Slayt #18]",
+      "pages": [
+        18
+      ],
+      "similarity": 0.8218445181846619,
+      "paraphrase": false
+    },
+    {
+      "id": "asst-007~asst-004",
+      "question": "6331 sayılı Kanuna göre işyeri nasıl tanımlanır?",
+      "stored_question": "6331 sayılı İş Sağlığı ve Güvenliği Kanunu'nun amacı nedir?",
+      "answer": "6331 sayılı Kanunun amacı, işyerlerinde iş sağlığı ve güvenliğinin sağlanması ve mevcut sağlık ve güvenlik şartlarının iyileştirilmesi için işveren ve çalışanların görev, yetki, sorumluluk, hak ve yükümlülüklerini düzenlemektir. [Slayt #7]",
+      "pages": [
+        7
+      ],
+      "similarity": 0.7825676202774048,
+      "paraphrase": false
+    },
+    {
+      "id": "asst-009~asst-008",
+      "question": "B sınıfı iş güvenliği uzmanlığı belgesi almak için hangi şartlar gerekir?",
+      "stored_question": "İş güvenliği uzmanlığı belgesinin sınıfları nelerdir?",
+      "answer": "İş güvenliği uzmanlığı belgesinin üç sınıfı vardır: **A, B ve C sınıfı**. [Slayt #38]\n\n- **C sınıfı:** Lisans mezunu olmak, zorunlu eğitimi almak ve sınavı başarmak. Slayttaki koşul \"…\" ile devam ettiği için tam listesi slaytta görünmüyor. [Slayt #38]\n- **B sınıfı:** (3 yıl deneyim + zorunlu eğitim) veya yüksek lisans, ardından sınav. [Slayt #38]\n- **A sınıfı:** (4 yıl deneyim + zorunlu eğitim) veya doktora, ardından sınav. [Slayt #38]\n\nSlayt 37'deki A, B ve C sınıfları işyerlerinin tehlike sınıflarını gösterir; belge sınıflarıyla karıştırılmamalıdır. [Slayt #37]",
+      "pages": [
+        37,
+        38
+      ],
+      "similarity": 0.8437439799308777,
+      "paraphrase": false
+    },
+    {
+      "id": "asst-011~asst-010",
+      "question": "Tehlikeli sınıftaki bir işyerinde işyeri hekimi çalışan başına ayda en az kaç dakika görev yapmalıdır?",
+      "stored_question": "Çok tehlikeli sınıftaki bir işyerinde iş güvenliği uzmanı çalışan başına ayda en az ne kadar süre görev yapmalıdır?",
+      "answer": "Çok tehlikeli sınıftaki işyerlerinde iş güvenliği uzmanı, çalışan başına ayda en az 40 dakika görev yapmalıdır [Slayt #41]. Bu süre, 250 işçi için tam süreli çalışmaya denk gelir [Slayt #41].",
+      "pages": [
+        41
+      ],
+      "similarity": 0.8592566251754761,
+      "paraphrase": false
+    },
+    {
+      "id": "asst-012~asst-010",
+      "question": "İş güvenliği uzmanlarının eğitim programı en az kaç saattir?",
+      "stored_question": "Çok tehlikeli sınıftaki bir işyerinde iş güvenliği uzmanı çalışan başına ayda en az ne kadar süre görev yapmalıdır?",
+      "answer": "Çok tehlikeli sınıftaki işyerlerinde iş güvenliği uzmanı, çalışan başına ayda en az 40 dakika görev yapmalıdır [Slayt #41]. Bu süre, 250 işçi için tam süreli çalışmaya denk gelir [Slayt #41].",
+      "pages": [
+        41
+      ],
+      "similarity": 0.8102027177810669,
+      "paraphrase": false
+    },
+    {
+      "id": "asst-016~asst-015",
+      "question": "Risk değerlendirmesi ne sıklıkla yenilenmelidir?",
+      "stored_question": "Risk değerlendirmesinde risk ile tehlike arasındaki fark nedir?",
+      "answer": "Slaytlarda risk ile tehlike için açık bir tanım yoktur. Ancak iki kavramın değerlendirmedeki yeri ayrılmıştır:\n\n- **Tehlike:** Risk değerlendirmesinin ilk adımı, işyerinde mevcut tehlike kaynaklarının baştan tespit edilmesidir [Slayt #55] [Slayt #60]. Belgede de \"belirlenen tehlike kaynakları ile tehlikeler\" ve \"tespit edilen riskler\" ayrı kalemler olarak yer alır [Slayt #68].\n- **Risk:** Tehlike kaynaklarının gerçekleşme olasılığı ile çalışma çevresine verebileceği zararın ortaya konması, riskin analiz edilip derecelendirilmesi anlamına gelir [Slayt #55]. Risk, tehlikelerin belirlenmesinden sonra \"belirlenme, analiz etme ve derecelendirme\" aşamasında ele alınır [Slayt #60].\n\nÖzetle, tehlike potansiyel kaynağı tanımlar; risk ise bu kaynağın olasılığını ve doğurabileceği zararı analiz edilerek belirlenen durumdur [Slayt #55] [Slayt #60].",
+      "pages": [
+        55,
+        60,
+        68
+      ],
+      "similarity": 0.7790220975875854,
+      "paraphrase": false
+    },
+    {
+      "id": "asst-017~asst-016",
+      "question": "Risk değerlendirmesinde uygulamada hangi yöntemler kullanılır?",
+      "stored_question": "Risk değerlendirmesi ne sıklıkla yenilenmelidir?",
+      "answer": "Risk değerlendirmesi, işyerinin tehlike sınıfına göre belirli sürelerde yenilenir: çok tehlikeli işyerlerinde en geç iki yılda, tehlikeli işyerlerinde en geç dört yılda, az tehlikeli işyerlerinde en geç altı yılda bir [Slayt #69].\n\nBu sürelerin dışında, aşağıdaki durumlarda risk değerlendirmesi tamamen veya kısmen yenilenir [Slayt #69]:\n- İşyerinin taşınması veya binalarda değişiklik yapılması.\n- Teknoloji, kullanılan madde veya ekipmanlarda değişiklik olması.\n- Üretim yönteminde değişiklik olması.\n- İş kazası, meslek hastalığı veya ramak kala olay meydana gelmesi.\n- Çalışma ortamına ait sınır değerlere ilişkin mevzuat değişikliği olması.\n- Çalışma ortamı ölçümü ve sağlık gözetim sonuçlarına göre gerekli görülmesi.\n- İşyeri dışından kaynaklanan ve işyerini etkileyebilecek yeni bir tehlikenin ortaya çıkması.",
+      "pages": [
+        69
+      ],
+      "similarity": 0.8290452361106873,
+      "paraphrase": false
+    },
+    {
+      "id": "asst-021~asst-010",
+      "question": "Az tehlikeli sınıftaki bir işyerinde söndürme, kurtarma ve koruma ekipleri için kaç çalışana bir destek elemanı görevlendirilir?",
+      "stored_question": "Çok tehlikeli sınıftaki bir işyerinde iş güvenliği uzmanı çalışan başına ayda en az ne kadar süre görev yapmalıdır?",
+      "answer": "Çok tehlikeli sınıftaki işyerlerinde iş güvenliği uzmanı, çalışan başına ayda en az 40 dakika görev yapmalıdır [Slayt #41]. Bu süre, 250 işçi için tam süreli çalışmaya denk gelir [Slayt #41].",
+      "pages": [
+        41
+      ],
+      "similarity": 0.7209035754203796,
+      "paraphrase": false
+    },
+    {
+      "id": "asst-023~asst-020",
+      "question": "Tehlikeli ve çok tehlikeli işyerlerinde çalışacak kişiler işe başlamadan önce ne sunmalıdır, bu belgeyi kim verir?",
+      "stored_question": "Ciddi ve yakın bir tehlikeyle karşılaşan çalışan ne yapabilir?",
+      "answer": "Ciddi ve yakın bir tehlikeyle karşılaşan çalışan şu yolları izleyebilir:\n\n- **Kurula ya da işverene başvurabilir.** Kurulun bulunmadığı işyerlerinde işverene başvurarak durumun tespit edilmesini ve gerekli tedbirlerin alınmasına karar verilmesini talep edebilir. Kurul acilen toplanır, işveren derhâl karar verir ve durumu tutanakla tespit eder. Karar çalışana ve çalışan temsilcisine yazılı olarak bildirilir. [Slayt #112]\n- **Tehlikeyi derhal bildirebilir.** Ciddi ve yakın bir tehlikeyle karşılaştığında işverene veya çalışan temsilcisine derhal haber vermekle yükümlüdür. [Slayt #103]\n- **Önlenemeyen tehlike durumunda işyerini terk edebilir.** Tehlike önlenemez nitelikteyse, başvuru usulüne uymak zorunda kalmadan işyerini veya tehlikeli bölgeyi terk edip belirlenen güvenli yere gidebilir. Bu hareketleri nedeniyle hakları kısıtlanamaz. [Slayt #80]\n- **Müdahale edebilir.** İşveren, tehlike durumunda çalışanların bilgileri ve mevcut teknik donanımları çerçevesinde müdahale edebilmesine imkân sağlar. Bu durumda, ihmal veya dikkatsizlik yoksa yaptığı müdahaleden dolayı sorumlu tutulamaz. [Slayt #78]",
+      "pages": [
+        78,
+        80,
+        103,
+        112
+      ],
+      "similarity": 0.7355507612228394,
+      "paraphrase": false
+    },
+    {
+      "id": "asst-029~asst-001",
+      "question": "İş sağlığı ve güvenliği kurulu kaç kişiden oluşur?",
+      "stored_question": "İş sağlığı ve güvenliğinin tarafları kimlerdir, her birinin rolü nedir?",
+      "answer": "İş sağlığı ve güvenliğinin tarafları **işverenler, çalışanlar ve devlet**tir. Slaytlarda ayrıca \"diğer ilgililer\" de anılır. [Slayt #2]\n\n**İşveren:**\n- Çalışanların işle ilgili sağlık ve güvenliğini sağlamakla yükümlüdür. [Slayt #25]\n- Mesleki risklerin önlenmesi, eğitim ve bilgi verilmesi dâhil her türlü tedbiri alır, organizasyonu yapar ve gerekli araç ve gereçleri sağlar. [Slayt #25]\n- İş sağlığı ve güvenliği için gerekli her türlü önlemi alır ve araç ve gereçleri noksansız bulundurur. [Slayt #7]\n- Görevlendirdiği kişi veya kurumların ihtiyaçlarını karşılar, sağlık ve güvenlik hizmetleri arasında iş birliğini ve koordinasyonu sağlar. [Slayt #34]\n\n**Çalışanlar:**\n- Alınan her türlü önleme uymakla yükümlüdür. [Slayt #7]\n- Kendi görev alanında, işveren ve çalışan temsilcisiyle iş birliği yapar. [Slayt #104]\n- Teftişe yetkili makamın tespit ettiği noksanlık ve mevzuata aykırılıkların giderilmesinde işveren ve çalışan temsilcisiyle iş birliği yapar. [Slayt #104]\n\n**Devlet:**\n- Asgari iş sağlığı ve güvenliği düzenini oluşturur ve denetler. İş sözleşmelerindeki koşullar bu düzenin altında kalamaz. [Slayt #7]\n- Çalışanlar, işverenler ve devlet tarafından yapılması gerekenler, sistemin bir parçasıdır. [Slayt #2]",
+      "pages": [
+        2,
+        7,
+        25,
+        34,
+        104
+      ],
+      "similarity": 0.8278008699417114,
+      "paraphrase": false
+    },
+    {
+      "id": "asst-036~asst-035",
+      "question": "İletim gecikmesi (transmission delay) nasıl hesaplanır?",
+      "stored_question": "What are the four sources of packet delay at a node?",
+      "answer": "Bir düğümde paket gecikmesinin dört kaynağı vardır:\n\n1. **Düğüm işleme gecikmesi (dproc):** Bit hatalarını kontrol etme ve çıkış bağlantısını belirleme işlemlerinden kaynaklanır. Genellikle msec'den küçüktür. [Slayt #45]\n2. **Kuyruk gecikmesi (dqueue):** Paketin çıkış bağlantısında iletilmek için beklediği süredir ve yönlendiricinin tıkanıklık düzeyine bağlıdır. [Slayt #45]\n3. **İletim gecikmesi (dtrans):** dtrans = L/R formülüyle hesaplanır; L paket uzunluğu (bit), R bağlantı bant genişliğidir (bps). [Slayt #46]\n4. **Yayılım gecikmesi (dprop):** dprop = d/s formülüyle hesaplanır; d fiziksel bağlantının uzunluğu, s yayılım hızıdır. [Slayt #46]\n\nToplam düğüm gecikmesi: dnodal = dproc + dqueue + dtrans + dprop [Slayt #45]",
+      "pages": [
+        45,
+        46
+      ],
+      "similarity": 0.7313914895057678,
+      "paraphrase": false
+    },
+    {
+      "id": "asst-037~asst-036",
+      "question": "Yayılma gecikmesi (propagation delay) nasıl hesaplanır?",
+      "stored_question": "İletim gecikmesi (transmission delay) nasıl hesaplanır?",
+      "answer": "İletim gecikmesi, L-bit uzunluğundaki bir paketin bağlantıya R bps hızıyla gönderilmesi için geçen süredir. Formül: dtrans = L/R [Slayt #46]. Burada L paket uzunluğunu (bit), R ise bağlantı bant genişliğini (bps) ifade eder [Slayt #46]. Ayrıca slayt, bu süreyi paketin bağlantıya \"itilmesi\" için gereken zaman olarak tanımlar [Slayt #26] ve formülü aynı biçimde verir: L (bits) / R (bits/sec) [Slayt #20].",
+      "pages": [
+        20,
+        26,
+        46
+      ],
+      "similarity": 0.8374830484390259,
+      "paraphrase": false
+    },
+    {
+      "id": "asst-038~asst-036",
+      "question": "In the store-and-forward example with L = 7.5 Mbits and R = 1.5 Mbps, what is the one-hop transmission delay?",
+      "stored_question": "İletim gecikmesi (transmission delay) nasıl hesaplanır?",
+      "answer": "İletim gecikmesi, L-bit uzunluğundaki bir paketin bağlantıya R bps hızıyla gönderilmesi için geçen süredir. Formül: dtrans = L/R [Slayt #46]. Burada L paket uzunluğunu (bit), R ise bağlantı bant genişliğini (bps) ifade eder [Slayt #46]. Ayrıca slayt, bu süreyi paketin bağlantıya \"itilmesi\" için gereken zaman olarak tanımlar [Slayt #26] ve formülü aynı biçimde verir: L (bits) / R (bits/sec) [Slayt #20].",
+      "pages": [
+        20,
+        26,
+        46
+      ],
+      "similarity": 0.7058330178260803,
+      "paraphrase": false
+    },
+    {
+      "id": "asst-031~asst-016",
+      "question": "Az tehlikeli bir işyeri risk değerlendirmesini kaç yılda bir yenilemek zorundadır?",
+      "stored_question": "Risk değerlendirmesi ne sıklıkla yenilenmelidir?",
+      "answer": "Risk değerlendirmesi, işyerinin tehlike sınıfına göre belirli sürelerde yenilenir: çok tehlikeli işyerlerinde en geç iki yılda, tehlikeli işyerlerinde en geç dört yılda, az tehlikeli işyerlerinde en geç altı yılda bir [Slayt #69].\n\nBu sürelerin dışında, aşağıdaki durumlarda risk değerlendirmesi tamamen veya kısmen yenilenir [Slayt #69]:\n- İşyerinin taşınması veya binalarda değişiklik yapılması.\n- Teknoloji, kullanılan madde veya ekipmanlarda değişiklik olması.\n- Üretim yönteminde değişiklik olması.\n- İş kazası, meslek hastalığı veya ramak kala olay meydana gelmesi.\n- Çalışma ortamına ait sınır değerlere ilişkin mevzuat değişikliği olması.\n- Çalışma ortamı ölçümü ve sağlık gözetim sonuçlarına göre gerekli görülmesi.\n- İşyeri dışından kaynaklanan ve işyerini etkileyebilecek yeni bir tehlikenin ortaya çıkması.",
+      "pages": [
+        69
+      ],
+      "similarity": 0.763801634311676,
+      "paraphrase": true
+    },
+    {
+      "id": "asst-032~asst-019",
+      "question": "Bir iş kazası olduğunda işverenin SGK'ya bildirim süresi nedir?",
+      "stored_question": "İşveren bir iş kazasını Sosyal Güvenlik Kurumuna ne zamana kadar bildirmelidir?",
+      "answer": "İşveren, iş kazalarını kazadan sonraki üç iş günü içinde Sosyal Güvenlik Kurumuna bildirmelidir. [Slayt #83]",
+      "pages": [
+        83
+      ],
+      "similarity": 0.8193901777267456,
+      "paraphrase": true
+    },
+    {
+      "id": "asst-033~asst-008",
+      "question": "İş güvenliği uzmanlarının A, B ve C belgeleri hangi işyerleri içindir?",
+      "stored_question": "İş güvenliği uzmanlığı belgesinin sınıfları nelerdir?",
+      "answer": "İş güvenliği uzmanlığı belgesinin üç sınıfı vardır: **A, B ve C sınıfı**. [Slayt #38]\n\n- **C sınıfı:** Lisans mezunu olmak, zorunlu eğitimi almak ve sınavı başarmak. Slayttaki koşul \"…\" ile devam ettiği için tam listesi slaytta görünmüyor. [Slayt #38]\n- **B sınıfı:** (3 yıl deneyim + zorunlu eğitim) veya yüksek lisans, ardından sınav. [Slayt #38]\n- **A sınıfı:** (4 yıl deneyim + zorunlu eğitim) veya doktora, ardından sınav. [Slayt #38]\n\nSlayt 37'deki A, B ve C sınıfları işyerlerinin tehlike sınıflarını gösterir; belge sınıflarıyla karıştırılmamalıdır. [Slayt #37]",
+      "pages": [
+        37,
+        38
+      ],
+      "similarity": 0.804384171962738,
+      "paraphrase": true
+    },
+    {
+      "id": "asst-034~asst-013",
+      "question": "İşyeri hekimi çalışanlara reçete yazıp tedavi uygular mı?",
+      "stored_question": "İşyeri hekiminin görevi çalışanları tedavi etmek midir?",
+      "answer": "Hayır. İşyeri hekiminin görevi tedavi (reçete) değildir. Görevi koruyucu hekimliktir ve işçilerin sağlık ve çalışma yetisini koruyup iyileştirmektir. [Slayt #43]",
+      "pages": [
+        43
+      ],
+      "similarity": 0.9429789781570435,
+      "paraphrase": true
+    },
+    {
+      "id": "asst-052~asst-035",
+      "question": "Bir paketin bir düğümde yaşadığı toplam gecikme hangi bileşenlerden oluşur?",
+      "stored_question": "What are the four sources of packet delay at a node?",
+      "answer": "Bir düğümde paket gecikmesinin dört kaynağı vardır:\n\n1. **Düğüm işleme gecikmesi (dproc):** Bit hatalarını kontrol etme ve çıkış bağlantısını belirleme işlemlerinden kaynaklanır. Genellikle msec'den küçüktür. [Slayt #45]\n2. **Kuyruk gecikmesi (dqueue):** Paketin çıkış bağlantısında iletilmek için beklediği süredir ve yönlendiricinin tıkanıklık düzeyine bağlıdır. [Slayt #45]\n3. **İletim gecikmesi (dtrans):** dtrans = L/R formülüyle hesaplanır; L paket uzunluğu (bit), R bağlantı bant genişliğidir (bps). [Slayt #46]\n4. **Yayılım gecikmesi (dprop):** dprop = d/s formülüyle hesaplanır; d fiziksel bağlantının uzunluğu, s yayılım hızıdır. [Slayt #46]\n\nToplam düğüm gecikmesi: dnodal = dproc + dqueue + dtrans + dprop [Slayt #45]",
+      "pages": [
+        45,
+        46
+      ],
+      "similarity": 0.7558270692825317,
+      "paraphrase": true
+    },
+    {
+      "id": "asst-053~asst-041",
+      "question": "What are the layers of the Internet protocol stack?",
+      "stored_question": "İnternet protokol yığınının katmanları nelerdir?",
+      "answer": "[Slayt #61] İnternet protokol yığınının katmanları şunlardır:\n\n- **Uygulama (application):** Ağ uygulamalarını destekler; FTP, SMTP, HTTP. [Slayt #61]\n- **Taşıma (transport):** Süreçten süreçe veri aktarımı; TCP, UDP. [Slayt #61]\n- **Ağ (network):** Datagramların kaynaktan hedefe yönlendirilmesi; IP, yönlendirme protokolleri. [Slayt #61]\n- **Bağlantı (link):** Komşu ağ elemanları arasında veri aktarımı; Ethernet, 802.11 (WiFi), PPP. [Slayt #61]\n- **Fiziksel (physical):** Bitlerin \"kablo üzerinde\" iletilmesi. [Slayt #61]",
+      "pages": [
+        61
+      ],
+      "similarity": 0.8830606937408447,
+      "paraphrase": true
+    },
+    {
+      "id": "asst-054~asst-044",
+      "question": "Yönlendiricide routing ile forwarding arasındaki fark nedir?",
+      "stored_question": "What is the difference between forwarding and routing?",
+      "answer": "**Yönlendirme (forwarding)**, paketi bir yönlendiricinin giriş portundan uygun çıkış portuna taşıma işlemidir. [Slayt #28]\n\n**Yönlendirme (routing)** ise paketlerin kaynaktan hedefe izleyeceği rotayı belirleme işlemidir. Bu iş yönlendirme algoritmalarıyla yapılır. [Slayt #28]\n\nSlaytta ayrıca, forwarding'in yerel yönlendirme tablosundaki (local forwarding table) başlık değerine ve gelen paketin başlığındaki hedef adresine dayandığı belirtilmektedir. [Slayt #28]",
+      "pages": [
+        28
+      ],
+      "similarity": 0.976265549659729,
+      "paraphrase": true
+    }
+  ]
+}

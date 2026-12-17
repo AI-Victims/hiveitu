@@ -2,7 +2,30 @@
 
 Moderasyon, dilekçe taslağı ve doküman asistanının yanıt kalitesini ölçen setler, rubrik ve araçlar. Kod: [`services/api/tests/evaluation/`](../../services/api/tests/evaluation/).
 
-**Durum:** Gerçek modelle ölçüm henüz yapılmadı. Moderasyon setinde Hamza'nın ve Furkan'ın etiketleri tamam (120'şer), uyuşmazlık yok. Asistan seti (iki ders, 54 soru) ve ölçüm aracı hazır; araç gerçek gömme modeli ve sahte LLM ile denendi, ölçüm Claude anahtarını bekliyor. Dilekçe seti (11 girdi), rubriği ve ölçüm aracı hazır; araç sahte LLM ile denendi, ölçüm AI anahtarını bekliyor.
+## Sonuçlar
+
+Claude Haiku 5.5 ile ölçüldü. Moderasyon ve dilekçe 15 Aralık 2026, asistan 16 Aralık 2026 ölçümüdür. `evidence: true` ölçümün geçerli olduğunu gösterir, hedefin tuttuğunu değil.
+
+| Ölçüm | Hedef | Sonuç | Kanıt durumu | Rapor |
+|---|---|---|---|---|
+| NFR-04: süre | %95'inde kayıtlı cevap 1 sn, yeni cevap 10 sn içinde | Yeni: 47/47 sınırın içinde (en uzun 9,51 sn). Kayıtlı: 47/47 (en uzun 0,02 sn). Hedef karşılandı | `evidence: true`; süre yalnızca `documents.ask` çağrısınındır, sunucuda ölçülmedi | [asistan](results/2026-12-16-haiku-5-5-hybrid/assistant_report.md) |
+| NFR-05: cevap ve sayfa | En az %80 | 33/37 (%89,2), hedef karşılandı. Kapsam dışı "dokümanda yok": 10/10 | `evidence: true`; iyimser olabilir (aşağıda) | [asistan](results/2026-12-16-haiku-5-5-hybrid/assistant_report.md) |
+| NFR-06: moderasyon (eşik 0.50) | TPR en az %80, FPR en fazla %10 | TPR %100 (45/45), FPR %1,3 (1/75), hedef karşılandı | `evidence: true`; set bilerek ılımlı | [moderasyon](results/2026-12-15-haiku-5-5/moderation_report.md) |
+| NFR-13: yanlış yeniden kullanım | En fazla %5 | 0,90 eşiğinde 2 yeniden kullanımda hata görülmedi. Örnek az olduğu için hedefin tuttuğu kanıtlanmadı (gerçek oranın %95 güvenle üst sınırı %77,6). Araç 0,88 önerdi; fark tek bir örnek olduğundan 0,90 korundu | Ölçüm geçerli, hedef için yetersiz | [asistan](results/2026-12-16-haiku-5-5-hybrid/assistant_report.md) |
+| Dilekçe rubriği (1–3, 11 taslak) | Sayısal hedef yok | Resmî dil 3,00 · Birinci çoğul 3,00 · Yalnızca verilen bilgi 2,00 · Hitap ve kapanış 3,00 · Uzunluk 2,91 · Talebin netliği 2,45 | `evidence: true` | [dilekçe](results/2026-12-15-haiku-5-5/petition_report.md) |
+
+### Asistanın iki ölçümü
+
+1. **15 Aralık (yalnız vektör araması, `TOP_K` 5):** Tek puanlayanla (Hamza) 29/37; **kanıt değil**. Bu sayı [Hamza'nın puan dosyasından](results/2026-12-15-haiku-5-5/assistant_grades_hamza.csv) hesaplanır; [o klasörün raporu](results/2026-12-15-haiku-5-5/assistant_report.md) puanlamadan önceki hâlidir ve oran göstermez. Aynı gün bundan önce, slayt araması `SLIDES_INDEX_UNAVAILABLE` verdiği için eksik kalan bir koşu da oldu ([#261](https://github.com/AI-Victims/hiveitu/issues/261)).
+2. **16 Aralık (karma arama, `TOP_K` 10):** İlk sonuçtan sonra arama karma (vektör + kelime) yapıldı ve `TOP_K` 10 oldu ([#231](https://github.com/AI-Victims/hiveitu/issues/231), [#263](https://github.com/AI-Victims/hiveitu/pull/263)), sonra aynı setle yeniden ölçüldü: [rapor](results/2026-12-16-haiku-5-5-hybrid/assistant_report.md). **Aynı set hem iyileştirmede hem son ölçümde kullanıldığı için ikinci sonuç iyimser olabilir.**
+
+### Puanlar nasıl verildi
+
+- **Moderasyon:** Etiketler Hamza ve Furkan'ındır; AI'ın set için önerdiği etiketlerle aynı çıktı (Hamza'nın ilk ~40 öğe için sınırlaması [aşağıda](#etiketleme)).
+- **Dilekçe:** İlk puanları Hamza ve Furkan bağımsız verdi; farklarda kararı ikisi verdi, konuşmada AI'dan da yararlanıldı.
+- **Asistan (16 Aralık):** İlk puanları Hamza ve Yusuf ayrı verdi; 5 farkta kararı ikisi verdi. AI soruları ve ölçütü gösterdi, karar önermedi.
+- AI ölçütleri puanlamadan önce örneklerle açıkladı.
+- Yusuf, [#263](https://github.com/AI-Victims/hiveitu/pull/263)'ü incelediği için aramanın beklenen sayfayı bulma sonucunu (34/37) önceden görmüştü.
 
 ## Hedefler
 
@@ -232,9 +255,9 @@ PowerShell'de `export X=y` yerine `$env:X="y"` yazılır; iş bitince `Remove-It
 
 ### Puanlama
 
-İki kişi (Hamza ve Furkan) birbirinin dosyasına bakmadan puanlar.
+İki kişi (Hamza ve Yusuf) birbirinin dosyasına bakmadan puanlar.
 
-1. Ölçüm klasöründeki kendi dosyanı (`assistant_grades_hamza.csv` / `assistant_grades_furkan.csv`) aç. Boş hücrelere `evet` ya da `hayır` yaz, `-` olan hücrelere dokunma. Diğer sütunları değiştirme, Excel'de **"CSV UTF-8"** olarak kaydet.
+1. Ölçüm klasöründeki kendi dosyanı (`assistant_grades_hamza.csv` / `assistant_grades_yusuf.csv`) aç. Boş hücrelere `evet` ya da `hayır` yaz, `-` olan hücrelere dokunma. Diğer sütunları değiştirme, Excel'de **"CSV UTF-8"** olarak kaydet.
 
    | Sütun | Soru |
    |---|---|

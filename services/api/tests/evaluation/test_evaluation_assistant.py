@@ -616,17 +616,17 @@ def _fill(path: Path, grades: dict[tuple[str, str], str]) -> None:
         writer.writerows(rows)
 
 
-def _graded(measured: dict, out: Path, hamza: dict | None = None, furkan: dict | None = None):
+def _graded(measured: dict, out: Path, hamza: dict | None = None, yusuf: dict | None = None):
     out.mkdir()
     assistant_grades.write_sheets(measured, out)
-    for rater, changes in (("hamza", hamza), ("furkan", furkan)):
+    for rater, changes in (("hamza", hamza), ("yusuf", yusuf)):
         if changes is not None:
             _fill(out / f"assistant_grades_{rater}.csv", ALL_YES | changes)
     return assistant_grades.load_grades(measured, out)
 
 
-def _report(measured: dict, out: Path, hamza: dict | None = None, furkan: dict | None = None):
-    grades = _graded(measured, out, hamza, furkan)
+def _report(measured: dict, out: Path, hamza: dict | None = None, yusuf: dict | None = None):
+    grades = _graded(measured, out, hamza, yusuf)
     return assistant_report.build_report(measured, grades)
 
 
@@ -720,7 +720,7 @@ def test_failed_question_counts_as_wrong(measured: dict, tmp_path: Path) -> None
     out = tmp_path / "out"
     out.mkdir()
     assistant_grades.write_sheets(measured, out)
-    for rater in ("hamza", "furkan"):
+    for rater in ("hamza", "yusuf"):
         _fill(
             out / f"assistant_grades_{rater}.csv",
             {key: value for key, value in ALL_YES.items() if key not in grades},
@@ -790,7 +790,7 @@ def test_sheet_shows_what_to_grade_and_hides_the_rest(measured: dict, tmp_path: 
     out = tmp_path / "out"
     out.mkdir()
     assistant_grades.write_sheets(measured, out)
-    with (out / "assistant_grades_furkan.csv").open(encoding="utf-8-sig", newline="") as file:
+    with (out / "assistant_grades_yusuf.csv").open(encoding="utf-8-sig", newline="") as file:
         rows = {row["id"]: row for row in csv.DictReader(file, delimiter=";")}
 
     assert list(rows) == ["asst-001", "asst-002", "asst-003", "asst-004~asst-001"]
@@ -845,7 +845,7 @@ def test_grades_are_read_without_asking_again(
     llm = StubLLM(clock)
     _, data = run(llm)
     calls, out = llm.calls, tmp_path / "out"
-    for rater in ("hamza", "furkan"):
+    for rater in ("hamza", "yusuf"):
         sheet = out / f"assistant_grades_{rater}.csv"
         with sheet.open(encoding="utf-8-sig", newline="") as file:
             rows = list(csv.DictReader(file, delimiter=";"))

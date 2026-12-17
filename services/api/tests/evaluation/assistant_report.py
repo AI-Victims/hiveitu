@@ -7,8 +7,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from tests.evaluation import assistant_grades, dataset
-from tests.evaluation.assistant_grades import Cell, Grades
-from tests.evaluation.labels import RATERS
+from tests.evaluation.assistant_grades import RATERS, Cell, Grades
 from tests.evaluation.metrics import (
     NFR13_MAX_WRONG_REUSE,
     AnswerGrade,
