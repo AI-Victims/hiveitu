@@ -10,5 +10,8 @@
     "task": "python scripts/task.py",
     "contract:export": "python services/api/scripts/export_openapi.py",
     "contract:generate": "pnpm -r --if-present run generate"
+  },
+  "pnpm": {
+    "requiredScripts": ["lint", "typecheck", "test"]
   }
 }
