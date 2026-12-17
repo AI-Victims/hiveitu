@@ -134,6 +134,7 @@ def test_search_with_pagination_keeps_the_filter(api, load_term) -> None:
         ("yapı statiği", ["YAP 201E"]),
         ("YAPI", ["YAP 201E"]),
         ("matematik ı", ["MAT 103E"]),
+        ("fız 101", ["FIZ 101E"]),
     ],
 )
 def test_search_treats_dotless_i_as_i(api, load_term, q: str, expected) -> None:
