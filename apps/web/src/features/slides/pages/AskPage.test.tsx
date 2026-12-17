@@ -53,6 +53,11 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
+const firstPageCalls = (path: string) =>
+  (vi.mocked(api.GET).mock.calls as unknown[][]).filter(
+    ([p, options]) => p === path && !(options as { params?: { query?: { cursor?: string } } })?.params?.query?.cursor,
+  ).length;
+
 describe("AskPage", () => {
   it("shows the answer with slide badges and rendered Markdown", async () => {
     withDocs(doc(5));
@@ -270,6 +275,39 @@ describe("AskPage", () => {
     expect(await screen.findByRole("heading", { name: "Hafta 5: Taşıma Katmanı" })).toBeTruthy();
   });
 
+  it("retries INVALID_CURSOR while walking pages from the first page", async () => {
+    routeGet(api.GET, {
+      [COURSE_COMMUNITY]: () => ok(community),
+      [DOCS]: ({ params }) =>
+        params?.query?.cursor === "c2" ? fail(400, "INVALID_CURSOR") : ok({ items: [doc(4)], next_cursor: "c2" }),
+    });
+    renderSlides(PATH);
+    fireEvent.click(await screen.findByRole("button", { name: "Tekrar dene" }));
+    await waitFor(() => expect(firstPageCalls(DOCS)).toBe(2));
+  });
+
+  it("shows the server message for an unknown code, else the general message", async () => {
+    withDocs(doc(5));
+    vi.mocked(api.POST)
+      .mockResolvedValueOnce({ error: { error: { code: "NEW_CODE", message: "Sunucunun Türkçe mesajı." } }, response: { status: 409 } } as never)
+      .mockResolvedValueOnce({ error: { error: { code: "OTHER_CODE" } }, response: { status: 409 } } as never);
+    renderSlides(PATH);
+    await ask("TCP nedir?");
+    expect(await screen.findByText("Sunucunun Türkçe mesajı.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Sor" }));
+    expect(await screen.findByText("Bir hata oluştu. Lütfen tekrar deneyin.")).toBeTruthy();
+  });
+
+  it("marks the answers as a log and the slide badges as a group", async () => {
+    withDocs(doc(5));
+    vi.mocked(api.POST).mockResolvedValue(ok(answer) as never);
+    renderSlides(PATH);
+    await ask("TCP nedir?");
+    const group = await screen.findByRole("group", { name: "Kaynak slaytlar" });
+    expect(group.textContent).toContain("Slayt 12");
+    expect(screen.getByRole("log", { name: "Soru ve cevaplar" }).contains(group)).toBe(true);
+  });
+
   it("says not found only after every page loaded", async () => {
     routeGet(api.GET, {
       [COURSE_COMMUNITY]: () => ok(community),
@@ -304,5 +342,16 @@ describe("AskPage", () => {
     await ask("TCP nedir?");
     const badge = await screen.findByText("Slayt 12");
     await waitFor(() => expect(badge.closest("[aria-live='polite']")).not.toBeNull());
+  });
+});
+
+describe("AskPage focus", () => {
+  it("returns focus to the question box after an answer", async () => {
+    withDocs(doc(5));
+    vi.mocked(api.POST).mockResolvedValue(ok(answer) as never);
+    renderSlides(PATH);
+    const box = await ask("TCP bağlantısı nasıl kurulur?");
+    expect(await screen.findByText("Slayt 12")).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(box));
   });
 });

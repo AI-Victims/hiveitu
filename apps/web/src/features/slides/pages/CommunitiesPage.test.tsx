@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../../../app/api";
-import { community, ok, renderSlides, routeGet, signIn, signOut } from "../testUtils";
+import { community, fail, ok, renderSlides, routeGet, signIn, signOut } from "../testUtils";
 
 vi.mock("../../../app/api", () => ({ api: { GET: vi.fn(), POST: vi.fn(), PUT: vi.fn() } }));
 
@@ -17,6 +17,11 @@ beforeEach(() => {
 });
 
 const MINE = "/api/v1/communities/mine";
+
+const firstPageCalls = (path: string) =>
+  (vi.mocked(api.GET).mock.calls as unknown[][]).filter(
+    ([p, options]) => p === path && !(options as { params?: { query?: { cursor?: string } } })?.params?.query?.cursor,
+  ).length;
 
 describe("CommunitiesPage", () => {
   it("lists my communities; a community without a course cannot be opened", async () => {
@@ -76,6 +81,17 @@ describe("CommunitiesPage", () => {
     fireEvent.click(retry);
     await waitFor(() => expect(screen.queryByRole("button", { name: "Tekrar dene" })).toBeNull());
     expect(vi.mocked(api.GET).mock.calls.length).toBe(calls + 1);
+  });
+
+  it("retries INVALID_CURSOR on the next page from the first page", async () => {
+    routeGet(api.GET, {
+      [MINE]: ({ params }) =>
+        params?.query?.cursor === "c2" ? fail(400, "INVALID_CURSOR") : ok({ items: [community], next_cursor: "c2" }),
+    });
+    renderSlides("/slides");
+    fireEvent.click(await screen.findByRole("button", { name: "Daha fazla yükle" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Tekrar dene" }));
+    await waitFor(() => expect(firstPageCalls(MINE)).toBe(2));
   });
 
   it("keeps links inside /embed", async () => {

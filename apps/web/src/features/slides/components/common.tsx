@@ -4,10 +4,14 @@ import { Link as RouterLink, useLocation } from "react-router-dom";
 
 import { errorMessage } from "../errors";
 
+export function useIsEmbed(): boolean {
+  const { pathname } = useLocation();
+  return pathname === "/embed" || pathname.startsWith("/embed/");
+}
+
 /** `/embed` altında açıldıysa bağlantılar da orada kalır. */
 export function useSlidesBase(): string {
-  const { pathname } = useLocation();
-  return pathname === "/embed" || pathname.startsWith("/embed/") ? "/embed/slides" : "/slides";
+  return useIsEmbed() ? "/embed/slides" : "/slides";
 }
 
 /** Yalnızca pozitif tam sayı kimlikleri kabul eder; diğerlerinde istek atılmaz. */

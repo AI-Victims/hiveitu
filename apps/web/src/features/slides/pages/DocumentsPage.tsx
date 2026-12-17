@@ -1,7 +1,10 @@
-import { Alert, List, ListItemButton, ListItemText, Stack, Typography } from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
+import { Alert, Button, List, ListItem, ListItemButton, ListItemText, Snackbar, Stack, Typography } from "@mui/material";
+import { useState } from "react";
 import { Link as RouterLink, useParams } from "react-router-dom";
 
-import { useCourseCommunity, useCourseDocuments } from "../api";
+import { type SlideDocument, useCourseCommunity, useCourseDocuments } from "../api";
+import { DocumentFormDialog } from "../components/DocumentFormDialog";
 import { JoinPrompt } from "../components/JoinPrompt";
 import {
   BackLink,
@@ -9,10 +12,14 @@ import {
   Loading,
   RetryAlert,
   parseId,
+  useIsEmbed,
   useSlidesBase,
   wrapText,
 } from "../components/common";
-import { isNotMember } from "../errors";
+import { RemoveDocumentDialog } from "../components/RemoveDocumentDialog";
+import { isNotMember, retryPages } from "../errors";
+
+type Dialog = { kind: "add" } | { kind: "replace" | "remove"; document: SlideDocument } | null;
 
 export function DocumentsPage() {
   const courseId = parseId(useParams().courseId);
@@ -31,6 +38,14 @@ function CourseDocuments({ courseId }: { courseId: number }) {
   const documents = useCourseDocuments(courseId);
   const items = documents.data?.pages.flatMap((page) => page.items) ?? [];
   const title = community.data ? `${community.data.code} · ${community.data.name}` : "Ders dokümanları";
+  // Yönetim yalnızca web'de ve yalnızca sunucu `can_moderate` dediyse; asıl yetki kontrolü sunucuda.
+  const canManage = !useIsEmbed() && community.data?.can_moderate === true;
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const done = (message: string) => {
+    setDialog(null);
+    setNotice(message);
+  };
 
   // Hata veriden önce bakılır: önbellekte eski liste olsa bile üye olmayana gösterilmez.
   const body = isNotMember(documents.error) ? (
@@ -46,21 +61,28 @@ function CourseDocuments({ courseId }: { courseId: number }) {
       ) : (
         <List disablePadding>
           {items.map((document) => (
-            <ListItemButton
-              key={document.id}
-              divider
-              component={RouterLink}
-              to={`${base}/courses/${courseId}/documents/${document.id}`}
-            >
-              <ListItemText primary={document.title} secondary={`${document.page_count} sayfa`} sx={wrapText} />
-            </ListItemButton>
+            <ListItem key={document.id} divider disablePadding sx={{ flexDirection: "column", alignItems: "stretch" }}>
+              <ListItemButton component={RouterLink} to={`${base}/courses/${courseId}/documents/${document.id}`}>
+                <ListItemText primary={document.title} secondary={`${document.page_count} sayfa`} sx={wrapText} />
+              </ListItemButton>
+              {canManage && (
+                <Stack direction="row" spacing={1} sx={{ px: 1, pb: 1 }}>
+                  <Button aria-label={`Değiştir: ${document.title}`} onClick={() => setDialog({ kind: "replace", document })}>
+                    Değiştir
+                  </Button>
+                  <Button color="error" aria-label={`Kaldır: ${document.title}`} onClick={() => setDialog({ kind: "remove", document })}>
+                    Kaldır
+                  </Button>
+                </Stack>
+              )}
+            </ListItem>
           ))}
         </List>
       )}
       {documents.isError && (
         <RetryAlert
           error={documents.error}
-          onRetry={() => void (documents.isFetchNextPageError ? documents.fetchNextPage() : documents.refetch())}
+          onRetry={() => void retryPages(documents)}
         />
       )}
       {documents.hasNextPage && !documents.isError && (
@@ -74,7 +96,20 @@ function CourseDocuments({ courseId }: { courseId: number }) {
       <Typography variant="h5" component="h1" sx={wrapText}>
         {title}
       </Typography>
+      {canManage && !isNotMember(documents.error) && (
+        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialog({ kind: "add" })} sx={{ alignSelf: "flex-start" }}>
+          Doküman ekle
+        </Button>
+      )}
       {body}
+      {dialog?.kind === "add" && <DocumentFormDialog courseId={courseId} onClose={() => setDialog(null)} onDone={done} />}
+      {dialog?.kind === "replace" && (
+        <DocumentFormDialog courseId={courseId} document={dialog.document} onClose={() => setDialog(null)} onDone={done} />
+      )}
+      {dialog?.kind === "remove" && (
+        <RemoveDocumentDialog courseId={courseId} document={dialog.document} onClose={() => setDialog(null)} onDone={done} />
+      )}
+      <Snackbar open={notice !== null} autoHideDuration={4000} onClose={() => setNotice(null)} message={notice} />
     </>
   );
 }

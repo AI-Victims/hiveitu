@@ -21,6 +21,11 @@ const COURSE_COMMUNITY = "/api/v1/communities/courses/{course_id}";
 const docCalls = () =>
   (vi.mocked(api.GET).mock.calls as unknown[][]).filter(([path]) => path === DOCS).length;
 
+const firstPageCalls = (path: string) =>
+  (vi.mocked(api.GET).mock.calls as unknown[][]).filter(
+    ([p, options]) => p === path && !(options as { params?: { query?: { cursor?: string } } })?.params?.query?.cursor,
+  ).length;
+
 describe("DocumentsPage", () => {
   it("lists the course documents with links and a back link", async () => {
     routeGet(api.GET, {
@@ -149,6 +154,27 @@ describe("DocumentsPage", () => {
     fireEvent.click(retry);
     await waitFor(() => expect(screen.queryByRole("button", { name: "Tekrar dene" })).toBeNull());
     expect(docCalls()).toBe(before + 1);
+  });
+
+  it("retries INVALID_CURSOR on the next page from the first page", async () => {
+    routeGet(api.GET, {
+      [COURSE_COMMUNITY]: () => ok(community),
+      [DOCS]: ({ params }) =>
+        params?.query?.cursor === "c2" ? fail(400, "INVALID_CURSOR") : ok({ items: [doc(5)], next_cursor: "c2" }),
+    });
+    renderSlides("/slides/courses/42");
+    fireEvent.click(await screen.findByRole("button", { name: "Daha fazla yükle" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Tekrar dene" }));
+    await waitFor(() => expect(firstPageCalls(DOCS)).toBe(2));
+  });
+
+  it("shows the server message for an unknown code", async () => {
+    routeGet(api.GET, {
+      [COURSE_COMMUNITY]: () => ok(community),
+      [DOCS]: () => ({ error: { error: { code: "NEW_CODE", message: "Sunucudan gelen açıklama." } }, response: { status: 409 } }),
+    });
+    renderSlides("/slides/courses/42");
+    expect(await screen.findByText("Sunucudan gelen açıklama.")).toBeTruthy();
   });
 
   it("does not retry 4xx and retries a 5xx once", async () => {

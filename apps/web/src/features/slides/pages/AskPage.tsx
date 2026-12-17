@@ -17,7 +17,7 @@ import { type Answer, useAskQuestion, useCourseDocuments } from "../api";
 import { JoinPrompt } from "../components/JoinPrompt";
 import { Markdown } from "../components/Markdown";
 import { BackLink, Loading, RetryAlert, parseId, useSlidesBase, wrapText } from "../components/common";
-import { errorMessage, isNotMember } from "../errors";
+import { errorMessage, isNotMember, retryPages } from "../errors";
 
 const QUESTION_MAX = 1000;
 
@@ -47,6 +47,15 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
   const [question, setQuestion] = useState("");
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const sending = useRef(false);
+  const questionBox = useRef<HTMLTextAreaElement>(null);
+  // Cevap gelince odak soru kutusuna döner; kutu istek sürerken devre dışıydı.
+  const [refocus, setRefocus] = useState(false);
+  useEffect(() => {
+    if (refocus && !ask.isPending) {
+      questionBox.current?.focus();
+      setRefocus(false);
+    }
+  }, [refocus, ask.isPending]);
 
   // Tek dokümanı getiren uç yok: başlık, liste sayfaları gezilerek bulunur. Hata gezmeyi durdurur.
   const document = documents.data?.pages.flatMap((page) => page.items).find((d) => d.id === documentId);
@@ -56,12 +65,19 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
   }, [document, hasNextPage, isFetching, isError, fetchNextPage]);
 
   if (isNotMember(documents.error) || isNotMember(ask.error)) {
-    return <JoinPrompt courseId={courseId} onJoined={() => ask.reset()} />;
+    return (
+      <JoinPrompt
+        courseId={courseId}
+        onJoined={() => {
+          sending.current = false;
+          ask.reset();
+        }}
+      />
+    );
   }
   if (!document) {
     if (documents.isError) {
-      const retry = documents.isFetchNextPageError ? fetchNextPage : documents.refetch;
-      return <RetryAlert error={documents.error} onRetry={() => void retry()} />;
+      return <RetryAlert error={documents.error} onRetry={() => void retryPages(documents)} />;
     }
     // Önbellekteki liste yenilenirken doküman henüz görünmeyebilir: "bulunamadı" ancak istek bitince.
     if (documents.isPending || isFetching || hasNextPage) return <Loading />;
@@ -78,6 +94,7 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
       onSuccess: (answer) => {
         setExchanges((list) => [...list, { id: list.length, question: trimmed, answer }]);
         setQuestion("");
+        setRefocus(true);
       },
       onSettled: () => {
         sending.current = false;
@@ -96,7 +113,7 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
         </Typography>
       </Box>
 
-      <Stack spacing={2} aria-live="polite" aria-label="Soru ve cevaplar">
+      <Stack spacing={2} role="log" aria-live="polite" aria-label="Soru ve cevaplar">
         {exchanges.map(({ id, question: asked, answer }) => (
           <Paper key={id} variant="outlined" sx={{ p: 2, ...wrapText }}>
             <Typography variant="subtitle2" component="p" color="text.secondary" sx={wrapText}>
@@ -113,7 +130,7 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
                   <Markdown text={answer.answer_text} />
                 </Box>
                 {answer.page_refs.length > 0 && (
-                  <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", mt: 1 }} aria-label="Kaynak slaytlar">
+                  <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", mt: 1 }} role="group" aria-label="Kaynak slaytlar">
                     {answer.page_refs.map((page) => (
                       <Chip key={page} size="small" color="primary" variant="outlined" label={`Slayt ${page}`} />
                     ))}
@@ -135,6 +152,7 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
           slotProps={{ htmlInput: { maxLength: QUESTION_MAX } }}
           helperText={`${question.length}/${QUESTION_MAX}`}
           disabled={ask.isPending}
+          inputRef={questionBox}
           fullWidth
         />
         {ask.isError && (
