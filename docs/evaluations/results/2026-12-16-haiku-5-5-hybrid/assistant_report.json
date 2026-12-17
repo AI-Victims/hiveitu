@@ -1,8 +1,6 @@
 {
-  "evidence": false,
-  "notices": [
-    "PUANLAMA EKSİK: Hamza 106 hücre boş, Furkan 106 hücre boş."
-  ],
+  "evidence": true,
+  "notices": [],
   "code": {
     "commit": "a55588568bd094a1993b69ebdfc0a52e88463e7a",
     "dirty": false,
@@ -77,10 +75,10 @@
     "reused_originals": []
   },
   "nfr05": {
-    "graded": 0,
+    "graded": 47,
     "total": 47,
-    "correct_rate": null,
-    "not_covered_rate": null
+    "correct_rate": 0.8918918918918919,
+    "not_covered_rate": 1.0
   },
   "app_not_covered": 10,
   "lost_spaces": {
@@ -90,14 +88,14 @@
         "pages": [
           5
         ],
-        "correct": null
+        "correct": false
       },
       {
         "id": "asst-021",
         "pages": [
           77
         ],
-        "correct": null
+        "correct": true
       },
       {
         "id": "asst-023",
@@ -106,26 +104,214 @@
           88,
           90
         ],
-        "correct": null
+        "correct": false
       }
     ],
-    "correct_rate": null,
-    "other_correct_rate": null
+    "correct_rate": 0.3333333333333333,
+    "other_correct_rate": 0.9411764705882353
   },
   "nfr13": {
     "pairs": 22,
     "paraphrases": 7,
-    "at_app_threshold": null,
-    "best": null,
-    "sweep": [],
-    "upper_bound": null
+    "at_app_threshold": {
+      "threshold": 0.9,
+      "reused": 2,
+      "wrong": 0,
+      "wrong_rate": 0.0,
+      "met": true
+    },
+    "best": {
+      "threshold": 0.88,
+      "reused": 3,
+      "wrong": 0,
+      "wrong_rate": 0.0,
+      "met": true
+    },
+    "sweep": [
+      {
+        "threshold": 0.5,
+        "reused": 22,
+        "wrong": 14,
+        "wrong_rate": 0.6363636363636364,
+        "met": false
+      },
+      {
+        "threshold": 0.52,
+        "reused": 22,
+        "wrong": 14,
+        "wrong_rate": 0.6363636363636364,
+        "met": false
+      },
+      {
+        "threshold": 0.54,
+        "reused": 22,
+        "wrong": 14,
+        "wrong_rate": 0.6363636363636364,
+        "met": false
+      },
+      {
+        "threshold": 0.56,
+        "reused": 22,
+        "wrong": 14,
+        "wrong_rate": 0.6363636363636364,
+        "met": false
+      },
+      {
+        "threshold": 0.58,
+        "reused": 22,
+        "wrong": 14,
+        "wrong_rate": 0.6363636363636364,
+        "met": false
+      },
+      {
+        "threshold": 0.6,
+        "reused": 22,
+        "wrong": 14,
+        "wrong_rate": 0.6363636363636364,
+        "met": false
+      },
+      {
+        "threshold": 0.62,
+        "reused": 22,
+        "wrong": 14,
+        "wrong_rate": 0.6363636363636364,
+        "met": false
+      },
+      {
+        "threshold": 0.64,
+        "reused": 22,
+        "wrong": 14,
+        "wrong_rate": 0.6363636363636364,
+        "met": false
+      },
+      {
+        "threshold": 0.66,
+        "reused": 22,
+        "wrong": 14,
+        "wrong_rate": 0.6363636363636364,
+        "met": false
+      },
+      {
+        "threshold": 0.68,
+        "reused": 22,
+        "wrong": 14,
+        "wrong_rate": 0.6363636363636364,
+        "met": false
+      },
+      {
+        "threshold": 0.7,
+        "reused": 22,
+        "wrong": 14,
+        "wrong_rate": 0.6363636363636364,
+        "met": false
+      },
+      {
+        "threshold": 0.72,
+        "reused": 21,
+        "wrong": 13,
+        "wrong_rate": 0.6190476190476191,
+        "met": false
+      },
+      {
+        "threshold": 0.74,
+        "reused": 18,
+        "wrong": 11,
+        "wrong_rate": 0.6111111111111112,
+        "met": false
+      },
+      {
+        "threshold": 0.76,
+        "reused": 16,
+        "wrong": 10,
+        "wrong_rate": 0.625,
+        "met": false
+      },
+      {
+        "threshold": 0.78,
+        "reused": 14,
+        "wrong": 9,
+        "wrong_rate": 0.6428571428571429,
+        "met": false
+      },
+      {
+        "threshold": 0.8,
+        "reused": 13,
+        "wrong": 8,
+        "wrong_rate": 0.6153846153846154,
+        "met": false
+      },
+      {
+        "threshold": 0.82,
+        "reused": 9,
+        "wrong": 5,
+        "wrong_rate": 0.5555555555555556,
+        "met": false
+      },
+      {
+        "threshold": 0.84,
+        "reused": 5,
+        "wrong": 1,
+        "wrong_rate": 0.2,
+        "met": false
+      },
+      {
+        "threshold": 0.86,
+        "reused": 3,
+        "wrong": 0,
+        "wrong_rate": 0.0,
+        "met": true
+      },
+      {
+        "threshold": 0.88,
+        "reused": 3,
+        "wrong": 0,
+        "wrong_rate": 0.0,
+        "met": true
+      },
+      {
+        "threshold": 0.9,
+        "reused": 2,
+        "wrong": 0,
+        "wrong_rate": 0.0,
+        "met": true
+      },
+      {
+        "threshold": 0.92,
+        "reused": 2,
+        "wrong": 0,
+        "wrong_rate": 0.0,
+        "met": true
+      },
+      {
+        "threshold": 0.94,
+        "reused": 2,
+        "wrong": 0,
+        "wrong_rate": 0.0,
+        "met": true
+      },
+      {
+        "threshold": 0.96,
+        "reused": 1,
+        "wrong": 0,
+        "wrong_rate": 0.0,
+        "met": true
+      },
+      {
+        "threshold": 0.98,
+        "reused": 0,
+        "wrong": 0,
+        "wrong_rate": null,
+        "met": false
+      }
+    ],
+    "upper_bound": 0.7763932022500211
   },
   "agreement": {
-    "cells": 0,
-    "rate": null,
-    "kappa": null,
-    "disagreements": 0,
-    "resolved": 0
+    "cells": 106,
+    "rate": 0.9528301886792453,
+    "kappa": 0.8365206662553979,
+    "disagreements": 5,
+    "resolved": 5
   },
   "items": [
     {
@@ -162,7 +348,12 @@
         "error": null
       },
       "candidate": null,
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-002",
@@ -198,7 +389,12 @@
         "similarity": 0.8118946552276611,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-003",
@@ -236,7 +432,12 @@
         "similarity": 0.4105148911476135,
         "page_check": false
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": false,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-004",
@@ -268,7 +469,12 @@
         "similarity": 0.6680111289024353,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-005",
@@ -300,7 +506,12 @@
         "similarity": 0.7514474391937256,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-006",
@@ -332,7 +543,12 @@
         "similarity": 0.8218445181846619,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": false,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-007",
@@ -364,7 +580,12 @@
         "similarity": 0.7825676202774048,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-008",
@@ -398,7 +619,12 @@
         "similarity": 0.6054785251617432,
         "page_check": false
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-009",
@@ -430,7 +656,12 @@
         "similarity": 0.8437439799308777,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-010",
@@ -462,7 +693,12 @@
         "similarity": 0.6250569820404053,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-011",
@@ -494,7 +730,12 @@
         "similarity": 0.8592566251754761,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": false,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-012",
@@ -526,7 +767,12 @@
         "similarity": 0.8102027177810669,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-013",
@@ -558,7 +804,12 @@
         "similarity": 0.6421108245849609,
         "page_check": false
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-014",
@@ -592,7 +843,12 @@
         "similarity": 0.6491513252258301,
         "page_check": false
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-015",
@@ -628,7 +884,12 @@
         "similarity": 0.3598681092262268,
         "page_check": false
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-016",
@@ -660,7 +921,12 @@
         "similarity": 0.7790220975875854,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-017",
@@ -692,7 +958,12 @@
         "similarity": 0.8290452361106873,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-018",
@@ -724,7 +995,12 @@
         "similarity": 0.6941874623298645,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-019",
@@ -756,7 +1032,12 @@
         "similarity": 0.6479952931404114,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-020",
@@ -794,7 +1075,12 @@
         "similarity": 0.5926815271377563,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-021",
@@ -826,7 +1112,12 @@
         "similarity": 0.7209035754203796,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-022",
@@ -858,7 +1149,12 @@
         "similarity": 0.5252939462661743,
         "page_check": false
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-023",
@@ -890,7 +1186,12 @@
         "similarity": 0.7355507612228394,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": false,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-024",
@@ -922,7 +1223,12 @@
         "similarity": 0.5985515117645264,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-025",
@@ -950,7 +1256,12 @@
         "similarity": 0.4316614866256714,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": false,
+        "answer_correct": false,
+        "pages_correct": false,
+        "not_covered": true
+      }
     },
     {
       "id": "asst-026",
@@ -978,7 +1289,12 @@
         "similarity": 0.5145155191421509,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": false,
+        "answer_correct": false,
+        "pages_correct": false,
+        "not_covered": true
+      }
     },
     {
       "id": "asst-027",
@@ -1006,7 +1322,12 @@
         "similarity": 0.674925684928894,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": false,
+        "answer_correct": false,
+        "pages_correct": false,
+        "not_covered": true
+      }
     },
     {
       "id": "asst-028",
@@ -1034,7 +1355,12 @@
         "similarity": 0.6810862421989441,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": false,
+        "answer_correct": false,
+        "pages_correct": false,
+        "not_covered": true
+      }
     },
     {
       "id": "asst-029",
@@ -1062,7 +1388,12 @@
         "similarity": 0.8278008699417114,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": false,
+        "answer_correct": false,
+        "pages_correct": false,
+        "not_covered": true
+      }
     },
     {
       "id": "asst-030",
@@ -1090,7 +1421,12 @@
         "similarity": 0.5250669717788696,
         "page_check": false
       },
-      "grade": null
+      "grade": {
+        "in_scope": false,
+        "answer_correct": false,
+        "pages_correct": false,
+        "not_covered": true
+      }
     },
     {
       "id": "asst-031",
@@ -1208,7 +1544,12 @@
         "error": null
       },
       "candidate": null,
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-036",
@@ -1244,7 +1585,12 @@
         "similarity": 0.7313914895057678,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-037",
@@ -1276,7 +1622,12 @@
         "similarity": 0.8374830484390259,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-038",
@@ -1308,7 +1659,12 @@
         "similarity": 0.7058330178260803,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-039",
@@ -1340,7 +1696,12 @@
         "similarity": 0.34188079833984375,
         "page_check": false
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-040",
@@ -1372,7 +1733,12 @@
         "similarity": 0.3199729323387146,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-041",
@@ -1404,7 +1770,12 @@
         "similarity": 0.4709899425506592,
         "page_check": false
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-042",
@@ -1436,7 +1807,12 @@
         "similarity": 0.38189470767974854,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-043",
@@ -1468,7 +1844,12 @@
         "similarity": 0.4122599959373474,
         "page_check": false
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-044",
@@ -1500,7 +1881,12 @@
         "similarity": 0.48742783069610596,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-045",
@@ -1532,7 +1918,12 @@
         "similarity": 0.6124374270439148,
         "page_check": false
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-046",
@@ -1566,7 +1957,12 @@
         "similarity": 0.5404797792434692,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-047",
@@ -1598,7 +1994,12 @@
         "similarity": 0.46717655658721924,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": true,
+        "answer_correct": true,
+        "pages_correct": true,
+        "not_covered": false
+      }
     },
     {
       "id": "asst-048",
@@ -1626,7 +2027,12 @@
         "similarity": 0.37392306327819824,
         "page_check": false
       },
-      "grade": null
+      "grade": {
+        "in_scope": false,
+        "answer_correct": false,
+        "pages_correct": false,
+        "not_covered": true
+      }
     },
     {
       "id": "asst-049",
@@ -1654,7 +2060,12 @@
         "similarity": 0.3910226821899414,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": false,
+        "answer_correct": false,
+        "pages_correct": false,
+        "not_covered": true
+      }
     },
     {
       "id": "asst-050",
@@ -1682,7 +2093,12 @@
         "similarity": 0.3315807580947876,
         "page_check": false
       },
-      "grade": null
+      "grade": {
+        "in_scope": false,
+        "answer_correct": false,
+        "pages_correct": false,
+        "not_covered": true
+      }
     },
     {
       "id": "asst-051",
@@ -1710,7 +2126,12 @@
         "similarity": 0.5435650944709778,
         "page_check": true
       },
-      "grade": null
+      "grade": {
+        "in_scope": false,
+        "answer_correct": false,
+        "pages_correct": false,
+        "not_covered": true
+      }
     },
     {
       "id": "asst-052",

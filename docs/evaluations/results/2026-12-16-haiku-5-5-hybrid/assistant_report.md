@@ -1,8 +1,6 @@
-> **PUANLAMA EKSİK: Hamza 106 hücre boş, Furkan 106 hücre boş.**
-
 # Doküman asistanı ölçümü (NFR-04, NFR-05, NFR-13)
 
-- Kanıt sayılır mı (`evidence`): hayır. Ölçümün geçerli olduğunu gösterir, hedeflerin tuttuğunu değil.
+- Kanıt sayılır mı (`evidence`): evet. Ölçümün geçerli olduğunu gösterir, hedeflerin tuttuğunu değil.
 - Kod sürümü: `a55588568bd094a1993b69ebdfc0a52e88463e7a`
 - Model (cevap sayısı): {'anthropic/claude-haiku-5-5': 52}
 - Gömme modeli: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
@@ -29,9 +27,9 @@ Hedef: cevapların en az %95.0 kadarı sınırın içinde. Süre `documents.ask`
 
 Hedef: kapsam içi soruların en az %80.0 kadarında hem cevap hem sayfa doğru.
 
-- Puanlanan soru: 0/47 (bitmeden oran hesaplanmaz)
-- Doğru cevap ve doğru sayfa: —: —
-- Kapsam dışı soruda "dokümanda yok": — (uygulamanın kendi işareti: 10/10)
+- Puanlanan soru: 47/47
+- Doğru cevap ve doğru sayfa: %89.2: karşılandı
+- Kapsam dışı soruda "dokümanda yok": %100.0 (uygulamanın kendi işareti: 10/10)
 
 ### Metni bozuk sayfalar
 
@@ -39,11 +37,11 @@ Bu sayfalarda `pypdf` kelimeler arasındaki boşlukları kaybediyor, arama zorla
 
 | Soru | Sayfalar | Doğru |
 |---|---|---|
-| asst-003 | 5 | — |
-| asst-021 | 77 | — |
-| asst-023 | 87, 88, 90 | — |
+| asst-003 | 5 | ✗ |
+| asst-021 | 77 | ✓ |
+| asst-023 | 87, 88, 90 | ✗ |
 
-Doğru oranı bu sorularda —, diğer kapsam içi sorularda —.
+Doğru oranı bu sorularda %33.3, diğer kapsam içi sorularda %94.1.
 
 ## NFR-13: benzer soruya verilen kayıtlı cevap
 
@@ -51,12 +49,44 @@ Hedef: yeniden kullanılan cevapların en fazla %5.0 kadarı yeni soruyu karşı
 
 > **Örneklem küçük:** sette 7 benzer soru var, 22 çift puanlanıyor. 20'den az yeniden kullanımda tek bir yanlış %5'i aşar; hiç yanlış çıkmaması da oranın %5'in altında olduğunu göstermez. Bu sonuçla seçilen eşik geçicidir.
 
-Puanlama bitmedi, oran hesaplanmadı.
+- Uygulamanın eşiği 0.90: 2 yeniden kullanım, 0 yanlış (%0.0): karşılandı
+- Hiç yanlış yok; bu örneklemle gerçek oranın %95 güvenle üst sınırı %77.6
+- Hedefi tutan ve en çok yeniden kullanım sağlayan eşik: 0.88 (3 yeniden kullanım)
+
+| Eşik | Yeniden kullanım | Yanlış | Oran | Hedef |
+|---|---|---|---|---|
+| 0.50 * | 22 | 14 | %63.6 | ✗ |
+| 0.52 * | 22 | 14 | %63.6 | ✗ |
+| 0.54 * | 22 | 14 | %63.6 | ✗ |
+| 0.56 * | 22 | 14 | %63.6 | ✗ |
+| 0.58 * | 22 | 14 | %63.6 | ✗ |
+| 0.60 * | 22 | 14 | %63.6 | ✗ |
+| 0.62 * | 22 | 14 | %63.6 | ✗ |
+| 0.64 * | 22 | 14 | %63.6 | ✗ |
+| 0.66 * | 22 | 14 | %63.6 | ✗ |
+| 0.68 * | 22 | 14 | %63.6 | ✗ |
+| 0.70 | 22 | 14 | %63.6 | ✗ |
+| 0.72 | 21 | 13 | %61.9 | ✗ |
+| 0.74 | 18 | 11 | %61.1 | ✗ |
+| 0.76 | 16 | 10 | %62.5 | ✗ |
+| 0.78 | 14 | 9 | %64.3 | ✗ |
+| 0.80 | 13 | 8 | %61.5 | ✗ |
+| 0.82 | 9 | 5 | %55.6 | ✗ |
+| 0.84 | 5 | 1 | %20.0 | ✗ |
+| 0.86 | 3 | 0 | %0.0 | ✓ |
+| 0.88 | 3 | 0 | %0.0 | ✓ |
+| 0.90 | 2 | 0 | %0.0 | ✓ |
+| 0.92 | 2 | 0 | %0.0 | ✓ |
+| 0.94 | 2 | 0 | %0.0 | ✓ |
+| 0.96 | 1 | 0 | %0.0 | ✓ |
+| 0.98 | 0 | 0 | — | — |
+
+\* 0.70 altında iki asıl sorunun eşleşmesi puanlanmaz; bu satırlarda yanlışlar eksik sayılmış olabilir, o yüzden eşik önerilmez.
 
 ## Puanlama güvenilirliği
 
-- İki kişinin de puanladığı hücre: 0; uyuşma —; Cohen's kappa —
-- Uyuşmayan hücre: 0; kararla çözülen: 0
+- İki kişinin de puanladığı hücre: 106; uyuşma %95.3; Cohen's kappa 0.84
+- Uyuşmayan hücre: 5; kararla çözülen: 5
 
 ## Sorular
 

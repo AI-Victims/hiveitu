@@ -1,0 +1,29 @@
+﻿id;question;stored_question;answer;pages;expected_answer;expected_pages;column;hamza;yusuf;final;note
+asst-003;İSG kurallarının ihlali hangi yaptırımlara yol açar?;;"Cevap: Slaytlara göre çalışanların yükümlülüklerinin ihlalinin sonuçları şunlardır:
+
+- **Hukuki sorumluluk:** İhlale bağlı zararların tazmini, sözleşmeye aykırılıktan doğan sorumluluk hükümlerine tabidir [Slayt #119].
+- **Fesih** [Slayt #109].
+- **Disiplin cezaları** [Slayt #109].
+
+İhlal edilebilecek yükümlülüklere örnek olarak, işverenin verdiği talimatlara dürüstlük kurallarının gerektirdiği ölçüde uyma borcu [Slayt #107] ile işyerinde alkollü içki veya uyuşturucu madde kullanma yasağı [Slayt #105] verilebilir.";s. 105, 107, 109, 119;Tazminat (özel hukuk), idari yaptırımlar ve ceza (kamu hukuku).;s. 5;answer_correct;hayır;evet;hayır;Cevap, önemli bilgiler açısından eksik.
+asst-008;İş güvenliği uzmanlığı belgesinin sınıfları nelerdir?;;"Cevap: İş güvenliği uzmanlığı belgesinin üç sınıfı vardır: **A, B ve C sınıfı**. [Slayt #38]
+
+- **C sınıfı:** Lisans mezunu olmak, zorunlu eğitimi almak ve sınavı başarmak. Slayttaki koşul ""…"" ile devam ettiği için tam listesi slaytta görünmüyor. [Slayt #38]
+- **B sınıfı:** (3 yıl deneyim + zorunlu eğitim) veya yüksek lisans, ardından sınav. [Slayt #38]
+- **A sınıfı:** (4 yıl deneyim + zorunlu eğitim) veya doktora, ardından sınav. [Slayt #38]
+
+Slayt 37'deki A, B ve C sınıfları işyerlerinin tehlike sınıflarını gösterir; belge sınıflarıyla karıştırılmamalıdır. [Slayt #37]";s. 37, 38;A sınıfı çok tehlikeli, B sınıfı tehlikeli, C sınıfı az tehlikeli işyerleri içindir.;s. 37;answer_correct;evet;hayır;evet;Gerekli bilgiyi içeriyor, fazladan slayt ya da bilgi olması önemli değil.
+asst-011;Tehlikeli sınıftaki bir işyerinde işyeri hekimi çalışan başına ayda en az kaç dakika görev yapmalıdır?;;Cevap: Tehlikeli sınıfta yer alan işyerlerinde işyeri hekimi, çalışan başına ayda en az **10 dakika** görev yapmalıdır. [Slayt #49];s. 49;"Çalışan başına ayda en az 10 dakika; 1000 çalışan için tam süreli.";s. 49;answer_correct;evet;hayır;hayır;Önemli bilgiyi (1000 çalışan için tam süreli) içermiyor.
+asst-023;Tehlikeli ve çok tehlikeli işyerlerinde çalışacak kişiler işe başlamadan önce ne sunmalıdır, bu belgeyi kim verir?;;"Cevap: Tehlikeli ve çok tehlikeli sınıftaki işyerlerinde ya da işlerde çalışacak kişiler, yapacakları işe uygun olduklarını belirten **sağlık raporu** olmadan işe başlatılamaz. [Slayt #87]
+
+Bu rapor, sağlık muayenesinden daha ayrıntılıdır; sağlık muayenesi yüzeyseldir. [Slayt #87] Tetkik ve raporun, işkolunun objektif koşullarına ve işyerinin subjektif koşullarına uygun olması gerekir. [Slayt #87]
+
+Slaytlarda bu raporu kimin verdiği belirtilmemektedir.";s. 87;"Yapacakları işe uygun olduklarını belirten sağlık raporu; rapor işyeri hekiminden alınır (50'den az çalışanı olan az tehlikeli işyerlerinde aile hekiminden de alınabilir).";s. 87, 88, 90;pages_correct;evet;hayır;evet;Cevap hatalı olsa da verilen bilgiler gösterilen slaytla uyumlu.
+asst-036~asst-035;İletim gecikmesi (transmission delay) nasıl hesaplanır?;What are the four sources of packet delay at a node?;"Cevap: Bir düğümde paket gecikmesinin dört kaynağı vardır:
+
+1. **Düğüm işleme gecikmesi (dproc):** Bit hatalarını kontrol etme ve çıkış bağlantısını belirleme işlemlerinden kaynaklanır. Genellikle msec'den küçüktür. [Slayt #45]
+2. **Kuyruk gecikmesi (dqueue):** Paketin çıkış bağlantısında iletilmek için beklediği süredir ve yönlendiricinin tıkanıklık düzeyine bağlıdır. [Slayt #45]
+3. **İletim gecikmesi (dtrans):** dtrans = L/R formülüyle hesaplanır; L paket uzunluğu (bit), R bağlantı bant genişliğidir (bps). [Slayt #46]
+4. **Yayılım gecikmesi (dprop):** dprop = d/s formülüyle hesaplanır; d fiziksel bağlantının uzunluğu, s yayılım hızıdır. [Slayt #46]
+
+Toplam düğüm gecikmesi: dnodal = dproc + dqueue + dtrans + dprop [Slayt #45]";s. 45, 46;;;reuse_ok;evet;hayır;evet;Gerekli bilgi cevapta var, ek bilgiler cevabı yanlış yapmıyor.
