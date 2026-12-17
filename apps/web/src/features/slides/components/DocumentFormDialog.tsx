@@ -33,7 +33,7 @@ function validate(title: string, file: File | null, consent: boolean): Errors {
   if (!file) errors.file = "Bir PDF dosyası seçin.";
   else if (!file.name.toLowerCase().endsWith(".pdf")) errors.file = "Yalnızca PDF dosyası yüklenebilir.";
   else if (file.size > MAX_BYTES) errors.file = "Dosya 20 MB'tan büyük olamaz.";
-  if (!consent) errors.consent = "Paylaşım onayı vermeden doküman eklenemez.";
+  if (!consent) errors.consent = "Devam etmek için paylaşım onayını işaretleyin.";
   return errors;
 }
 
@@ -58,6 +58,8 @@ export function DocumentFormDialog({ courseId, document, onClose, onDone }: Prop
   const fileInput = useRef<HTMLInputElement>(null);
   const fileHelpId = useId();
   const busy = mutation.isPending;
+  // Bir alan değişince yalnızca onun hatası silinir; öbürleri sonraki gönderime kadar kalır.
+  const clearError = (field: keyof Errors) => setErrors((current) => ({ ...current, [field]: undefined }));
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -97,7 +99,10 @@ export function DocumentFormDialog({ courseId, document, onClose, onDone }: Prop
               label="Başlık"
               required
               value={title}
-              onChange={(event) => setTitle(event.target.value)}
+              onChange={(event) => {
+                setTitle(event.target.value);
+                clearError("title");
+              }}
               error={Boolean(errors.title)}
               helperText={errors.title ?? `${title.trim().length}/${TITLE_MAX}`}
               slotProps={{ htmlInput: { maxLength: TITLE_MAX } }}
@@ -113,6 +118,7 @@ export function DocumentFormDialog({ courseId, document, onClose, onDone }: Prop
                 hidden
                 onChange={(event) => {
                   setFile(event.target.files?.[0] ?? null);
+                  clearError("file");
                   // Aynı dosya düzeltilip yeniden seçilince de onChange çalışsın.
                   event.target.value = "";
                 }}
@@ -132,7 +138,10 @@ export function DocumentFormDialog({ courseId, document, onClose, onDone }: Prop
             </Box>
             <Box>
               <FormControlLabel
-                control={<Checkbox checked={consent} onChange={(event) => setConsent(event.target.checked)} />}
+                control={<Checkbox checked={consent} onChange={(event) => {
+                      setConsent(event.target.checked);
+                      clearError("consent");
+                    }} />}
                 label="Bu dosyayı dersin topluluğuyla paylaşma hakkım olduğunu onaylıyorum."
                 disabled={busy}
               />
