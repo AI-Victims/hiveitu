@@ -46,7 +46,13 @@ from app.modules.notifications.public import (
 )
 
 from .models import Listing, ListingParticipant, ListingStatus
-from .schemas import ListingCreate, ListingOut, ListingUpdate, ListingUserOut
+from .schemas import (
+    ListingCreate,
+    ListingOut,
+    ListingSummaryOut,
+    ListingUpdate,
+    ListingUserOut,
+)
 
 _MYSQL_DUPLICATE_ENTRY = 1062  # ER_DUP_ENTRY: unique ihlali
 # AI'a giden metnin alanları; yalnızca bunların değişmesi yeniden kontrol gerektirir.
@@ -241,6 +247,22 @@ def list_listings(
         for listing in page.items
     ]
     return CursorPage(items=items, next_cursor=page.next_cursor)
+
+
+def list_active_listings_by_author(db: Session, user_id: int) -> list[ListingSummaryOut]:
+    """Kullanıcının açtığı aktif ilanlar, en yakın önce (profil, #31, FR-38): iptal edilmemiş,
+    kaldırılmamış ve başlamamış. Katıldığı ilanlar dahil değil."""
+    listings = db.scalars(
+        select(Listing)
+        .where(
+            Listing.author_id == user_id,
+            Listing.starts_at > _now(),
+            Listing.status == ListingStatus.ACTIVE,
+            Listing.removed_at.is_(None),
+        )
+        .order_by(Listing.starts_at, Listing.id)
+    )
+    return [ListingSummaryOut.model_validate(listing) for listing in listings]
 
 
 def get_listing(db: Session, user: CurrentUser, listing_id: int) -> ListingOut:

@@ -290,6 +290,6 @@ def test_profile_of_suspended_user_is_404(db: Session, owner: User, as_visitor: 
     ("method", "path"),
     [("get", f"{PROFILES_API}/1"), ("get", SETTINGS_API), ("put", SETTINGS_API)],
 )
-def test_requires_login(client: TestClient, method: str, path: str) -> None:
+def test_requires_login(db: Session, client: TestClient, method: str, path: str) -> None:
     response = client.request(method, path, json={"hide_location_badges": True})
     assert error_code(response, 401) == "UNAUTHORIZED"
