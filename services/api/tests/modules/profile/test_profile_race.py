@@ -68,20 +68,26 @@ def test_two_first_saves_at_once_do_not_fail(db_engine: Engine, user: CurrentUse
                 outcome["second"] = exc
 
     thread = threading.Thread(target=second)
-    with Session(db_engine) as first:
-        first.add(
-            ProfileSettings(
-                user_id=user.id, hide_location_badges=False, updated_at=datetime.now(UTC)
+    try:
+        with Session(db_engine) as first:
+            first.add(
+                ProfileSettings(
+                    user_id=user.id, hide_location_badges=False, updated_at=datetime.now(UTC)
+                )
             )
-        )
-        first.flush()
-        thread.start()
-        time.sleep(1.0)  # ikinci istek satır kilidini beklesin
-        # Hâlâ bekliyor olmalı; yoksa ikinci istek kilidi almadan bitmiş, yarış sınanmamıştır.
-        assert thread.is_alive(), outcome
-        first.commit()
-    thread.join(30)
-    assert not thread.is_alive(), outcome
+            first.flush()
+            thread.start()
+            time.sleep(1.0)  # ikinci istek satır kilidini beklesin
+            # Hâlâ bekliyor olmalı; yoksa ikinci istek kilidi almadan bitmiş, yarış sınanmamıştır.
+            assert thread.is_alive(), outcome
+            first.commit()
+        thread.join(30)
+        assert not thread.is_alive(), outcome
+    finally:
+        if thread.ident is not None:
+            # Test burada düşse de `user` fixture'ının temizliği, ikinci istek DB'yi
+            # kullanırken çalışmasın.
+            thread.join(30)
 
     assert outcome["second"] == ProfileSettingsOut(hide_location_badges=True)
     with Session(db_engine) as check:
