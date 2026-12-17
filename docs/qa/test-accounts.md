@@ -57,12 +57,12 @@ railway ssh --service api -- python scripts/manage_users.py show <email>
 railway ssh --service api -- python scripts/manage_users.py set-roles <email> student club_representative
 ```
 
-- **Önce `show` ile mevcut rollere bak.** `set-roles` rolleri baştan yazar; listeye mevcut
-  rollerin hepsini ve yeni rolü yaz.
+- **Önce `show` ile mevcut rollere bak** (yalnızca okur). `set-roles` rolleri baştan yazar;
+  listeye mevcut rollerin hepsini ve yeni rolü yaz. İlk admin için: `set-roles <email> student admin`.
 - `<email>` yerine adresi doğrudan yaz (`ali@itu.edu.tr`). `<` ve `>` işaretleri kalırsa zsh
   bunları dosya yönlendirmesi sanar ve komut sunucuya gitmez.
 - Anahtarın parolası varsa her komutta sorulur. `railway ssh` oturumu root olarak açılır
-  (`docs/deploy/railway.md`); araç yalnızca veritabanına yazar.
+  (`docs/deploy/railway.md`); araç yalnızca veritabanına yazdığı için bu sorun değil.
 - Rol bir sonraki istekte geçerli olur (roller her istekte veritabanından okunur); uygulamadaki
   menüler için sayfayı yenilemek yeterli olabilir.
 - Prod'da rol atayan kişi, kime hangi rolü verdiğini ilgili PR'a ya da issue'ya yazar.
