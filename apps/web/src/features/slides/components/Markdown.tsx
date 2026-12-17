@@ -8,9 +8,10 @@ import { wrapText } from "./common";
  * "1. " numaralı liste. Yalnızca React öğeleri üretir; HTML ve tanınmayan biçim düz metin kalır.
  */
 const BULLET = /^\s*[-*] +(.*)$/;
-const NUMBERED = /^\s*\d+[.)] +(.*)$/;
+const NUMBERED = /^\s*(\d{1,9})[.)] +(.*)$/;
 
-type Block = { kind: "p" | "ul" | "ol"; lines: string[] };
+/** `numbers`: numaralı listede metindeki numara; liste bölünse de 1'den yeniden başlamaz. */
+type Block = { kind: "p" | "ul" | "ol"; lines: string[]; numbers: number[] };
 
 function blocks(text: string): Block[] {
   const result: Block[] = [];
@@ -23,11 +24,15 @@ function blocks(text: string): Block[] {
     const bullet = BULLET.exec(line);
     const numbered = bullet ? null : NUMBERED.exec(line);
     const kind = bullet ? "ul" : numbered ? "ol" : "p";
-    const content = (bullet ?? numbered)?.[1] ?? line;
-    const last = result.at(-1);
+    const content = (bullet ? bullet[1] : numbered ? numbered[2] : line) ?? "";
+    let last = result.at(-1);
     // Liste öğeleri arasındaki boş satır listeyi bölmez; paragrafları ise ayırır.
-    if (last && last.kind === kind && (kind !== "p" || !blank)) last.lines.push(content);
-    else result.push({ kind, lines: [content] });
+    if (!last || last.kind !== kind || (kind === "p" && blank)) {
+      last = { kind, lines: [], numbers: [] };
+      result.push(last);
+    }
+    last.lines.push(content);
+    if (numbered) last.numbers.push(Number(numbered[1]));
     blank = false;
   }
   return result;
@@ -65,7 +70,9 @@ export function Markdown({ text }: { text: string }) {
         ) : (
           <Box key={i} component={block.kind} sx={{ my: 1, pl: 3 }}>
             {block.lines.map((line, j) => (
-              <li key={j}>{inline(line)}</li>
+              <li key={j} value={block.numbers[j]}>
+                {inline(line)}
+              </li>
             ))}
           </Box>
         ),

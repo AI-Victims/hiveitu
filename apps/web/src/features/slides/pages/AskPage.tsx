@@ -10,7 +10,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 
 import { type Answer, useAskQuestion, useCourseDocuments } from "../api";
@@ -46,6 +46,7 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
   const ask = useAskQuestion(documentId);
   const [question, setQuestion] = useState("");
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
+  const sending = useRef(false);
 
   // Tek dokümanı getiren uç yok: başlık, liste sayfaları gezilerek bulunur. Hata gezmeyi durdurur.
   const document = documents.data?.pages.flatMap((page) => page.items).find((d) => d.id === documentId);
@@ -62,18 +63,24 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
       const retry = documents.isFetchNextPageError ? fetchNextPage : documents.refetch;
       return <RetryAlert error={documents.error} onRetry={() => void retry()} />;
     }
-    if (documents.isPending || hasNextPage) return <Loading />;
+    // Önbellekteki liste yenilenirken doküman henüz görünmeyebilir: "bulunamadı" ancak istek bitince.
+    if (documents.isPending || isFetching || hasNextPage) return <Loading />;
     return <Alert severity="warning">Doküman bulunamadı.</Alert>;
   }
 
   const trimmed = question.trim();
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (ask.isPending || trimmed === "") return;
+    // `ask.isPending` ancak yeniden çizimden sonra değişir; aynı anda gelen ikinci submit'i ref durdurur.
+    if (sending.current || trimmed === "") return;
+    sending.current = true;
     ask.mutate(trimmed, {
       onSuccess: (answer) => {
         setExchanges((list) => [...list, { id: list.length, question: trimmed, answer }]);
         setQuestion("");
+      },
+      onSettled: () => {
+        sending.current = false;
       },
     });
   };

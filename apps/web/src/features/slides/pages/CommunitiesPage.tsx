@@ -53,7 +53,12 @@ export function CommunitiesPage() {
       )}
 
       {communities.isError && items.length > 0 && (
-        <RetryAlert error={communities.error} onRetry={() => void communities.fetchNextPage()} />
+        <RetryAlert
+          error={communities.error}
+          onRetry={() =>
+            void (communities.isFetchNextPageError ? communities.fetchNextPage() : communities.refetch())
+          }
+        />
       )}
       {communities.hasNextPage && !communities.isError && (
         <LoadMore loading={communities.isFetchingNextPage} onClick={() => void communities.fetchNextPage()} />

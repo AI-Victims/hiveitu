@@ -58,7 +58,10 @@ function CourseDocuments({ courseId }: { courseId: number }) {
         </List>
       )}
       {documents.isError && (
-        <RetryAlert error={documents.error} onRetry={() => void documents.fetchNextPage()} />
+        <RetryAlert
+          error={documents.error}
+          onRetry={() => void (documents.isFetchNextPageError ? documents.fetchNextPage() : documents.refetch())}
+        />
       )}
       {documents.hasNextPage && !documents.isError && (
         <LoadMore loading={documents.isFetchingNextPage} onClick={() => void documents.fetchNextPage()} />
