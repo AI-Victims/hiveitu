@@ -18,6 +18,7 @@ from .schemas import (
     CommentCreate,
     CommentOut,
     CommentPage,
+    CommunityMemberOut,
     CommunityOut,
     ThreadCreate,
     ThreadOut,
@@ -176,6 +177,27 @@ def list_announcements(
 ) -> Page[AnnouncementOut]:
     page = service.list_announcements(db, community_id, params)
     return Page[AnnouncementOut](items=page.items, next_cursor=page.next_cursor)
+
+
+@router.get(
+    "/{community_id}/members",
+    response_model=Page[CommunityMemberOut],
+    responses=error_responses(400, 401, 403, 404, 422),
+    summary="Topluluğun üyeleri (ada göre, aranabilir)",
+    description="Yalnızca üyeler, topluluğun moderatörleri ve adminler. Çalışma grubu "
+    "davetinde kişi seçmek için (#297).",
+)
+def list_members(
+    community_id: int,
+    q: str | None = Query(
+        default=None, max_length=100, description="Adda geçen metin (büyük/küçük harf duyarsız)."
+    ),
+    params: CursorParams = Depends(),
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Page[CommunityMemberOut]:
+    page = service.list_members(db, user, community_id, params, q)
+    return Page[CommunityMemberOut](items=page.items, next_cursor=page.next_cursor)
 
 
 @router.post(

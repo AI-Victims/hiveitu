@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, func, select, tuple_, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only, noload
 
 from app.core.errors import AppError, BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.core.pagination import CursorPage, CursorParams, decode_cursor, encode_cursor, paginate
@@ -24,7 +24,7 @@ from app.modules.notifications.public import (
     clear_target_title,
     notify,
 )
-from app.modules.users.public import Role, User, get_user
+from app.modules.users.public import Role, User, UserStatus, get_user
 
 from .models import (
     CODE_MAX,
@@ -43,6 +43,7 @@ from .schemas import (
     CommentCreate,
     CommentOut,
     CommentPage,
+    CommunityMemberOut,
     CommunityOut,
     ThreadCreate,
     ThreadOut,
@@ -59,6 +60,7 @@ THREAD_NOT_FOUND = "THREAD_NOT_FOUND"
 # yorumları `id` ile günceller. Transaction'lar tek insert'ten ibaret olduğu için 2 sn yeterli.
 SETTLE_SECONDS = 2
 _BEGINNING = datetime(1970, 1, 1)
+_LIKE_ESCAPE = "!"
 
 
 def _now() -> datetime:
@@ -342,6 +344,44 @@ def list_announcements(
     page = paginate(db, stmt, params, order_by=(Announcement.created_at, Announcement.id))
     return CursorPage(
         items=[_announcement_out(a) for a in page.items], next_cursor=page.next_cursor
+    )
+
+
+# ---------------------------------------------------------------------------
+# Üye listesi (#297): çalışma grubu davetleri için (FR-20)
+# ---------------------------------------------------------------------------
+def _contains_pattern(text: str) -> str:
+    for char in (_LIKE_ESCAPE, "%", "_"):
+        text = text.replace(char, _LIKE_ESCAPE + char)
+    return f"%{text}%"
+
+
+def list_members(
+    db: Session, user: CurrentUser, community_id: int, params: CursorParams, q: str | None
+) -> CursorPage[CommunityMemberOut]:
+    """Topluluğun üyeleri, ada göre. Başlıklarla aynı erişim: üyeler, atanmış moderatörler ve
+    adminler. Askıdaki ve e-postası doğrulanmamış hesaplar listelenmez. `q` adda geçen metni
+    büyük/küçük harf ayırmadan arar."""
+    community = _community_or_404(db, community_id)
+    _require_access(db, user, community.id)
+    # Yanıtta yalnızca ad var: roller (`selectin`) ve diğer sütunlar (e-posta, şifre özeti) okunmaz.
+    stmt = (
+        select(User)
+        .options(load_only(User.id, User.full_name), noload(User.roles))
+        .join(CommunityMember, CommunityMember.user_id == User.id)
+        .where(
+            CommunityMember.community_id == community.id,
+            User.status == UserStatus.ACTIVE.value,
+            User.email_verified_at.is_not(None),
+        )
+    )
+    query = " ".join((q or "").split())
+    if query:
+        stmt = stmt.where(User.full_name.ilike(_contains_pattern(query), escape=_LIKE_ESCAPE))
+    page = paginate(db, stmt, params, order_by=(User.full_name, User.id), descending=False)
+    return CursorPage(
+        items=[CommunityMemberOut(id=u.id, full_name=u.full_name) for u in page.items],
+        next_cursor=page.next_cursor,
     )
 
 
