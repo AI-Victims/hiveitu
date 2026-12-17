@@ -4,9 +4,12 @@ FR-30 (yayımla/düzenle/iptal), FR-31 (takvim ve harita), FR-32 (şu an), FR-47
 UC-11 E1 (bitiş başlangıçtan önce), MT-US12-01…07.
 """
 
+from datetime import datetime
+
 import pytest
 from events_testdata import EVENTS_API, at, error_code, event_body, ids, iso
 from fastapi.testclient import TestClient
+from pydantic import TypeAdapter, ValidationError
 from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError
@@ -15,8 +18,15 @@ from app.modules.events.public import (
     remove_club_representative,
     remove_location_unless_upcoming,
 )
+from app.modules.events.schemas import InputDatetime
 from app.modules.locations.public import get_location, remove_location
 from app.modules.users.public import User
+
+# Uç tarihler (#270).
+OVERFLOW_HIGH = "9999-12-31T23:59:59-10:00"
+OVERFLOW_LOW = "0001-01-01T00:00:00+10:00"
+AFTER_MAX_YEAR = "2101-01-01T00:00:00+00:00"
+LAST_ALLOWED = "2100-12-31T23:59:59+00:00"
 
 
 def _create(client: TestClient, body: dict) -> dict:
@@ -154,12 +164,51 @@ def test_removed_location_cannot_be_chosen(
         {"title": ""},
         {"title": "x" * 201},
         {"starts_at": "2027-03-10T14:00:00"},  # saat dilimsiz zaman kabul edilmez
+        {"starts_at": OVERFLOW_HIGH},  # UTC'de 9999'u aşar (#270)
+        {"starts_at": OVERFLOW_LOW},  # UTC'de 1. yılın öncesine düşer (#270)
+        {"starts_at": AFTER_MAX_YEAR},  # 2100 üst sınırı (#270)
     ],
 )
 def test_invalid_input_is_422(
     as_rep_k: TestClient, clubs: dict[str, int], places: dict[str, int], extra: dict
 ) -> None:
     response = as_rep_k.post(EVENTS_API, json=event_body(clubs["K"], places["kutuphane"], **extra))
+    assert response.status_code == 422
+    assert error_code(response) == "VALIDATION_ERROR"
+
+
+# ---------------------------------------------------------------------------
+# Uç tarihler (#270): taşma 500 değil 422; 2100 yılından sonrası kabul edilmez.
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("value", [OVERFLOW_HIGH, OVERFLOW_LOW, AFTER_MAX_YEAR])
+def test_input_datetime_rejects_out_of_range_values(value: str) -> None:
+    with pytest.raises(ValidationError):
+        TypeAdapter(InputDatetime).validate_python(value)
+
+
+def test_input_datetime_limit_applies_in_utc() -> None:
+    """`2101-01-01T01:00+03:00` UTC'de hâlâ 2100'dür: kabul edilir."""
+    adapter = TypeAdapter(InputDatetime)
+    assert adapter.validate_python("2101-01-01T01:00:00+03:00") == datetime(2100, 12, 31, 22, 0)
+    assert adapter.validate_python(LAST_ALLOWED) == datetime(2100, 12, 31, 23, 59, 59)
+
+
+def test_event_in_the_last_allowed_year_is_accepted(
+    as_rep_k: TestClient, clubs: dict[str, int], places: dict[str, int]
+) -> None:
+    body = event_body(clubs["K"], places["kutuphane"])
+    body.update(starts_at="2100-12-31T20:00:00+00:00", ends_at=LAST_ALLOWED)
+    event = _create(as_rep_k, body)
+    assert event["ends_at"] == "2100-12-31T23:59:59Z"
+
+
+@pytest.mark.parametrize("field", ["starts_at", "ends_at"])
+@pytest.mark.parametrize("value", [OVERFLOW_HIGH, OVERFLOW_LOW, AFTER_MAX_YEAR])
+def test_edit_with_out_of_range_time_is_422(
+    as_rep_k: TestClient, clubs: dict[str, int], places: dict[str, int], field: str, value: str
+) -> None:
+    event = _create(as_rep_k, event_body(clubs["K"], places["kutuphane"]))
+    response = as_rep_k.patch(f"{EVENTS_API}/{event['id']}", json={field: value})
     assert response.status_code == 422
     assert error_code(response) == "VALIDATION_ERROR"
 
@@ -382,6 +431,17 @@ def test_calendar_range_in_another_offset_is_compared_in_utc(
 
 def test_calendar_range_without_a_time_zone_is_422(as_student: TestClient, db: Session) -> None:
     response = as_student.get(EVENTS_API, params={"from": "2027-03-10T12:00:00"})
+    assert response.status_code == 422
+    assert error_code(response) == "VALIDATION_ERROR"
+
+
+@pytest.mark.parametrize("param", ["from", "to"])
+@pytest.mark.parametrize("value", [OVERFLOW_HIGH, OVERFLOW_LOW, AFTER_MAX_YEAR])
+def test_calendar_range_out_of_range_is_422(
+    as_student: TestClient, db: Session, param: str, value: str
+) -> None:
+    """Uç tarih 500 değil 422 döner (#270)."""
+    response = as_student.get(EVENTS_API, params={param: value})
     assert response.status_code == 422
     assert error_code(response) == "VALIDATION_ERROR"
 

@@ -21,9 +21,23 @@ def _as_utc(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
+# Ürün kararı (#270): UTC'ye çevrilmiş zaman 2100 yılından sonra olamaz.
+MAX_YEAR = 2100
+
+
 def to_naive_utc(value: datetime) -> datetime:
-    """İstemcinin saat dilimli zamanı UTC'ye çevrilir ve saniyeye yuvarlanır (MySQL DATETIME)."""
-    return value.astimezone(UTC).replace(tzinfo=None, microsecond=0)
+    """İstemcinin saat dilimli zamanı UTC'ye çevrilir ve saniyeye yuvarlanır (MySQL DATETIME).
+
+    Pydantic yalnızca `ValueError`'ı 422'ye çevirir: uç saat dilimli bir tarih UTC'de 1–9999
+    aralığından taşarsa (`OverflowError`) 500 yerine 422 dönsün diye çevrilir (#270).
+    """
+    try:
+        utc = value.astimezone(UTC)
+    except OverflowError:
+        raise ValueError("Geçersiz tarih.") from None
+    if utc.year > MAX_YEAR:
+        raise ValueError(f"Tarih {MAX_YEAR} yılından sonra olamaz.")
+    return utc.replace(tzinfo=None, microsecond=0)
 
 
 UtcDatetime = Annotated[datetime, AfterValidator(_as_utc)]

@@ -4,7 +4,7 @@ Katılma ve ayrılma `test_listings_participation.py`'de, kapasite yarışları
 `test_listings_race.py`'dedir.
 """
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,11 +19,19 @@ from listings_testdata import (
     listing_body,
     ok,
 )
+from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.modules.listings.models import Listing
+from app.modules.listings.schemas import InputDatetime
 from app.modules.users.public import User
+
+# Uç tarihler (#270).
+OVERFLOW_HIGH = "9999-12-31T23:59:59-10:00"
+OVERFLOW_LOW = "0001-01-01T00:00:00+10:00"
+AFTER_MAX_YEAR = "2101-01-01T00:00:00+00:00"
+LAST_ALLOWED = "2100-12-31T23:59:59+00:00"
 
 
 def _remove(db: Session, listing_id: int) -> None:
@@ -134,6 +142,9 @@ def test_create_rejects_a_time_that_is_not_in_the_future(
         {"capacity": 0},
         {"capacity": 101},
         {"starts_at": "2026-12-17T18:00:00"},
+        {"starts_at": OVERFLOW_HIGH},
+        {"starts_at": OVERFLOW_LOW},
+        {"starts_at": AFTER_MAX_YEAR},
         {"price": 100},
         {"payment_url": "https://example.com"},
         {"file_id": 3},
@@ -148,6 +159,9 @@ def test_create_rejects_a_time_that_is_not_in_the_future(
         "capacity-0",
         "capacity-101",
         "naive-time",
+        "overflow-high",
+        "overflow-low",
+        "after-2100",
         "price",
         "payment",
         "file",
@@ -157,6 +171,26 @@ def test_create_rejects_invalid_input(as_author: TestClient, overrides: dict) ->
     response = as_author.post(API, json=listing_body(**overrides))
 
     assert error_code(response, 422) == "VALIDATION_ERROR"
+
+
+# --- Uç tarihler (#270): taşma 500 değil 422; 2100 yılından sonrası kabul edilmez ---------------
+@pytest.mark.parametrize("value", [OVERFLOW_HIGH, OVERFLOW_LOW, AFTER_MAX_YEAR])
+def test_input_datetime_rejects_out_of_range_values(value: str) -> None:
+    with pytest.raises(ValidationError):
+        TypeAdapter(InputDatetime).validate_python(value)
+
+
+def test_input_datetime_limit_applies_in_utc() -> None:
+    """`2101-01-01T01:00+03:00` UTC'de hâlâ 2100'dür: kabul edilir."""
+    adapter = TypeAdapter(InputDatetime)
+    assert adapter.validate_python("2101-01-01T01:00:00+03:00") == datetime(2100, 12, 31, 22, 0)
+    assert adapter.validate_python(LAST_ALLOWED) == datetime(2100, 12, 31, 23, 59, 59)
+
+
+def test_create_accepts_the_last_allowed_second(as_author: TestClient) -> None:
+    listing = create_listing(as_author, starts_at=LAST_ALLOWED)
+
+    assert listing["starts_at"] == "2100-12-31T23:59:59Z"
 
 
 def test_create_requires_the_fields(as_author: TestClient) -> None:
@@ -360,8 +394,24 @@ def test_edit_rejects_a_new_time_in_the_past(as_author: TestClient) -> None:
 
 @pytest.mark.parametrize(
     "body",
-    [{"title": None}, {"capacity": None}, {"price": 5}, {"capacity": 0}],
-    ids=["null-title", "null-capacity", "price", "capacity-0"],
+    [
+        {"title": None},
+        {"capacity": None},
+        {"price": 5},
+        {"capacity": 0},
+        {"starts_at": OVERFLOW_HIGH},
+        {"starts_at": OVERFLOW_LOW},
+        {"starts_at": AFTER_MAX_YEAR},
+    ],
+    ids=[
+        "null-title",
+        "null-capacity",
+        "price",
+        "capacity-0",
+        "overflow-high",
+        "overflow-low",
+        "after-2100",
+    ],
 )
 def test_edit_rejects_invalid_input(as_author: TestClient, body: dict) -> None:
     listing = create_listing(as_author)
