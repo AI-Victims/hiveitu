@@ -1162,7 +1162,7 @@ export interface paths {
         };
         /**
          * Kullanıcı profili
-         * @description Rozetler, topluluklar ve aktif ilanlar; giriş yapmış her kullanıcı görebilir (FR-38). Kullanıcı lokasyon rozetlerini gizlediyse bunlar yalnızca kendisine döner (FR-48). Olmayan veya askıya alınmış hesap: 404 `USER_NOT_FOUND`.
+         * @description Rozetler, topluluklar ve aktif ilanlar; giriş yapmış her kullanıcı görebilir (FR-38). Kullanıcı lokasyon rozetlerini gizlediyse bunlar yalnızca kendisine döner (FR-48). Olmayan, askıya alınmış veya e-postasını doğrulamamış hesap: 404 `USER_NOT_FOUND`.
          */
         get: operations["profile_get_profile"];
         put?: never;
