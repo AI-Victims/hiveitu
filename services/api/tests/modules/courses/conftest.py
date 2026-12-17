@@ -13,12 +13,12 @@ from collections.abc import Callable, Sequence
 
 import pytest
 from courses_testdata import CATALOG_ROWS, TERM_CODE, TERM_NAME, make_csv
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.main import create_app
-from app.modules.auth.public import CurrentUser, get_current_user
+from app.modules.auth.public import CurrentUser
 from app.modules.courses.public import CourseImportReport, import_course_csv, set_current_term
 from app.modules.users.public import Role, User, create_user, set_user_roles
 
@@ -63,33 +63,41 @@ def make_user(db: Session) -> Callable[..., User]:
 
 
 @pytest.fixture
-def client_for(db: Session) -> Callable[[User], TestClient]:
+def client_for(
+    test_app: FastAPI,
+    make_actor_client: Callable[[CurrentUser | None], TestClient],
+    db: Session,
+) -> Callable[[User], TestClient]:
     """Verilen kullanıcı olarak istek atan istemci (rolleri kullanıcının rolleri)."""
+    test_app.dependency_overrides[get_db] = lambda: db
 
     def _client(user: User) -> TestClient:
-        app = create_app()
-        app.dependency_overrides[get_db] = lambda: db
-        app.dependency_overrides[get_current_user] = lambda: CurrentUser(
-            id=user.id,
-            email=user.email,
-            full_name=user.full_name,
-            roles=user.role_set,
-            session_id=1,
+        return make_actor_client(
+            CurrentUser(
+                id=user.id,
+                email=user.email,
+                full_name=user.full_name,
+                roles=user.role_set,
+                session_id=1,
+            )
         )
-        return TestClient(app)
 
     return _client
 
 
 @pytest.fixture
-def api(db: Session) -> TestClient:
-    app = create_app()
-    app.dependency_overrides[get_db] = lambda: db
-    app.dependency_overrides[get_current_user] = lambda: CurrentUser(
-        id=1,
-        email="ogrenci@itu.edu.tr",
-        full_name="Öğrenci",
-        roles=frozenset({Role.STUDENT}),
-        session_id=1,
+def api(
+    test_app: FastAPI,
+    make_actor_client: Callable[[CurrentUser | None], TestClient],
+    db: Session,
+) -> TestClient:
+    test_app.dependency_overrides[get_db] = lambda: db
+    return make_actor_client(
+        CurrentUser(
+            id=1,
+            email="ogrenci@itu.edu.tr",
+            full_name="Öğrenci",
+            roles=frozenset({Role.STUDENT}),
+            session_id=1,
+        )
     )
-    return TestClient(app)

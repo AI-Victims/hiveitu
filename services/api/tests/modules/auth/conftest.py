@@ -7,8 +7,8 @@
 - `api`: test DB oturumuna (`db`) ve sahte göndericiye bağlı uygulama istemcisi. Rol
   kontrolünü uçtan uca denemek için yalnızca testlerde var olan korumalı rotalar ekler.
 - `auth`: kayıt → doğrulama → giriş akışını kısaltan yardımcı.
-- `fast_password_hashing` (otomatik): şifre hash maliyetini testlerde düşürür. Prod
-  parametreleri `test_auth_security.py` içinde ayrıca doğrulanır.
+- `fast_password_hashing` (kök `tests/conftest.py`): şifre hash maliyetini testlerde düşürür.
+  Prod parametreleri `test_auth_security.py` içinde ayrıca doğrulanır.
 """
 
 from collections.abc import Iterator
@@ -18,14 +18,14 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 import pytest
-from fastapi import Depends
+from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 from httpx import Response
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.main import create_app
-from app.modules.auth import clock, security
+from app.modules.auth import clock
 from app.modules.auth.email import EmailDeliveryError, get_email_sender
 from app.modules.auth.public import CurrentUser, get_current_user, require_roles
 from app.modules.users.public import Role
@@ -34,12 +34,6 @@ PASSWORD = "Guclu-Sifre-123"
 EMAIL = "ayse@itu.edu.tr"
 FULL_NAME = "Ayşe Yılmaz"
 API = "/api/v1"
-
-
-@pytest.fixture(autouse=True)
-def fast_password_hashing(monkeypatch: pytest.MonkeyPatch) -> None:
-    # Prod maliyeti (~0,3 sn/hash) her kayıt ve girişte testleri belirgin yavaşlatır.
-    monkeypatch.setattr(security, "PASSWORD_HASH_PARAMS", security.ScryptParams(n=2**14, r=8, p=1))
 
 
 @dataclass
@@ -92,13 +86,9 @@ def email_sender() -> FakeEmailSender:
     return FakeEmailSender()
 
 
-@pytest.fixture
-def api(
-    db: Session, email_sender: FakeEmailSender, frozen_clock: FrozenClock
-) -> Iterator[TestClient]:
+@pytest.fixture(scope="module")
+def _auth_app() -> FastAPI:
     app = create_app()
-    app.dependency_overrides[get_db] = lambda: db
-    app.dependency_overrides[get_email_sender] = lambda: email_sender
 
     # Yalnızca testlerde var olan korumalı rotalar.
     @app.get("/_test/whoami")
@@ -116,7 +106,29 @@ def api(
     def moderation() -> dict[str, bool]:
         return {"ok": True}
 
-    yield TestClient(app)
+    return app
+
+
+def _reset_auth_app(app: FastAPI) -> None:
+    app.dependency_overrides.clear()
+    if hasattr(app.state, "auth_rate_limiter"):
+        delattr(app.state, "auth_rate_limiter")
+
+
+@pytest.fixture
+def api(
+    _auth_app: FastAPI,
+    db: Session,
+    email_sender: FakeEmailSender,
+    frozen_clock: FrozenClock,
+) -> Iterator[TestClient]:
+    _reset_auth_app(_auth_app)
+    _auth_app.dependency_overrides[get_db] = lambda: db
+    _auth_app.dependency_overrides[get_email_sender] = lambda: email_sender
+    try:
+        yield TestClient(_auth_app)
+    finally:
+        _reset_auth_app(_auth_app)
 
 
 class AuthFlow:

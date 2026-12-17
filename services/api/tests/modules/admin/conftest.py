@@ -15,23 +15,18 @@ from datetime import UTC, datetime
 
 import pytest
 from admin_testdata import API, Person
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.db.session import get_db
-from app.main import create_app
 from app.modules.auth import security
 from app.modules.users.public import Role, create_user, mark_email_verified, set_user_roles
 
 PASSWORD = "Guclu-Sifre-123"
 
 _emails = itertools.count(1)
-
-
-@pytest.fixture(autouse=True)
-def fast_password_hashing(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(security, "PASSWORD_HASH_PARAMS", security.ScryptParams(n=2**14, r=8, p=1))
 
 
 @pytest.fixture(autouse=True)
@@ -46,10 +41,9 @@ def set_config_threshold(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[
 
 
 @pytest.fixture
-def api(db: Session) -> TestClient:
-    app = create_app()
-    app.dependency_overrides[get_db] = lambda: db
-    return TestClient(app)
+def api(test_app: FastAPI, db: Session) -> TestClient:
+    test_app.dependency_overrides[get_db] = lambda: db
+    return TestClient(test_app)
 
 
 @pytest.fixture

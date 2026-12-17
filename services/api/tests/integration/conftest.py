@@ -11,21 +11,14 @@ token'la istek atar. Böylece token çözme, oturum kontrolü ve rol kontrolü h
 """
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from integration_support import Accounts, FakeEmailSender
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.main import create_app
-from app.modules.auth import security
 from app.modules.auth.email import get_email_sender
 from app.modules.users.public import Role
-
-
-@pytest.fixture(autouse=True)
-def fast_password_hashing(monkeypatch: pytest.MonkeyPatch) -> None:
-    # Prod maliyeti her kayıt ve girişte testleri yavaşlatır; prod parametreleri auth testlerinde.
-    monkeypatch.setattr(security, "PASSWORD_HASH_PARAMS", security.ScryptParams(n=2**14, r=8, p=1))
 
 
 @pytest.fixture
@@ -34,11 +27,10 @@ def email_sender() -> FakeEmailSender:
 
 
 @pytest.fixture
-def api(db: Session, email_sender: FakeEmailSender) -> TestClient:
-    app = create_app()
-    app.dependency_overrides[get_db] = lambda: db
-    app.dependency_overrides[get_email_sender] = lambda: email_sender
-    return TestClient(app)
+def api(test_app: FastAPI, db: Session, email_sender: FakeEmailSender) -> TestClient:
+    test_app.dependency_overrides[get_db] = lambda: db
+    test_app.dependency_overrides[get_email_sender] = lambda: email_sender
+    return TestClient(test_app)
 
 
 @pytest.fixture

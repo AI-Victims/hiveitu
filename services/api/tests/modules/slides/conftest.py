@@ -11,14 +11,14 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.llm import LLMResult, LLMUnavailableError, StopReason
 from app.db.session import get_db
-from app.main import create_app
-from app.modules.auth.public import CurrentUser, get_current_user
+from app.modules.auth.public import CurrentUser
 from app.modules.courses.models import Course
 from app.modules.courses.public import import_course_csv, set_current_term
 from app.modules.slides import router as slides_router
@@ -156,26 +156,32 @@ def make_user(db: Session) -> Callable[..., User]:
 
 
 @pytest.fixture
-def client_for(db: Session, store: InMemoryStore, embedder: FakeEmbedder, fake_llm: FakeLLM):
+def client_for(
+    test_app: FastAPI,
+    make_actor_client: Callable[[CurrentUser | None], TestClient],
+    db: Session,
+    store: InMemoryStore,
+    embedder: FakeEmbedder,
+    fake_llm: FakeLLM,
+):
     """O kullanıcı olarak istek atan istemci; AI bağımlılıkları sahte ve testte paylaşılır."""
+    test_app.dependency_overrides[get_db] = lambda: db
+    test_app.dependency_overrides[slides_service.get_embedder] = lambda: embedder
+    test_app.dependency_overrides[slides_service.get_vector_store] = lambda: store
+    test_app.dependency_overrides[slides_router.get_reader_factory] = lambda: fake_pdf_reader
+    test_app.dependency_overrides[slides_router.get_llm] = lambda: fake_llm
 
     def _client(user: User | None) -> TestClient:
-        app = create_app()
-        app.dependency_overrides[get_db] = lambda: db
-        app.dependency_overrides[slides_service.get_embedder] = lambda: embedder
-        app.dependency_overrides[slides_service.get_vector_store] = lambda: store
-        app.dependency_overrides[slides_router.get_reader_factory] = lambda: fake_pdf_reader
-        app.dependency_overrides[slides_router.get_llm] = lambda: fake_llm
-        if user is not None:
-            current = CurrentUser(
-                id=user.id,
-                email=user.email,
-                full_name=user.full_name,
-                roles=user.role_set,
-                session_id=1,
-            )
-            app.dependency_overrides[get_current_user] = lambda: current
-        return TestClient(app)
+        if user is None:
+            return make_actor_client(None)
+        current = CurrentUser(
+            id=user.id,
+            email=user.email,
+            full_name=user.full_name,
+            roles=user.role_set,
+            session_id=1,
+        )
+        return make_actor_client(current)
 
     return _client
 
