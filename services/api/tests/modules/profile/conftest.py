@@ -1,22 +1,24 @@
 """#31 PR B (profil, FR-38, FR-48) test fixture'ları.
 
-- `make_user(*roles)`, `client_for(user)`: test DB oturumuna bağlı istemci (kalıp: listings).
+- `make_user(*roles)`, `client_for(user)`: paylaşılan test uygulamasında (#285) o kullanıcı
+  olarak istek atan istemci (kalıp: listings).
 - `clock`: ilan servisinin saatini `T0`'a dondurur; rozet saati `BADGE_NOW`'dadır.
 - `owner` profilin sahibi, `visitor` başka bir öğrenci. `place`: testlere ait kampüs lokasyonu.
 Kimliksiz istekler için kök `client` fixture'ı kullanılır.
 """
 
 import itertools
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from profile_testdata import BADGE_NOW, ClientFor, Clock, MakeUser
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.main import create_app
-from app.modules.auth.public import CurrentUser, get_current_user
+from app.modules.auth.public import CurrentUser
 from app.modules.badges import clock as badge_clock
 from app.modules.listings import service as listings_service
 from app.modules.locations.public import LocationOut, create_location
@@ -42,10 +44,14 @@ def make_user(db: Session) -> MakeUser:
 
 
 @pytest.fixture
-def client_for(db: Session) -> ClientFor:
+def client_for(
+    test_app: FastAPI,
+    make_actor_client: Callable[[CurrentUser | None], TestClient],
+    db: Session,
+) -> ClientFor:
+    test_app.dependency_overrides[get_db] = lambda: db
+
     def _client(user: User) -> TestClient:
-        app = create_app()
-        app.dependency_overrides[get_db] = lambda: db
         current = CurrentUser(
             id=user.id,
             email=user.email,
@@ -53,8 +59,7 @@ def client_for(db: Session) -> ClientFor:
             roles=user.role_set,
             session_id=1,
         )
-        app.dependency_overrides[get_current_user] = lambda: current
-        return TestClient(app)
+        return make_actor_client(current)
 
     return _client
 

@@ -1,7 +1,7 @@
 """add profile settings table (#31)
 
 Revision ID: cc8cc4c837a2
-Revises: 37d2f73d5a57
+Revises: 616196fb25f3
 Create Date: 2026-12-17 15:23:17.340088
 
 Kural: Her migration geri alınabilir olmalı (downgrade dolu). CI upgrade → downgrade → upgrade çalıştırır.
@@ -14,7 +14,7 @@ from alembic import op
 
 
 revision: str = 'cc8cc4c837a2'
-down_revision: str | None = '37d2f73d5a57'
+down_revision: str | None = '616196fb25f3'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
