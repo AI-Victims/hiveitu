@@ -1,4 +1,4 @@
-﻿/* @vitest-environment jsdom */
+/* @vitest-environment jsdom */
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -18,6 +18,8 @@ beforeEach(() => {
 
 const DOCS = "/api/v1/slides/courses/{course_id}/documents";
 const COURSE_COMMUNITY = "/api/v1/communities/courses/{course_id}";
+const docCalls = () =>
+  (vi.mocked(api.GET).mock.calls as unknown[][]).filter(([path]) => path === DOCS).length;
 
 describe("DocumentsPage", () => {
   it("lists the course documents with links and a back link", async () => {
@@ -128,6 +130,27 @@ describe("DocumentsPage", () => {
     expect(screen.getByRole("button", { name: "Topluluğa katıl" })).toBeTruthy();
   });
 
+  it("retries a failed background refresh with a refetch, not the next page", async () => {
+    let broken = false;
+    routeGet(api.GET, {
+      [COURSE_COMMUNITY]: () => ok(community),
+      [DOCS]: () =>
+        broken ? fail(400, "VALIDATION_ERROR") : ok({ items: [doc(5)], next_cursor: null }),
+    });
+    const { queryClient } = renderSlides("/slides/courses/42");
+    expect(await screen.findByRole("link", { name: /Hafta 5/ })).toBeTruthy();
+
+    broken = true;
+    await act(() => queryClient.refetchQueries({ queryKey: ["slides", "documents"] }));
+    const retry = await screen.findByRole("button", { name: "Tekrar dene" });
+    const before = docCalls();
+
+    broken = false;
+    fireEvent.click(retry);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Tekrar dene" })).toBeNull());
+    expect(docCalls()).toBe(before + 1);
+  });
+
   it("does not retry 4xx and retries a 5xx once", async () => {
     routeGet(api.GET, {
       [COURSE_COMMUNITY]: () => ok(community),
@@ -135,7 +158,6 @@ describe("DocumentsPage", () => {
     });
     renderSlides("/slides/courses/42");
     expect(await screen.findByText(/Slayt arama servisi/)).toBeTruthy();
-    const docCalls = () => (vi.mocked(api.GET).mock.calls as unknown[][]).filter(([path]) => path === DOCS).length;
     expect(docCalls()).toBe(2);
   });
 });

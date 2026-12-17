@@ -23,6 +23,15 @@ describe("Markdown", () => {
     ]);
   });
 
+  it("keeps the source numbers when a sub-item or paragraph splits a numbered list", () => {
+    const { container } = render(
+      <Markdown text={"1. Bir\n   - alt\n2. İki\n\nAçıklama\n\n3. Üç"} />,
+    );
+    const items = [...container.querySelectorAll("ol > li")] as HTMLLIElement[];
+    expect(items.map((li) => li.textContent)).toEqual(["Bir", "İki", "Üç"]);
+    expect(items.map((li) => li.value)).toEqual([1, 2, 3]);
+  });
+
   it("keeps HTML as visible text", () => {
     const html = '<img src=x onerror="alert(1)"><script>alert(2)</script>';
     const { container } = render(<Markdown text={html} />);

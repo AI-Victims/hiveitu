@@ -1,5 +1,5 @@
 /* @vitest-environment jsdom */
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../../../app/api";
@@ -54,6 +54,28 @@ describe("CommunitiesPage", () => {
     expect(await screen.findByRole("link", { name: /MAT 103E/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /BLG 101E/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Daha fazla yükle" })).toBeNull();
+  });
+
+  it("retries a failed background refresh with a refetch, not the next page", async () => {
+    let broken = false;
+    routeGet(api.GET, {
+      [MINE]: () =>
+        broken
+          ? { error: { error: { code: "VALIDATION_ERROR" } }, response: { status: 400 } }
+          : ok({ items: [community], next_cursor: null }),
+    });
+    const { queryClient } = renderSlides("/slides");
+    expect(await screen.findByRole("link", { name: /BLG 101E/ })).toBeTruthy();
+
+    broken = true;
+    await act(() => queryClient.refetchQueries());
+    const retry = await screen.findByRole("button", { name: "Tekrar dene" });
+    const calls = vi.mocked(api.GET).mock.calls.length;
+
+    broken = false;
+    fireEvent.click(retry);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Tekrar dene" })).toBeNull());
+    expect(vi.mocked(api.GET).mock.calls.length).toBe(calls + 1);
   });
 
   it("keeps links inside /embed", async () => {

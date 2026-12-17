@@ -1,4 +1,4 @@
-﻿/* @vitest-environment jsdom */
+/* @vitest-environment jsdom */
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -146,6 +146,45 @@ describe("AskPage", () => {
 
     await act(async () => pending.resolve(ok(answer)));
     expect(await screen.findByText("Slayt 12")).toBeTruthy();
+  });
+
+  it("sends once for two submits in the same tick and allows a resend after an error", async () => {
+    withDocs(doc(5));
+    vi.mocked(api.POST)
+      .mockResolvedValueOnce(fail(503, "LLM_UNAVAILABLE") as never)
+      .mockResolvedValueOnce(ok(answer) as never);
+    renderSlides(PATH);
+    const box = await screen.findByLabelText(/Sorunuz/);
+    fireEvent.change(box, { target: { value: "TCP nedir?" } });
+    const form = box.closest("form")!;
+
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(api.POST).toHaveBeenCalledTimes(1);
+
+    expect(await screen.findByText(/şu an yeni cevap üretilemiyor/i)).toBeTruthy();
+    fireEvent.submit(form);
+    expect(await screen.findByText("Slayt 12")).toBeTruthy();
+    expect(api.POST).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows loading, not 'not found', while a cached list is refreshing", async () => {
+    const refreshed = deferred<unknown>();
+    let calls = 0;
+    routeGet(api.GET, {
+      [COURSE_COMMUNITY]: () => ok(community),
+      [DOCS]: () => (++calls === 1 ? ok({ items: [doc(4)], next_cursor: null }) : refreshed.promise),
+    });
+    const { router } = renderSlides("/slides/courses/42");
+    expect(await screen.findByRole("link", { name: /Hafta 4/ })).toBeTruthy();
+
+    await act(() => router.navigate(PATH));
+    expect(await screen.findByLabelText("Yükleniyor")).toBeTruthy();
+    expect(screen.queryByText("Doküman bulunamadı.")).toBeNull();
+
+    await act(async () => refreshed.resolve(ok({ items: [doc(4), doc(5)], next_cursor: null })));
+    expect(await screen.findByRole("heading", { name: "Hafta 5: Taşıma Katmanı" })).toBeTruthy();
   });
 
   it("cannot send an empty question and shows the character counter", async () => {
