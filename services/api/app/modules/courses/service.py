@@ -250,7 +250,10 @@ def list_courses(
                 func.replace(Course.code, " ", "").ilike(
                     _like_pattern(code_query), escape=_LIKE_ESCAPE
                 ),
-                Course.name.ilike(_like_pattern(query), escape=_LIKE_ESCAPE),
+                # MySQL harmanlaması `ı`'yı `i` saymaz (#301): adda ve aramada `ı` → `i` çevrilir.
+                func.replace(Course.name, "ı", "i").ilike(
+                    _like_pattern(query.replace("ı", "i")), escape=_LIKE_ESCAPE
+                ),
             )
         )
     page = paginate(db, stmt, params, order_by=(Course.code, Course.id), descending=False)

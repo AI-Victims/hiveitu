@@ -377,7 +377,12 @@ def list_members(
     )
     query = " ".join((q or "").split())
     if query:
-        stmt = stmt.where(User.full_name.ilike(_contains_pattern(query), escape=_LIKE_ESCAPE))
+        # MySQL harmanlaması `ı`'yı `i` saymaz (#301): adda ve aramada `ı` → `i` çevrilir.
+        stmt = stmt.where(
+            func.replace(User.full_name, "ı", "i").ilike(
+                _contains_pattern(query.replace("ı", "i")), escape=_LIKE_ESCAPE
+            )
+        )
     page = paginate(db, stmt, params, order_by=(User.full_name, User.id), descending=False)
     return CursorPage(
         items=[CommunityMemberOut(id=u.id, full_name=u.full_name) for u in page.items],
