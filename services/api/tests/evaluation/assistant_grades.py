@@ -16,9 +16,11 @@ from pathlib import Path
 
 from app.modules.slides.normalize import normalize_question
 from tests.evaluation import dataset
-from tests.evaluation.labels import RATERS, _write_sheet, read_sheet
+from tests.evaluation.labels import _write_sheet, read_sheet
 from tests.evaluation.metrics import Agreement, agreement
 
+# Asistanı Furkan yerine Yusuf puanladı; moderasyon ve dilekçede `labels.RATERS` geçerli.
+RATERS = ("hamza", "yusuf")
 ANSWERS_FILE = "assistant_answers.json"
 YES, NO, UNUSED = "evet", "hayır", "-"
 GRADE_COLUMNS = ("answer_correct", "pages_correct", "not_covered", "reuse_ok")

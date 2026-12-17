@@ -232,9 +232,9 @@ PowerShell'de `export X=y` yerine `$env:X="y"` yazılır; iş bitince `Remove-It
 
 ### Puanlama
 
-İki kişi (Hamza ve Furkan) birbirinin dosyasına bakmadan puanlar.
+İki kişi (Hamza ve Yusuf) birbirinin dosyasına bakmadan puanlar.
 
-1. Ölçüm klasöründeki kendi dosyanı (`assistant_grades_hamza.csv` / `assistant_grades_furkan.csv`) aç. Boş hücrelere `evet` ya da `hayır` yaz, `-` olan hücrelere dokunma. Diğer sütunları değiştirme, Excel'de **"CSV UTF-8"** olarak kaydet.
+1. Ölçüm klasöründeki kendi dosyanı (`assistant_grades_hamza.csv` / `assistant_grades_yusuf.csv`) aç. Boş hücrelere `evet` ya da `hayır` yaz, `-` olan hücrelere dokunma. Diğer sütunları değiştirme, Excel'de **"CSV UTF-8"** olarak kaydet.
 
    | Sütun | Soru |
    |---|---|
