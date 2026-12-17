@@ -252,7 +252,7 @@ PR şablonundaki şu tabloyu **tam sayılarla doldurmanız zorunludur** (`~` vey
 
 ## 📄 5. Raporlar (Teslim Dokümanları)
 
-Ders raporları [`docs/reports/`](docs/reports/) altındadır: Project Charter, Project Plan, Requirements Specification ve Requirements Analysis (görselleriyle). Rapor değişiklikleri de kod gibi yapılır: issue → `docs/<rapor>` branch'i → PR → ekip onayı → merge. Teslim için release gerekiyorsa bu repoda açılır.
+Ders raporları [`docs/reports/`](docs/reports/) altındadır: Project Charter, Project Plan, Requirements Specification ve Requirements Analysis (görselleriyle). Rapor değişiklikleri de kod gibi yapılır: issue → `python scripts/task.py start <no>` ile açılan branch → PR → ekip onayı → merge.
 
 > **Önemli:** Raporların eski commit geçmişi bu repoda durur (`git log --follow docs/reports/ProjectPlan.md`). Raporları başka klasöre taşıyan veya yeniden yazan değişiklikleri ayrı ve küçük bir PR'da yapın.
 
