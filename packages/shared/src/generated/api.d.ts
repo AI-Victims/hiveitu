@@ -1588,6 +1588,39 @@ export interface components {
             roles: string[];
             status: components["schemas"]["UserStatus"];
         };
+        /**
+         * AiFlagOut
+         * @description AI'ın işaretlediği bir sürüm (§6.2).
+         */
+        AiFlagOut: {
+            /**
+             * Category
+             * @description `harassment`, `hate`, `sexual`, `spam`, `other` ya da `none`.
+             */
+            category: string;
+            /** Content Version */
+            content_version: number;
+            /**
+             * Flagged At
+             * Format: date-time
+             */
+            flagged_at: string;
+            /**
+             * Reason
+             * @description AI'ın kısa Türkçe gerekçesi.
+             */
+            reason: string;
+            /**
+             * Score
+             * @description 0 uygun, 1 uygunsuz; eşiğin üstünde.
+             */
+            score: number;
+            /**
+             * Text
+             * @description İşaretlenen metin. Cevapta soru ve cevap birlikte.
+             */
+            text: string;
+        };
         /** AnnouncementCreate */
         AnnouncementCreate: {
             /**
@@ -3080,6 +3113,11 @@ export interface components {
              * @description `harassment`, `hate`, `sexual`, `spam`, `other` ya da `none`; `ai_score` boşsa boş.
              */
             ai_category?: string | null;
+            /**
+             * Ai Flags
+             * @description AI'ın işaretlediği her sürüm, eskiden yeniye (§6.2). `ai_*` son kontrolü gösterir; bunlar öğe düzenlense ya da yeni kontrol yapılamasa da kalır.
+             */
+            ai_flags?: components["schemas"]["AiFlagOut"][];
             /**
              * Ai Reason
              * @description AI'ın kısa Türkçe gerekçesi; `ai_score` boşsa boş.
