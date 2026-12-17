@@ -1,15 +1,237 @@
-import { Text, View } from "react-native";
+import { useCallback, useState, type ReactNode } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import { placeholderStyles as styles } from "@/theme";
+import { theme } from "@/theme";
 
-// Boş ekran (#6). İçeriği T-10 ekler.
+import { useHideLocationBadges, useMe, useProfile, type Profile } from "../api";
+import { errorMessage } from "../errors";
+import { badgeDetail, listingDetail } from "../format";
+
+/** Kendi profilim: rozetler, topluluklar, aktif ilanlar ve konum rozeti gizleme ayarı. */
 export default function ProfileScreen() {
+  const me = useMe();
+  const profile = useProfile(me.data?.id);
+  const hideBadges = useHideLocationBadges(me.data?.id);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const { refetch: refetchMe } = me;
+  const { refetch: refetchProfile } = profile;
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const result = await refetchMe();
+      if (result.data) await refetchProfile();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refetchMe, refetchProfile]);
+
+  const error = me.error ?? profile.error;
+  if (error && !profile.data) {
+    return (
+      <SafeAreaView style={styles.center} edges={["top"]}>
+        <Text style={styles.errorText} accessibilityRole="alert">
+          {errorMessage(error)}
+        </Text>
+        <Pressable
+          style={styles.button}
+          accessibilityRole="button"
+          accessibilityLabel="Tekrar dene"
+          onPress={() => void onRefresh()}
+        >
+          <Text style={styles.buttonText}>Tekrar dene</Text>
+        </Pressable>
+      </SafeAreaView>
+    );
+  }
+
+  if (!profile.data || !me.data) {
+    return (
+      <SafeAreaView style={styles.center} edges={["top"]}>
+        <ActivityIndicator color={theme.colors.primary} accessibilityLabel="Profil yükleniyor" />
+      </SafeAreaView>
+    );
+  }
+
+  const data: Profile = profile.data;
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title} accessibilityRole="header">
-        Profil
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      <ScrollView
+        testID="profile-scroll"
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      >
+        <View style={styles.identity}>
+          <Text style={styles.name} accessibilityRole="header">
+            {data.full_name}
+          </Text>
+          <Text style={styles.secondary}>{me.data.email}</Text>
+        </View>
+
+        <View style={styles.settingRow}>
+          <View style={styles.settingText}>
+            <Text style={styles.itemTitle}>Konum rozetlerimi gizle</Text>
+            <Text style={styles.secondary}>
+              Açıkken konum rozetlerinizi yalnızca siz görürsünüz; diğer kullanıcılar yalnızca
+              aktivite rozetlerinizi görür.
+            </Text>
+          </View>
+          <Switch
+            accessibilityLabel="Konum rozetlerimi gizle"
+            value={data.hide_location_badges}
+            disabled={hideBadges.isPending}
+            onValueChange={(value) => hideBadges.mutate(value)}
+            trackColor={{ true: theme.colors.primary, false: theme.colors.border }}
+          />
+        </View>
+        {hideBadges.error ? (
+          <Text style={styles.errorText} accessibilityRole="alert">
+            {errorMessage(hideBadges.error)}
+          </Text>
+        ) : null}
+
+        <Section
+          testID="profile-badges"
+          title={`Rozetler (${data.badges.length})`}
+          empty="Henüz rozet kazanmadınız."
+        >
+          {data.badges.map((badge) => (
+            <Item
+              key={`${badge.kind}-${badge.location_id ?? badge.threshold ?? badge.name}`}
+              title={badge.name}
+              detail={badgeDetail(badge)}
+            />
+          ))}
+        </Section>
+
+        <Section
+          testID="profile-communities"
+          title={`Topluluklar (${data.communities.length})`}
+          empty="Henüz bir topluluğa üye değilsiniz."
+        >
+          {data.communities.map((community) => (
+            <Item key={community.id} title={`${community.code} · ${community.name}`} />
+          ))}
+        </Section>
+
+        <Section
+          testID="profile-listings"
+          title={`Aktif ilanlar (${data.active_listings.length})`}
+          empty="Aktif ilanınız yok."
+        >
+          {data.active_listings.map((listing) => (
+            <Item
+              key={listing.id}
+              title={listing.title}
+              detail={listingDetail(listing)}
+              trailing={`${listing.participant_count}/${listing.capacity} katılımcı`}
+            />
+          ))}
+        </Section>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function Section({
+  testID,
+  title,
+  empty,
+  children,
+}: {
+  testID: string;
+  title: string;
+  empty: string;
+  children: ReactNode[];
+}) {
+  return (
+    <View testID={testID} style={styles.section}>
+      <Text style={styles.sectionTitle} accessibilityRole="header">
+        {title}
       </Text>
-      <Text style={styles.body}>Profil bilgilerin burada olacak.</Text>
+      {children.length > 0 ? children : <Text style={styles.secondary}>{empty}</Text>}
     </View>
   );
 }
+
+function Item({ title, detail, trailing }: { title: string; detail?: string; trailing?: string }) {
+  return (
+    <View style={styles.item}>
+      <Text style={styles.itemTitle}>{title}</Text>
+      {detail ? <Text style={styles.secondary}>{detail}</Text> : null}
+      {trailing ? <Text style={styles.secondary}>{trailing}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: theme.colors.background },
+  center: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: theme.spacing[3],
+    padding: theme.spacing[4],
+    backgroundColor: theme.colors.background,
+  },
+  content: { padding: theme.spacing[4], gap: theme.spacing[5] },
+  identity: { gap: theme.spacing[1] },
+  name: {
+    color: theme.colors.primary,
+    fontSize: theme.fontSize.xl,
+    fontWeight: theme.fontWeight.bold,
+  },
+  secondary: { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm },
+  settingRow: {
+    minHeight: theme.minTouchTarget,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[3],
+    padding: theme.spacing[3],
+    borderRadius: theme.spacing[2],
+    backgroundColor: theme.colors.surface,
+  },
+  settingText: { flex: 1, gap: theme.spacing[1] },
+  section: { gap: theme.spacing[2] },
+  sectionTitle: {
+    color: theme.colors.textPrimary,
+    fontSize: theme.fontSize.lg,
+    fontWeight: theme.fontWeight.semibold,
+  },
+  item: {
+    gap: theme.spacing[1],
+    paddingVertical: theme.spacing[2],
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
+  itemTitle: {
+    color: theme.colors.textPrimary,
+    fontSize: theme.fontSize.md,
+    fontWeight: theme.fontWeight.medium,
+  },
+  errorText: { color: theme.colors.error, fontSize: theme.fontSize.md, textAlign: "center" },
+  button: {
+    minHeight: theme.minTouchTarget,
+    justifyContent: "center",
+    paddingHorizontal: theme.spacing[4],
+    borderRadius: theme.spacing[2],
+    borderWidth: 1,
+    borderColor: theme.colors.primary,
+  },
+  buttonText: {
+    color: theme.colors.primary,
+    fontSize: theme.fontSize.md,
+    fontWeight: theme.fontWeight.medium,
+  },
+});
