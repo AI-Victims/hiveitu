@@ -115,7 +115,7 @@ describe("add document", () => {
   });
 
   it.each([
-    ["no consent", { consent: false }, /Paylaşım onayı vermeden/],
+    ["no consent", { consent: false }, /Devam etmek için paylaşım onayını işaretleyin/],
     ["no file", { file: null }, /Bir PDF dosyası seçin/],
     ["not a PDF", { file: pdf("notlar.docx") }, /Yalnızca PDF dosyası yüklenebilir/],
     ["over 20 MB", { file: pdf("buyuk.pdf", MB20 + 1) }, /20 MB'tan büyük olamaz/],
@@ -196,6 +196,28 @@ describe("add document", () => {
     expect(api.POST).toHaveBeenCalledTimes(1);
   });
 
+  it("clears only the error of the field that changes", async () => {
+    const dialog = await openAdd();
+    submit(dialog);
+    expect(await within(dialog).findByText("Başlık boş olamaz.")).toBeTruthy();
+    expect(within(dialog).getByText("Bir PDF dosyası seçin.")).toBeTruthy();
+    expect(within(dialog).getByText("Devam etmek için paylaşım onayını işaretleyin.")).toBeTruthy();
+
+    fireEvent.change(within(dialog).getByLabelText("PDF dosyası"), { target: { files: [pdf()] } });
+    expect(within(dialog).queryByText("Bir PDF dosyası seçin.")).toBeNull();
+    expect(within(dialog).getByText(/slayt\.pdf/)).toBeTruthy();
+    expect(within(dialog).getByText("Başlık boş olamaz.")).toBeTruthy();
+    expect(within(dialog).getByText("Devam etmek için paylaşım onayını işaretleyin.")).toBeTruthy();
+
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /Başlık/ }), { target: { value: "Hafta 1" } });
+    expect(within(dialog).queryByText("Başlık boş olamaz.")).toBeNull();
+    expect(within(dialog).getByText("Devam etmek için paylaşım onayını işaretleyin.")).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole("checkbox"));
+    expect(within(dialog).queryByText("Devam etmek için paylaşım onayını işaretleyin.")).toBeNull();
+    expect(api.POST).not.toHaveBeenCalled();
+  });
+
   it("starts clean each time the dialog opens", async () => {
     const dialog = await openAdd();
     fill(dialog, { title: "Eski başlık", file: null, consent: false });
@@ -244,7 +266,7 @@ describe("replace document", () => {
     const dialog = await openReplace();
     submit(dialog, "Değiştir");
     expect(await within(dialog).findByText(/Bir PDF dosyası seçin/)).toBeTruthy();
-    expect(within(dialog).getByText(/Paylaşım onayı vermeden/)).toBeTruthy();
+    expect(within(dialog).getByText(/Devam etmek için paylaşım onayını işaretleyin/)).toBeTruthy();
     expect(api.PUT).not.toHaveBeenCalled();
   });
 
