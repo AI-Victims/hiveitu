@@ -306,3 +306,14 @@ describe("AskPage", () => {
     await waitFor(() => expect(badge.closest("[aria-live='polite']")).not.toBeNull());
   });
 });
+
+describe("AskPage focus", () => {
+  it("returns focus to the question box after an answer", async () => {
+    withDocs(doc(5));
+    vi.mocked(api.POST).mockResolvedValue(ok(answer) as never);
+    renderSlides(PATH);
+    const box = await ask("TCP bağlantısı nasıl kurulur?");
+    expect(await screen.findByText("Slayt 12")).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(box));
+  });
+});
