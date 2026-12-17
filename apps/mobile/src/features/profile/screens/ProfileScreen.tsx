@@ -1,4 +1,6 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -13,28 +15,53 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { theme } from "@/theme";
 
-import { useHideLocationBadges, useMe, useProfile, type Profile } from "../api";
+import { profileKeys, useHideLocationBadges, useMe, useProfile, type Profile } from "../api";
 import { errorMessage } from "../errors";
 import { badgeDetail, listingDetail } from "../format";
 
 /** Kendi profilim: rozetler, topluluklar, aktif ilanlar ve konum rozeti gizleme ayarı. */
 export default function ProfileScreen() {
+  const queryClient = useQueryClient();
   const me = useMe();
   const profile = useProfile(me.data?.id);
   const hideBadges = useHideLocationBadges(me.data?.id);
   const [refreshing, setRefreshing] = useState(false);
 
+  // Profil, yeni gelen kimlikle yenilenir. `profile.refetch` sorgunun `enabled: false` durumunu
+  // dikkate almaz: kimlik yokken çağrılırsa `/profiles/undefined` isteği gider. Profil sorgusu
+  // henüz yoksa `refetchQueries` bir şey yapmaz; kimlik gelince sorgu kendiliğinden başlar.
   const { refetch: refetchMe } = me;
-  const { refetch: refetchProfile } = profile;
+  const reload = useCallback(async () => {
+    const result = await refetchMe();
+    if (result.data) {
+      await queryClient.refetchQueries({
+        queryKey: profileKeys.profile(result.data.id),
+        exact: true,
+      });
+    }
+  }, [refetchMe, queryClient]);
+
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      const result = await refetchMe();
-      if (result.data) await refetchProfile();
+      await reload();
     } finally {
       setRefreshing(false);
     }
-  }, [refetchMe, refetchProfile]);
+  }, [reload]);
+
+  // Sekmeye dönünce yenile: yeni rozet ya da topluluk aşağı çekmeden görünsün. İlk açılışta
+  // sorgular zaten çalışır.
+  const firstFocus = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocus.current) {
+        firstFocus.current = false;
+        return;
+      }
+      void reload();
+    }, [reload]),
+  );
 
   const error = me.error ?? profile.error;
   if (error && !profile.data) {
@@ -72,6 +99,12 @@ export default function ProfileScreen() {
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
+        {error ? (
+          // Eski profil görünmeye devam eder; kullanıcı güncel sanmasın.
+          <Text style={styles.errorText} accessibilityRole="alert">
+            {`Profil güncellenemedi. ${errorMessage(error)}`}
+          </Text>
+        ) : null}
         <View style={styles.identity}>
           <Text style={styles.name} accessibilityRole="header">
             {data.full_name}

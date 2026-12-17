@@ -55,7 +55,8 @@ export default function NotificationsScreen() {
   }, [list]);
 
   const items = list.data?.pages.flatMap((page) => page.items) ?? [];
-  const unreadCount = unread.data ?? 0;
+  // Sayı alınamazsa yüklenen listedeki okunmamışlar kullanılır; düğme boşuna pasif kalmasın.
+  const unreadCount = unread.data ?? items.filter((item) => !item.is_read).length;
   const actionError = markRead.error ?? markAllRead.error;
 
   if (list.isPending) {
@@ -101,13 +102,23 @@ export default function NotificationsScreen() {
           accessibilityLabel={`Tümünü okundu işaretle, ${unreadCount} okunmamış`}
           accessibilityState={{ disabled: markAllDisabled }}
           disabled={markAllDisabled}
-          onPress={() => markAllRead.mutate()}
+          onPress={() => {
+            // Önceki tekil işaretleme hatası, yeni işlemden sonra ekranda kalmasın.
+            markRead.reset();
+            markAllRead.mutate();
+          }}
         >
           <Text style={styles.secondaryButtonText}>
             Tümünü okundu işaretle{unreadCount > 0 ? ` (${unreadCount})` : ""}
           </Text>
         </Pressable>
       </View>
+      {list.isRefetchError ? (
+        // Eski liste görünmeye devam eder; kullanıcı güncel sanmasın.
+        <Text style={[styles.errorText, styles.inlineError]} accessibilityRole="alert">
+          {`Bildirimler güncellenemedi. ${errorMessage(list.error)}`}
+        </Text>
+      ) : null}
       {actionError ? (
         <Text style={[styles.errorText, styles.inlineError]} accessibilityRole="alert">
           {errorMessage(actionError)}
@@ -121,7 +132,10 @@ export default function NotificationsScreen() {
           <NotificationRow
             notification={item}
             pending={markRead.isPending && markRead.variables === item.id}
-            onPress={() => markRead.mutate(item.id)}
+            onPress={() => {
+              markAllRead.reset();
+              markRead.mutate(item.id);
+            }}
           />
         )}
         refreshing={refreshing}
