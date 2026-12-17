@@ -60,6 +60,15 @@ def test_search_matches_email_or_name_in_any_case(api, admin, sign_in) -> None:
     assert found("eslesmeyen-metin") == []
 
 
+@pytest.mark.parametrize("q", ["ışık", "Işık", "IŞIK", "isik", "yildiz"])
+def test_search_treats_dotless_i_as_i(api, admin, sign_in, q: str) -> None:
+    """MySQL harmanlaması `ı`'yı `i` saymaz (#301); arama iki tarafı da `ı` → `i` çevirir."""
+    target = sign_in(name="Işık Yıldız")
+    sign_in(name="Ilgın Demir")
+
+    assert [u["id"] for u in _get(api, admin, q=q).json()["items"]] == [target.id]
+
+
 @pytest.mark.parametrize("wildcard", ["%", "_", "!"])
 def test_search_does_not_treat_input_as_a_pattern(api, admin, sign_in, wildcard) -> None:
     sign_in(name="Joker Yok")

@@ -9,7 +9,7 @@ eder.
 from collections.abc import Iterable
 from datetime import datetime
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError
@@ -33,7 +33,8 @@ def get_user_by_email(db: Session, email: str) -> User | None:
 def list_users(db: Session, params: CursorParams, q: str | None = None) -> CursorPage[User]:
     """Kullanıcılar, en yeni kayıt önce. `q` e-postada veya adda geçen metni arar (FR-43)."""
     stmt = select(User)
-    query = " ".join((q or "").split())
+    # MySQL harmanlaması `ı`'yı `i` saymaz (#301): adda ve aramada `ı` → `i` çevrilir.
+    query = " ".join((q or "").split()).replace("ı", "i")
     if query:
         for char in (_LIKE_ESCAPE, "%", "_"):
             query = query.replace(char, _LIKE_ESCAPE + char)
@@ -41,7 +42,7 @@ def list_users(db: Session, params: CursorParams, q: str | None = None) -> Curso
         stmt = stmt.where(
             or_(
                 User.email.ilike(pattern, escape=_LIKE_ESCAPE),
-                User.full_name.ilike(pattern, escape=_LIKE_ESCAPE),
+                func.replace(User.full_name, "ı", "i").ilike(pattern, escape=_LIKE_ESCAPE),
             )
         )
     return paginate(db, stmt, params, order_by=(User.id,))

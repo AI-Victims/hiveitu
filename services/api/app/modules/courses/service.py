@@ -242,7 +242,8 @@ def list_courses(
     """Güncel dönemin aktif dersleri, kod sırasıyla. `q` kodda (boşluksuz) ve adda arar."""
     term = _current_term(db)
     stmt = select(Course).where(Course.term_id == term.id, Course.is_active.is_(True))
-    query = " ".join((q or "").split())
+    # MySQL harmanlaması `ı`'yı `i` saymaz (#301): aramada ve adda `ı` → `i` çevrilir.
+    query = " ".join((q or "").split()).replace("ı", "i")
     if query:
         code_query = query.replace(" ", "")
         stmt = stmt.where(
@@ -250,7 +251,9 @@ def list_courses(
                 func.replace(Course.code, " ", "").ilike(
                     _like_pattern(code_query), escape=_LIKE_ESCAPE
                 ),
-                Course.name.ilike(_like_pattern(query), escape=_LIKE_ESCAPE),
+                func.replace(Course.name, "ı", "i").ilike(
+                    _like_pattern(query), escape=_LIKE_ESCAPE
+                ),
             )
         )
     page = paginate(db, stmt, params, order_by=(Course.code, Course.id), descending=False)

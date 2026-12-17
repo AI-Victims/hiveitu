@@ -80,6 +80,14 @@ def test_search_matches_part_of_the_name_case_insensitively(
     assert _names(response) == ["ayşe yılmaz"]
 
 
+# MySQL harmanlaması `ı`'yı `i` saymaz (#301): iki taraf da `ı` → `i` çevrilerek karşılaştırılır.
+@pytest.mark.parametrize("q", ["yilmaz", "yılmaz", "YILMAZ", "Yılmaz"])
+def test_search_treats_dotless_i_as_i(as_student, community_id, members, q: str) -> None:
+    response = as_student.get(f"{API}/{community_id}/members", params={"q": q})
+
+    assert _names(response) == ["ayşe yılmaz"]
+
+
 def test_search_collapses_inner_whitespace(as_student, community_id, members) -> None:
     response = as_student.get(f"{API}/{community_id}/members", params={"q": "zeynep    kaya"})
 
