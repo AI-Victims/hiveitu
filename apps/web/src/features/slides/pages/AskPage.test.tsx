@@ -140,6 +140,8 @@ describe("AskPage", () => {
     expect(await screen.findByText(/Cevap hazırlanıyor/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Sor" }));
     fireEvent.submit(screen.getByRole("button", { name: "Sor" }).closest("form")!);
+    // mutationFn eşzamansız çağrılır: sayımdan önce ikinci bir gönderimin ulaşmasına fırsat ver.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     expect(api.POST).toHaveBeenCalledTimes(1);
 
     await act(async () => pending.resolve(ok(answer)));
