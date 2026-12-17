@@ -100,7 +100,7 @@ class AiFlagOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     content_version: int
-    text: str = Field(description="İşaretlenen metin. Cevapta soru ve cevap birlikte.")
+    text: str = Field(description="İşaretlenen metin. Asistan cevapları AI kontrolüne girmez.")
     score: float = Field(description="0 uygun, 1 uygunsuz; eşikte ya da üstünde.")
     category: str = Field(
         description="`harassment`, `hate`, `sexual`, `spam`, `other` ya da `none`."
@@ -150,7 +150,6 @@ class QueueItemOut(BaseModel):
         default=None, description="AI'ın kısa Türkçe gerekçesi; `ai_score` boşsa boş."
     )
     ai_flags: list[AiFlagOut] = Field(
-        default_factory=list,
         description="AI'ın işaretlediği her sürüm, eskiden yeniye (§6.2). `ai_*` son kontrolü "
         "gösterir; bunlar öğe düzenlense ya da yeni kontrol yapılamasa da kalır.",
     )

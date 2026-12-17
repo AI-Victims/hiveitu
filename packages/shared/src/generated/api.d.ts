@@ -1617,7 +1617,7 @@ export interface components {
             score: number;
             /**
              * Text
-             * @description İşaretlenen metin. Cevapta soru ve cevap birlikte.
+             * @description İşaretlenen metin. Asistan cevapları AI kontrolüne girmez.
              */
             text: string;
         };
@@ -3117,7 +3117,7 @@ export interface components {
              * Ai Flags
              * @description AI'ın işaretlediği her sürüm, eskiden yeniye (§6.2). `ai_*` son kontrolü gösterir; bunlar öğe düzenlense ya da yeni kontrol yapılamasa da kalır.
              */
-            ai_flags?: components["schemas"]["AiFlagOut"][];
+            ai_flags: components["schemas"]["AiFlagOut"][];
             /**
              * Ai Reason
              * @description AI'ın kısa Türkçe gerekçesi; `ai_score` boşsa boş.

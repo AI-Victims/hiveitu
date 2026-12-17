@@ -103,7 +103,7 @@
             "type": "number"
           },
           "text": {
-            "description": "İşaretlenen metin. Cevapta soru ve cevap birlikte.",
+            "description": "İşaretlenen metin. Asistan cevapları AI kontrolüne girmez.",
             "title": "Text",
             "type": "string"
           }
@@ -3567,7 +3567,8 @@
           "current_text",
           "removed_by",
           "removed_at",
-          "removed_text"
+          "removed_text",
+          "ai_flags"
         ],
         "title": "QueueItemOut",
         "type": "object"
