@@ -666,3 +666,13 @@ def test_used_up_budget_does_not_hide_access_errors(
 
     assert response.status_code == 403, response.text
     assert fake_llm.calls == 0
+
+
+# --- #140: benzer isabette alıntı ----------------------------------------------------------------
+def test_similar_hit_returns_quote_from_current_version(as_member, document, fake_llm) -> None:
+    _ask(as_member, document["id"], ADV)
+
+    second = _ask(as_member, document["id"], ADV_REPHRASED)
+
+    assert fake_llm.calls == 1
+    assert second.json()["citations"] == [{"slide_number": 2, "quote": PAGE_ADVANTAGES}]

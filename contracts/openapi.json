@@ -204,6 +204,14 @@
             "description": "Cevabı bildirirken `answer_version`. `qa_id` ile birlikte dolu ya da boştur.",
             "title": "Answer Version"
           },
+          "citations": {
+            "description": "`page_refs`'teki slaytlardan kısa alıntılar, aynı sırada. Not covered cevapta ve alıntı okunamadığında boştur.",
+            "items": {
+              "$ref": "#/components/schemas/CitationOut"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
           "document_id": {
             "title": "Document Id",
             "type": "integer"
@@ -587,6 +595,33 @@
           "is_demo"
         ],
         "title": "CheckInOut",
+        "type": "object"
+      },
+      "CitationOut": {
+        "description": "Cevabın dayandığı slayttan kısa alıntı (#140). Yalnızca getirilmiş parçadan kesilir.",
+        "properties": {
+          "quote": {
+            "description": "Slaydın metninden en fazla 200 karakter; uzunsa kelime sınırında kesilir ve `…` ile biter.",
+            "examples": [
+              "TCP üç yollu el sıkışması kullanır"
+            ],
+            "maxLength": 200,
+            "title": "Quote",
+            "type": "string"
+          },
+          "slide_number": {
+            "examples": [
+              2
+            ],
+            "title": "Slide Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slide_number",
+          "quote"
+        ],
+        "title": "CitationOut",
         "type": "object"
       },
       "ClientType": {

@@ -44,7 +44,15 @@ from .embedding import Embedder
 from .models import FILENAME_MAX, CourseDocument, DocumentQA, utcnow
 from .normalize import normalize_question, question_hash
 from .pdf import PdfUnreadableError, ReaderFactory, pages
-from .service import LLM, AnswerResult, answer, index_chunks, retrieve
+from .service import (
+    LLM,
+    AnswerResult,
+    Citation,
+    answer,
+    index_chunks,
+    retrieve,
+    stored_citations,
+)
 from .vector_store import QuestionCacheVectors, VectorStore
 
 logger = logging.getLogger(__name__)
@@ -459,11 +467,12 @@ def ask(
 ) -> AnswerResult:
     """Açılan dokümanın güncel sürümünden cevap (FR-23–FR-25, ADR-0006 §4).
 
-    Aynı sürümde aynı (normalize) soru daha önce cevaplandıysa saklanan cevap döner: LLM,
-    embedding ve vektör deposu kullanılmaz (NFR-09). Değilse soru bir kez embed edilir; aynı
-    vektörle benzer sorular (qcache) ve slayt parçaları aranır. Sayfa kontrolünü geçen benzer
-    soru varsa onun cevabı döner (LLM yok). Miss'te LLM açık transaction ve kilit olmadan
-    çalışır; cevap ardından saklanır, soru vektörü commit'ten sonra yazılır. Normalize hâli boş
+    Aynı sürümde aynı (normalize) soru daha önce cevaplandıysa saklanan cevap döner: LLM ve
+    embedding kullanılmaz (NFR-09); vektör deposundan yalnızca alıntılar okunur (#140).
+    Değilse soru bir kez embed edilir; aynı vektörle benzer sorular (qcache) ve slayt parçaları
+    aranır. Sayfa kontrolünü geçen benzer soru varsa onun cevabı döner (LLM yok). Miss'te LLM
+    açık transaction ve kilit olmadan çalışır; cevap ardından saklanır, soru vektörü
+    commit'ten sonra yazılır. Normalize hâli boş
     soru (yalnızca noktalama) önbelleğe bakmadan cevaplanır; cevabı ve vektörü saklanmaz.
 
     Bu ayın AI bütçesi dolduysa (#216) saklı cevaplar ve "slaytlarda yok" cevabı yine döner;
@@ -490,7 +499,7 @@ def ask(
             db.commit()
             # #36 isabet sayımı için. Soru metni loglanmaz; AI kullanımı yok.
             logger.info("qcache hit kind=exact qa_id=%s", cached.qa_id)
-            return _answer_result(cached)
+            return _cached_result(cached, course_id=course_id, store=store)
 
     # Yavaş adımlar (embedding, aramalar, LLM) açık transaction ve kilit tutmadan çalışır.
     db.rollback()
@@ -537,7 +546,7 @@ def ask(
                 similar.answer.qa_id,
                 similar.similarity,
             )
-            return _answer_result(similar.answer)
+            return _cached_result(similar.answer, course_id=course_id, store=store)
         db.rollback()  # LLM çağrısı sırasında transaction açık kalmasın
 
     if not retrieval.is_not_covered:  # yalnızca LLM çağrılacaksa
@@ -623,7 +632,7 @@ def ask(
             stored.qa_id,
             exc_info=exc,
         )
-    return _answer_result(stored)
+    return _answer_result(stored, result.citations)
 
 
 def _similar_candidates(
@@ -649,13 +658,28 @@ def _similar_candidates(
         return []
 
 
-def _answer_result(cached: qcache.CachedAnswer) -> AnswerResult:
+def _cached_result(
+    cached: qcache.CachedAnswer, *, course_id: int, store: VectorStore
+) -> AnswerResult:
+    """Önbellekten dönen cevap; alıntılar depodan, satırın sürümünden okunur (#140)."""
+    citations = stored_citations(
+        course_id=course_id,
+        document_id=cached.document_id,
+        document_version=cached.document_version,
+        page_refs=cached.page_refs,
+        store=store,
+    )
+    return _answer_result(cached, citations)
+
+
+def _answer_result(cached: qcache.CachedAnswer, citations: list[Citation]) -> AnswerResult:
     return AnswerResult(
         document_id=cached.document_id,
         document_version=cached.document_version,
         answer_text=cached.answer_text,
         page_refs=cached.page_refs,
         is_not_covered=cached.is_not_covered,
+        citations=citations,
         qa_id=cached.qa_id,
         answer_version=cached.answer_version,
     )
