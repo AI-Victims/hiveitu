@@ -1,6 +1,6 @@
 # ADR-0006: Document Chat Source and Question Cache — Opened Document Only, Stored Answers Before Any AI Call
 
-- **Status:** Proposed (initial threshold and page check confirmed by Cenk in the PR #54 review; shared question list after a document is replaced decided by Furkan (WBS-6.7, #42) in PR #70; to be reviewed in the WBS-17.4 design review; implementation notes added in #143)
+- **Status:** Proposed (initial threshold and page check confirmed by Cenk in the PR #54 review; shared question list after a document is replaced decided by Furkan (WBS-6.7, #42) in PR #70; to be reviewed in the WBS-17.4 design review; implementation notes added in #143; evaluation results added in #36)
 - **Related:** WBS-17.3 (#40), WBS-6.6 (#41), WBS-6.7 (#42), WBS-6.5 (#36); amends ADR-0005; ADR-0013 (moderation record)
 - **Requirements:** FR-22–FR-27, NFR-04, NFR-05, NFR-09, NFR-12, NFR-13 (Requirements Specification v1.1); data model of Requirements Analysis v1.0, Section 5.1
 
@@ -32,7 +32,7 @@
 
 1. **Membership:** a non-member gets 403 (FR-27).
 2. **Exact match:** a `DocumentQA` row with the same (`document_id`, current `document_version`, `question_norm`), `is_removed = false` and `is_stale = false` → reuse.
-3. **Similar match:** embed the question and query `qcache_course_<course_id>` filtered to the document and its current version; take the top 3 candidates with **cosine** similarity ≥ **0.90** (initial value; 1 − the cosine distance of §2). Run the local chunk retrieval for the new question (no AI call). Accept the first candidate, highest similarity first, whose answer is still reusable (not removed, not stale) and that passes the **page check**:
+3. **Similar match:** embed the question and query `qcache_course_<course_id>` filtered to the document and its current version; take the top 3 candidates with **cosine** similarity ≥ **0.90** (initial value; 1 − the cosine distance of §2; measured: see Implementation notes (d)). Run the local chunk retrieval for the new question (no AI call). Accept the first candidate, highest similarity first, whose answer is still reusable (not removed, not stale) and that passes the **page check**:
    - a covered candidate: the new question's retrieved pages share at least one page with the candidate's `page_refs`;
    - a "not covered" candidate: the new question also has no chunk above the retrieval threshold.
 
@@ -55,7 +55,7 @@ Steps 1–4 are local and keep working (NFR-09). On a miss the student is told t
 
 ### 7. Parameters
 
-`QCACHE_SIMILARITY_THRESHOLD` (0.90), `QCACHE_TOP_K` (3) and the minimum page overlap (1) are settings, not constants. WBS-6.5 tunes them on the evaluation set (≥ 50 questions, ≥ 10 not covered, some asked in several wordings): the chosen threshold is the one with the most reuse while no more than 5% of reused similar-question answers are wrong (NFR-13).
+`QCACHE_SIMILARITY_THRESHOLD` (0.90), `QCACHE_TOP_K` (3) and the minimum page overlap (1) are settings, not constants. WBS-6.5 tunes them on the evaluation set (≥ 50 questions, ≥ 10 not covered, some asked in several wordings): the chosen threshold is the one with the most reuse while no more than 5% of reused similar-question answers are wrong (NFR-13). For the first measurement and why 0.90 is kept, see Implementation notes (d).
 
 ## Options considered
 
@@ -95,3 +95,13 @@ These notes record how the decision is implemented; they do not change it.
 **(b) Hit path.** A hit (§4.2–4.4) runs a non-locking `SELECT` for `qa_id`, then `UPDATE … SET ask_count = ask_count + 1, last_asked_at = … WHERE qa_id = ? AND is_removed = 0 AND is_stale = 0`; `rowcount = 0` is treated as a miss. This replaces "needs only `FOR SHARE`" in §4.5: a hit writes `ask_count`, so `FOR SHARE` followed by `UPDATE` needs an S→X lock upgrade, and two concurrent hits on the same row deadlock (#98, #101).
 - Never `UPDATE` by the unique key when the row may not exist: it takes a gap lock.
 - On a miss, close the transaction before the LLM call.
+
+**(c) Hybrid retrieval (#231, #263).** The chunks that pass the 0.35 cosine threshold are ranked twice, by vector similarity and by BM25 over the first five letters of each word, and the two rankings are merged with reciprocal rank fusion; the first 10 (before: 5) go to the model. The "not covered" rule of §1.3 is unchanged, because the threshold is applied before the keyword ranking. Side effect: with 10 chunks the page check of §4.3 compares more pages, so it rejects less.
+
+**(d) Evaluation result (#36, Claude Haiku 5.5, 2026-12-16).** Reports: [assistant report](../evaluations/results/2026-12-16-haiku-5-5-hybrid/assistant_report.md), [summary](../evaluations/README.md#sonuçlar).
+- NFR-04: met. 47 of 47 new answers came within 10 s and 47 of 47 stored answers within 1 s.
+- NFR-05: met. 33 of 37 in-scope questions had a correct answer and correct pages; 10 of 10 out-of-scope questions were answered "not covered". The figure may be optimistic, because the same set was used while improving retrieval (#231).
+- NFR-13: at 0.90, 2 similar questions reused a stored answer and neither was wrong. This does not prove the 5% target: with 2 samples the true rate is only known to be below 77.6% (95% confidence).
+- The tool suggested 0.88, which adds one reuse; 0.90 is kept. At 0.84 one of 5 reuses was wrong and at 0.82 5 of 9, all after the page check, so the page check alone does not make a lower threshold safe.
+- `QCACHE_TOP_K` (3) and the minimum page overlap (1) were not tuned.
+- The threshold stays provisional until a larger set of similar questions is measured.
