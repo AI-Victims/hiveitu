@@ -111,7 +111,7 @@ var (ekran adımı, ertesi gün, ⏳ işi), adım kayıtta yazılıdır; **kald�
 |---|---|---|---|---|---|---|
 | Tur 1 | 2026-12-07 | Yerel `docker compose`, `ENV=dev`, API | `752243c`; ek `cd5d666` | Auth API (T-01.1): kayıt, doğrulama, giriş, roller; ek MT-US02-04 | **65/65** geçti, hata yok | `docs/qa/test-rounds/2026-12-07-tur1.json` (`summary`); PR #99; #48 |
 | API regresyonu, yerel prova | 2026-12-15 | Yerel, boş `hiveitu_regr` veritabanı, `LLM_PRIMARY_PROVIDER=fake`, API | `ce8daef` | 74 senaryo (`manual-test-cases.md` §5, §7.3, §8) | **342/345** geçti; 3 kontrol kaldı (B1); 8 adım betikte çalıştırılmadı | `docs/qa/test-rounds/2026-12-15-regresyon-yerel.json` (`summary`); `regression.md` §2 (PR #251) |
-| API regresyonu, Railway | — | Railway (prod) | — | — | Yer tutucu | §4.3 |
+| API regresyonu, Railway | 2026-12-17 | Railway (prod), gerçek AI sağlayıcısı, API | `08d40c8` (`/health`) | 74 senaryo (`manual-test-cases.md` §5, §7.3, §8) | **312/313** geçti; 1 kontrol kaldı (MT-US09-03, süre); 9 adım betikte çalıştırılmadı | `docs/qa/test-rounds/regr_prod_2026-12-17.json` (`summary`; PR #251) |
 | Web ve mobil manuel senaryolar | — | — | — | — | Yer tutucu | §4.4 |
 
 ### 4.1 Tur 1 (7 Aralık)
@@ -142,10 +142,26 @@ Railway koşusundan önce `regresyon_api.py` yerelde, boş ve ayrı bir veritaba
 
 ### 4.3 API regresyonu: Railway koşusu
 
-> **Yer tutucu / bekleniyor:** `regresyon_api.py --base-url <Railway>` ile resmî koşu ve elle yapılan log
-> kontrolleri (MT-US08-03, MT-US09-02, MT-US09-03; `regression.md` §3). Yazılacaklar: tarih, test edilen commit
-> (`/health`'teki SHA), senaryo ve kontrol sayıları, kaldı / çalıştırılamaz senaryolar ve nedenleri, sonuç JSON'u.
-> **Kimden:** M-05 (Cenk); triyaj M-01, M-02, M-04 (#50). **Tarih:** 18 Aralık (yeniden testler 19 Aralık).
+Resmî koşu `regresyon_api.py` ile Railway'de (`ENV=prod`, gerçek AI sağlayıcısı) 2026-12-17'de yapıldı (11:41–11:56
+UTC, testçi M-05). Test edilen commit `/health`'e göre `08d40c8`, betiğin commit'i `9e6e108`. Kaynak:
+`docs/qa/test-rounds/regr_prod_2026-12-17.json` (PR #251).
+
+- **74 senaryo:** 67 geçti (60 geçti, 7 geçti (kısmi)), 1 kaldı, 5 çalıştırılamaz, 1 ayrı koşulacak (MT-US17-01).
+- **Kontroller:** 313 kontrolden 312'si geçti, 1'i kaldı. 9 adım betikte çalıştırılmadı.
+- **Kaldı:** MT-US09-03 (P1). Aynı soru tekrar sorulunca aynı cevap döndü (200, aynı cevap), ama süre 1,09 sn oldu.
+  Hedef ≤ 1 sn. Railway logunda bu soru için `qcache hit` satırı elle görüldü, yani cevap saklanan cevaptan geldi ve
+  senaryo işlevsel olarak geçti. Süreyi ölçen istemci Railway'e internet üzerinden bağlandığı için ağ gecikmesi de
+  sürenin içindedir. NFR-04 değerlendirmesinde sunucu dışı süre ayrıca ölçülmedi (§6.1).
+- **Geçti (kısmi):** MT-US01-06 (uygulamayı kapatıp açma: mobil ekran), MT-US05-04 (eşiği geri al: önceki eşik boştu,
+  silme ucu yok), MT-US09-02 ve MT-US08-03 (Railway logunda elle bakılan adımlar; MT-US08-03'te "önceki sürüme
+  dayalı" işareti ⏳ #42), MT-US13-01 (NFR-07: mobil ekran, ⏳ #30), MT-US13-04 (ertesi gün aynı lokasyon),
+  MT-US14-02 (f: ilan olayları, ⏳ #23).
+- **Çalıştırılamaz:** MT-US03-04 ve MT-US12-06 yalnızca yerelde yapılabilir (boş katalog, boş takvim gerekir; prod'da
+  veri var). MT-US01-01, MT-US01-03 ve MT-US01-04 Railway'de yeni bir posta kutusu gerektirir (yeni kayıt,
+  kayıtlı adresle ikinci kayıt, doğrulanmamış hesap).
+- **Ayrı koşulacak:** MT-US17-01 (ders listesi CSV yükleme) bu koşuda atlandı (`--skip-us17-01`); ayrı bir zaman
+  diliminde `--only-us17-01` ile koşulur.
+- Yerel provada `fake` AI yüzünden çalıştırılamayan MT-US16-04 (otomatik moderasyon) burada geçti (3/3).
 
 ### 4.4 Web ve mobil manuel senaryolar
 
@@ -204,11 +220,31 @@ kalır (11 P1, 2 P2).
 
 ## 6. Diğer Testler (AI Kalitesi, Performans ve Güvenlik, Kullanılabilirlik, Saha)
 
-> **Veri kaynağı / bekleniyor:** AI yanıt kalitesi `docs/evaluations/` ve #36 PR'ları (#228 merge edildi; #232,
-> #234 incelemede); yük testi, OWASP kontrolleri (WBS-14.4, #37); kullanılabilirlik `docs/qa/usability-test.md`
-> (#49); kampüs saha testi `docs/qa/campus-field-test.md` (#38). **Kimden:** AI kalitesi M-03 (Hamza), M-04
-> (Furkan); performans/güvenlik M-02 (Cemalcan); kullanılabilirlik M-04 (Furkan), M-02 (Cemalcan); saha testi
-> M-01 (Yusuf), M-04 (Furkan). **Tarih:** 19 Aralık (WBS-14.4 ve WBS-14.7 bitişi); saha testi 24 Aralık'a kadar
+### 6.1 AI kalitesi değerlendirmesi (#36)
+
+Ölçüm modeli Claude Haiku 5.5. Moderasyon ve dilekçe 15 Aralık 2026'da, asistan 16 Aralık 2026'da ölçüldü. Kaynaklar:
+`docs/evaluations/README.md` "Sonuçlar" (PR #302), ADR-0006 Implementation notes (d) ve ADR-0013 madde 15 (PR #303).
+Set boyutları: asistan 54 soru (37 kapsam içi, 10 kapsam dışı, 7 benzer), moderasyon 120 içerik (45 uygunsuz,
+75 uygun), dilekçe 11 girdi.
+
+| Ölçüm | Hedef | Sonuç | Not |
+|---|---|---|---|
+| NFR-04: süre | %95'i sınır içinde (yeni 10 sn, kayıtlı 1 sn) | Yeni 47/47 (en uzun 9,51 sn), kayıtlı 47/47 (en uzun 0,02 sn); karşılandı | Süre yalnızca `documents.ask` çağrısının süresidir, sunucuda ölçülmedi |
+| NFR-05: cevap ve sayfa | En az %80 | 33/37 (%89,2); kapsam dışında "dokümanda yok" 10/10; karşılandı | Aynı set aramanın iyileştirilmesinde de kullanıldı, sonuç iyimser olabilir |
+| NFR-06: moderasyon | TPR ≥ %80, FPR ≤ %10 | Eşik 0.5'te TPR %100 (45/45), FPR %1,3 (1/75); karşılandı, eşik 0.5 korundu | Set uydurma ve bilerek ılımlı (ADR-0013 madde 15) |
+| NFR-13: yanlış yeniden kullanım | En fazla %5 | Eşik 0.90'da 2 yeniden kullanım, 0 yanlış; eşik 0.90 korundu | n=2: gerçek oranın %95 güvenle üst sınırı %77,6; hedefin tuttuğu kanıtlanmadı (ADR-0006 (d)) |
+| Dilekçe rubriği (1–3) | Sayısal hedef yok | 11 taslak: resmî dil 3,00, birinci çoğul 3,00, yalnızca verilen bilgi 2,00, hitap ve kapanış 3,00, uzunluk 2,91, talebin netliği 2,45 | — |
+
+Asistan puanlarını Hamza ve Yusuf birbirinden bağımsız verdi. Puanlayıcı uyuşması 106 hücrenin 101'inde (%95,3,
+Cohen's kappa 0,84); 5 farklı hücre ikisinin ortak kararıyla çözüldü. Moderasyon etiketlerini Hamza ve Furkan
+verdi.
+
+### 6.2 Performans, güvenlik, kullanılabilirlik ve saha
+
+> **Veri kaynağı / bekleniyor:** yük testi, OWASP kontrolleri (WBS-14.4, #37); kullanılabilirlik
+> `docs/qa/usability-test.md` (#49); kampüs saha testi `docs/qa/campus-field-test.md` (#38). **Kimden:**
+> performans/güvenlik M-02 (Cemalcan); kullanılabilirlik M-04 (Furkan), M-02 (Cemalcan); saha testi M-01 (Yusuf),
+> M-04 (Furkan). **Tarih:** 19 Aralık (WBS-14.4 ve WBS-14.7 bitişi); saha testi 24 Aralık'a kadar
 > gelen sonuçlarla.
 
 ## 7. Bulunan Hatalar
@@ -243,9 +279,9 @@ bu tabloda güncel hâliyle yer alır.
 | R4 | iOS WebView (WKWebView) çerez kısıtları auth handoff akışını bozabilir | Mobilde ders özelliklerine erişilemez | Handoff akışı iOS'ta P1 test edilir; #12 henüz başlamadığı için test edilmedi | Test stratejisi §14; #12 |
 | R5 | Tek Mac M-01'de; ekipte gerçek iPhone sahibi henüz belli değil | iOS simülatörü, Safari ve iOS'ta gerçek konumla check-in testleri tek kişiye bağlı ya da yapılamıyor | iOS senaryoları M-01'in planına önceden konur; gerçek konum yerine demo modu (FR-35, #196) ve simülatör konumu | Test stratejisi §10.2, §14 |
 | R6 | Railway'de ayrı test ortamı yok; regresyon verisi canlı veritabanına yazılır | Test verisi demo ve saha testini etkileyebilir | Test hesapları ayrı (`docs/qa/test-accounts.md`); her kayda test edilen commit SHA'sı yazılır | Test stratejisi §7 |
-| R7 | AI yanıt kalitesi (doküman asistanı, dilekçe taslağı, moderasyon) çoğunlukla manuel değerlendirilir ve CI'da koşmaz | AI davranışındaki gerilemeler otomatik yakalanmaz | Değerlendirme seti ve rubrik (#36; PR #228 merge edildi, #232 ve #234 incelemede) | Test stratejisi §3; #36 |
+| R7 | AI yanıt kalitesi (doküman asistanı, dilekçe taslağı, moderasyon) çoğunlukla manuel değerlendirilir ve CI'da koşmaz | AI davranışındaki gerilemeler otomatik yakalanmaz | Değerlendirme seti ve rubrik (#36). İlk ölçüm 15–16 Aralık'ta Claude Haiku 5.5 ile yapıldı (§6.1); set küçük ve NFR-13 için yetersiz (n=2) | Test stratejisi §3; #36; PR #302, #303 |
 | R8 | Requirements Specification v1.1 repoda yok | İzlenebilirlik tablosu (§8) dış bir belgeye dayanır; okuyucu FR metnini repodan doğrulayamaz | Belge adıyla ve bölüm numarasıyla (§2.1, §3.2, §3.4) referans verilir | — |
-| R9 | API regresyonunun yerel provası `fake` AI ile yapıldı; resmî Railway koşusu henüz yapılmadı | AI'ya bağlı adımlar (ör. MT-US16-04 otomatik moderasyon) yerelde çalıştırılamadı; log kontrolleri yerelde B1 yüzünden kaldı | Resmî koşu Railway'de gerçek sağlayıcıyla yapılır; B1 #252 ile düzeltildi; log kontrolleri Railway loglarında elle yapılır (`regression.md` §3) | §4.2, §4.3; PR #251 |
+| R9 | API regresyonunun yerel provası `fake` AI ile yapıldı | AI'ya bağlı adımlar (ör. MT-US16-04 otomatik moderasyon) yerelde çalıştırılamadı; log kontrolleri yerelde B1 yüzünden kaldı | Resmî koşu 2026-12-17'de Railway'de gerçek sağlayıcıyla yapıldı (§4.3); MT-US16-04 geçti. B1 #252 ile düzeltildi; log kontrolleri Railway loglarında elle yapılır (`regression.md` §3). MT-US17-01 ayrı koşulacak | §4.2, §4.3; PR #251 |
 
 ## 10. AI Kullanımı
 
