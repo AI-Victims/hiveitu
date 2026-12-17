@@ -468,6 +468,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/communities/{community_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Topluluğun üyeleri (ada göre, aranabilir)
+         * @description Yalnızca üyeler, topluluğun moderatörleri ve adminler. Çalışma grubu davetinde kişi seçmek için (#297).
+         */
+        get: operations["communities_list_members"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/communities/{community_id}/membership": {
         parameters: {
             query?: never;
@@ -1978,6 +1998,19 @@ export interface components {
             next_since?: string | null;
         };
         /**
+         * CommunityMemberOut
+         * @description Topluluk üyesi (#297): çalışma grubu davetinde kişi seçmek için yalnızca ad.
+         */
+        CommunityMemberOut: {
+            /**
+             * Full Name
+             * @example Ayşe Yılmaz
+             */
+            full_name: string;
+            /** Id */
+            id: number;
+        };
+        /**
          * CommunityOut
          * @description Topluluk ve isteği yapan kullanıcının ilişkisi (FR-09).
          */
@@ -2798,6 +2831,13 @@ export interface components {
         Page_ClubOut_: {
             /** Items */
             items: components["schemas"]["ClubOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** Page[CommunityMemberOut] */
+        Page_CommunityMemberOut_: {
+            /** Items */
+            items: components["schemas"]["CommunityMemberOut"][];
             /** Next Cursor */
             next_cursor?: string | null;
         };
@@ -5099,6 +5139,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnnouncementOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    communities_list_members: {
+        parameters: {
+            query?: {
+                /** @description Adda geçen metin (büyük/küçük harf duyarsız). */
+                q?: string | null;
+                /** @description Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın. */
+                cursor?: string | null;
+                /** @description Sayfa başına öğe sayısı (en fazla 100). */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                community_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_CommunityMemberOut_"];
+                };
+            };
+            /** @description İstek geçersiz. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Bu işlem için giriş yapmalısınız. */

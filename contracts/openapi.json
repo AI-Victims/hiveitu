@@ -750,6 +750,28 @@
         "title": "CommentPage",
         "type": "object"
       },
+      "CommunityMemberOut": {
+        "description": "Topluluk üyesi (#297): çalışma grubu davetinde kişi seçmek için yalnızca ad.",
+        "properties": {
+          "full_name": {
+            "examples": [
+              "Ayşe Yılmaz"
+            ],
+            "title": "Full Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "full_name"
+        ],
+        "title": "CommunityMemberOut",
+        "type": "object"
+      },
       "CommunityOut": {
         "description": "Topluluk ve isteği yapan kullanıcının ilişkisi (FR-09).",
         "properties": {
@@ -2487,6 +2509,33 @@
           "items"
         ],
         "title": "Page[ClubOut]",
+        "type": "object"
+      },
+      "Page_CommunityMemberOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CommunityMemberOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[CommunityMemberOut]",
         "type": "object"
       },
       "Page_CommunityOut_": {
@@ -6505,6 +6554,145 @@
           }
         ],
         "summary": "Duyuru yayımla",
+        "tags": [
+          "communities"
+        ]
+      }
+    },
+    "/api/v1/communities/{community_id}/members": {
+      "get": {
+        "description": "Yalnızca üyeler, topluluğun moderatörleri ve adminler. Çalışma grubu davetinde kişi seçmek için (#297).",
+        "operationId": "communities_list_members",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "community_id",
+            "required": true,
+            "schema": {
+              "title": "Community Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Adda geçen metin (büyük/küçük harf duyarsız).",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Adda geçen metin (büyük/küçük harf duyarsız).",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Sayfa başına öğe sayısı (en fazla 100).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Sayfa başına öğe sayısı (en fazla 100).",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_CommunityMemberOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "İstek geçersiz."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Topluluğun üyeleri (ada göre, aranabilir)",
         "tags": [
           "communities"
         ]

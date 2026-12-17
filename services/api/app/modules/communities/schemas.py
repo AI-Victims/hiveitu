@@ -27,6 +27,13 @@ class AuthorOut(BaseModel):
     full_name: str
 
 
+class CommunityMemberOut(BaseModel):
+    """Topluluk üyesi (#297): çalışma grubu davetinde kişi seçmek için yalnızca ad."""
+
+    id: int
+    full_name: str = Field(examples=["Ayşe Yılmaz"])
+
+
 class AnnouncementCreate(BaseModel):
     title: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=TITLE_MAX)
