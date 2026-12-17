@@ -104,4 +104,4 @@ These notes record how the decision is implemented; they do not change it.
 - NFR-13: at 0.90, 2 similar questions reused a stored answer and neither was wrong. This does not prove the 5% target: with 2 samples the true rate is only known to be below 77.6% (95% confidence).
 - The tool suggested 0.88, which adds one reuse; 0.90 is kept. At 0.84 one of 5 reuses was wrong and at 0.82 5 of 9, all after the page check, so the page check alone does not make a lower threshold safe.
 - `QCACHE_TOP_K` (3) and the minimum page overlap (1) were not tuned.
-- The threshold stays provisional until a larger set of similar questions is measured.
+- The threshold stays provisional until a larger set of similar questions is measured. (tracked in #305)
