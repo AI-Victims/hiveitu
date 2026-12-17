@@ -26,9 +26,10 @@ from sqlalchemy.orm import Session
 
 from app.modules.listings import router as listings_router
 from app.modules.listings.models import Listing
-from app.modules.moderation import checks
+from app.modules.moderation import checks, service
 from app.modules.moderation.models import ModerationCheck
 from app.modules.notifications.models import Notification
+from app.modules.notifications.public import NotificationEvent, NotificationTarget, notify
 from app.modules.users.public import User
 
 LISTINGS = f"{API}/listings"
@@ -417,6 +418,36 @@ def test_removed_listing_cannot_be_reported_or_edited(
     assert (response.status_code, code(response)) == (409, "ITEM_REMOVED")
     response = as_lister.patch(f"{LISTINGS}/{listing.item_id}", json={"title": "Geri"})
     assert (response.status_code, code(response)) == (409, "ITEM_REMOVED")
+
+
+def test_title_copy_written_during_the_listing_removal_is_cleared(
+    db: Session, listing, lister, as_outsider, as_admin, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#289: katılma, ayrılma, düzenleme ve iptal bildirimleri commit'ten sonra yazılır; biri
+    kaldırma commit edilirken yazılırsa başlığı taşır. Commit'ten sonra başlık bir kez daha
+    silinir (konulardaki #131 gibi)."""
+    reported(as_outsider, listing)
+
+    def late_join_notice(*args, **kwargs) -> None:
+        notify(
+            db,
+            user_id=lister.id,
+            event=NotificationEvent.LISTING_JOINED,
+            target_type=NotificationTarget.LISTING,
+            target_id=listing.item_id,
+            target_title=TITLE,
+        )
+        notify(*args, **kwargs)
+
+    monkeypatch.setattr(service, "notify", late_join_notice)
+    removed(as_admin, listing)
+
+    titles = db.scalars(
+        select(Notification.target_title).where(
+            Notification.target_type == "listing", Notification.target_id == listing.item_id
+        )
+    ).all()
+    assert titles == [None, None]
 
 
 def test_moderator_cannot_decide_on_a_listing(listing, as_outsider, as_admin, as_moderator) -> None:
