@@ -1,4 +1,4 @@
-/* @vitest-environment jsdom */
+﻿/* @vitest-environment jsdom */
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -135,7 +135,7 @@ describe("DocumentsPage", () => {
     });
     renderSlides("/slides/courses/42");
     expect(await screen.findByText(/Slayt arama servisi/)).toBeTruthy();
-    const docCalls = () => vi.mocked(api.GET).mock.calls.filter(([path]) => path === DOCS).length;
+    const docCalls = () => (vi.mocked(api.GET).mock.calls as unknown[][]).filter(([path]) => path === DOCS).length;
     expect(docCalls()).toBe(2);
   });
 });

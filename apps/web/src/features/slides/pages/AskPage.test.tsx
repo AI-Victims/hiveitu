@@ -1,4 +1,4 @@
-/* @vitest-environment jsdom */
+﻿/* @vitest-environment jsdom */
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -38,7 +38,7 @@ function withDocs(...docs: ReturnType<typeof doc>[]) {
   });
 }
 
-const docCalls = () => vi.mocked(api.GET).mock.calls.filter(([path]) => path === DOCS).length;
+const docCalls = () => (vi.mocked(api.GET).mock.calls as unknown[][]).filter(([path]) => path === DOCS).length;
 
 async function ask(text: string) {
   const box = await screen.findByLabelText(/Sorunuz/);
