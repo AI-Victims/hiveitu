@@ -177,8 +177,8 @@ describe("add document", () => {
     fill(dialog);
     submit(dialog);
     submit(dialog);
-    expect(api.POST).toHaveBeenCalledTimes(1);
     expect(await within(dialog).findByText(/yükleniyor/)).toBeTruthy();
+    expect(api.POST).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(dialog, { key: "Escape" });
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "İptal" }).disabled).toBe(true);

@@ -47,6 +47,15 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
   const [question, setQuestion] = useState("");
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const sending = useRef(false);
+  const questionBox = useRef<HTMLTextAreaElement>(null);
+  // Cevap gelince odak soru kutusuna döner; kutu istek sürerken devre dışıydı.
+  const [refocus, setRefocus] = useState(false);
+  useEffect(() => {
+    if (refocus && !ask.isPending) {
+      questionBox.current?.focus();
+      setRefocus(false);
+    }
+  }, [refocus, ask.isPending]);
 
   // Tek dokümanı getiren uç yok: başlık, liste sayfaları gezilerek bulunur. Hata gezmeyi durdurur.
   const document = documents.data?.pages.flatMap((page) => page.items).find((d) => d.id === documentId);
@@ -56,7 +65,15 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
   }, [document, hasNextPage, isFetching, isError, fetchNextPage]);
 
   if (isNotMember(documents.error) || isNotMember(ask.error)) {
-    return <JoinPrompt courseId={courseId} onJoined={() => ask.reset()} />;
+    return (
+      <JoinPrompt
+        courseId={courseId}
+        onJoined={() => {
+          sending.current = false;
+          ask.reset();
+        }}
+      />
+    );
   }
   if (!document) {
     if (documents.isError) {
@@ -78,6 +95,7 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
       onSuccess: (answer) => {
         setExchanges((list) => [...list, { id: list.length, question: trimmed, answer }]);
         setQuestion("");
+        setRefocus(true);
       },
       onSettled: () => {
         sending.current = false;
@@ -135,6 +153,7 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
           slotProps={{ htmlInput: { maxLength: QUESTION_MAX } }}
           helperText={`${question.length}/${QUESTION_MAX}`}
           disabled={ask.isPending}
+          inputRef={questionBox}
           fullWidth
         />
         {ask.isError && (

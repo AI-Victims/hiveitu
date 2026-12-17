@@ -9,10 +9,14 @@ import {
 
 import { api } from "../../app/api";
 import { SlidesApiError, errorCode, retryOnce } from "./errors";
+import { multipart } from "./multipart";
 
 export type Community = components["schemas"]["CommunityOut"];
 export type SlideDocument = components["schemas"]["DocumentOut"];
 export type Answer = components["schemas"]["AnswerOut"];
+export type Course = components["schemas"]["CourseSummaryOut"];
+type AddBody = components["schemas"]["Body_slides_add_course_document"];
+type ReplaceBody = components["schemas"]["Body_slides_replace_document_file"];
 
 const PAGE_SIZE = 20;
 
@@ -26,10 +30,11 @@ async function call<T>(request: () => Promise<Result<T>>): Promise<T> {
   } catch {
     throw new SlidesApiError(0, "NETWORK_ERROR");
   }
-  if (result.error !== undefined || result.data === undefined) {
+  // 204 (kaldırma) gövdesizdir; diğer yanıtlarda veri yoksa hata sayılır.
+  if (result.error !== undefined || (result.data === undefined && result.response?.status !== 204)) {
     throw new SlidesApiError(result.response?.status ?? 0, errorCode(result.error));
   }
-  return result.data;
+  return result.data as T;
 }
 
 const nextCursor = (page: { next_cursor?: string | null }) => page.next_cursor ?? undefined;
@@ -109,4 +114,64 @@ export function useAskQuestion(documentId: number) {
       ),
     retry: 0,
   });
+}
+
+/** Ders kataloğunda arar; yalnızca ilk sayfa. Sorgu anahtarı terimi içerdiği için geç gelen eski sonuç yenisinin yerine geçmez. */
+export function useCourseSearch(term: string) {
+  return useQuery({
+    queryKey: ["slides", "course-search", term],
+    queryFn: () => call(() => api.GET("/api/v1/courses", { params: { query: { q: term, limit: PAGE_SIZE } } })),
+    enabled: term !== "",
+    retry: retryOnce,
+  });
+}
+
+export type DocumentUpload = { title: string; file: File };
+
+/**
+ * Doküman işlemleri ortak davranışı: otomatik yeniden deneme yok. Başarıda, ağ hatasında (işlem
+ * sunucuda tamamlanmış olabilir) ve 404'te liste yenilenir; yetki kalktıysa topluluk yenilenir ki
+ * yönetim düğmeleri kaybolsun.
+ */
+function useDocumentMutation<V, R>(courseId: number, mutationFn: (variables: V) => Promise<R>) {
+  const queryClient = useQueryClient();
+  const refresh = (key: string) => queryClient.invalidateQueries({ queryKey: ["slides", key, courseId] });
+  return useMutation({
+    mutationFn,
+    retry: 0,
+    onSuccess: () => refresh("documents"),
+    onError: (error) => {
+      const code = error instanceof SlidesApiError ? error.code : null;
+      if (code === "NETWORK_ERROR" || code === "DOCUMENT_NOT_FOUND") void refresh("documents");
+      if (code === "NOT_COMMUNITY_MODERATOR") void refresh("community");
+    },
+  });
+}
+
+export function useAddDocument(courseId: number) {
+  return useDocumentMutation(courseId, ({ title, file }: DocumentUpload) =>
+    call(() =>
+      api.POST("/api/v1/slides/courses/{course_id}/documents", {
+        params: { path: { course_id: courseId } },
+        body: multipart<AddBody>({ title, share_consent: "true", file }),
+      }),
+    ),
+  );
+}
+
+export function useReplaceDocument(courseId: number, documentId: number) {
+  return useDocumentMutation(courseId, ({ title, file }: DocumentUpload) =>
+    call(() =>
+      api.PUT("/api/v1/slides/documents/{document_id}/file", {
+        params: { path: { document_id: documentId } },
+        body: multipart<ReplaceBody>({ title, share_consent: "true", file }),
+      }),
+    ),
+  );
+}
+
+export function useRemoveDocument(courseId: number, documentId: number) {
+  return useDocumentMutation(courseId, () =>
+    call(() => api.DELETE("/api/v1/slides/documents/{document_id}", { params: { path: { document_id: documentId } } })),
+  );
 }

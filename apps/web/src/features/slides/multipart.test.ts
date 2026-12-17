@@ -1,5 +1,5 @@
 /* @vitest-environment node */
-import { createApiClient } from "@hiveitu/shared";
+import { type components, createApiClient } from "@hiveitu/shared";
 import { describe, expect, it } from "vitest";
 
 import { multipart } from "./multipart";
@@ -34,7 +34,7 @@ describe("multipart upload through the shared client", () => {
     const file = new File(["%PDF-1.4 test"], "slayt.pdf", { type: "application/pdf" });
     const result = await client.POST("/api/v1/slides/courses/{course_id}/documents", {
       params: { path: { course_id: 42 } },
-      body: multipart({ title: "Hafta 1", share_consent: "true", file }),
+      body: multipart<components["schemas"]["Body_slides_add_course_document"]>({ title: "Hafta 1", share_consent: "true", file }),
     });
 
     expect(result.response.status).toBe(201);

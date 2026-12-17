@@ -2,6 +2,7 @@ import { Alert, List, ListItem, ListItemButton, ListItemText, Stack, Typography 
 import { Link as RouterLink } from "react-router-dom";
 
 import { useMyCommunities } from "../api";
+import { CourseSearch } from "../components/CourseSearch";
 import { LoadMore, Loading, RetryAlert, useSlidesBase, wrapText } from "../components/common";
 
 export function CommunitiesPage() {
@@ -63,6 +64,7 @@ export function CommunitiesPage() {
       {communities.hasNextPage && !communities.isError && (
         <LoadMore loading={communities.isFetchingNextPage} onClick={() => void communities.fetchNextPage()} />
       )}
+      <CourseSearch />
     </Stack>
   );
 }
