@@ -9,6 +9,14 @@ interface ResendVerificationProps {
   disabled?: boolean;
 }
 
+const SPAM_FOLDER_HINT = "Gelen kutunuzda yoksa Gereksiz (spam) klasörüne de bakın.";
+
+function withSpamHint(baseMessage: string): string {
+  const trimmed = baseMessage.trim();
+  if (/gereksiz|spam/i.test(trimmed)) return trimmed;
+  return `${trimmed} ${SPAM_FOLDER_HINT}`;
+}
+
 export function ResendVerification({ email, disabled = false }: ResendVerificationProps) {
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [message, setMessage] = useState("");
@@ -26,7 +34,7 @@ export function ResendVerification({ email, disabled = false }: ResendVerificati
         return;
       }
       setState("sent");
-      setMessage(result.data?.message ?? "Doğrulama linki gönderildi.");
+      setMessage(withSpamHint(result.data?.message ?? "Doğrulama linki gönderildi."));
     } catch {
       setState("error");
       setMessage(NETWORK_ERROR_MESSAGE);
