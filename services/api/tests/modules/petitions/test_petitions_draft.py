@@ -16,7 +16,6 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.llm import LLMResult, LLMUnavailableError, StopReason
-from app.main import create_app
 from app.modules.ai_usage.models import AIUsageRecord
 from app.modules.ai_usage.public import record_usage
 from app.modules.petitions import drafts
@@ -434,8 +433,8 @@ def test_fake_provider_returns_a_template_draft(
 
 
 # --- Sözleşme ----------------------------------------------------------------------------------
-def test_contract_of_the_draft_endpoint() -> None:
-    spec = create_app().openapi()
+def test_contract_of_the_draft_endpoint(openapi_schema) -> None:
+    spec = openapi_schema
 
     operation = spec["paths"][DRAFT]["post"]
     assert operation["operationId"] == "petitions_draft_petition"
@@ -445,9 +444,9 @@ def test_contract_of_the_draft_endpoint() -> None:
     assert schemas["PetitionDraftOut"]["required"] == ["title", "body"]
 
 
-def test_create_request_schema_is_unchanged() -> None:
+def test_create_request_schema_is_unchanged(openapi_schema) -> None:
     """Ortak taban sınıfı `PetitionCreate`'in sözleşmesini değiştirmez."""
-    schema = create_app().openapi()["components"]["schemas"]["PetitionCreate"]
+    schema = openapi_schema["components"]["schemas"]["PetitionCreate"]
 
     assert list(schema["properties"]) == [
         "type",

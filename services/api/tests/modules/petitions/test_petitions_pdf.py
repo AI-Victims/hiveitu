@@ -24,7 +24,6 @@ from petitions_testdata import (
 from pypdf import PdfReader
 from sqlalchemy.orm import Session
 
-from app.main import create_app
 from app.modules.petitions.models import BODY_MAX
 from app.modules.users.public import Role
 
@@ -199,8 +198,8 @@ def test_invalid_petition_id_is_422(as_creator) -> None:
 
 # --- Sözleşme ----------------------------------------------------------------------------------
 @pytest.mark.parametrize("code", ["401", "403", "404", "422"])
-def test_openapi_documents_the_pdf_endpoint(code: str) -> None:
-    operation = create_app().openapi()["paths"][f"{API}/{{petition_id}}/pdf"]["get"]
+def test_openapi_documents_the_pdf_endpoint(openapi_schema, code: str) -> None:
+    operation = openapi_schema["paths"][f"{API}/{{petition_id}}/pdf"]["get"]
 
     ok = operation["responses"]["200"]["content"]
     assert set(ok) == {"application/pdf"}

@@ -245,8 +245,7 @@ def test_unhandled_exception_still_raises_in_test_client() -> None:
         client.get("/_boom")
 
 
-def test_main_app_registers_handlers() -> None:
-    client = TestClient(create_app())
+def test_main_app_registers_handlers(client: TestClient) -> None:
     response = client.get("/api/v1/does-not-exist")
     assert response.status_code == 404
     assert _assert_envelope(response.json())["code"] == "NOT_FOUND"
@@ -267,8 +266,8 @@ def _validation_responses(spec: dict) -> list[tuple[str, str, dict]]:
     ]
 
 
-def test_openapi_documents_validation_error_as_envelope() -> None:
-    spec = create_app().openapi()
+def test_openapi_documents_validation_error_as_envelope(openapi_schema) -> None:
+    spec = openapi_schema
     responses = _validation_responses(spec)
     assert responses, "Sözleşmede 422 yanıtı olan operasyon kalmadı; test anlamını yitirdi."
     for path, method, response in responses:

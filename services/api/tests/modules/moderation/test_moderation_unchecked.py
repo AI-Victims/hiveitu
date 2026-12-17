@@ -17,7 +17,6 @@ from moderation_testdata import (
 )
 from sqlalchemy import func, select, update
 
-from app.main import create_app
 from app.modules.moderation import checks
 from app.modules.moderation.models import ItemType, ModerationCheck, ModerationItem
 
@@ -295,8 +294,8 @@ def test_score_of_a_later_retry_is_shown_on_the_queued_item(
 
 
 # --- Sözleşme ------------------------------------------------------------------------------------
-def test_endpoints_are_in_the_contract() -> None:
-    paths = create_app().openapi()["paths"]
+def test_endpoints_are_in_the_contract(openapi_schema) -> None:
+    paths = openapi_schema["paths"]
 
     assert paths[UNCHECKED]["get"]["operationId"] == "moderation_list_unchecked"
     queue_path = paths[f"{UNCHECKED}/{{check_id}}/queue"]["post"]

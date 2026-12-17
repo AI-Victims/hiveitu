@@ -9,7 +9,6 @@ from sqlalchemy import Engine, delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
-from app.main import create_app
 from app.modules.auth import clock, schemas, service
 from app.modules.auth import models as auth_models
 from app.modules.auth import public as auth_public
@@ -266,8 +265,8 @@ def test_concurrent_handoff_exchange_on_separate_connections_only_one_wins(
 
 
 # --- OpenAPI sözleşmesi -------------------------------------------------------
-def test_handoff_endpoints_present_in_openapi() -> None:
-    paths = create_app().openapi()["paths"]
+def test_handoff_endpoints_present_in_openapi(openapi_schema) -> None:
+    paths = openapi_schema["paths"]
 
     assert paths["/api/v1/auth/handoff"]["post"]["operationId"] == "auth_create_handoff"
     assert paths["/api/v1/auth/handoff/exchange"]["post"]["operationId"] == "auth_exchange_handoff"

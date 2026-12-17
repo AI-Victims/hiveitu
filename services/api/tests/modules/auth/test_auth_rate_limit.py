@@ -4,7 +4,6 @@ from datetime import timedelta
 
 import pytest
 
-from app.main import create_app
 from app.modules.auth import limits, service
 from app.modules.auth.limits import RateLimitedError, RateLimiter, Rule
 
@@ -372,7 +371,7 @@ def test_long_x_real_ip_values_are_cut_to_one_key(auth) -> None:
 @pytest.mark.parametrize(
     "path", ["/auth/login", "/auth/register", "/auth/resend-verification", "/auth/verify-email"]
 )
-def test_openapi_documents_429(path: str) -> None:
-    spec = create_app().openapi()
+def test_openapi_documents_429(openapi_schema, path: str) -> None:
+    spec = openapi_schema
 
     assert "429" in spec["paths"][f"/api/v1{path}"]["post"]["responses"]
