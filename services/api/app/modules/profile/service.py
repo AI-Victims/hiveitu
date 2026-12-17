@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime
 
+from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError
@@ -22,9 +23,10 @@ def _hides_location_badges(db: Session, user_id: int) -> bool:
 
 def get_profile(db: Session, viewer: CurrentUser, user_id: int) -> ProfileOut:
     """Herkese açık profil. Gizlenen lokasyon rozetleri yalnızca sahibine döner; gizleme
-    sunucuda uygulanır (ADR-0010 §5, NFR-01). Olmayan veya askıdaki hesap: 404."""
+    sunucuda uygulanır (ADR-0010 §5, NFR-01). Olmayan, askıdaki veya e-postasını doğrulamamış
+    hesap: 404 (doğrulanmamış hesabın adı id tahminiyle görülmesin)."""
     user = get_user(db, user_id)
-    if user is None or user.status != UserStatus.ACTIVE:
+    if user is None or user.status != UserStatus.ACTIVE or user.email_verified_at is None:
         raise NotFoundError("USER_NOT_FOUND", "Kullanıcı bulunamadı.")
     hidden = _hides_location_badges(db, user.id)
     badges = list_user_badges(
@@ -51,11 +53,10 @@ def get_settings(db: Session, user: CurrentUser) -> ProfileSettingsOut:
 def update_settings(
     db: Session, user: CurrentUser, payload: ProfileSettingsIn
 ) -> ProfileSettingsOut:
-    settings = db.get(ProfileSettings, user.id)
-    if settings is None:
-        settings = ProfileSettings(user_id=user.id)
-        db.add(settings)
-    settings.hide_location_badges = payload.hide_location_badges
-    settings.updated_at = datetime.now(UTC)
+    """Tek sorguda ekler ya da günceller: satır yokken aynı anda gelen iki istekten ikincisi
+    çakışan anahtar hatası almaz, ilkini bekleyip kendi değerini yazar."""
+    values = {"hide_location_badges": payload.hide_location_badges, "updated_at": datetime.now(UTC)}
+    upsert = mysql_insert(ProfileSettings).values(user_id=user.id, **values)
+    db.execute(upsert.on_duplicate_key_update(**values))
     db.commit()
-    return ProfileSettingsOut(hide_location_badges=settings.hide_location_badges)
+    return ProfileSettingsOut(hide_location_badges=payload.hide_location_badges)
