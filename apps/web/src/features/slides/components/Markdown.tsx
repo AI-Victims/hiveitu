@@ -68,7 +68,7 @@ export function Markdown({ text }: { text: string }) {
             ))}
           </Typography>
         ) : (
-          <Box key={i} component={block.kind} sx={{ my: 1, pl: 3 }}>
+          <Box key={i} component={block.kind} sx={{ my: 1, pl: 8 }}>
             {block.lines.map((line, j) => (
               <li key={j} value={block.numbers[j]}>
                 {inline(line)}
