@@ -51,10 +51,12 @@ from .models import (
     ItemState,
     ItemType,
     ModerationCheck,
+    ModerationFlag,
     ModerationItem,
     ModerationReport,
 )
 from .schemas import (
+    AiFlagOut,
     PersonOut,
     QueueItemOut,
     QueueReportOut,
@@ -296,6 +298,19 @@ def _queue_outs(db: Session, items: list[ModerationItem]) -> list[QueueItemOut]:
         )
     }
 
+    # İşaretler kontrol durumundan bağımsız okunur: düzenleme kontrolü `pending` yapar (#274).
+    flags: dict[tuple[str, int], list[AiFlagOut]] = defaultdict(list)
+    for flag in db.scalars(
+        select(ModerationFlag)
+        .where(
+            tuple_(ModerationFlag.item_type, ModerationFlag.item_id).in_(
+                [(item.item_type, item.item_id) for item in items]
+            )
+        )
+        .order_by(ModerationFlag.content_version)
+    ):
+        flags[(flag.item_type, flag.item_id)].append(AiFlagOut.model_validate(flag))
+
     def texts(item: ModerationItem) -> list[ReportedTextOut]:
         """Bildirilen ve kontrol edilen her farklı metin bir kez (§6.2)."""
         found = [(r.content_version, r.reported_text) for r in reports[item.id]]
@@ -342,6 +357,7 @@ def _queue_outs(db: Session, items: list[ModerationItem]) -> list[QueueItemOut]:
             removed_by=None if item.remover is None else PersonOut.model_validate(item.remover),
             removed_at=item.removed_at,
             removed_text=item.removed_text,
+            ai_flags=flags[(item.item_type, item.item_id)],
             **ai_result(item),
         )
         for item in items

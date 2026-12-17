@@ -63,6 +63,7 @@ def test_row_shows_the_item_its_reports_and_texts(
         "ai_score": None,
         "ai_category": None,
         "ai_reason": None,
+        "ai_flags": [],
     }
 
 

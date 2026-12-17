@@ -75,6 +75,50 @@
         "title": "AdminUserOut",
         "type": "object"
       },
+      "AiFlagOut": {
+        "description": "AI'ın işaretlediği bir sürüm (§6.2).",
+        "properties": {
+          "category": {
+            "description": "`harassment`, `hate`, `sexual`, `spam`, `other` ya da `none`.",
+            "title": "Category",
+            "type": "string"
+          },
+          "content_version": {
+            "title": "Content Version",
+            "type": "integer"
+          },
+          "flagged_at": {
+            "format": "date-time",
+            "title": "Flagged At",
+            "type": "string"
+          },
+          "reason": {
+            "description": "AI'ın kısa Türkçe gerekçesi.",
+            "title": "Reason",
+            "type": "string"
+          },
+          "score": {
+            "description": "0 uygun, 1 uygunsuz; eşikte ya da üstünde.",
+            "title": "Score",
+            "type": "number"
+          },
+          "text": {
+            "description": "İşaretlenen metin. Asistan cevapları AI kontrolüne girmez.",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content_version",
+          "text",
+          "score",
+          "category",
+          "reason",
+          "flagged_at"
+        ],
+        "title": "AiFlagOut",
+        "type": "object"
+      },
       "AnnouncementCreate": {
         "properties": {
           "body": {
@@ -3365,6 +3409,14 @@
             "description": "`harassment`, `hate`, `sexual`, `spam`, `other` ya da `none`; `ai_score` boşsa boş.",
             "title": "Ai Category"
           },
+          "ai_flags": {
+            "description": "AI'ın işaretlediği her sürüm, eskiden yeniye (§6.2). `ai_*` son kontrolü gösterir; bunlar öğe düzenlense ya da yeni kontrol yapılamasa da kalır.",
+            "items": {
+              "$ref": "#/components/schemas/AiFlagOut"
+            },
+            "title": "Ai Flags",
+            "type": "array"
+          },
           "ai_reason": {
             "anyOf": [
               {
@@ -3515,7 +3567,8 @@
           "current_text",
           "removed_by",
           "removed_at",
-          "removed_text"
+          "removed_text",
+          "ai_flags"
         ],
         "title": "QueueItemOut",
         "type": "object"
