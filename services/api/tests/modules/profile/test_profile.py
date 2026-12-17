@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from app.modules.communities.public import ensure_community_for_course
 from app.modules.listings.public import remove_listing
 from app.modules.locations.public import LocationOut
-from app.modules.users.public import Role, User, UserStatus, set_user_status
+from app.modules.users.public import Role, User, UserStatus, create_user, set_user_status
 
 pytestmark = pytest.mark.db
 
@@ -284,6 +284,16 @@ def test_profile_of_suspended_user_is_404(db: Session, owner: User, as_visitor: 
     db.commit()
 
     assert error_code(as_visitor.get(f"{PROFILES_API}/{owner.id}"), 404) == "USER_NOT_FOUND"
+
+
+def test_profile_of_unverified_user_is_404(db: Session, as_visitor: TestClient) -> None:
+    """Kayıt olup e-postasını doğrulamayan hesabın adı id tahminiyle görülemez."""
+    pending = create_user(
+        db, email="dogrulanmamis-profil@itu.edu.tr", full_name="Doğrulanmamış", password_hash="x"
+    )
+    db.commit()
+
+    assert error_code(as_visitor.get(f"{PROFILES_API}/{pending.id}"), 404) == "USER_NOT_FOUND"
 
 
 @pytest.mark.parametrize(
