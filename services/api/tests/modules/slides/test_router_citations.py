@@ -82,12 +82,14 @@ def test_exact_hit_with_store_down_still_answers_without_citations(
 def test_long_page_quote_is_shortened_to_limit(
     as_moderator, as_member, course_id, upload, make_pdf, fake_llm
 ) -> None:
-    long_page = "TCP el sıkışması " + " ".join(["kelime"] * 80)
+    # Tek parça (< CHUNK_SIZE) ama alıntı sınırından uzun; sahte embedder için soru kelimeleri.
+    long_page = " ".join(["TCP el sıkışması nasıl yapılır"] * 10)
     response = upload(as_moderator, course_id, make_pdf("Giriş", long_page))
     fake_llm.reply = REPLY
 
     body = _ask(as_member, response.json()["id"]).json()
 
+    assert body["page_refs"] == [2], body
     (citation,) = body["citations"]
     assert citation["slide_number"] == 2
     assert len(citation["quote"]) <= 200

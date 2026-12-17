@@ -24,7 +24,7 @@ from .documents import MAX_DOCUMENT_BYTES, DocumentTooLargeError, Index, Uploade
 from .embedding import Embedder
 from .models import TITLE_MAX
 from .pdf import ReaderFactory
-from .schemas import AnswerOut, DocumentOut, QuestionIn, QuestionOut
+from .schemas import AnswerOut, CitationOut, DocumentOut, QuestionIn, QuestionOut
 from .service import LLM, get_embedder, get_vector_store
 from .vector_store import VectorStore
 
@@ -248,6 +248,9 @@ def ask_document_question(
         document_version=result.document_version,
         answer_text=result.answer_text,
         page_refs=result.page_refs,
+        citations=[
+            CitationOut(slide_number=c.slide_number, quote=c.quote) for c in result.citations
+        ],
         is_not_covered=result.is_not_covered,
         qa_id=result.qa_id,
         answer_version=result.answer_version,

@@ -7,6 +7,7 @@ uygulamalar (`SentenceTransformerEmbedder`, `ChromaStore`) ilk kullanımda oluş
 
 import logging
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
@@ -38,6 +39,9 @@ _answer_slots = LLMSlots("slides.answer", MAX_CONCURRENT_ANSWERS)
 # Cevabın çıkış sınırı. Düşünme de `max_tokens`'a sayılır; varsayılan 1024 ile ölçüm öncesi denemede
 # (#36) bir cevap 1017/1024 token kullandı. Sınıra takılan cevap gösterilmez (#247).
 MAX_ANSWER_TOKENS = 4096
+
+# #140: kaynak slayt alıntısının en fazla uzunluğu (karakter, `…` dahil).
+QUOTE_MAX = 200
 
 # ADR-0005 §3: eşik altında LLM çağrılmadan dönen sabit yanıt.
 NOT_COVERED_ANSWER = "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı."
@@ -211,6 +215,72 @@ def retrieve(
 
 
 # ---------------------------------------------------------------------------
+# Kaynak alıntısı (#140)
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Citation:
+    """Cevabın dayandığı slayt ve o slaydın getirilmiş parçasından kısa bir alıntı."""
+
+    slide_number: int
+    quote: str
+
+
+def make_quote(text: str, limit: int = QUOTE_MAX) -> str:
+    """Boşlukları tekleştirir; `limit`'ten uzunsa kelime sınırında kesip `…` ekler."""
+    flat = " ".join(text.split())
+    if len(flat) <= limit:
+        return flat
+    cut = flat[: limit - 1]
+    if flat[limit - 1] != " ":
+        # Kelimenin ortasındaysa önceki boşluğa dön; tek uzun kelimede sert kes.
+        space = cut.rfind(" ")
+        if space > 0:
+            cut = cut[:space]
+    return cut.rstrip() + "…"
+
+
+def _citations(page_refs: list[int], chunks: Iterable[Chunk]) -> list[Citation]:
+    """Her slayt için verilen sıradaki ilk parçasından alıntı; parçası yoksa alıntı yok."""
+    first: dict[int, str] = {}
+    for chunk in chunks:
+        first.setdefault(chunk.slide_number, chunk.text)
+    return [Citation(n, make_quote(first[n])) for n in page_refs if n in first]
+
+
+def stored_citations(
+    *,
+    course_id: int,
+    document_id: int,
+    document_version: int,
+    page_refs: list[int],
+    store: VectorStore,
+) -> list[Citation]:
+    """Saklanan cevabın alıntıları, dokümanın bu sürümünün parçalarından (FR-23).
+
+    Önbellekten dönen cevapta getirilmiş parça yoktur; slaydın ilk parçası okunur. Depo hata
+    verirse boş liste döner ve hata loglanır: cevap alıntısız da gösterilebilir.
+    """
+    if not page_refs:
+        return []
+    try:
+        texts = store.slide_texts(
+            course_id,
+            document_id=document_id,
+            document_version=document_version,
+            slide_numbers=page_refs,
+        )
+    except Exception as exc:
+        logger.error(
+            "Saklanan cevabın alıntıları okunamadı: document_id=%s document_version=%s",
+            document_id,
+            document_version,
+            exc_info=exc,
+        )
+        return []
+    return [Citation(n, make_quote(texts[n][0])) for n in page_refs if texts.get(n)]
+
+
+# ---------------------------------------------------------------------------
 # Cevaplama
 # ---------------------------------------------------------------------------
 class LLM(Protocol):
@@ -228,6 +298,8 @@ class AnswerResult:
     answer_text: str
     page_refs: list[int]
     is_not_covered: bool
+    # #140: her `page_refs` slaytı için getirilmiş parçadan alıntı; not covered'da boş.
+    citations: list[Citation] = field(default_factory=list)
     provider: str | None = None
     model: str | None = None
     input_tokens: int = 0
@@ -277,6 +349,8 @@ def answer(question: str, retrieval: Retrieval, *, llm: LLM | None = None) -> An
 
     Eşik üstü parça yoksa LLM çağrılmaz. `page_refs`, cevaptaki `[Slayt #S]` referanslarından
     getirilen parçalara ait olanlardır; diğer referanslar cevap metninden de çıkarılır.
+    `citations` her `page_refs` slaytının getirme sırasındaki ilk parçasından kesilir; LLM'den
+    alıntı istenmez (#140).
     `LLMUnavailableError` çağırana olduğu gibi yükselir; `MAX_CONCURRENT_ANSWERS` soru zaten AI'ı
     bekliyorsa AI çağrılmadan da yükselir.
     """
@@ -331,5 +405,6 @@ def answer(question: str, retrieval: Retrieval, *, llm: LLM | None = None) -> An
         answer_text=text.strip(),
         page_refs=page_refs,
         is_not_covered=False,
+        citations=_citations(page_refs, (hit.chunk for hit in retrieval.chunks)),
         **usage,
     )

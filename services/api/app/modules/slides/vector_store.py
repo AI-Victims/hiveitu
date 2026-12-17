@@ -57,6 +57,21 @@ class VectorStore(Protocol):
         """
         ...
 
+    def slide_texts(
+        self,
+        course_id: int,
+        *,
+        document_id: int,
+        document_version: int,
+        slide_numbers: list[int],
+    ) -> dict[int, list[str]]:
+        """Dokümanın bu sürümünde istenen slaytların parça metinleri, parça sırasıyla (#140).
+
+        Benzerlik hesaplamaz; saklanan cevabın alıntısı için okunur. Parçası olmayan slayt
+        sonuçta yer almaz.
+        """
+        ...
+
     def question_vectors(self) -> "QuestionCacheVectors":
         """Bu depoya ait soru önbelleği vektörleri; her çağrıda aynı örnek."""
         ...
@@ -115,6 +130,19 @@ def _check_question_delete_args(
         raise ValueError("`older_than_version` yalnızca `document_id` ile verilebilir.")
 
 
+def _chunk_index(chunk_id: str) -> int:
+    """`{document_id}:{version}:{slide}:{index}` biçimindeki parça kimliğinin sırası."""
+    return int(chunk_id.rsplit(":", 1)[1])
+
+
+def _group_by_slide(rows: list[tuple[str, int, str]]) -> dict[int, list[str]]:
+    """`(parça_id, slayt, metin)` → slayt başına parça sırasıyla metinler."""
+    texts: dict[int, list[str]] = {}
+    for _, slide, text in sorted(rows, key=lambda row: (row[1], _chunk_index(row[0]))):
+        texts.setdefault(slide, []).append(text)
+    return texts
+
+
 def collection_name(course_id: int) -> str:
     return f"course_{course_id}"
 
@@ -155,6 +183,25 @@ class InMemoryStore:
         ]
         hits.sort(key=lambda h: h.similarity, reverse=True)
         return hits[:k]
+
+    def slide_texts(
+        self,
+        course_id: int,
+        *,
+        document_id: int,
+        document_version: int,
+        slide_numbers: list[int],
+    ) -> dict[int, list[str]]:
+        wanted = set(slide_numbers)
+        return _group_by_slide(
+            [
+                (chunk.id, chunk.slide_number, chunk.text)
+                for chunk, _ in self._items.get(course_id, {}).values()
+                if chunk.metadata["document_id"] == document_id
+                and chunk.metadata["document_version"] == document_version
+                and chunk.slide_number in wanted
+            ]
+        )
 
     def delete(
         self,
@@ -302,6 +349,29 @@ class ChromaStore:
             ScoredChunk(Chunk(id=i, text=text, metadata=dict(meta)), 1.0 - distance)
             for i, text, meta, distance in rows
         ]
+
+    def slide_texts(
+        self,
+        course_id: int,
+        *,
+        document_id: int,
+        document_version: int,
+        slide_numbers: list[int],
+    ) -> dict[int, list[str]]:
+        if not slide_numbers:
+            return {}
+        result = self._collection(course_id).get(
+            where={
+                "$and": [
+                    {"document_id": document_id},
+                    {"document_version": document_version},
+                    {"slide_number": {"$in": list(slide_numbers)}},
+                ]
+            },
+            include=["documents", "metadatas"],
+        )
+        rows = zip(result["ids"], result["metadatas"], result["documents"], strict=True)
+        return _group_by_slide([(i, int(meta["slide_number"]), text) for i, meta, text in rows])
 
     def delete(
         self,

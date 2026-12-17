@@ -5,6 +5,8 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
+from .service import QUOTE_MAX
+
 QUESTION_MAX = 1000
 
 
@@ -41,6 +43,20 @@ class QuestionIn(BaseModel):
     question: QuestionText = Field(examples=["TCP bağlantısı nasıl kurulur?"])
 
 
+class CitationOut(BaseModel):
+    """Cevabın dayandığı slayttan kısa alıntı (#140). Yalnızca getirilmiş parçadan kesilir."""
+
+    slide_number: int = Field(examples=[2])
+    quote: str = Field(
+        max_length=QUOTE_MAX,
+        description=(
+            f"Slaydın metninden en fazla {QUOTE_MAX} karakter; uzunsa kelime sınırında kesilir "
+            "ve `…` ile biter."
+        ),
+        examples=["TCP üç yollu el sıkışması kullanır"],
+    )
+
+
 class AnswerOut(BaseModel):
     """Açılan dokümanın güncel sürümünden cevap (FR-23)."""
 
@@ -48,6 +64,13 @@ class AnswerOut(BaseModel):
     document_version: int
     answer_text: str
     page_refs: list[int] = Field(description="Cevabın dayandığı slayt/sayfa numaraları.")
+    citations: list[CitationOut] = Field(
+        default_factory=list,
+        description=(
+            "`page_refs`'teki slaytlardan kısa alıntılar, aynı sırada. Not covered cevapta ve "
+            "alıntı okunamadığında boştur."
+        ),
+    )
     is_not_covered: bool = Field(
         description="Yanıt dokümanda yoksa `true`; bu durumda `page_refs` boştur."
     )
