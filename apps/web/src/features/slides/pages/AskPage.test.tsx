@@ -1,0 +1,267 @@
+/* @vitest-environment jsdom */
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { api } from "../../../app/api";
+import {
+  answer,
+  community,
+  doc,
+  fail,
+  ok,
+  renderSlides,
+  routeGet,
+  signIn,
+  signOut,
+} from "../testUtils";
+
+vi.mock("../../../app/api", () => ({ api: { GET: vi.fn(), POST: vi.fn(), PUT: vi.fn() } }));
+
+afterEach(() => {
+  cleanup();
+  signOut();
+});
+beforeEach(() => {
+  vi.clearAllMocks();
+  signIn();
+});
+
+const DOCS = "/api/v1/slides/courses/{course_id}/documents";
+const ASK = "/api/v1/slides/documents/{document_id}/questions";
+const COURSE_COMMUNITY = "/api/v1/communities/courses/{course_id}";
+const PATH = "/slides/courses/42/documents/5";
+
+function withDocs(...docs: ReturnType<typeof doc>[]) {
+  routeGet(api.GET, {
+    [COURSE_COMMUNITY]: () => ok(community),
+    [DOCS]: () => ok({ items: docs, next_cursor: null }),
+  });
+}
+
+const docCalls = () => vi.mocked(api.GET).mock.calls.filter(([path]) => path === DOCS).length;
+
+async function ask(text: string) {
+  const box = await screen.findByLabelText(/Sorunuz/);
+  fireEvent.change(box, { target: { value: text } });
+  fireEvent.click(screen.getByRole("button", { name: "Sor" }));
+  return box as HTMLTextAreaElement;
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+describe("AskPage", () => {
+  it("shows the answer with slide badges and rendered Markdown", async () => {
+    withDocs(doc(5));
+    vi.mocked(api.POST).mockResolvedValue(ok(answer) as never);
+    renderSlides(PATH);
+
+    expect(await screen.findByRole("heading", { name: "Hafta 5: Taşıma Katmanı" })).toBeTruthy();
+    await ask("TCP bağlantısı nasıl kurulur?");
+
+    expect(await screen.findByText("Slayt 12")).toBeTruthy();
+    expect(screen.getByText("Slayt 14")).toBeTruthy();
+    expect(screen.getByText("üçlü el sıkışma").tagName).toBe("STRONG");
+    expect(screen.getAllByText("TCP bağlantısı nasıl kurulur?").length).toBeGreaterThan(0);
+    expect(api.POST).toHaveBeenCalledWith(ASK, {
+      params: { path: { document_id: 5 } },
+      body: { question: "TCP bağlantısı nasıl kurulur?" },
+    });
+  });
+
+  it("keeps earlier answers of this session one under another", async () => {
+    withDocs(doc(5));
+    vi.mocked(api.POST)
+      .mockResolvedValueOnce(ok({ ...answer, answer_text: "Birinci cevap" }) as never)
+      .mockResolvedValueOnce(ok({ ...answer, answer_text: "İkinci cevap" }) as never);
+    renderSlides(PATH);
+
+    await ask("Soru bir");
+    expect(await screen.findByText("Birinci cevap")).toBeTruthy();
+    await ask("Soru iki");
+    expect(await screen.findByText("İkinci cevap")).toBeTruthy();
+    expect(screen.getByText("Birinci cevap")).toBeTruthy();
+  });
+
+  it("shows a not-covered answer as a distinct info box without badges", async () => {
+    withDocs(doc(5));
+    vi.mocked(api.POST).mockResolvedValue(
+      ok({
+        ...answer,
+        answer_text: "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı.",
+        page_refs: [],
+        is_not_covered: true,
+      }) as never,
+    );
+    renderSlides(PATH);
+    await ask("Fransız devrimi ne zaman oldu?");
+
+    expect(await screen.findByText("Dokümanda yok")).toBeTruthy();
+    expect(screen.getByText(/slaytlarında bulunamadı/)).toBeTruthy();
+    expect(screen.queryByText(/^Slayt \d+$/)).toBeNull();
+  });
+
+  it("keeps the question on LLM_UNAVAILABLE and does not retry", async () => {
+    withDocs(doc(5));
+    vi.mocked(api.POST).mockResolvedValue(fail(503, "LLM_UNAVAILABLE") as never);
+    renderSlides(PATH);
+    const box = await ask("TCP nedir?");
+
+    expect(await screen.findByText(/şu an yeni cevap üretilemiyor/i)).toBeTruthy();
+    expect(box.value).toBe("TCP nedir?");
+    expect(api.POST).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a network error and lets the user resend", async () => {
+    withDocs(doc(5));
+    vi.mocked(api.POST)
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(ok(answer) as never);
+    renderSlides(PATH);
+    const box = await ask("TCP nedir?");
+
+    expect(await screen.findByText(/Sunucuya ulaşılamadı/)).toBeTruthy();
+    expect(box.value).toBe("TCP nedir?");
+    expect(api.POST).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Sor" }));
+    expect(await screen.findByText("Slayt 12")).toBeTruthy();
+  });
+
+  it("blocks a second send while waiting and shows progress", async () => {
+    withDocs(doc(5));
+    const pending = deferred<unknown>();
+    vi.mocked(api.POST).mockReturnValue(pending.promise as never);
+    renderSlides(PATH);
+    await ask("TCP nedir?");
+
+    expect(await screen.findByText(/Cevap hazırlanıyor/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Sor" }));
+    fireEvent.submit(screen.getByRole("button", { name: "Sor" }).closest("form")!);
+    expect(api.POST).toHaveBeenCalledTimes(1);
+
+    await act(async () => pending.resolve(ok(answer)));
+    expect(await screen.findByText("Slayt 12")).toBeTruthy();
+  });
+
+  it("cannot send an empty question and shows the character counter", async () => {
+    withDocs(doc(5));
+    renderSlides(PATH);
+    const box = await screen.findByLabelText(/Sorunuz/);
+    expect(screen.getByText("0/1000")).toBeTruthy();
+    fireEvent.change(box, { target: { value: "   " } });
+    expect((screen.getByRole("button", { name: "Sor" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.submit(box.closest("form")!);
+    expect(api.POST).not.toHaveBeenCalled();
+    expect(box.getAttribute("maxlength")).toBe("1000");
+  });
+
+  it("drops a late answer when the document changes", async () => {
+    withDocs(doc(5), doc(6));
+    const pending = deferred<unknown>();
+    vi.mocked(api.POST).mockReturnValue(pending.promise as never);
+    const { router } = renderSlides(PATH);
+    await ask("Eski doküman sorusu");
+
+    await act(() => router.navigate("/slides/courses/42/documents/6"));
+    expect(await screen.findByRole("heading", { name: "Hafta 6: Taşıma Katmanı" })).toBeTruthy();
+    await act(async () => pending.resolve(ok({ ...answer, answer_text: "Geç gelen cevap" })));
+
+    expect(screen.queryByText("Geç gelen cevap")).toBeNull();
+    expect(screen.queryByText("Eski doküman sorusu")).toBeNull();
+    expect(((await screen.findByLabelText(/Sorunuz/)) as HTMLTextAreaElement).value).toBe("");
+  });
+
+  it("hides the document and offers to join when asking returns 403", async () => {
+    withDocs(doc(5));
+    vi.mocked(api.POST).mockResolvedValue(fail(403, "NOT_COMMUNITY_MEMBER") as never);
+    renderSlides(PATH);
+    await ask("TCP nedir?");
+
+    expect(await screen.findByRole("button", { name: "Topluluğa katıl" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /Hafta 5/ })).toBeNull();
+    expect(screen.queryByLabelText(/Sorunuz/)).toBeNull();
+  });
+
+  it("does not show the document on a 403 list and does not retry it", async () => {
+    routeGet(api.GET, {
+      [COURSE_COMMUNITY]: () => ok({ ...community, is_member: false }),
+      [DOCS]: () => fail(403, "NOT_COMMUNITY_MEMBER"),
+    });
+    renderSlides(PATH);
+    expect(await screen.findByRole("button", { name: "Topluluğa katıl" })).toBeTruthy();
+    expect(screen.queryByLabelText(/Sorunuz/)).toBeNull();
+    expect(docCalls()).toBe(1);
+  });
+
+  it("walks the list pages to find the document title", async () => {
+    routeGet(api.GET, {
+      [COURSE_COMMUNITY]: () => ok(community),
+      [DOCS]: ({ params }) =>
+        params?.query?.cursor === "c2"
+          ? ok({ items: [doc(5)], next_cursor: null })
+          : ok({ items: [doc(4)], next_cursor: "c2" }),
+    });
+    renderSlides(PATH);
+    expect(await screen.findByRole("heading", { name: "Hafta 5: Taşıma Katmanı" })).toBeTruthy();
+  });
+
+  it("stops walking on a page error, offers retry and does not claim not found", async () => {
+    let broken = true;
+    routeGet(api.GET, {
+      [COURSE_COMMUNITY]: () => ok(community),
+      [DOCS]: ({ params }) => {
+        if (params?.query?.cursor !== "c2") return ok({ items: [doc(4)], next_cursor: "c2" });
+        return broken ? fail(400, "INVALID_CURSOR") : ok({ items: [doc(5)], next_cursor: null });
+      },
+    });
+    renderSlides(PATH);
+
+    const retry = await screen.findByRole("button", { name: "Tekrar dene" });
+    expect(screen.queryByText("Doküman bulunamadı.")).toBeNull();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(docCalls()).toBe(2);
+
+    broken = false;
+    fireEvent.click(retry);
+    expect(await screen.findByRole("heading", { name: "Hafta 5: Taşıma Katmanı" })).toBeTruthy();
+  });
+
+  it("says not found only after every page loaded", async () => {
+    routeGet(api.GET, {
+      [COURSE_COMMUNITY]: () => ok(community),
+      [DOCS]: ({ params }) =>
+        params?.query?.cursor === "c2"
+          ? ok({ items: [doc(6)], next_cursor: null })
+          : ok({ items: [doc(4)], next_cursor: "c2" }),
+    });
+    renderSlides(PATH);
+    expect(await screen.findByText("Doküman bulunamadı.")).toBeTruthy();
+    expect(docCalls()).toBe(2);
+    expect(screen.queryByLabelText(/Sorunuz/)).toBeNull();
+  });
+
+  it.each(["x", "0", "-3"])("shows not found for invalid document id %s without a request", async (id) => {
+    renderSlides(`/slides/courses/42/documents/${id}`);
+    expect(await screen.findByText("Doküman bulunamadı.")).toBeTruthy();
+    expect(api.GET).not.toHaveBeenCalled();
+  });
+
+  it("links back to the document list, also in embed mode", async () => {
+    withDocs(doc(5));
+    renderSlides(`/embed${PATH}`);
+    const back = await screen.findByRole("link", { name: /Dokümanlar/ });
+    expect(back.getAttribute("href")).toBe("/embed/slides/courses/42");
+  });
+
+  it("announces new answers to screen readers", async () => {
+    withDocs(doc(5));
+    vi.mocked(api.POST).mockResolvedValue(ok(answer) as never);
+    renderSlides(PATH);
+    await ask("TCP nedir?");
+    const badge = await screen.findByText("Slayt 12");
+    await waitFor(() => expect(badge.closest("[aria-live='polite']")).not.toBeNull());
+  });
+});
