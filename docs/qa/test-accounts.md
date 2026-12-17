@@ -1,6 +1,7 @@
 # Test hesapları: rol atama ve askıya alma
 
-Rol atama ve askıya alma için henüz uç yok (admin paneli T-12'de gelecek). Tur 1 ve regresyon
+Rol atama ve askıya alma için admin uçları var (`PUT /api/v1/admin/users/{user_id}/roles` ve
+askıya alma), ama web'de bunları kullanan admin ekranı henüz yok. Tur 1 ve regresyon
 testlerinde (#47, #48, #50) moderatör, kulüp temsilcisi ve admin hesapları
 `services/api/scripts/manage_users.py` aracıyla hazırlanır (#81). Prod'daki **ilk admin** de
 yalnızca bu araçla atanır.
