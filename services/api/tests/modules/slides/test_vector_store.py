@@ -136,6 +136,12 @@ class _FakeCollection:
     def delete(self, **kwargs) -> None:
         self.calls.append(("delete", kwargs))
 
+    def get(self, **kwargs) -> dict:
+        self.calls.append(("get", kwargs))
+        return self.get_result
+
+    get_result: dict = {"ids": [], "documents": [], "metadatas": []}
+
 
 class _FakeClient:
     instances: list["_FakeClient"] = []
@@ -369,3 +375,64 @@ def test_chroma_question_vectors_delete_builds_filters(fake_chromadb) -> None:
         ("delete", {"where": {"document_id": 10}}),
         ("delete", {"where": {"$and": [{"document_id": 10}, {"document_version": {"$lt": 3}}]}}),
     ]
+
+
+# ---------------------------------------------------------------------------
+# slide_texts (#140): önbellekten dönen cevabın alıntısı için
+# ---------------------------------------------------------------------------
+def _part(document_id: int, version: int, slide: int, index: int, text: str) -> Chunk:
+    chunk = _chunk(document_id, version, slide, text)
+    return Chunk(id=f"{document_id}:{version}:{slide}:{index}", text=text, metadata=chunk.metadata)
+
+
+def test_in_memory_slide_texts_filter_by_document_version_and_slide_in_chunk_order() -> None:
+    store = InMemoryStore()
+    chunks = [
+        _part(10, 2, 3, 10, "3/10"),
+        _part(10, 2, 3, 2, "3/2"),
+        _part(10, 2, 3, 0, "3/0"),
+        _part(10, 2, 5, 0, "5/0"),
+        _part(10, 2, 6, 0, "istenmedi"),
+        _part(10, 1, 5, 0, "eski sürüm"),
+        _part(20, 2, 5, 0, "başka doküman"),
+    ]
+    store.upsert(1, chunks, [[1.0, 0.0]] * len(chunks))
+
+    texts = store.slide_texts(1, document_id=10, document_version=2, slide_numbers=[3, 5, 9])
+
+    assert texts == {3: ["3/0", "3/2", "3/10"], 5: ["5/0"]}
+    assert store.slide_texts(2, document_id=10, document_version=2, slide_numbers=[3]) == {}
+
+
+def test_chroma_slide_texts_filters_in_store_and_orders_chunks(fake_chromadb) -> None:
+    store = ChromaStore(path="p")
+    collection = store._collection(5)
+    collection.get_result = {
+        "ids": ["10:2:3:10", "10:2:5:0", "10:2:3:2"],
+        "documents": ["3/10", "5/0", "3/2"],
+        "metadatas": [{"slide_number": 3}, {"slide_number": 5}, {"slide_number": 3}],
+    }
+
+    texts = store.slide_texts(5, document_id=10, document_version=2, slide_numbers=[3, 5])
+
+    assert texts == {3: ["3/2", "3/10"], 5: ["5/0"]}
+    name, kwargs = collection.calls[-1]
+    assert name == "get"
+    assert kwargs == {
+        "where": {
+            "$and": [
+                {"document_id": 10},
+                {"document_version": 2},
+                {"slide_number": {"$in": [3, 5]}},
+            ]
+        },
+        "include": ["documents", "metadatas"],
+    }
+
+
+def test_chroma_slide_texts_without_slides_does_not_open_client(fake_chromadb) -> None:
+    assert (
+        ChromaStore(path="p").slide_texts(5, document_id=10, document_version=2, slide_numbers=[])
+        == {}
+    )
+    assert fake_chromadb.instances == []

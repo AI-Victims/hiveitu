@@ -41,6 +41,7 @@ def test_member_gets_answer_with_document_id_and_page_refs(db, as_member, docume
         "document_version": 1,
         "answer_text": "TCP üç yollu el sıkışma kullanır [Slayt #2].",
         "page_refs": [2],
+        "citations": [{"slide_number": 2, "quote": "TCP üç yollu el sıkışması kullanır"}],
         "is_not_covered": False,
         "qa_id": db.scalars(select(DocumentQA.qa_id)).one(),
         "answer_version": 1,
