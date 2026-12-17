@@ -101,7 +101,7 @@ class AiFlagOut(BaseModel):
 
     content_version: int
     text: str = Field(description="İşaretlenen metin. Cevapta soru ve cevap birlikte.")
-    score: float = Field(description="0 uygun, 1 uygunsuz; eşiğin üstünde.")
+    score: float = Field(description="0 uygun, 1 uygunsuz; eşikte ya da üstünde.")
     category: str = Field(
         description="`harassment`, `hate`, `sexual`, `spam`, `other` ya da `none`."
     )

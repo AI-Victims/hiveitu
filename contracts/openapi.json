@@ -98,7 +98,7 @@
             "type": "string"
           },
           "score": {
-            "description": "0 uygun, 1 uygunsuz; eşiğin üstünde.",
+            "description": "0 uygun, 1 uygunsuz; eşikte ya da üstünde.",
             "title": "Score",
             "type": "number"
           },

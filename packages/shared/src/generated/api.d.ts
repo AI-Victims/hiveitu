@@ -1612,7 +1612,7 @@ export interface components {
             reason: string;
             /**
              * Score
-             * @description 0 uygun, 1 uygunsuz; eşiğin üstünde.
+             * @description 0 uygun, 1 uygunsuz; eşikte ya da üstünde.
              */
             score: number;
             /**
