@@ -6,6 +6,7 @@ os.environ.setdefault("LLM_PRIMARY_PROVIDER", "fake")
 # `with TestClient(...)` `lifespan`'i de çalıştırır: periyodik işler testte DB'ye yazmasın.
 os.environ.setdefault("PERIODIC_JOBS_ENABLED", "false")
 
+import copy  # noqa: E402
 import itertools  # noqa: E402
 from collections.abc import Callable, Iterator  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -179,9 +180,15 @@ def _shared_app() -> FastAPI:
 
 
 @pytest.fixture(scope="session")
-def openapi_schema(_shared_app: FastAPI) -> dict[str, Any]:
-    """Oturum başına bir kez üretilen OpenAPI şeması (salt okunur sözleşme testleri)."""
+def _openapi_schema(_shared_app: FastAPI) -> dict[str, Any]:
+    """Oturum başına bir kez üretilen ham OpenAPI şeması."""
     return _shared_app.openapi()
+
+
+@pytest.fixture
+def openapi_schema(_openapi_schema: dict[str, Any]) -> dict[str, Any]:
+    """Her test için izole OpenAPI şeması kopyası (mutasyonlar testler arasına sızmaz)."""
+    return copy.deepcopy(_openapi_schema)
 
 
 def _reset_app_state(app: FastAPI, base_route_count: int) -> None:

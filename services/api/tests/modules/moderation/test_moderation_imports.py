@@ -30,14 +30,29 @@ _CASES: tuple[tuple[str, ...], ...] = (
 
 
 def _run_import(modules: tuple[str, ...]) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(  # noqa: S603 — sabit komut
-        [sys.executable, "-c", "; ".join(f"import {module}" for module in modules)],
-        cwd=API_DIR,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        timeout=120,
-    )
+    cmd = [sys.executable, "-c", "; ".join(f"import {module}" for module in modules)]
+    try:
+        return subprocess.run(  # noqa: S603 — sabit komut
+            cmd,
+            cwd=API_DIR,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=120,
+        )
+    except subprocess.TimeoutExpired as exc:
+        if isinstance(exc.stderr, bytes):
+            stderr = exc.stderr.decode("utf-8", errors="replace")
+        else:
+            stderr = exc.stderr or ""
+        return subprocess.CompletedProcess(
+            cmd,
+            returncode=-1,
+            stdout="",
+            stderr=(
+                f"Import {exc.timeout}s zaman aşımına uğradı ({', '.join(modules)}).\n{stderr}"
+            ),
+        )
 
 
 @pytest.fixture(scope="module")
