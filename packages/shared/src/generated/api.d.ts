@@ -1724,6 +1724,11 @@ export interface components {
              * @description Cevabı bildirirken `answer_version`. `qa_id` ile birlikte dolu ya da boştur.
              */
             answer_version: number | null;
+            /**
+             * Citations
+             * @description `page_refs`'teki slaytlardan kısa alıntılar, aynı sırada. Not covered cevapta ve alıntı okunamadığında boştur.
+             */
+            citations?: components["schemas"]["CitationOut"][];
             /** Document Id */
             document_id: number;
             /** Document Version */
@@ -1914,6 +1919,23 @@ export interface components {
              * @description Bu check-in'le kazanılan rozetler.
              */
             new_badges: components["schemas"]["BadgeOut"][];
+        };
+        /**
+         * CitationOut
+         * @description Cevabın dayandığı slayttan kısa alıntı (#140). Yalnızca getirilmiş parçadan kesilir.
+         */
+        CitationOut: {
+            /**
+             * Quote
+             * @description Slaydın metninden en fazla 200 karakter; uzunsa kelime sınırında kesilir ve `…` ile biter.
+             * @example TCP üç yollu el sıkışması kullanır
+             */
+            quote: string;
+            /**
+             * Slide Number
+             * @example 2
+             */
+            slide_number: number;
         };
         /**
          * ClientType
