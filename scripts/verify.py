@@ -137,9 +137,11 @@ def verify_frontend() -> None:
     if not pnpm:
         print("\n[UYARI] pnpm bulunamadı; frontend kontrolleri atlandı.", file=sys.stderr)
         return
-    _run([pnpm, "-r", "--if-present", "run", "lint"], ROOT, "Frontend: lint")
-    _run([pnpm, "-r", "--if-present", "run", "typecheck"], ROOT, "Frontend: typecheck")
-    _run([pnpm, "-r", "--if-present", "run", "test"], ROOT, "Frontend: test")
+    # Her pakette zorunlu: kök `package.json`'daki `pnpm.requiredScripts` eksik script'te
+    # komutu kırar (#61; `--if-present` olmadan da pnpm eksik script'i sessizce atlıyor).
+    _run([pnpm, "-r", "run", "lint"], ROOT, "Frontend: lint")
+    _run([pnpm, "-r", "run", "typecheck"], ROOT, "Frontend: typecheck")
+    _run([pnpm, "-r", "run", "test"], ROOT, "Frontend: test")
 
 
 def main() -> int:

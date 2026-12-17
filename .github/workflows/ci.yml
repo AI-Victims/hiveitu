@@ -74,35 +74,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # Geçici (#61): pnpm workspace ve pnpm-lock.yaml #1 (F-01) ile gelir. Lockfile yokken
-      # setup-node'un pnpm önbelleği hata verdiği için job her PR'da kırmızı oluyordu.
-      # Lockfile eklenince aşağıdaki adımlar kendiliğinden çalışır; #61 bu kontrolü kaldırıp
-      # `--frozen-lockfile`'ı zorunlu yapar.
-      - name: pnpm-lock.yaml var mı?
-        id: lockfile
-        run: |
-          if [ -f pnpm-lock.yaml ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::pnpm-lock.yaml yok (#1 / F-01 bekleniyor). Frontend ve shared kontrolleri atlandı."
-          fi
       - uses: pnpm/action-setup@v4
-        if: steps.lockfile.outputs.present == 'true'
         with:
           version: 10.12.1
       - uses: actions/setup-node@v4
-        if: steps.lockfile.outputs.present == 'true'
         with:
           node-version-file: ".nvmrc"
           cache: "pnpm"
+      # `lint`, `typecheck` ve `test` her pakette zorunlu: kök `package.json`'daki
+      # `pnpm.requiredScripts` eksik script'te job'u kırar (#61). `generate` yalnızca
+      # `packages/shared`'da olduğu için `--if-present` ile kalır. `build` yalnızca web'de
+      # çalışır; `--dir` ile çağrılır, çünkü `--filter` script yokken de 0 ile çıkar.
       - name: Kurulum ve Kontroller
-        if: steps.lockfile.outputs.present == 'true'
         run: |
-          pnpm install --frozen-lockfile || pnpm install
+          pnpm install --frozen-lockfile
           pnpm -r --if-present run generate
           git diff --exit-code packages/shared || (echo "::error::packages/shared generated tipleri güncel değil!" && exit 1)
-          pnpm -r --if-present run lint
-          pnpm -r --if-present run typecheck
-          pnpm -r --if-present run test
-          pnpm --filter @hiveitu/web --if-present run build
+          pnpm -r run lint
+          pnpm -r run typecheck
+          pnpm -r run test
+          pnpm --dir apps/web run build
