@@ -1132,6 +1132,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/profiles/me/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Profil ayarlarım */
+        get: operations["profile_get_my_settings"];
+        /**
+         * Profil ayarlarımı değiştir
+         * @description `hide_location_badges`: lokasyon rozetlerim profilimde başkalarına gösterilmesin (FR-48). Aktivite rozetleri her zaman görünür.
+         */
+        put: operations["profile_update_my_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profiles/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kullanıcı profili
+         * @description Rozetler, topluluklar ve aktif ilanlar; giriş yapmış her kullanıcı görebilir (FR-38). Kullanıcı lokasyon rozetlerini gizlediyse bunlar yalnızca kendisine döner (FR-48). Olmayan veya askıya alınmış hesap: 404 `USER_NOT_FOUND`.
+         */
+        get: operations["profile_get_profile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports": {
         parameters: {
             query?: never;
@@ -2585,6 +2626,28 @@ export interface components {
          */
         ListingStatus: "active" | "cancelled";
         /**
+         * ListingSummaryOut
+         * @description Profilde (#31, FR-38) kullanıcının açtığı aktif ilanın kısa hali.
+         */
+        ListingSummaryOut: {
+            /** Capacity */
+            capacity: number;
+            category: components["schemas"]["ListingCategory"];
+            /** Id */
+            id: number;
+            /** Participant Count */
+            participant_count: number;
+            /** Place */
+            place: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Title */
+            title: string;
+        };
+        /**
          * ListingUpdate
          * @description Yalnızca gönderilen alanlar değişir.
          */
@@ -3023,6 +3086,52 @@ export interface components {
             full_name: string;
             /** Id */
             id: number;
+        };
+        /** ProfileCommunityOut */
+        ProfileCommunityOut: {
+            /** Code */
+            code: string;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** ProfileOut */
+        ProfileOut: {
+            /**
+             * Active Listings
+             * @description Açtığı, iptal edilmemiş, kaldırılmamış ve başlamamış ilanlar; en yakın önce.
+             */
+            active_listings: components["schemas"]["ListingSummaryOut"][];
+            /**
+             * Badges
+             * @description Kazanılan rozetler: önce lokasyon (lokasyon sırasıyla), sonra aktivite (eşik sırasıyla).
+             */
+            badges: components["schemas"]["BadgeOut"][];
+            /**
+             * Communities
+             * @description Üyesi olduğu topluluklar, ad sırasıyla.
+             */
+            communities: components["schemas"]["ProfileCommunityOut"][];
+            /** Full Name */
+            full_name: string;
+            /**
+             * Hide Location Badges
+             * @description Kullanıcı lokasyon rozetlerini gizledi (FR-48): `badges` başkalarına yalnızca aktivite rozetlerini içerir; kullanıcının kendisine hepsi döner.
+             */
+            hide_location_badges: boolean;
+            /** Id */
+            id: number;
+        };
+        /** ProfileSettingsIn */
+        ProfileSettingsIn: {
+            /** Hide Location Badges */
+            hide_location_badges: boolean;
+        };
+        /** ProfileSettingsOut */
+        ProfileSettingsOut: {
+            /** Hide Location Badges */
+            hide_location_badges: boolean;
         };
         /** QuestionIn */
         QuestionIn: {
@@ -7444,6 +7553,126 @@ export interface operations {
             };
             /** @description Bu işlem için yetkiniz yok. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    profile_get_my_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileSettingsOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    profile_update_my_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileSettingsOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    profile_get_profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

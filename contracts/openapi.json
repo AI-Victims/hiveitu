@@ -2005,6 +2005,50 @@
         "title": "ListingStatus",
         "type": "string"
       },
+      "ListingSummaryOut": {
+        "description": "Profilde (#31, FR-38) kullanıcının açtığı aktif ilanın kısa hali.",
+        "properties": {
+          "capacity": {
+            "title": "Capacity",
+            "type": "integer"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ListingCategory"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "participant_count": {
+            "title": "Participant Count",
+            "type": "integer"
+          },
+          "place": {
+            "title": "Place",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "title",
+          "place",
+          "starts_at",
+          "capacity",
+          "participant_count"
+        ],
+        "title": "ListingSummaryOut",
+        "type": "object"
+      },
       "ListingUpdate": {
         "additionalProperties": false,
         "description": "Yalnızca gönderilen alanlar değişir.",
@@ -3274,6 +3318,107 @@
           "full_name"
         ],
         "title": "PetitionUserOut",
+        "type": "object"
+      },
+      "ProfileCommunityOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name"
+        ],
+        "title": "ProfileCommunityOut",
+        "type": "object"
+      },
+      "ProfileOut": {
+        "properties": {
+          "active_listings": {
+            "description": "Açtığı, iptal edilmemiş, kaldırılmamış ve başlamamış ilanlar; en yakın önce.",
+            "items": {
+              "$ref": "#/components/schemas/ListingSummaryOut"
+            },
+            "title": "Active Listings",
+            "type": "array"
+          },
+          "badges": {
+            "description": "Kazanılan rozetler: önce lokasyon (lokasyon sırasıyla), sonra aktivite (eşik sırasıyla).",
+            "items": {
+              "$ref": "#/components/schemas/BadgeOut"
+            },
+            "title": "Badges",
+            "type": "array"
+          },
+          "communities": {
+            "description": "Üyesi olduğu topluluklar, ad sırasıyla.",
+            "items": {
+              "$ref": "#/components/schemas/ProfileCommunityOut"
+            },
+            "title": "Communities",
+            "type": "array"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "hide_location_badges": {
+            "description": "Kullanıcı lokasyon rozetlerini gizledi (FR-48): `badges` başkalarına yalnızca aktivite rozetlerini içerir; kullanıcının kendisine hepsi döner.",
+            "title": "Hide Location Badges",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "full_name",
+          "hide_location_badges",
+          "badges",
+          "communities",
+          "active_listings"
+        ],
+        "title": "ProfileOut",
+        "type": "object"
+      },
+      "ProfileSettingsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "hide_location_badges": {
+            "title": "Hide Location Badges",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hide_location_badges"
+        ],
+        "title": "ProfileSettingsIn",
+        "type": "object"
+      },
+      "ProfileSettingsOut": {
+        "properties": {
+          "hide_location_badges": {
+            "title": "Hide Location Badges",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hide_location_badges"
+        ],
+        "title": "ProfileSettingsOut",
         "type": "object"
       },
       "QuestionIn": {
@@ -9968,6 +10113,165 @@
         "summary": "Dilekçeyi imzala",
         "tags": [
           "petitions"
+        ]
+      }
+    },
+    "/api/v1/profiles/me/settings": {
+      "get": {
+        "operationId": "profile_get_my_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Profil ayarlarım",
+        "tags": [
+          "profile"
+        ]
+      },
+      "put": {
+        "description": "`hide_location_badges`: lokasyon rozetlerim profilimde başkalarına gösterilmesin (FR-48). Aktivite rozetleri her zaman görünür.",
+        "operationId": "profile_update_my_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Profil ayarlarımı değiştir",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/v1/profiles/{user_id}": {
+      "get": {
+        "description": "Rozetler, topluluklar ve aktif ilanlar; giriş yapmış her kullanıcı görebilir (FR-38). Kullanıcı lokasyon rozetlerini gizlediyse bunlar yalnızca kendisine döner (FR-48). Olmayan veya askıya alınmış hesap: 404 `USER_NOT_FOUND`.",
+        "operationId": "profile_get_profile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Kullanıcı profili",
+        "tags": [
+          "profile"
         ]
       }
     },
