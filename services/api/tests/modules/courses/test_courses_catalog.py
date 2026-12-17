@@ -127,6 +127,22 @@ def test_search_with_pagination_keeps_the_filter(api, load_term) -> None:
     assert second["next_cursor"] is None
 
 
+@pytest.mark.parametrize(
+    ("q", "expected"),
+    [
+        ("yapi", ["YAP 201E"]),
+        ("yapı statiği", ["YAP 201E"]),
+        ("YAPI", ["YAP 201E"]),
+        ("matematik ı", ["MAT 103E"]),
+    ],
+)
+def test_search_treats_dotless_i_as_i(api, load_term, q: str, expected) -> None:
+    """MySQL harmanlaması `ı`'yı `i` saymaz (#301); arama iki tarafı da `ı` → `i` çevirir."""
+    load_term([*CATALOG_ROWS, ("YAP 201E", "Yapı Statiği", "24001", "Işık Kaya")])
+
+    assert _codes(api.get(COURSES, params={"q": q})) == expected
+
+
 @pytest.mark.parametrize("params", [{"limit": 0}, {"limit": 101}, {"q": "x" * 101}])
 def test_invalid_query_parameters_are_rejected(api, load_term, params) -> None:
     load_term()
