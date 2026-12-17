@@ -83,8 +83,8 @@ jobs:
           cache: "pnpm"
       # `lint`, `typecheck` ve `test` her pakette zorunlu: kök `package.json`'daki
       # `pnpm.requiredScripts` eksik script'te job'u kırar (#61). `generate` yalnızca
-      # `packages/shared`'da olduğu için `--if-present` ile kalır; `build` `--filter` ile
-      # yalnızca web'de çalışır ve script'i yoksa job'u kırar.
+      # `packages/shared`'da olduğu için `--if-present` ile kalır. `build` yalnızca web'de
+      # çalışır; `--dir` ile çağrılır, çünkü `--filter` script yokken de 0 ile çıkar.
       - name: Kurulum ve Kontroller
         run: |
           pnpm install --frozen-lockfile
@@ -93,4 +93,4 @@ jobs:
           pnpm -r run lint
           pnpm -r run typecheck
           pnpm -r run test
-          pnpm --filter @hiveitu/web run build
+          pnpm --dir apps/web run build
