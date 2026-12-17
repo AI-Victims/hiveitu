@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine, event
 from sqlalchemy.orm import Session
 
 from app.modules.communities.models import CommunityMember
@@ -39,10 +40,10 @@ def community_id(as_student, courses) -> int:
 
 @pytest.fixture
 def members(make_user, client_for, as_student, community_id) -> dict[str, User]:
-    """Topluluğa katılmış üç kişi + `student` (Mert Öğrenci)."""
+    """Topluluğa katılmış dört kişi + `student` (Mert Öğrenci)."""
     _join(as_student, community_id)
     people = {}
-    for name in ("Zeynep Kaya", "ayşe yılmaz", "Ali %Demir"):
+    for name in ("Zeynep Kaya", "ayşe yılmaz", "Ali %Demir", "Can!Ece"):
         user = make_user(name=name)
         _join(client_for(user), community_id)
         people[name] = user
@@ -53,7 +54,13 @@ def members(make_user, client_for, as_student, community_id) -> dict[str, User]:
 def test_member_lists_the_members_by_name(as_student, community_id, members, student) -> None:
     response = as_student.get(f"{API}/{community_id}/members")
 
-    assert _names(response) == ["Ali %Demir", "ayşe yılmaz", "Mert Öğrenci", "Zeynep Kaya"]
+    assert _names(response) == [
+        "Ali %Demir",
+        "ayşe yılmaz",
+        "Can!Ece",
+        "Mert Öğrenci",
+        "Zeynep Kaya",
+    ]
     assert response.json()["next_cursor"] is None
     first = response.json()["items"][0]
     assert first == {"id": members["Ali %Demir"].id, "full_name": "Ali %Demir"}
@@ -84,25 +91,63 @@ def test_search_treats_like_wildcards_as_text(as_student, community_id, members)
         "Ali %Demir"
     ]
     assert _names(as_student.get(f"{API}/{community_id}/members", params={"q": "_"})) == []
+    # Kaçış karakterinin kendisi de düz metin (`!` önce kaçırılmazsa `!E` "E" gibi aranır).
+    assert _names(as_student.get(f"{API}/{community_id}/members", params={"q": "!e"})) == [
+        "Can!Ece"
+    ]
 
 
 def test_empty_search_lists_everyone(as_student, community_id, members) -> None:
     response = as_student.get(f"{API}/{community_id}/members", params={"q": "   "})
 
-    assert len(_names(response)) == 4
+    assert len(_names(response)) == 5
 
 
 def test_members_are_paginated_in_name_order(as_student, community_id, members) -> None:
     url = f"{API}/{community_id}/members"
     seen: list[str] = []
     cursor = None
-    for _ in range(4):
+    for _ in range(5):
         params = {"limit": 1} | ({"cursor": cursor} if cursor else {})
         page = as_student.get(url, params=params).json()
         seen += [item["full_name"] for item in page["items"]]
         cursor = page["next_cursor"]
-    assert seen == ["Ali %Demir", "ayşe yılmaz", "Mert Öğrenci", "Zeynep Kaya"]
+    assert seen == ["Ali %Demir", "ayşe yılmaz", "Can!Ece", "Mert Öğrenci", "Zeynep Kaya"]
     assert cursor is None
+
+
+def test_search_results_are_paginated(as_student, community_id, members) -> None:
+    """`q` ile `cursor` birlikte: sonraki sayfa da yalnızca eşleşenlerden gelir."""
+    url = f"{API}/{community_id}/members"
+    first = as_student.get(url, params={"q": "a", "limit": 2}).json()
+    second = as_student.get(
+        url, params={"q": "a", "limit": 2, "cursor": first["next_cursor"]}
+    ).json()
+
+    names = [item["full_name"] for item in first["items"] + second["items"]]
+    assert names == ["Ali %Demir", "ayşe yılmaz", "Can!Ece", "Zeynep Kaya"]
+    assert second["next_cursor"] is None
+
+
+def test_listing_reads_only_id_and_name(
+    as_student, community_id, members, db: Session, db_engine: Engine
+) -> None:
+    """Yanıtta yalnızca `id` ve `full_name` var: roller ve diğer sütunlar okunmaz."""
+    db.expunge_all()  # İstekteki gibi taze nesneler; testte oluşturulanlar zaten yüklü.
+    statements: list[str] = []
+
+    def record(_conn, _cursor, statement, *_args) -> None:
+        statements.append(statement)
+
+    event.listen(db_engine, "before_cursor_execute", record)
+    try:
+        response = as_student.get(f"{API}/{community_id}/members")
+    finally:
+        event.remove(db_engine, "before_cursor_execute", record)
+
+    assert len(_names(response)) == 5
+    assert not [s for s in statements if "user_roles" in s], statements
+    assert not [s for s in statements if "password_hash" in s], statements
 
 
 def test_same_names_are_ordered_by_id(make_user, client_for, as_student, community_id) -> None:
@@ -162,7 +207,7 @@ def test_assigned_moderator_and_admin_can_list(
     for client in (client_for(moderator), as_admin):
         response = client.get(f"{API}/{community_id}/members")
         assert response.status_code == 200, response.text
-        assert len(response.json()["items"]) == 4
+        assert len(response.json()["items"]) == 5
 
 
 # --- Yetki ve hata durumları ------------------------------------------------------------------
