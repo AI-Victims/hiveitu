@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, func, select, tuple_, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only, noload
 
 from app.core.errors import AppError, BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.core.pagination import CursorPage, CursorParams, decode_cursor, encode_cursor, paginate
@@ -364,8 +364,10 @@ def list_members(
     büyük/küçük harf ayırmadan arar."""
     community = _community_or_404(db, community_id)
     _require_access(db, user, community.id)
+    # Yanıtta yalnızca ad var: roller (`selectin`) ve diğer sütunlar (e-posta, şifre özeti) okunmaz.
     stmt = (
         select(User)
+        .options(load_only(User.id, User.full_name), noload(User.roles))
         .join(CommunityMember, CommunityMember.user_id == User.id)
         .where(
             CommunityMember.community_id == community.id,
