@@ -1,7 +1,7 @@
 # ADR-0008: API Conventions — Versioned REST under `/api/v1`, One Error Envelope, Opaque Cursor Pagination
 
 - **Status:** Proposed (implemented in PR #55 and its follow-ups in PR #82, both merged; written from those PRs, checked by their author Hamza on PR #68, to be reviewed in WBS-17.4 design review 1)
-- **Related:** F-02 (#2, PR #55), F-02 follow-ups (#75, PR #82), WBS-17.2 (#51); ADR-0001 (modules), ADR-0002 (OpenAPI contract and shared client); ADR-0009 (polling with `?since=`, planned)
+- **Related:** F-02 (#2, PR #55), F-02 follow-ups (#75, PR #82), WBS-17.2 (#51); ADR-0001 (modules), ADR-0002 (OpenAPI contract and shared client); ADR-0009 (polling with `?since=`, implemented)
 - **Requirements:** NFR-01, NFR-03, NFR-09, NFR-11 (Requirements Specification v1.1); maintainability and usability rows of Project Plan v1.2 §1.4
 
 ## Context
@@ -90,5 +90,5 @@
   - List endpoints use `paginate` and sort on non-null columns ending with a unique one.
 - **Review notes on PR #55** were fixed in PR #82 (#75) and are part of the decision above: `NaN`/`Infinity` and wrongly typed cursor values (§3.2), CORS headers on 500 (§2.5), nullable sort columns (§3.3) and English framework messages (§2.3).
 - **Not decided here:**
-  - Rate limiting (`429 TOO_MANY_REQUESTS` exists in the envelope's code table but is not used yet).
+  - Rate limiting details: ADR-0007 (#86, PR #262); the `429 TOO_MANY_REQUESTS` envelope code is used by the auth endpoints.
   - Polling details: ADR-0009.

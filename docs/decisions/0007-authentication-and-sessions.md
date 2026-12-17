@@ -1,6 +1,6 @@
 # ADR-0007: Authentication and Sessions — Short-Lived JWT over Server-Side Sessions, Password-Confirmed Email Verification
 
-- **Status:** Proposed (implemented in PR #65; refresh token reuse detection in PR #79; to be reviewed in WBS-17.4 design review 1)
+- **Status:** Proposed (implemented in PR #65; refresh token reuse detection in PR #79; rate limiting in PR #262; to be reviewed in WBS-17.4 design review 1)
 - **Related:** WBS-1.1–1.3 (#7), WBS-17.2 (#51); follow-ups #66 (refresh token reuse, concurrent refresh, session cleanup; PR #79), #67 (production JWT secret length; merged in PR #78) and #86 (rate limiting); auth handoff of ADR-0003 (T-11) builds on these sessions
 - **Requirements:** FR-01–FR-05, FR-43, NFR-01, NFR-02, NFR-09 (Requirements Specification v1.1); UC-01, UC-02
 
@@ -97,6 +97,6 @@ Without a password at verification, an attacker can register a student's address
   - On `401 REFRESH_TOKEN_ROTATED` the client re-reads its stored refresh token. If it has changed (another tab refreshed), it retries once with the new one; otherwise the user is treated as logged out.
   - Logout needs a valid access token; if it has expired, the client refreshes first or simply deletes its tokens.
 - **Each authenticated request reads the session, the user and the roles.** This is acceptable at the project's scale (NFR-03: 50 concurrent users) and can be reduced to one join later.
-- **Known gap, tracked separately:** there is no rate limiting on login, registration and verification emails (unlimited password guessing, repeated re-registration of someone else's unverified address, Brevo quota, scrypt CPU cost). It is planned before the 14 December regression (#86).
+- **Rate limiting (#86, PR #262):** login, registration, resend-verification and verify-email are rate-limited in `auth/limits.py` before scrypt and e-mail work. Limits: login 10 failed attempts/15 min per e-mail and 50/5 min per IP (a successful login resets the e-mail counter); register 3/hour per e-mail and 20/hour per IP; resend-verification 3/hour per e-mail and 20/hour per IP; verify-email 30/15 min per IP. A rejected request gets `429 TOO_MANY_REQUESTS` with `Retry-After`; existing and unknown addresses are counted alike. The limiter is an in-memory sliding window per API process.
 - **Operations:** `EMAIL_FROM` must be a sender verified in Brevo; otherwise every email fails and only a warning is logged. `JWT_SECRET` (at least 32 bytes) and `WEB_BASE_URL` (the web app's `https` address) must be set in production, or the API does not start (#43).
 - **Admin panel (T-12):** It must prevent removing the last administrator role. The "administrators on the web only" rule of FR-43 is enforced there.
