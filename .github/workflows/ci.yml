@@ -82,8 +82,9 @@ jobs:
           node-version-file: ".nvmrc"
           cache: "pnpm"
       # `lint`, `typecheck` ve `test` her pakette zorunlu: kök `package.json`'daki
-      # `pnpm.requiredScripts` eksik script'te job'u kırar (#61). `generate` ve `build`
-      # yalnızca bazı paketlerde olduğu için `--if-present` ile kalır.
+      # `pnpm.requiredScripts` eksik script'te job'u kırar (#61). `generate` yalnızca
+      # `packages/shared`'da olduğu için `--if-present` ile kalır; `build` `--filter` ile
+      # yalnızca web'de çalışır ve script'i yoksa job'u kırar.
       - name: Kurulum ve Kontroller
         run: |
           pnpm install --frozen-lockfile
