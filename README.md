@@ -1,9 +1,20 @@
 # 🐝 HiveITU — İTÜ Kampüs, Ders Talebi ve Topluluk Platformu
 
-> ### 📌 [👉 5 Kişilik Ekip Kurulum, Görev Alma ve Çift Repo (`hiveitu` + `SoftwareEng-ai-magdurlari`) Çalışma Rehberi (`EKIP_REHBERI.md`)](EKIP_REHBERI.md)
-> **Ekip üyeleri (`M-01..M-05`) projeyi kendi bilgisayarlarına kurarken, task alırken ve hocanın izlediği repoyu güncellerken önce yukarıdaki rehberi okumalıdır.**
+> ### 📌 [👉 5 Kişilik Ekip Kurulum, Görev Alma ve Çalışma Rehberi (`EKIP_REHBERI.md`)](EKIP_REHBERI.md)
+> **Ekip üyeleri (`M-01..M-05`) projeyi kendi bilgisayarlarına kurarken ve task alırken önce yukarıdaki rehberi okumalıdır.**
 
 Yalnızca `@itu.edu.tr` e-posta adresleriyle kayıt olunabilen; ders talebi ve kontenjan takibini, toplu dilekçeleri (Claude Haiku 5.5 + PDF), ders topluluklarını, çalışma gruplarını, AI ders slayt asistanını (`pypdf` + `sentence-transformers` + `Chroma`), sosyal ilanları, kampüs etkinlik haritasını ve rozet oyununu birleştiren hibrit web ve mobil uygulama.
+
+## 📄 Raporlar
+
+Ders raporları [`docs/reports/`](docs/reports/) altındadır (önceki resmi repodan geçmişleriyle taşındı, #57):
+
+| Rapor | Dosya |
+|---|---|
+| Project Charter | [`docs/reports/Charter.md`](docs/reports/Charter.md) |
+| Project Plan | [`docs/reports/ProjectPlan.md`](docs/reports/ProjectPlan.md) |
+| Requirements Specification | [`docs/reports/RequirementsSpec.md`](docs/reports/RequirementsSpec.md) |
+| Requirements Analysis | [`docs/reports/RequirementsAnalysis.md`](docs/reports/RequirementsAnalysis.md) |
 
 ---
 

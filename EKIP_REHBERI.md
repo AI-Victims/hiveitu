@@ -1,27 +1,14 @@
-# 🐝 HiveITU — 5 Kişilik Ekip Kurulum, Görev Alma ve Çift Repo (`hiveitu` + `SoftwareEng-ai-magdurlari`) Çalışma Rehberi
+# 🐝 HiveITU — 5 Kişilik Ekip Kurulum, Görev Alma ve Çalışma Rehberi
 
-Bu rehber, 5 ekip üyesinin kendi bilgisayarında projeyi sıfırdan kurması, AI agent'larla (**Claude Code `AI-01`** ve **Gemini / Antigravity `AI-02`**) birbirinin kodunu bozmadan paralel çalışması ve hem kendi özel repomuzu hem de hocanın izlediği resmi ders reposunu senkron tutması için hazırlanmıştır.
+Bu rehber, 5 ekip üyesinin kendi bilgisayarında projeyi sıfırdan kurması, AI agent'larla (**Claude Code `AI-01`** ve **Gemini / Antigravity `AI-02`**) birbirinin kodunu bozmadan paralel çalışması ve tek ana repoda (`AI-Victims/hiveitu`) çalışması için hazırlanmıştır.
 
 ---
 
-## 🧭 1. İki Repolu Çalışma Mantığımız Nedir?
+## 🧭 1. Tek Ana Repo: `AI-Victims/hiveitu`
 
-Bilgisayarınızda **tek bir proje klasörü** (`hiveitu`) bulunur; ancak bu klasör Git üzerinden internetteki **iki ayrı GitHub reposuna** bağlıdır:
+Kod, raporlar, issue'lar, proje board'u ve PR'lar tek repoda durur: **`https://github.com/AI-Victims/hiveitu`**. Hoca ve asistan (TA) da bu repoyu izler. Bilgisayarınızdaki klasörün tek bir `remote`'u (`origin`) vardır.
 
-| Kısa Ad (`remote`) | GitHub Adresi | Amacı |
-|---|---|---|
-| **`origin`** *(1. Repo — Özel)* | `https://github.com/itu-itis22-saglamc22/hiveitu.git` | **Ana Geliştirme, Deneme ve Prod Test Repomuz:** Günlük kodlamayı, AI agent denemelerini, CI testlerini ve Railway prod dağıtım denemelerini ilk olarak burada yaparız. |
-| **`softeng`** *(2. Repo — Resmi/Hoca)* | `https://github.com/itu-itis23-bastugy22/SoftwareEng-ai-magdurlari.git` | **Hocanın ve Asistanın (TA) İzlediği Resmi Okul Reposu:** `origin` reposunda çalıştığından emin olduğumuz, testlerden geçmiş temiz özellikleri buraya aktarırız. |
-
-```mermaid
-flowchart LR
-    Local["💻 Bilgisayarındaki Tek Klasör\n(hiveitu)"]
-    Origin["🔒 1. Repo: origin\n(itu-itis22-saglamc22/hiveitu)\nDeneme · CI · Prod Test"]
-    SoftEng["🎓 2. Repo: softeng\n(itu-itis23-bastugy22/SoftwareEng-ai-magdurlari)\nHocanın İzlediği Resmi Repo"]
-
-    Local -->|"1. Önce burada geliştir & test et\ngit push origin ..."| Origin
-    Local -->|"2. Çalışan temiz işi hocanın reposuna gönder\ngit push softeng ..."| SoftEng
-```
+> **Eski resmi repo:** Dönemin başında raporlar `itu-itis23-bastugy22/SoftwareEng-ai-magdurlari` reposundaydı. Hocanın kararıyla raporlar commit geçmişleriyle birlikte bu repoya, [`docs/reports/`](docs/reports/) altına taşındı (#57). O repoya artık push yapılmaz, PR açılmaz.
 
 ### Ekip Üyeleri ve Rolleri
 
@@ -55,7 +42,7 @@ brew install git python@3.12 node@22 pnpm gh
 ```
 
 ### Adım 2.2 — Git Kimliğinizi, Log Saklama Süresini (`365 Gün`) ve GitHub CLI Girişinizi Yapın
-Commit'lerinizin her iki repoda da kendi GitHub profilinizle eşleşmesi için GitHub kullanıcı adınızı ve GitHub hesabınıza bağlı `@itu.edu.tr` e-postanızı tanımlayın:
+Commit'lerinizin kendi GitHub profilinizle eşleşmesi için GitHub kullanıcı adınızı ve GitHub hesabınıza bağlı `@itu.edu.tr` e-postanızı tanımlayın:
 
 ```bash
 git config --global user.name "itu-itisXX-kullaniciadiniz"
@@ -72,26 +59,25 @@ gh auth login
 > python scripts/ai_usage_report.py --setup-logs
 > ```
 
-### Adım 2.3 — Projeyi Klonlayın ve Hocanın Reposunu İkinci Adres (`softeng`) Olarak Ekleyin
+### Adım 2.3 — Projeyi Klonlayın ve `gh`'nin Varsayılan Reposunu Seçin
 
 ```bash
-# 1. Özel geliştirme repomuzu klonlayın (bu otomatik olarak 'origin' olur)
-git clone https://github.com/itu-itis22-saglamc22/hiveitu.git
+# 1. Ana repoyu klonlayın (bu otomatik olarak 'origin' olur)
+git clone https://github.com/AI-Victims/hiveitu.git
 cd hiveitu
 
-# 2. Hocanın izlediği resmi repoyu 'softeng' adıyla ikinci hedef olarak ekleyin
-git remote add softeng https://github.com/itu-itis23-bastugy22/SoftwareEng-ai-magdurlari.git
+# 2. gh komutlarının (ve task.py'nin) bu repoyu kullanmasını sağlayın
+gh repo set-default AI-Victims/hiveitu
 
-# 3. İki reponun da bağlı olduğunu doğrulayın
+# 3. Bağlantıyı doğrulayın
 git remote -v
 ```
-`git remote -v` çıktısında şunları görmelisiniz:
+`git remote -v` çıktısında yalnızca şunları görmelisiniz:
 ```text
-origin   https://github.com/itu-itis22-saglamc22/hiveitu.git (fetch)
-origin   https://github.com/itu-itis22-saglamc22/hiveitu.git (push)
-softeng  https://github.com/itu-itis23-bastugy22/SoftwareEng-ai-magdurlari.git (fetch)
-softeng  https://github.com/itu-itis23-bastugy22/SoftwareEng-ai-magdurlari.git (push)
+origin  https://github.com/AI-Victims/hiveitu.git (fetch)
+origin  https://github.com/AI-Victims/hiveitu.git (push)
 ```
+Eski kurulumdan kalan bir `softeng` remote'unuz varsa kaldırın: `git remote remove softeng`.
 
 ### Adım 2.4 — Ortam Değişkenlerini ve Backend Sanal Ortamını Kurun
 
@@ -206,7 +192,7 @@ npx tokscale@latest
 ```
 
 > **💡 Sadece Bu Dersin Projesini Filtreleme:**
-> Başka dersler veya kişisel projeler için kullandığınız oturumları **rapora dahil etmeyin.** İki repolu yapımızda tek klasör (`hiveitu`) kullandığımız için `ccusage` / `tokscale` çıktısında yalnızca `hiveitu` (veya `SoftwareEng-ai-magdurlari`) klasörüne ait oturumların token sayılarını alın.
+> Başka dersler veya kişisel projeler için kullandığınız oturumları **rapora dahil etmeyin.** `ccusage` / `tokscale` çıktısında yalnızca `hiveitu` (eski oturumlar için `SoftwareEng-ai-magdurlari`) klasörüne ait oturumların token sayılarını alın.
 > İsterseniz `npx ccusage@latest session --json > ccusage.json` çıktısını şu komutla otomatik filtreleyebilirsiniz:
 > ```bash
 > python scripts/ai_usage_report.py --import-ccusage ccusage.json
@@ -238,7 +224,7 @@ python scripts/ai_usage_report.py log \
   --review-minutes 15
 ```
 
-### Adım 4.3 — Kodu Önce Özel Repomuza (`origin`) Push Edin
+### Adım 4.3 — Branch'inizi Push Edin
 ```bash
 git add -A
 git commit -m "feat(courses): add want-to-take counter endpoint (#12)"
@@ -246,7 +232,7 @@ git push -u origin HEAD
 ```
 
 ### Adım 4.4 — Pull Request Açın ve Zorunlu AI Kullanım Raporunu Doldurun
-GitHub'da `itu-itis22-saglamc22/hiveitu` reposunda PR açın (veya `gh pr create --fill` kullanın).
+GitHub'da `AI-Victims/hiveitu` reposunda PR açın (veya `gh pr create --fill` kullanın).
 PR şablonundaki şu tabloyu **tam sayılarla doldurmanız zorunludur** (`~` veya `k` kısaltması kullanılırsa CI hata verir):
 
 | Alan | Örnek Değer | Açıklama |
@@ -264,45 +250,11 @@ PR şablonundaki şu tabloyu **tam sayılarla doldurmanız zorunludur** (`~` vey
 
 ---
 
-## 🔄 5. İki Repoyu (`origin` ve `softeng`) Senkron Yürütme
+## 📄 5. Raporlar (Teslim Dokümanları)
 
-Özel repomuzda (`origin`) geliştirdiğimiz ve testlerden geçen işleri, hocanın izlediği **`SoftwareEng-ai-magdurlari` (`softeng`)** reposuna aktarmak için aşağıdaki iki yöntemden birini (veya ikisini birlikte) kullanırız:
+Ders raporları [`docs/reports/`](docs/reports/) altındadır: Project Charter, Project Plan, Requirements Specification ve Requirements Analysis (görselleriyle). Rapor değişiklikleri de kod gibi yapılır: issue → `python scripts/task.py start <no>` ile açılan branch → PR → ekip onayı → merge.
 
----
-
-### Yöntem A: Branch + Pull Request ile Aktarım *(Önerilen — Hoca/Asistan PR'ları ve AI Tablolarını İnceliyorsa)*
-
-Hocanın reposundaki **Pull Requests** sekmesinde de 5 kişinin açtığı PR'ların, kod incelemelerinin (Code Review) ve **AI Token Raporlarının** görünmesini sağlar:
-
-1. Görevinizi önce `origin` (`hiveitu`) reposunda tamamlayın, CI yeşil yansın ve prod/yerel testinizi doğrulayın.
-2. Aynı branch üzerindeyken, tek komutla branch'inizi hocanın reposuna (`softeng`) da gönderin:
-   ```bash
-   git push -u softeng HEAD
-   ```
-3. Hocanın reposunda (`itu-itis23-bastugy22/SoftwareEng-ai-magdurlari`) da **New Pull Request** butonuna basın ve `hiveitu`'daki PR açıklamanızı (AI Kullanım Raporu tablosuyla birlikte) oraya yapıştırın.
-4. Ekip arkadaşınız her iki repoda da PR'ı onaylayıp (**Approve**) **Merge** etsin.
-
----
-
-### Yöntem B: Onaylanmış `main` Dalını Tek Komutla Eşitleme *(Hızlı Senkronizasyon)*
-
-`origin` (`hiveitu`) reposunda PR'lar `main` dalına merge edildikten sonra, `main` dalındaki tüm onaylanmış kodları ve **5 kişinin commit geçmişini (kim hangi satırı yazdı bilgisi %100 korunarak)** hocanın reposuna aktarmak için:
-
-```bash
-# 1. Yerelde main dalına geçin
-git checkout main
-
-# 2. Özel repomuzdaki (origin) en güncel main dalını çekin
-git pull origin main
-
-# 3. Hocanın reposundaki (softeng) main dalına gönderin
-git push softeng main
-```
-
-> **⚠️ Hocanın Reposunda (`softeng`) Kesin Kurallar:**
-> 1. **Önce `origin`, sonra `softeng`:** Test edilmemiş, CI'dan geçmemiş veya yarım kalmış deneme kodlarını asla doğrudan `softeng` reposuna göndermeyin.
-> 2. **Asla `git push --force` yapmayın:** Hocanın reposunun `main` dalına force-push yapmak ekip arkadaşlarınızın commit geçmişini silebilir.
-> 3. **İlk kurulum (1 kez):** Hocanın reposunda da 39 görevlik Issue listesinin ve etiketlerin açılması için repo yöneticisi (`M-01` veya `M-02`) bir kez `gh repo set-default itu-itis23-bastugy22/SoftwareEng-ai-magdurlari` seçip `python scripts/github_bootstrap.py` çalıştırabilir; ardından günlük çalışma için tekrar `gh repo set-default itu-itis22-saglamc22/hiveitu` komutuna dönebilir.
+> **Önemli:** Raporların eski commit geçmişi bu repoda durur (`git log --follow docs/reports/ProjectPlan.md`). Raporları başka klasöre taşıyan veya yeniden yazan değişiklikleri ayrı ve küçük bir PR'da yapın.
 
 ---
 
@@ -315,7 +267,5 @@ git push softeng main
 | Issue `#14`'ü al ve branch aç | `python scripts/task.py start 14` |
 | `main`'deki son değişiklikleri kendi branch'ime al | `git fetch origin && git rebase origin/main` |
 | Tüm testleri, lint'i ve OpenAPI sözleşmesini doğrula | `python scripts/verify.py` |
-| Branch'imi özel repomuza (`hiveitu`) gönder | `git push -u origin HEAD` |
-| Temiz branch'imi hocanın reposuna (`softeng`) gönder | `git push -u softeng HEAD` |
-| Özel repodaki güncel `main`'i hocanın reposuna eşitle | `git checkout main && git pull origin main && git push softeng main` |
+| Branch'imi ana repoya (`hiveitu`) gönder | `git push -u origin HEAD` |
 | Dönem içi/sonu toplam AI Token ve İnceleme Süresi raporunu üret | `python scripts/ai_usage_report.py --summary` |
