@@ -16,6 +16,10 @@ const spec = loadSpec();
 const operations = listOperations(spec);
 const operationKeys = new Set(operations.map((op) => `${op.method} ${op.path}`));
 
+// Yanıt gövdeleri sözleşmeye göre farklı şekillerde; testler alanlara serbestçe erişir.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Body = any;
+
 let mock: RunningMockServer;
 let token: string;
 
@@ -23,7 +27,7 @@ async function call(
   method: string,
   path: string,
   options: { token?: string | null; body?: unknown; headers?: Record<string, string> } = {},
-): Promise<{ status: number; body: any; headers: Headers }> {
+): Promise<{ status: number; body: Body; headers: Headers }> {
   const headers: Record<string, string> = { ...options.headers };
   const bearer = options.token === undefined ? token : options.token;
   if (bearer) headers.Authorization = `Bearer ${bearer}`;
@@ -37,7 +41,7 @@ async function call(
   return { status: response.status, body: text ? JSON.parse(text) : null, headers: response.headers };
 }
 
-function expectError(result: { status: number; body: any }, status: number, code: string): void {
+function expectError(result: { status: number; body: Body }, status: number, code: string): void {
   expect(result.status).toBe(status);
   expect(result.body).toMatchObject({ error: { code, message: expect.any(String) } });
 }
