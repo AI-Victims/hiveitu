@@ -33,6 +33,7 @@ export default function ExploreScreen() {
   const [view, setView] = useState<ExploreView>("map");
   const [happeningNow, setHappeningNow] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   const locations = useLocations();
   const events = useEvents(happeningNow);
@@ -46,6 +47,15 @@ export default function ExploreScreen() {
     if (locations.isError) void refetchLocations();
     void refetchEvents();
   }, [locations.isError, refetchLocations, refetchEvents]);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await refetchEvents();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refetchEvents]);
 
   const onEndReached = useCallback(() => {
     if (events.hasNextPage && !events.isFetchingNextPage && !events.isFetchNextPageError) {
@@ -132,6 +142,8 @@ export default function ExploreScreen() {
           </Text>
         )}
         stickySectionHeadersEnabled
+        refreshing={refreshing}
+        onRefresh={onRefresh}
         onEndReached={onEndReached}
         onEndReachedThreshold={0.5}
         contentContainerStyle={items.length === 0 ? styles.emptyContainer : undefined}
@@ -141,9 +153,11 @@ export default function ExploreScreen() {
           </Text>
         }
         ListFooterComponent={
-          events.isFetchingNextPage ? (
-            <ActivityIndicator style={styles.footer} color={theme.colors.primary} />
-          ) : undefined
+          <ListFooter
+            loading={events.isFetchingNextPage}
+            failed={events.isFetchNextPageError}
+            onRetry={() => void events.fetchNextPage()}
+          />
         }
       />
     );
@@ -194,6 +208,40 @@ export default function ExploreScreen() {
       {content}
     </SafeAreaView>
   );
+}
+
+/** Takvimin altı: sonraki sayfa yüklenirken gösterge, yüklenemezse tekrar deneme. */
+function ListFooter({
+  loading,
+  failed,
+  onRetry,
+}: {
+  loading: boolean;
+  failed: boolean;
+  onRetry: () => void;
+}) {
+  if (loading) {
+    return (
+      <ActivityIndicator
+        style={styles.footer}
+        color={theme.colors.primary}
+        accessibilityLabel="Daha fazla etkinlik yükleniyor"
+      />
+    );
+  }
+  if (failed) {
+    return (
+      <Pressable
+        style={[styles.secondaryButton, styles.footerButton]}
+        accessibilityRole="button"
+        accessibilityLabel="Daha fazla etkinliği yeniden yükle"
+        onPress={onRetry}
+      >
+        <Text style={styles.secondaryButtonText}>Daha fazlası yüklenemedi. Tekrar dene</Text>
+      </Pressable>
+    );
+  }
+  return null;
 }
 
 const styles = StyleSheet.create({
@@ -326,5 +374,9 @@ const styles = StyleSheet.create({
   },
   footer: {
     paddingVertical: theme.spacing[4],
+  },
+  footerButton: {
+    alignSelf: "center",
+    marginVertical: theme.spacing[4],
   },
 });

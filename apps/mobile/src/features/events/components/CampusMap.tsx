@@ -5,13 +5,19 @@ import { theme } from "@/theme";
 
 import type { CampusEvent, CampusLocation } from "../api";
 
-/** Ayazağa kampüsünün tamamı ilk açılışta görünür. */
+/**
+ * Ayazağa kampüsünün tamamı ilk açılışta görünür: seed'deki 23 lokasyonun ortası, kenarlarda pay
+ * bırakarak (en doğudaki Vadi Yurtları dahil).
+ */
 export const AYAZAGA_REGION = {
-  latitude: 41.1045,
-  longitude: 29.0235,
-  latitudeDelta: 0.014,
-  longitudeDelta: 0.014,
+  latitude: 41.10486,
+  longitude: 29.02714,
+  latitudeDelta: 0.012,
+  longitudeDelta: 0.022,
 };
+
+/** Etkinliği olmayan pinin saydamlığı. */
+const IDLE_PIN_OPACITY = 0.45;
 
 export function markerLabel(location: CampusLocation, eventCount: number): string {
   return eventCount > 0
@@ -22,6 +28,8 @@ export function markerLabel(location: CampusLocation, eventCount: number): strin
 /**
  * Lokasyon pinleri. Etkinliği olan lokasyonlar vurgulu renkte; pine dokunmak lokasyonu seçer.
  * Expo Go'da iOS Apple Maps, Android Google Maps kullanır (API anahtarı gerekmez).
+ * Android pin renginin yalnızca tonunu çizer (lacivert ile gri neredeyse aynı mavi olur); bu yüzden
+ * etkinliksiz pinler ayrıca soluk, seçili ve etkinlikli pinler üstte.
  */
 export function CampusMap({
   locations,
@@ -58,6 +66,8 @@ export function CampusMap({
                   ? theme.colors.primary
                   : theme.colors.textSecondary
             }
+            opacity={selected || count > 0 ? 1 : IDLE_PIN_OPACITY}
+            zIndex={selected ? 2 : count > 0 ? 1 : 0}
             accessibilityLabel={markerLabel(location, count)}
             onPress={() => onSelect(location.id)}
           />

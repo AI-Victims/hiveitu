@@ -22,12 +22,13 @@ export function EventRow({
   const ongoing = isOngoing(event, now);
   const time = timeRange(event);
   const place = showLocation ? `${event.location.name} · ${event.club.name}` : event.club.name;
+  const description = event.description.trim();
 
   return (
     <View
       style={styles.row}
       accessible
-      accessibilityLabel={`${event.title}. ${time}. ${place}${ongoing ? ". Şu an sürüyor" : ""}`}
+      accessibilityLabel={`${event.title}. ${time}. ${place}${description ? `. ${description}` : ""}${ongoing ? ". Şu an sürüyor" : ""}`}
     >
       <View style={styles.header}>
         <Text style={styles.title}>{event.title}</Text>
@@ -35,6 +36,7 @@ export function EventRow({
       </View>
       <Text style={styles.meta}>{time}</Text>
       <Text style={styles.meta}>{place}</Text>
+      {description ? <Text style={styles.description}>{description}</Text> : null}
     </View>
   );
 }
@@ -72,6 +74,10 @@ const styles = StyleSheet.create({
   },
   meta: {
     color: theme.colors.textSecondary,
+    fontSize: theme.fontSize.sm,
+  },
+  description: {
+    color: theme.colors.textPrimary,
     fontSize: theme.fontSize.sm,
   },
 });
