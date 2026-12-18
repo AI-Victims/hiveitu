@@ -1,0 +1,340 @@
+import type { components } from "@hiveitu/shared";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+
+import { api } from "../../app/api";
+import {
+  CommunitiesApiError,
+  toApiError,
+  toNetworkError,
+} from "./errors";
+
+export type Community = components["schemas"]["CommunityOut"];
+export type Announcement = components["schemas"]["AnnouncementOut"];
+export type AnnouncementPage = components["schemas"]["Page_AnnouncementOut_"];
+export type CommunityPage = components["schemas"]["Page_CommunityOut_"];
+export type Thread = components["schemas"]["ThreadOut"];
+export type ThreadPage = components["schemas"]["Page_ThreadOut_"];
+export type ThreadCreate = components["schemas"]["ThreadCreate"];
+export type Comment = components["schemas"]["CommentOut"];
+export type CommentPage = components["schemas"]["CommentPage"];
+export type AnnouncementCreate = components["schemas"]["AnnouncementCreate"];
+
+export type CommunitiesApi = Pick<typeof api, "GET" | "POST" | "PUT" | "DELETE">;
+
+type Result<T> = { data?: T; error?: unknown; response?: Response };
+
+export const communitiesKeys = {
+  all: ["communities"] as const,
+  mine: ["communities", "mine"] as const,
+  detail: (kind: "course" | "id", id: number) => ["communities", "detail", kind, id] as const,
+  announcements: (communityId: number) => ["communities", "announcements", communityId] as const,
+  threads: (communityId: number) => ["communities", "threads", communityId] as const,
+  thread: (threadId: number) => ["communities", "thread", threadId] as const,
+  comments: (threadId: number) => ["communities", "comments", threadId] as const,
+};
+
+export function shouldRetry(failureCount: number, error: unknown): boolean {
+  if (error instanceof CommunitiesApiError && error.status >= 400 && error.status < 500) {
+    return false;
+  }
+  return failureCount < 1;
+}
+
+async function unwrap<T>(
+  call: () => Promise<Result<T>>,
+  fallback: string,
+): Promise<T> {
+  let result: Result<T>;
+  try {
+    result = await call();
+  } catch {
+    throw toNetworkError();
+  }
+  if (result.error !== undefined || result.data === undefined) {
+    throw toApiError(result.error, result.response, fallback);
+  }
+  return result.data;
+}
+
+async function unwrapNoContent(
+  call: () => Promise<{ error?: unknown; response?: Response }>,
+  fallback: string,
+): Promise<void> {
+  let result: { error?: unknown; response?: Response };
+  try {
+    result = await call();
+  } catch {
+    throw toNetworkError();
+  }
+  if (result.error !== undefined || result.response?.ok === false) {
+    throw toApiError(result.error, result.response, fallback);
+  }
+}
+
+export function fetchMyCommunities(
+  client: CommunitiesApi = api,
+  cursor?: string,
+): Promise<CommunityPage> {
+  return unwrap(
+    () =>
+      client.GET("/api/v1/communities/mine", {
+        params: { query: { cursor, limit: 50 } },
+      }) as Promise<Result<CommunityPage>>,
+    "Topluluklar yüklenemedi.",
+  );
+}
+
+export function fetchCommunityByCourse(
+  courseId: number,
+  client: CommunitiesApi = api,
+): Promise<Community> {
+  return unwrap(
+    () =>
+      client.GET("/api/v1/communities/courses/{course_id}", {
+        params: { path: { course_id: courseId } },
+      }) as Promise<Result<Community>>,
+    "Topluluk yüklenemedi.",
+  );
+}
+
+export function fetchCommunity(
+  communityId: number,
+  client: CommunitiesApi = api,
+): Promise<Community> {
+  return unwrap(
+    () =>
+      client.GET("/api/v1/communities/{community_id}", {
+        params: { path: { community_id: communityId } },
+      }) as Promise<Result<Community>>,
+    "Topluluk yüklenemedi.",
+  );
+}
+
+export function fetchAnnouncements(
+  communityId: number,
+  client: CommunitiesApi = api,
+): Promise<AnnouncementPage> {
+  return unwrap(
+    () =>
+      client.GET("/api/v1/communities/{community_id}/announcements", {
+        params: { path: { community_id: communityId }, query: { limit: 50 } },
+      }) as Promise<Result<AnnouncementPage>>,
+    "Duyurular yüklenemedi.",
+  );
+}
+
+export function createAnnouncement(
+  communityId: number,
+  payload: AnnouncementCreate,
+  client: CommunitiesApi = api,
+): Promise<Announcement> {
+  return unwrap(
+    () =>
+      client.POST("/api/v1/communities/{community_id}/announcements", {
+        params: { path: { community_id: communityId } },
+        body: payload,
+      }) as Promise<Result<Announcement>>,
+    "Duyuru yayımlanamadı.",
+  );
+}
+
+export function joinCommunity(
+  communityId: number,
+  client: CommunitiesApi = api,
+): Promise<Community> {
+  return unwrap(
+    () =>
+      client.PUT("/api/v1/communities/{community_id}/membership", {
+        params: { path: { community_id: communityId } },
+      }) as Promise<Result<Community>>,
+    "Topluluğa katılınamadı.",
+  );
+}
+
+export function leaveCommunity(
+  communityId: number,
+  client: CommunitiesApi = api,
+): Promise<void> {
+  return unwrapNoContent(
+    () =>
+      client.DELETE("/api/v1/communities/{community_id}/membership", {
+        params: { path: { community_id: communityId } },
+      }) as Promise<{ error?: unknown; response?: Response }>,
+    "Topluluktan ayrılınamadı.",
+  );
+}
+
+export function fetchThreads(
+  communityId: number,
+  client: CommunitiesApi = api,
+): Promise<ThreadPage> {
+  return unwrap(
+    () =>
+      client.GET("/api/v1/communities/{community_id}/threads", {
+        params: { path: { community_id: communityId }, query: { limit: 50 } },
+      }) as Promise<Result<ThreadPage>>,
+    "Başlıklar yüklenemedi.",
+  );
+}
+
+export function createThread(
+  communityId: number,
+  payload: ThreadCreate,
+  client: CommunitiesApi = api,
+): Promise<Thread> {
+  return unwrap(
+    () =>
+      client.POST("/api/v1/communities/{community_id}/threads", {
+        params: { path: { community_id: communityId } },
+        body: payload,
+      }) as Promise<Result<Thread>>,
+    "Tartışma başlığı açılamadı.",
+  );
+}
+
+export function fetchThread(
+  threadId: number,
+  client: CommunitiesApi = api,
+): Promise<Thread> {
+  return unwrap(
+    () =>
+      client.GET("/api/v1/communities/threads/{thread_id}", {
+        params: { path: { thread_id: threadId } },
+      }) as Promise<Result<Thread>>,
+    "Başlık yüklenemedi.",
+  );
+}
+
+export function fetchComments(
+  threadId: number,
+  options: { since?: string; cursor?: string; limit?: number } = {},
+  client: CommunitiesApi = api,
+): Promise<CommentPage> {
+  return unwrap(
+    () =>
+      client.GET("/api/v1/communities/threads/{thread_id}/comments", {
+        params: {
+          path: { thread_id: threadId },
+          query: {
+            limit: options.limit ?? 30,
+            ...(options.since !== undefined ? { since: options.since } : {}),
+            ...(options.cursor !== undefined ? { cursor: options.cursor } : {}),
+          },
+        },
+      }) as Promise<Result<CommentPage>>,
+    "Yorumlar yüklenemedi.",
+  );
+}
+
+export function createComment(
+  threadId: number,
+  body: string,
+  client: CommunitiesApi = api,
+): Promise<Comment> {
+  return unwrap(
+    () =>
+      client.POST("/api/v1/communities/threads/{thread_id}/comments", {
+        params: { path: { thread_id: threadId } },
+        body: { body },
+      }) as Promise<Result<Comment>>,
+    "Yorum gönderilemedi.",
+  );
+}
+
+export function useMyCommunitiesQuery() {
+  return useQuery({
+    queryKey: communitiesKeys.mine,
+    queryFn: () => fetchMyCommunities(),
+    retry: shouldRetry,
+  });
+}
+
+export function useCommunityQuery(params: {
+  courseId?: number | null;
+  communityId?: number | null;
+}) {
+  const { courseId = null, communityId = null } = params;
+  const validCourse = courseId !== null && Number.isInteger(courseId) && courseId > 0;
+  const validCommunity = communityId !== null && Number.isInteger(communityId) && communityId > 0;
+  const kind = validCourse ? "course" : "id";
+  const id = validCourse ? (courseId as number) : (communityId as number);
+  return useQuery({
+    queryKey: communitiesKeys.detail(kind, id),
+    enabled: validCourse || validCommunity,
+    queryFn: () =>
+      validCourse ? fetchCommunityByCourse(courseId as number) : fetchCommunity(communityId as number),
+    retry: shouldRetry,
+  });
+}
+
+export function useAnnouncementsQuery(communityId: number | null) {
+  return useQuery({
+    queryKey: communitiesKeys.announcements(communityId ?? 0),
+    enabled: communityId !== null && communityId > 0,
+    queryFn: () => fetchAnnouncements(communityId as number),
+    retry: shouldRetry,
+  });
+}
+
+export function useThreadsQuery(communityId: number | null, enabled: boolean) {
+  return useQuery({
+    queryKey: communitiesKeys.threads(communityId ?? 0),
+    enabled: enabled && communityId !== null && communityId > 0,
+    queryFn: () => fetchThreads(communityId as number),
+    retry: shouldRetry,
+  });
+}
+
+export function useThreadQuery(threadId: number | null) {
+  return useQuery({
+    queryKey: communitiesKeys.thread(threadId ?? 0),
+    enabled: threadId !== null && threadId > 0,
+    queryFn: () => fetchThread(threadId as number),
+    retry: shouldRetry,
+    refetchInterval: 5000,
+    refetchIntervalInBackground: false,
+  });
+}
+
+export function useCreateAnnouncementMutation(communityId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: AnnouncementCreate) => createAnnouncement(communityId, payload),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: communitiesKeys.announcements(communityId) }),
+  });
+}
+
+export function useJoinCommunityMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (communityId: number) => joinCommunity(communityId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: communitiesKeys.all }),
+  });
+}
+
+export function useLeaveCommunityMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (communityId: number) => leaveCommunity(communityId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: communitiesKeys.all }),
+  });
+}
+
+export function useCreateThreadMutation(communityId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: ThreadCreate) => createThread(communityId, payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: communitiesKeys.threads(communityId) }),
+  });
+}
+
+export function useCreateCommentMutation(threadId: number) {
+  return useMutation({
+    mutationFn: (body: string) => createComment(threadId, body),
+  });
+}
