@@ -99,10 +99,14 @@ function setupApi({ clubs = [], locations = LOCATIONS, events }: ApiSetup = {}) 
   vi.mocked(api.GET).mockImplementation(impl as never);
 }
 
+/** `api.GET` aşırı yüklü olduğundan çağrı listesini düz bir demet dizisi olarak oku. */
+function getCalls(): Array<[string, unknown]> {
+  return vi.mocked(api.GET).mock.calls as unknown as Array<[string, unknown]>;
+}
+
 function eventCalls(): Query[] {
-  return vi
-    .mocked(api.GET)
-    .mock.calls.filter(([path]) => path === "/api/v1/events")
+  return getCalls()
+    .filter(([path]) => path === "/api/v1/events")
     .map(([, init]) => ((init as { params?: { query?: Query } } | undefined)?.params?.query ?? {}));
 }
 
@@ -289,7 +293,7 @@ describe("EventsPage", () => {
 
     expect(await screen.findByText("Bu hafta etkinlik yok.")).toBeTruthy();
     await waitFor(() => {
-      expect(vi.mocked(api.GET).mock.calls.some(([path]) => path === "/api/v1/clubs")).toBe(true);
+      expect(getCalls().some(([path]) => path === "/api/v1/clubs")).toBe(true);
     });
     expect(screen.queryByRole("link", { name: "Etkinlik oluştur" })).toBeNull();
   });
@@ -338,7 +342,7 @@ describe("EventsPage", () => {
     expect(pins).toHaveLength(LOCATIONS.length);
     expect(eventCalls()).toContainEqual({ limit: 100 });
     expect(
-      vi.mocked(api.GET).mock.calls.some(
+      getCalls().some(
         ([path, init]) =>
           path === "/api/v1/locations" &&
           (init as { params?: { query?: Query } } | undefined)?.params?.query?.limit === 100,
