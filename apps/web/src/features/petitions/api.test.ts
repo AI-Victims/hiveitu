@@ -7,6 +7,7 @@ import {
   createPetition,
   draftPetition,
   petitionKeys,
+  petitionDetailOptions,
   petitionListOptions,
   refreshPetitions,
   signPetition,
@@ -68,6 +69,26 @@ describe("petitions api", () => {
     expect(GET.mock.calls[0]?.[1]).toEqual({
       params: { query: { type: undefined, limit: 50, course_id: 10 } },
     });
+  });
+
+  it("detayı kimlikle ister; 404'te PetitionApiError fırlatır", async () => {
+    const GET = vi
+      .fn()
+      .mockResolvedValueOnce({ data: makePetition({ id: 3 }), response: response(200) })
+      .mockResolvedValueOnce({
+        error: { error: { code: "PETITION_NOT_FOUND", message: "x" } },
+        response: response(404),
+      });
+    const options = petitionDetailOptions(fakeClient({ GET }), 3);
+
+    await expect(new QueryClient().fetchQuery(options)).resolves.toMatchObject({ id: 3 });
+    expect(options.queryKey).toEqual(["petitions", "detail", 3]);
+    expect(GET).toHaveBeenCalledWith("/api/v1/petitions/{petition_id}", {
+      params: { path: { petition_id: 3 } },
+    });
+    await expect(
+      new QueryClient().fetchQuery({ ...options, retry: false }),
+    ).rejects.toMatchObject({ status: 404, message: "Dilekçe bulunamadı." });
   });
 
   it("API hatasını Türkçe mesajlı PetitionApiError'a çevirir", async () => {

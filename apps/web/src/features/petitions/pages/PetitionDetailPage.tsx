@@ -1,0 +1,183 @@
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Divider,
+  Link,
+  Stack,
+  Typography,
+} from "@mui/material";
+import { Link as RouterLink, useParams } from "react-router-dom";
+
+import {
+  PETITION_TYPE_LABELS,
+  type Petition,
+  usePetition,
+  useSignPetition,
+  useWithdrawSignature,
+} from "../api";
+import { QueryErrorAlert } from "../components/QueryErrorAlert";
+import { getErrorMessage } from "../errors";
+import { useIsEmbedMode, usePetitionsBasePath } from "../paths";
+
+const dateFormat = new Intl.DateTimeFormat("tr-TR", { dateStyle: "long" });
+
+function parseId(raw: string | undefined): number | null {
+  if (!raw || !/^\d+$/.test(raw)) return null;
+  const id = Number(raw);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+/**
+ * İmza eşiği öğrenciye açık bir uçta yok (yalnızca yönetici okur). Açılmayan ders dilekçesinde
+ * eşiğe ulaşıldığı `community_id` ile anlaşılır; katalog dilekçelerinde eşik kuralı yoktur.
+ */
+function thresholdText(petition: Petition): string | null {
+  if (petition.type !== "unoffered_course") return null;
+  return petition.community_id !== null
+    ? "İmza eşiğine ulaşıldı; bu ders için topluluk açıldı."
+    : "İmza eşiğine ulaşıldığında bu ders için bir topluluk açılır.";
+}
+
+/** Dilekçe detayı: metin, imza sayısı, eşik durumu, imzala / geri çek (FR-14). */
+export function PetitionDetailPage() {
+  const petitionId = parseId(useParams().petitionId);
+  const basePath = usePetitionsBasePath();
+  const prefix = useIsEmbedMode() ? "/embed" : "";
+
+  return (
+    <Stack spacing={2} sx={{ maxWidth: 720, mx: "auto", width: "100%" }}>
+      <Box>
+        <Button
+          component={RouterLink}
+          to={basePath}
+          startIcon={<ArrowBackIcon />}
+          sx={{ minHeight: 44 }}
+        >
+          Dilekçeler
+        </Button>
+      </Box>
+      {petitionId === null ? (
+        <Alert severity="error">Dilekçe bulunamadı.</Alert>
+      ) : (
+        <PetitionDetail petitionId={petitionId} prefix={prefix} />
+      )}
+    </Stack>
+  );
+}
+
+function PetitionDetail({ petitionId, prefix }: { petitionId: number; prefix: string }) {
+  const petition = usePetition(petitionId);
+  const sign = useSignPetition();
+  const withdraw = useWithdrawSignature();
+
+  if (petition.isPending) {
+    return (
+      <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+        <CircularProgress aria-label="Dilekçe yükleniyor" />
+      </Box>
+    );
+  }
+  if (petition.isError) {
+    return (
+      <QueryErrorAlert
+        error={petition.error}
+        title="Dilekçe yüklenemedi."
+        onRetry={() => void petition.refetch()}
+      />
+    );
+  }
+
+  const data = petition.data;
+  const signed = data.my_signature;
+  const busy = sign.isPending || withdraw.isPending;
+  const actionError = sign.error ?? withdraw.error;
+  const threshold = thresholdText(data);
+
+  return (
+    <Stack spacing={2} component="article" aria-labelledby="petition-title">
+      <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", rowGap: 1 }}>
+        <Chip size="small" label={PETITION_TYPE_LABELS[data.type]} />
+        <Chip size="small" variant="outlined" label={data.course_code} />
+      </Stack>
+
+      <Typography
+        id="petition-title"
+        variant="h5"
+        component="h1"
+        sx={{ overflowWrap: "anywhere" }}
+      >
+        {data.title}
+      </Typography>
+
+      <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+        {data.course_id !== null ? (
+          <Link component={RouterLink} to={`${prefix}/courses/${data.course_id}`}>
+            {data.course_name}
+          </Link>
+        ) : (
+          data.course_name
+        )}{" "}
+        · {data.creator.full_name} · {dateFormat.format(new Date(data.created_at))}
+      </Typography>
+
+      <Typography sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{data.body}</Typography>
+
+      <Divider />
+
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 1,
+          flexWrap: "wrap",
+        }}
+      >
+        <Typography aria-live="polite">
+          <strong>{data.signature_count}</strong> imza
+          {signed && " · Siz imzaladınız"}
+        </Typography>
+        <Button
+          variant={signed ? "outlined" : "contained"}
+          disabled={busy}
+          aria-pressed={signed}
+          onClick={() => (signed ? withdraw.mutate(data.id) : sign.mutate(data.id))}
+          sx={{ minHeight: 44 }}
+        >
+          {signed ? "İmzayı geri çek" : "İmzala"}
+        </Button>
+      </Box>
+
+      {threshold && (
+        <Alert
+          severity={data.community_id !== null ? "success" : "info"}
+          action={
+            data.community_id !== null ? (
+              <Button
+                component={RouterLink}
+                to={`${prefix}/communities/${data.community_id}`}
+                color="inherit"
+                size="small"
+                sx={{ minHeight: 44 }}
+              >
+                Topluluğa git
+              </Button>
+            ) : undefined
+          }
+        >
+          {threshold}
+        </Alert>
+      )}
+
+      {actionError && (
+        <Alert severity="error" onClose={() => (sign.error ? sign.reset() : withdraw.reset())}>
+          {getErrorMessage(actionError)}
+        </Alert>
+      )}
+    </Stack>
+  );
+}

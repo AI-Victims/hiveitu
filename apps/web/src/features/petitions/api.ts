@@ -58,6 +58,20 @@ export function petitionListOptions(
   });
 }
 
+export function petitionDetailOptions(client: PetitionsApi, petitionId: number) {
+  return queryOptions({
+    queryKey: petitionKeys.detail(petitionId),
+    retry: shouldRetry,
+    queryFn: async () => {
+      const { data, error, response } = await client.GET("/api/v1/petitions/{petition_id}", {
+        params: { path: { petition_id: petitionId } },
+      });
+      if (data === undefined) throw toApiError(error, response);
+      return data;
+    },
+  });
+}
+
 export function courseSearchOptions(client: PetitionsApi, q: string) {
   return queryOptions({
     queryKey: courseSearchKey(q),
@@ -106,6 +120,10 @@ export function refreshPetitions(queryClient: QueryClient) {
 
 export function usePetitions(type: PetitionType | null, courseId: number | null = null) {
   return useQuery(petitionListOptions(api, type, courseId));
+}
+
+export function usePetition(petitionId: number) {
+  return useQuery(petitionDetailOptions(api, petitionId));
 }
 
 export function useCourseSearch(q: string) {
