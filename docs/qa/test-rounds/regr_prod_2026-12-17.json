@@ -1,0 +1,2960 @@
+{
+ "issue": 50,
+ "date": "2026-12-17",
+ "started_at": "2026-12-17T11:41:12.093274Z",
+ "tester": "M-05",
+ "platform": "API",
+ "environment": {
+  "base_url": "https://api-production-fbd71ded.up.railway.app",
+  "health": {
+   "status": "ok",
+   "version": "0.1.0",
+   "env": "prod",
+   "commit": "08d40c834ab6690a6941b5073b5c89e852aefd00"
+  },
+  "local_db": null,
+  "llm": "Railway (gerçek sağlayıcı)"
+ },
+ "repo_commit": "9e6e108",
+ "tag": "prod1217",
+ "scenarios_doc": "docs/qa/manual-test-cases.md §5, §7.3, §8",
+ "finished_at": "2026-12-17T11:56:20.455216Z",
+ "summary": {
+  "scenarios": 74,
+  "by_status": {
+   "atlandı (--skip-us17-01)": 1,
+   "geçti": 60,
+   "geçti (kısmi)": 7,
+   "kaldı": 1,
+   "çalıştırılamaz": 5
+  },
+  "checks": 313,
+  "passed": 312,
+  "failed": 1,
+  "not_run_steps": 9
+ },
+ "scenarios": [
+  {
+   "id": "MT-US03-04",
+   "priority": "P1",
+   "title": "Dönemin ders listesi yokken katalog",
+   "status": "çalıştırılamaz",
+   "checks": 0,
+   "passed": 0,
+   "note": "yalnızca yerelde (boş katalog)"
+  },
+  {
+   "id": "MT-US12-06",
+   "priority": "P2",
+   "title": "Etkinlik yokken takvim boş döner",
+   "status": "çalıştırılamaz",
+   "checks": 0,
+   "passed": 0,
+   "note": "yalnızca yerelde (boş takvim)"
+  },
+  {
+   "id": "MT-US01-01",
+   "priority": "P1",
+   "title": "ITU adresiyle kayıt, doğrulama, giriş ve çıkış",
+   "status": "çalıştırılamaz",
+   "checks": 0,
+   "passed": 0,
+   "note": "Railway'de yeni posta kutusu gerekir (--accounts 'yeni-ogrenci')"
+  },
+  {
+   "id": "MT-US01-02",
+   "priority": "P1",
+   "title": "ITU dışı adresle kayıt reddedilir",
+   "status": "geçti",
+   "checks": 5,
+   "passed": 5,
+   "note": ""
+  },
+  {
+   "id": "MT-US01-05",
+   "priority": "P1",
+   "title": "Yanlış şifreyle giriş hata verir",
+   "status": "geçti",
+   "checks": 3,
+   "passed": 3,
+   "note": ""
+  },
+  {
+   "id": "MT-US01-06",
+   "priority": "P1",
+   "title": "Mobil oturum (API karşılığı: 30 gün)",
+   "status": "geçti (kısmi)",
+   "checks": 2,
+   "passed": 2,
+   "note": "Uygulamayı kapatıp açma"
+  },
+  {
+   "id": "MT-US02-01",
+   "priority": "P1",
+   "title": "Öğrenci moderatör ve admin işlemlerini açamaz",
+   "status": "geçti",
+   "checks": 4,
+   "passed": 4,
+   "note": ""
+  },
+  {
+   "id": "MT-US02-04",
+   "priority": "P1",
+   "title": "Askıya alınan kullanıcının girişi ve oturumları reddedilir",
+   "status": "geçti",
+   "checks": 7,
+   "passed": 7,
+   "note": ""
+  },
+  {
+   "id": "MT-US02-02",
+   "priority": "P1",
+   "title": "Moderatör yalnızca kendi topluluğunda duyuru yayımlar",
+   "status": "geçti",
+   "checks": 3,
+   "passed": 3,
+   "note": ""
+  },
+  {
+   "id": "MT-US02-03",
+   "priority": "P1",
+   "title": "Rol değişikliği sonraki istekte geçerli olur",
+   "status": "geçti",
+   "checks": 5,
+   "passed": 5,
+   "note": ""
+  },
+  {
+   "id": "MT-US04-07",
+   "priority": "P1",
+   "title": "Admin moderatör atar ve kaldırır",
+   "status": "geçti",
+   "checks": 7,
+   "passed": 7,
+   "note": ""
+  },
+  {
+   "id": "MT-US03-01",
+   "priority": "P1",
+   "title": "Katalogda kod ve adla arama, ders ayrıntısı",
+   "status": "geçti",
+   "checks": 3,
+   "passed": 3,
+   "note": ""
+  },
+  {
+   "id": "MT-US03-02",
+   "priority": "P1",
+   "title": "Listeye eklemek talep ve eğitmen sayaçlarını artırır",
+   "status": "geçti",
+   "checks": 3,
+   "passed": 3,
+   "note": ""
+  },
+  {
+   "id": "MT-US03-03",
+   "priority": "P1",
+   "title": "Eğitmen tercihini değiştirmek ve listeden çıkarmak",
+   "status": "geçti",
+   "checks": 4,
+   "passed": 4,
+   "note": ""
+  },
+  {
+   "id": "MT-US03-05",
+   "priority": "P1",
+   "title": "Listedeki dersi tekrar eklemek ikinci kayıt oluşturmaz",
+   "status": "geçti",
+   "checks": 3,
+   "passed": 3,
+   "note": ""
+  },
+  {
+   "id": "MT-US03-06",
+   "priority": "P1",
+   "title": "Derse ait olmayan şube seçilemez",
+   "status": "geçti",
+   "checks": 4,
+   "passed": 4,
+   "note": ""
+  },
+  {
+   "id": "MT-US03-07",
+   "priority": "P2",
+   "title": "Şube seçmeden eklemek yalnızca talep sayısını artırır",
+   "status": "geçti",
+   "checks": 4,
+   "passed": 4,
+   "note": ""
+  },
+  {
+   "id": "MT-US03-08",
+   "priority": "P2",
+   "title": "Aynı dersi aynı anda iki kez eklemek tek kayıt bırakır",
+   "status": "geçti",
+   "checks": 3,
+   "passed": 3,
+   "note": ""
+  },
+  {
+   "id": "MT-US04-01",
+   "priority": "P1",
+   "title": "Topluluğa katılmak üyelere özel içeriği açar",
+   "status": "geçti",
+   "checks": 9,
+   "passed": 9,
+   "note": ""
+  },
+  {
+   "id": "MT-US04-02",
+   "priority": "P1",
+   "title": "Üye başlık açar ve yorum yazar; diğer üye görür",
+   "status": "geçti",
+   "checks": 4,
+   "passed": 4,
+   "note": ""
+  },
+  {
+   "id": "MT-US04-03",
+   "priority": "P1",
+   "title": "Yeni yorum 10 sn içinde polling ile görünür",
+   "status": "geçti",
+   "checks": 1,
+   "passed": 1,
+   "note": ""
+  },
+  {
+   "id": "MT-US04-04",
+   "priority": "P1",
+   "title": "Boş başlık ve yorum gönderilemez",
+   "status": "geçti",
+   "checks": 4,
+   "passed": 4,
+   "note": ""
+  },
+  {
+   "id": "MT-US04-05",
+   "priority": "P1",
+   "title": "Topluluktan ayrılınca üyelere özel içerik gizlenir",
+   "status": "geçti",
+   "checks": 4,
+   "passed": 4,
+   "note": ""
+  },
+  {
+   "id": "MT-US04-06",
+   "priority": "P1",
+   "title": "Admin, moderatörü olmadığı toplulukta duyuru yayımlar",
+   "status": "geçti",
+   "checks": 2,
+   "passed": 2,
+   "note": ""
+  },
+  {
+   "id": "MT-US04-08",
+   "priority": "P2",
+   "title": "Topluluğa iki kez katılmak tek üyelik bırakır",
+   "status": "geçti",
+   "checks": 2,
+   "passed": 2,
+   "note": ""
+  },
+  {
+   "id": "MT-US05-01",
+   "priority": "P1",
+   "title": "Kontenjan ve yeni şube dilekçesi",
+   "status": "geçti",
+   "checks": 3,
+   "passed": 3,
+   "note": ""
+  },
+  {
+   "id": "MT-US05-02",
+   "priority": "P1",
+   "title": "AI taslağı düzenlenerek yayımlanır",
+   "status": "geçti",
+   "checks": 4,
+   "passed": 4,
+   "note": ""
+  },
+  {
+   "id": "MT-US05-03",
+   "priority": "P1",
+   "title": "Dilekçe bir kez imzalanır; imza geri çekilebilir",
+   "status": "geçti",
+   "checks": 5,
+   "passed": 5,
+   "note": ""
+  },
+  {
+   "id": "MT-US05-04",
+   "priority": "P1",
+   "title": "Açılmayan ders dilekçesi eşiğe ulaşınca topluluk açılır",
+   "status": "geçti (kısmi)",
+   "checks": 11,
+   "passed": 11,
+   "note": "Eşiği geri al"
+  },
+  {
+   "id": "MT-US05-05",
+   "priority": "P1",
+   "title": "Eşiğe ulaşmayan dilekçe açık kalır; geri çekilen imza sayılmaz",
+   "status": "geçti",
+   "checks": 6,
+   "passed": 6,
+   "note": ""
+  },
+  {
+   "id": "MT-US06-01",
+   "priority": "P2",
+   "title": "Dilekçe sahibi PDF'i indirir",
+   "status": "geçti",
+   "checks": 4,
+   "passed": 4,
+   "note": ""
+  },
+  {
+   "id": "MT-US07-01",
+   "priority": "P1",
+   "title": "Özel grup; davet kabul ve ret; grup başlığı",
+   "status": "geçti",
+   "checks": 11,
+   "passed": 11,
+   "note": ""
+  },
+  {
+   "id": "MT-US07-02",
+   "priority": "P1",
+   "title": "Açık gruba doğrudan katılınır",
+   "status": "geçti",
+   "checks": 3,
+   "passed": 3,
+   "note": ""
+  },
+  {
+   "id": "MT-US07-03",
+   "priority": "P1",
+   "title": "Özel gruba katılma isteği kabul ve reddedilir",
+   "status": "geçti",
+   "checks": 8,
+   "passed": 8,
+   "note": ""
+  },
+  {
+   "id": "MT-US07-04",
+   "priority": "P1",
+   "title": "Gruptan çıkarılan üye grup başlığına erişemez",
+   "status": "geçti",
+   "checks": 5,
+   "passed": 5,
+   "note": ""
+  },
+  {
+   "id": "MT-US07-05",
+   "priority": "P1",
+   "title": "Üye olmayan başlığı göremez; topluluk dışı davet edilemez",
+   "status": "geçti",
+   "checks": 5,
+   "passed": 5,
+   "note": ""
+  },
+  {
+   "id": "MT-US07-06",
+   "priority": "P1",
+   "title": "Sahiplik devri; eski sahip ayrılabilir, yeni sahip ayrılamaz",
+   "status": "geçti",
+   "checks": 5,
+   "passed": 5,
+   "note": ""
+  },
+  {
+   "id": "MT-US08-01",
+   "priority": "P1",
+   "title": "Moderatör paylaşım onayıyla PDF ekler",
+   "status": "geçti",
+   "checks": 3,
+   "passed": 3,
+   "note": ""
+  },
+  {
+   "id": "MT-US08-02",
+   "priority": "P1",
+   "title": "Onaysız, PDF olmayan, 20 MB'tan büyük dosya eklenemez",
+   "status": "geçti",
+   "checks": 4,
+   "passed": 4,
+   "note": ""
+  },
+  {
+   "id": "MT-US09-01",
+   "priority": "P1",
+   "title": "Dokümana sorulan soru sayfa referanslı cevap alır",
+   "status": "geçti",
+   "checks": 2,
+   "passed": 2,
+   "note": ""
+  },
+  {
+   "id": "MT-US09-02",
+   "priority": "P1",
+   "title": "Dokümanda olmayan soru 'kapsanmıyor' cevabı alır",
+   "status": "geçti (kısmi)",
+   "checks": 2,
+   "passed": 2,
+   "note": "Log: qcache hit ve AI kullanımı satırı"
+  },
+  {
+   "id": "MT-US09-03",
+   "priority": "P1",
+   "title": "Aynı soru tekrar sorulunca saklanan cevap anında döner",
+   "status": "kaldı",
+   "checks": 1,
+   "passed": 0,
+   "note": ""
+  },
+  {
+   "id": "MT-US09-04",
+   "priority": "P1",
+   "title": "Topluluk üyesi olmayan dokümanları ve asistanı açamaz",
+   "status": "geçti",
+   "checks": 2,
+   "passed": 2,
+   "note": ""
+  },
+  {
+   "id": "MT-US10-02",
+   "priority": "P1",
+   "title": "Bildirilen cevap kaldırılınca aynı soru yeni cevap alır",
+   "status": "geçti",
+   "checks": 7,
+   "passed": 7,
+   "note": ""
+  },
+  {
+   "id": "MT-US08-03",
+   "priority": "P1",
+   "title": "Doküman değiştirilince eski cevaplar kullanılmaz",
+   "status": "geçti (kısmi)",
+   "checks": 2,
+   "passed": 2,
+   "note": "2. 'Önceki sürüme dayalı' işareti; 3. Log: qcache hit yok, yeni AI satırı var"
+  },
+  {
+   "id": "MT-US08-04",
+   "priority": "P1",
+   "title": "Kaldırılan doküman soru ve cevaplarıyla kaybolur",
+   "status": "geçti",
+   "checks": 3,
+   "passed": 3,
+   "note": ""
+  },
+  {
+   "id": "MT-US13-01",
+   "priority": "P1",
+   "title": "Yarıçap içinde check-in (API)",
+   "status": "geçti (kısmi)",
+   "checks": 1,
+   "passed": 1,
+   "note": "NFR-07 (en fazla 3 adım)"
+  },
+  {
+   "id": "MT-US13-02",
+   "priority": "P1",
+   "title": "Yarıçap dışında check-in reddedilir, mesafe gösterilir",
+   "status": "geçti",
+   "checks": 3,
+   "passed": 3,
+   "note": ""
+  },
+  {
+   "id": "MT-US13-04",
+   "priority": "P2",
+   "title": "İlk check-in lokasyon rozeti verir; tekrar ilerletmez",
+   "status": "geçti (kısmi)",
+   "checks": 4,
+   "passed": 4,
+   "note": "4. Ertesi gün aynı lokasyon"
+  },
+  {
+   "id": "MT-US13-05",
+   "priority": "P2",
+   "title": "Demo modu yalnızca demo hesabında (API)",
+   "status": "geçti",
+   "checks": 7,
+   "passed": 7,
+   "note": ""
+  },
+  {
+   "id": "MT-US13-06",
+   "priority": "P2",
+   "title": "Aktivite rozetleri 1, 5, 10 ve 23 lokasyonda",
+   "status": "geçti",
+   "checks": 13,
+   "passed": 13,
+   "note": ""
+  },
+  {
+   "id": "MT-US12-01",
+   "priority": "P2",
+   "title": "Kulüp temsilcisi yalnızca kendi kulübü adına etkinlik yayımlar",
+   "status": "geçti",
+   "checks": 3,
+   "passed": 3,
+   "note": ""
+  },
+  {
+   "id": "MT-US12-02",
+   "priority": "P2",
+   "title": "Bitişi başlangıcından önce olan etkinlik yayımlanmaz",
+   "status": "geçti",
+   "checks": 1,
+   "passed": 1,
+   "note": ""
+  },
+  {
+   "id": "MT-US12-03",
+   "priority": "P2",
+   "title": "Etkinlik düzenlenir ve iptal edilir",
+   "status": "geçti",
+   "checks": 5,
+   "passed": 5,
+   "note": ""
+  },
+  {
+   "id": "MT-US12-04",
+   "priority": "P2",
+   "title": "Etkinlikler takvimde ve haritada; ayrıntı açılır",
+   "status": "geçti",
+   "checks": 2,
+   "passed": 2,
+   "note": ""
+  },
+  {
+   "id": "MT-US12-05",
+   "priority": "P2",
+   "title": "'Şu an' filtresi yalnızca devam eden etkinlikleri gösterir",
+   "status": "geçti",
+   "checks": 1,
+   "passed": 1,
+   "note": ""
+  },
+  {
+   "id": "MT-US16-01",
+   "priority": "P1",
+   "title": "Bildirilen başlık ve yorum kuyruğa düşer ve kaldırılır",
+   "status": "geçti",
+   "checks": 5,
+   "passed": 5,
+   "note": ""
+  },
+  {
+   "id": "MT-US16-11",
+   "priority": "P1",
+   "title": "Kaldırma bildiriminde bildiren, gerekçe ve moderatör yok",
+   "status": "geçti",
+   "checks": 2,
+   "passed": 2,
+   "note": ""
+  },
+  {
+   "id": "MT-US16-03",
+   "priority": "P1",
+   "title": "Reddedilen bildirim kuyruktan çıkar; içerik görünür kalır",
+   "status": "geçti",
+   "checks": 4,
+   "passed": 4,
+   "note": ""
+  },
+  {
+   "id": "MT-US16-07",
+   "priority": "P1",
+   "title": "Reddedilen öğe başka kullanıcının bildirimiyle kuyruğa döner",
+   "status": "geçti",
+   "checks": 5,
+   "passed": 5,
+   "note": ""
+  },
+  {
+   "id": "MT-US16-06",
+   "priority": "P1",
+   "title": "Kendi içeriği, ikinci bildirim, üye olmayan, kaldırılmış öğe",
+   "status": "geçti",
+   "checks": 7,
+   "passed": 7,
+   "note": ""
+  },
+  {
+   "id": "MT-US16-05",
+   "priority": "P1",
+   "title": "Moderatör kendi içeriği hakkında karar veremez",
+   "status": "geçti",
+   "checks": 6,
+   "passed": 6,
+   "note": ""
+  },
+  {
+   "id": "MT-US16-08",
+   "priority": "P1",
+   "title": "Moderatör yalnızca atandığı topluluğun kuyruğunu görür",
+   "status": "geçti",
+   "checks": 7,
+   "passed": 7,
+   "note": ""
+  },
+  {
+   "id": "MT-US16-09",
+   "priority": "P1",
+   "title": "Kaldırılan başlıkta yorum metinleri görünmez",
+   "status": "geçti",
+   "checks": 3,
+   "passed": 3,
+   "note": ""
+  },
+  {
+   "id": "MT-US16-10",
+   "priority": "P1",
+   "title": "Çok bildirilen içerik görünür kalır; kuyrukta metinler",
+   "status": "geçti",
+   "checks": 6,
+   "passed": 6,
+   "note": ""
+  },
+  {
+   "id": "MT-US16-04",
+   "priority": "P1",
+   "title": "Otomatik kontrol uygunsuz yorumu işaretler",
+   "status": "geçti",
+   "checks": 3,
+   "passed": 3,
+   "note": ""
+  },
+  {
+   "id": "MT-US14-01",
+   "priority": "P2",
+   "title": "Yanıt bildirimi; okununca sayı azalır; tümü okundu",
+   "status": "geçti",
+   "checks": 7,
+   "passed": 7,
+   "note": ""
+  },
+  {
+   "id": "MT-US14-05",
+   "priority": "P2",
+   "title": "Kaldırılan başlığın bildirimi açılınca mesaj",
+   "status": "geçti",
+   "checks": 5,
+   "passed": 5,
+   "note": ""
+  },
+  {
+   "id": "MT-US14-06",
+   "priority": "P1",
+   "title": "Kullanıcı başkasının bildirimini okundu yapamaz",
+   "status": "geçti",
+   "checks": 3,
+   "passed": 3,
+   "note": ""
+  },
+  {
+   "id": "MT-US14-02",
+   "priority": "P2",
+   "title": "FR-36: her olay doğru kişiye tek bildirim",
+   "status": "geçti (kısmi)",
+   "checks": 12,
+   "passed": 12,
+   "note": "f: ilan olayları"
+  },
+  {
+   "id": "MT-US01-03",
+   "priority": "P1",
+   "title": "Kayıtlı adresle ikinci kayıt",
+   "status": "çalıştırılamaz",
+   "checks": 1,
+   "passed": 1,
+   "note": "Railway'de yeni posta kutusu gerekir (--accounts 'yeniden-kayit')"
+  },
+  {
+   "id": "MT-US01-04",
+   "priority": "P1",
+   "title": "Doğrulanmamış hesap giriş yapamaz; süresi dolmuş bağlantı",
+   "status": "çalıştırılamaz",
+   "checks": 0,
+   "passed": 0,
+   "note": "Railway'de yeni posta kutusu gerekir (--accounts 'dogrulanmamis')"
+  },
+  {
+   "id": "MT-US17-02",
+   "priority": "P1",
+   "title": "Sütunları yanlış CSV tamamen reddedilir",
+   "status": "geçti",
+   "checks": 3,
+   "passed": 3,
+   "note": ""
+  },
+  {
+   "id": "MT-US17-01",
+   "priority": "P1",
+   "title": "Ders listesi CSV'si yüklenir; hatalı satırlar listelenir",
+   "status": "atlandı (--skip-us17-01)",
+   "checks": 0,
+   "passed": 0,
+   "note": "ayrı zaman diliminde --only-us17-01 ile"
+  }
+ ],
+ "results": [
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): ogrenci-a → student",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): ogrenci-b → student",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): ogrenci-c → student",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): moderator-x → student, community_moderator",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): kulup-temsilcisi → student, club_representative",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): demo → student",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): ogrenci-d → student",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Dersler: Z, X, Y",
+   "expected": "üç farklı ders",
+   "actual": "Z=BLG 101E X=MAT 103 Y=BLG 411E",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "moderator-x X'in moderatörü (admin ucu)",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Topluluklar: X, Y",
+   "expected": "iki farklı topluluk",
+   "actual": "X=MAT 103 (1) Y=BLG 411E (2)",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "kulup-temsilcisi: K yönetilebilir, L değil",
+   "expected": "can_manage K=True L=False",
+   "actual": "K=True L=False",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Kampüs lokasyonları",
+   "expected": "en az 23",
+   "actual": "23",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US01-02",
+   "step": "Kayıt: ornek@gmail.com",
+   "expected": "422 EMAIL_DOMAIN_NOT_ALLOWED 'Yalnızca @itu.edu.tr uzantılı adreslerle kayıt olunabilir.'",
+   "actual": "422 EMAIL_DOMAIN_NOT_ALLOWED",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US01-02",
+   "step": "Kayıt: ornek@itu.edu.tr.com",
+   "expected": "422 EMAIL_DOMAIN_NOT_ALLOWED 'Yalnızca @itu.edu.tr uzantılı adreslerle kayıt olunabilir.'",
+   "actual": "422 EMAIL_DOMAIN_NOT_ALLOWED",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US01-02",
+   "step": "Kayıt: ornek@ITU.EDU.TR.evil.com",
+   "expected": "422 EMAIL_DOMAIN_NOT_ALLOWED 'Yalnızca @itu.edu.tr uzantılı adreslerle kayıt olunabilir.'",
+   "actual": "422 EMAIL_DOMAIN_NOT_ALLOWED",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US01-02",
+   "step": "Kayıt: ayşe@itu.edu.tr",
+   "expected": "422 EMAIL_INVALID",
+   "actual": "422 EMAIL_INVALID",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US01-02",
+   "step": "Kayıt: ayse+1@itu.edu.tr",
+   "expected": "422 EMAIL_INVALID",
+   "actual": "422 EMAIL_INVALID",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US01-05",
+   "step": "Kayıtlı adres + yanlış şifre",
+   "expected": "401 INVALID_CREDENTIALS 'E-posta adresi veya şifre hatalı.'",
+   "actual": "401 INVALID_CREDENTIALS",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US01-05",
+   "step": "Kayıtlı olmayan adres",
+   "expected": "401 INVALID_CREDENTIALS 'E-posta adresi veya şifre hatalı.'",
+   "actual": "401 INVALID_CREDENTIALS",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US01-05",
+   "step": "İki yanıt birebir aynı",
+   "expected": "aynı",
+   "actual": "True",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US01-06",
+   "step": "Giriş (mobile)",
+   "expected": "200; ≈ 30 gün",
+   "actual": "200; 30.000 gün",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US01-06",
+   "step": "Aynı oturumla ders kataloğu",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US01-06",
+   "step": "Uygulamayı kapatıp açma",
+   "expected": "—",
+   "actual": "çalıştırılmadı: mobil ekran adımı (Expo)",
+   "ok": null
+  },
+  {
+   "scenario": "MT-US02-01",
+   "step": "Öğrenci: GET /moderation/queue",
+   "expected": "403 FORBIDDEN",
+   "actual": "403 FORBIDDEN",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US02-01",
+   "step": "Öğrenci: GET /admin/users",
+   "expected": "403 FORBIDDEN",
+   "actual": "403 FORBIDDEN",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US02-01",
+   "step": "Öğrenci: GET /admin/petition-threshold",
+   "expected": "403 FORBIDDEN",
+   "actual": "403 FORBIDDEN",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US02-01",
+   "step": "Öğrenci: X'te duyuru",
+   "expected": "403",
+   "actual": "403 FORBIDDEN",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US02-04",
+   "step": "1. Admin ucu: askıya al",
+   "expected": "200, status: suspended",
+   "actual": "200 suspended",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US02-04",
+   "step": "2. Açık web ve mobil oturumda users/me",
+   "expected": "403 ACCOUNT_SUSPENDED (ikisi)",
+   "actual": "403 ACCOUNT_SUSPENDED / 403 ACCOUNT_SUSPENDED",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US02-04",
+   "step": "2. Mobil oturumda refresh",
+   "expected": "403 ACCOUNT_SUSPENDED 'Hesabınız askıya alındı.'",
+   "actual": "403 ACCOUNT_SUSPENDED",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US02-04",
+   "step": "3. Yeniden giriş",
+   "expected": "403 ACCOUNT_SUSPENDED 'Hesabınız askıya alındı.'",
+   "actual": "403 ACCOUNT_SUSPENDED",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US02-04",
+   "step": "4. Admin ucu: askıyı kaldır",
+   "expected": "200, active",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US02-04",
+   "step": "4. Eski oturumlar geri gelmez",
+   "expected": "401 SESSION_EXPIRED (ikisi)",
+   "actual": "401 SESSION_EXPIRED / 401 SESSION_EXPIRED",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US02-04",
+   "step": "4. Yeni giriş",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US02-02",
+   "step": "1. X'te duyuru",
+   "expected": "201",
+   "actual": "201",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US02-02",
+   "step": "2. Y'de duyuru (üye, moderatör değil)",
+   "expected": "403 FORBIDDEN",
+   "actual": "403 FORBIDDEN",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US02-02",
+   "step": "3. ogrenci-b: duyuru ilk sırada",
+   "expected": "Regresyon duyurusu prod1217",
+   "actual": "Regresyon duyurusu prod1217",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US02-03",
+   "step": "(hazırlık) ogrenci-b'ye community_moderator (admin ucu)",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US02-03",
+   "step": "1. Admin: X moderatörü yap",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US02-03",
+   "step": "2. Aynı access token ile duyuru",
+   "expected": "201",
+   "actual": "201",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US02-03",
+   "step": "3. Admin: moderatörlüğü kaldır",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US02-03",
+   "step": "3. Aynı token ile duyuru",
+   "expected": "403 FORBIDDEN",
+   "actual": "403 FORBIDDEN",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-07",
+   "step": "1. Admin: ogrenci-b'yi X moderatörü yap",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-07",
+   "step": "2. ogrenci-b: duyuru",
+   "expected": "201",
+   "actual": "201",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-07",
+   "step": "2. Duyuru listede ilk",
+   "expected": "B moderatör duyurusu prod1217",
+   "actual": "B moderatör duyurusu prod1217",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-07",
+   "step": "3. Admin: moderatörlüğü kaldır",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-07",
+   "step": "4. ogrenci-b: duyuru",
+   "expected": "403 FORBIDDEN",
+   "actual": "403 FORBIDDEN",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-07",
+   "step": "5. Rolü olmayan ogrenci-c'yi ata",
+   "expected": "422 USER_NOT_MODERATOR",
+   "actual": "422 USER_NOT_MODERATOR",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-07",
+   "step": "(temizlik) ogrenci-b rolleri → student",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US03-01",
+   "step": "Kodla ara: BLG 101E",
+   "expected": "ders sonuçlarda",
+   "actual": "200, 1 sonuç",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US03-01",
+   "step": "Adın bir kısmıyla ara: Giriş",
+   "expected": "ders sonuçlarda",
+   "actual": "200, 1 sonuç",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US03-01",
+   "step": "Ayrıntı: kod, ad, şubeler, eğitmenler, sayılar",
+   "expected": "alanlar dolu",
+   "actual": "BLG 101E, 2 şube, demand=0, tercih=2",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US03-02",
+   "step": "1. Ekle (CRN 30001, Test Hoca A)",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US03-02",
+   "step": "2. Listem",
+   "expected": "Z bir kez, eğitmen Test Hoca A",
+   "actual": "[('BLG 101E', 'Test Hoca A')]",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US03-02",
+   "step": "3. ogrenci-b: sayılar",
+   "expected": "talep 1, Test Hoca A +1, diğeri aynı",
+   "actual": "talep 1, {'Test Hoca A': 1, 'Test Hoca B': 0}",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US03-03",
+   "step": "1. Başka eğitmen seç",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US03-03",
+   "step": "2. ogrenci-b: sayılar",
+   "expected": "eski −1, yeni +1, talep aynı",
+   "actual": "talep 1→1, {'Test Hoca A': 1, 'Test Hoca B': 0}→{'Test Hoca A': 0, 'Test Hoca B': 1}",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US03-03",
+   "step": "3. Listeden çıkar",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US03-03",
+   "step": "4. Sayılar MT-US03-02 öncesine döndü",
+   "expected": "talep 0, {'Test Hoca A': 0, 'Test Hoca B': 0}",
+   "actual": "talep 0, {'Test Hoca A': 0, 'Test Hoca B': 0}",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US03-05",
+   "step": "1. Aynı CRN ile tekrar ekle",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US03-05",
+   "step": "2. Listede bir kez",
+   "expected": "1",
+   "actual": "1",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US03-05",
+   "step": "3. Sayılar değişmedi",
+   "expected": "1, {'Test Hoca A': 1, 'Test Hoca B': 0}",
+   "actual": "1, {'Test Hoca A': 1, 'Test Hoca B': 0}",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US03-06",
+   "step": "1. Başka dersin CRN'i (30003)",
+   "expected": "422 SECTION_INVALID",
+   "actual": "422 SECTION_INVALID",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US03-06",
+   "step": "2. Var olmayan CRN 99999",
+   "expected": "422 SECTION_INVALID",
+   "actual": "422 SECTION_INVALID",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US03-06",
+   "step": "Listedeki eğitmen değişmedi",
+   "expected": "Test Hoca A",
+   "actual": "['Test Hoca A']",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US03-06",
+   "step": "3. Sayılar değişmedi",
+   "expected": "1, {'Test Hoca A': 1, 'Test Hoca B': 0}",
+   "actual": "1, {'Test Hoca A': 1, 'Test Hoca B': 0}",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US03-07",
+   "step": "(ek) crn: \"\" reddedilir",
+   "expected": "422",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US03-07",
+   "step": "1. crn: null ile ekle",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US03-07",
+   "step": "2. Listede, eğitmen seçilmemiş",
+   "expected": "1 kayıt, instructor null",
+   "actual": "[(None, None)]",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US03-07",
+   "step": "3. Talep +1, eğitmen sayıları aynı",
+   "expected": "1, {'Test Hoca A': 0, 'Test Hoca B': 0}",
+   "actual": "1, {'Test Hoca A': 0, 'Test Hoca B': 0}",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US03-08",
+   "step": "1. İki eşzamanlı PUT",
+   "expected": "200, 200",
+   "actual": "[200, 200]",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US03-08",
+   "step": "2. Listede bir kez",
+   "expected": "1",
+   "actual": "1",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US03-08",
+   "step": "3. Talep yalnızca +1",
+   "expected": 1,
+   "actual": "1",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-01",
+   "step": "1. Topluluk (üye değil)",
+   "expected": "200, is_member: false",
+   "actual": "200 False",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-01",
+   "step": "1. Duyurular",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-01",
+   "step": "1. Başlıklar",
+   "expected": "403 COMMUNITY_MEMBERS_ONLY",
+   "actual": "403 COMMUNITY_MEMBERS_ONLY",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-01",
+   "step": "1. Dokümanlar",
+   "expected": "403",
+   "actual": "403 NOT_COMMUNITY_MEMBER",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-01",
+   "step": "1. Çalışma grupları",
+   "expected": "403",
+   "actual": "403 COMMUNITY_MEMBERS_ONLY",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-01",
+   "step": "2. Katıl",
+   "expected": "200, is_member: true",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-01",
+   "step": "2. Başlıklar",
+   "expected": "200, en az 1",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-01",
+   "step": "2. Dokümanlar",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-01",
+   "step": "2. Çalışma grupları",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-02",
+   "step": "1. ogrenci-a: başlık",
+   "expected": "201",
+   "actual": "201",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-02",
+   "step": "2. ogrenci-b: başlığı aç",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-02",
+   "step": "2. ogrenci-b: yorum",
+   "expected": "201",
+   "actual": "201",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-02",
+   "step": "3. ogrenci-a yorumu görür",
+   "expected": "Cevap B",
+   "actual": "['Cevap B']",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-03",
+   "step": "Yorum since ile 10 sn içinde döner (5 sn aralık)",
+   "expected": "≤ 10 sn",
+   "actual": "8.1 sn",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-04",
+   "step": "1. Boş başlık",
+   "expected": "422 VALIDATION_ERROR",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-04",
+   "step": "1. Yalnızca boşluk başlık",
+   "expected": "422 VALIDATION_ERROR",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-04",
+   "step": "2. Yalnızca boşluk yorum",
+   "expected": "422 VALIDATION_ERROR",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-04",
+   "step": "Kayıt oluşmadı",
+   "expected": "başlık ve yorum sayısı aynı",
+   "actual": "2→2, 2→2",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-05",
+   "step": "1. Ayrıl",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-05",
+   "step": "2. Topluluk",
+   "expected": "200, is_member: false",
+   "actual": "200 False",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-05",
+   "step": "2. Başlıklar",
+   "expected": "403 COMMUNITY_MEMBERS_ONLY",
+   "actual": "403 COMMUNITY_MEMBERS_ONLY",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-05",
+   "step": "3. Başlık adresi",
+   "expected": "403 COMMUNITY_MEMBERS_ONLY",
+   "actual": "403 COMMUNITY_MEMBERS_ONLY",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-06",
+   "step": "1. Admin: X'te duyuru",
+   "expected": "201",
+   "actual": "201",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-06",
+   "step": "2. ogrenci-a: ilk sırada",
+   "expected": "Admin duyurusu prod1217",
+   "actual": "Admin duyurusu prod1217",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-08",
+   "step": "1. İki eşzamanlı katılım (Y)",
+   "expected": "200, 200",
+   "actual": "[200, 200]",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US04-08",
+   "step": "2. Topluluklarım'da bir kez, üye sayısı +1",
+   "expected": "1, 3",
+   "actual": "1, 3",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-01",
+   "step": "quota_increase: oluştur",
+   "expected": "201, signature_count: 0",
+   "actual": "201 0",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-01",
+   "step": "new_section: oluştur",
+   "expected": "201, signature_count: 0",
+   "actual": "201 0",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-01",
+   "step": "3. GET /petitions?course_id=Z",
+   "expected": "iki dilekçe listede",
+   "actual": "[1, 2]",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-02",
+   "step": "1. Taslak iste",
+   "expected": "200, title ve body dolu, ≤ 60 sn",
+   "actual": "200, 9.0 sn",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-02",
+   "step": "Taslak saklanmaz",
+   "expected": "liste aynı",
+   "actual": "aynı",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-02",
+   "step": "3. Düzenlenmiş metinle yayımla",
+   "expected": "201, body düzenlenmiş",
+   "actual": "201",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-02",
+   "step": "(ek) Olmayan ders",
+   "expected": "404 COURSE_NOT_FOUND",
+   "actual": "404 COURSE_NOT_FOUND",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-03",
+   "step": "1. İmzala",
+   "expected": "200, 1, my_signature",
+   "actual": "200 1",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-03",
+   "step": "2. Tekrar imzala",
+   "expected": "409 PETITION_ALREADY_SIGNED 'Bu dilekçeyi zaten imzaladınız.'",
+   "actual": "409 PETITION_ALREADY_SIGNED",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-03",
+   "step": "2. Sayı değişmedi",
+   "expected": 1,
+   "actual": "1",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-03",
+   "step": "3. İmzayı geri çek",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-03",
+   "step": "3. Sayı −1, my_signature: false",
+   "expected": 0,
+   "actual": "0 False",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-04",
+   "step": "Ön koşul: eşik okunur",
+   "expected": "threshold, source",
+   "actual": "None (unset)",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-04",
+   "step": "(ek) Öğrenci: eşik değiştir",
+   "expected": "403 FORBIDDEN",
+   "actual": "403 FORBIDDEN",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-04",
+   "step": "(ek) threshold: 0",
+   "expected": "422 VALIDATION_ERROR",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-04",
+   "step": "Ön koşul: eşik 2",
+   "expected": "200, source: admin",
+   "actual": "200 admin",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-04",
+   "step": "1. Açılmayan ders dilekçesi (TMSG 428)",
+   "expected": "201",
+   "actual": "201",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-04",
+   "step": "(ek) Kullanılmış kod",
+   "expected": "409 PETITION_DUPLICATE_COURSE",
+   "actual": "409 PETITION_DUPLICATE_COURSE",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-04",
+   "step": "2. ogrenci-a imzalar",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-04",
+   "step": "3. ogrenci-b imzalar",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-04",
+   "step": "3. signature_count: 2, community_id dolu",
+   "expected": "2, dolu",
+   "actual": "2, 3",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-04",
+   "step": "4. ogrenci-a: topluluklarım",
+   "expected": "yeni topluluk listede",
+   "actual": "True",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-04",
+   "step": "4. ogrenci-b: topluluklarım",
+   "expected": "yeni topluluk listede",
+   "actual": "True",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-04",
+   "step": "Eşiği geri al",
+   "expected": "—",
+   "actual": "çalıştırılmadı: önceki eşik boştu (unset); silme ucu yok, kayda yazılır",
+   "ok": null
+  },
+  {
+   "scenario": "MT-US05-05",
+   "step": "1. ogrenci-a imzalar",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-05",
+   "step": "1. ogrenci-a geri çeker",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-05",
+   "step": "2. ogrenci-b imzalar",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-05",
+   "step": "3. signature_count: 1, community_id: null",
+   "expected": "1, None",
+   "actual": "1, None",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-05",
+   "step": "3. Dilekçe listede",
+   "expected": "listede",
+   "actual": "True",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US05-05",
+   "step": "Eşiği geri al (2, önceki kaynak admin)",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US06-01",
+   "step": "1. ogrenci-b: PDF",
+   "expected": "403 PETITION_NOT_CREATOR",
+   "actual": "403 PETITION_NOT_CREATOR",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US06-01",
+   "step": "2. ogrenci-a: PDF",
+   "expected": "200, application/pdf",
+   "actual": "200 application/pdf",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US06-01",
+   "step": "3. Metin ve imza sayısı PDF'te",
+   "expected": "'TMSG 428 açılsın', '2'",
+   "actual": "başlık=var, imza=True",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US06-01",
+   "step": "3. Türkçe karakterler",
+   "expected": "ı, ş, ğ, İ okunur",
+   "actual": "var",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-01",
+   "step": "1. Özel grup",
+   "expected": "201",
+   "actual": "201",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-01",
+   "step": "1. X'in grup listesinde",
+   "expected": "listede",
+   "actual": "True",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-01",
+   "step": "2. ogrenci-b'i davet et",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-01",
+   "step": "2. moderator-x'i davet et",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-01",
+   "step": "3–4. ogrenci-b: bekleyen davetler",
+   "expected": "grup listede",
+   "actual": "True",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-01",
+   "step": "3–4. moderator-x: bekleyen davetler",
+   "expected": "grup listede",
+   "actual": "True",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-01",
+   "step": "3. ogrenci-b kabul",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-01",
+   "step": "4. moderator-x ret",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-01",
+   "step": "Üyeler",
+   "expected": "b var, moderator-x yok",
+   "actual": "b=True, m=False",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-01",
+   "step": "5. ogrenci-b grup başlığına yazar",
+   "expected": "201",
+   "actual": "201",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-01",
+   "step": "6. ogrenci-a mesajı görür",
+   "expected": "mesaj listede",
+   "actual": "True",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-02",
+   "step": "1. Katıl",
+   "expected": "200, üye",
+   "actual": "200 member",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-02",
+   "step": "2. Başlık okunur",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-02",
+   "step": "2. Başlığa yazılır",
+   "expected": "201",
+   "actual": "201",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-03",
+   "step": "1. ogrenci-b: katılma isteği",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-03",
+   "step": "1. moderator-x: katılma isteği",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-03",
+   "step": "1. İkisi de henüz üye değil",
+   "expected": "değil",
+   "actual": "b=False, m=False",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-03",
+   "step": "2. İki istek grup sayfasında",
+   "expected": "ikisi",
+   "actual": "[6, 10]",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-03",
+   "step": "2. ogrenci-b'yi kabul",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-03",
+   "step": "2. moderator-x'i reddet",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-03",
+   "step": "3. ogrenci-b başlığı açar",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-03",
+   "step": "3. moderator-x başlığı açamaz",
+   "expected": "403 NOT_GROUP_MEMBER",
+   "actual": "403 NOT_GROUP_MEMBER",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-04",
+   "step": "Ön koşul: ogrenci-b başlığı açmış",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-04",
+   "step": "1. ogrenci-b'yi çıkar",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-04",
+   "step": "2. Başlığı yenile",
+   "expected": "403 NOT_GROUP_MEMBER",
+   "actual": "403 NOT_GROUP_MEMBER",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-04",
+   "step": "2. Mesaj gönder",
+   "expected": "403 NOT_GROUP_MEMBER",
+   "actual": "403 NOT_GROUP_MEMBER",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-04",
+   "step": "(ek) Açık gruba yeniden katılma",
+   "expected": "403 REMOVED_FROM_GROUP",
+   "actual": "403 REMOVED_FROM_GROUP",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-05",
+   "step": "1. Açık grubun başlığı",
+   "expected": "403 NOT_GROUP_MEMBER",
+   "actual": "403 NOT_GROUP_MEMBER",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-05",
+   "step": "1. Özel grubun başlığı",
+   "expected": "403 NOT_GROUP_MEMBER",
+   "actual": "403 NOT_GROUP_MEMBER",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-05",
+   "step": "(ek) Özel gruba doğrudan katılma",
+   "expected": "403 GROUP_PRIVATE",
+   "actual": "403 GROUP_PRIVATE",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-05",
+   "step": "(ek) Açık gruba katılma isteği",
+   "expected": "409 GROUP_PUBLIC",
+   "actual": "409 GROUP_PUBLIC",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-05",
+   "step": "2. ogrenci-c'yi (X dışı) davet",
+   "expected": "422 NOT_COMMUNITY_MEMBER",
+   "actual": "422 NOT_COMMUNITY_MEMBER",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-06",
+   "step": "1. Üye olmayana devir",
+   "expected": "422 TARGET_NOT_GROUP_MEMBER",
+   "actual": "422 TARGET_NOT_GROUP_MEMBER",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-06",
+   "step": "2. ogrenci-b'ye devir",
+   "expected": "200, owner = ogrenci-b",
+   "actual": "200 6",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-06",
+   "step": "3. Eski sahip davet eder",
+   "expected": "403 NOT_GROUP_OWNER",
+   "actual": "403 NOT_GROUP_OWNER",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-06",
+   "step": "4. Yeni sahip ayrılır",
+   "expected": "409 OWNER_CANNOT_LEAVE",
+   "actual": "409 OWNER_CANNOT_LEAVE",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US07-06",
+   "step": "5. Eski sahip ayrılır",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US08-01",
+   "step": "1. ogrenci-a: doküman ekle",
+   "expected": "403 NOT_COMMUNITY_MODERATOR",
+   "actual": "403 NOT_COMMUNITY_MODERATOR",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US08-01",
+   "step": "2. moderator-x: PDF + onay",
+   "expected": "201",
+   "actual": "201 sayfa=3",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US08-01",
+   "step": "3. ogrenci-a: kütüphanede",
+   "expected": "listede",
+   "actual": "True",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US08-02",
+   "step": "1. Onaysız PDF",
+   "expected": "422 SHARE_CONSENT_REQUIRED",
+   "actual": "422 SHARE_CONSENT_REQUIRED",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US08-02",
+   "step": "2. .docx",
+   "expected": "422 DOCUMENT_NOT_PDF",
+   "actual": "422 DOCUMENT_NOT_PDF",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US08-02",
+   "step": "3. 20 MB üstü PDF",
+   "expected": "413 DOCUMENT_TOO_LARGE",
+   "actual": "413 DOCUMENT_TOO_LARGE",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US08-02",
+   "step": "Kütüphanede yeni doküman yok",
+   "expected": 1,
+   "actual": "1",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US09-01",
+   "step": "2. Soru",
+   "expected": "200, is_not_covered: false",
+   "actual": "200, nc=False, refs=[1], 46.7 sn",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US09-01",
+   "step": "Referans cevabı içeren sayfa (1)",
+   "expected": "page_refs ≥ 1, 1 ∈ page_refs",
+   "actual": "[1]",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US09-02",
+   "step": "1. İlgisiz soru",
+   "expected": "200, is_not_covered: true, page_refs: []",
+   "actual": "200, nc=True, refs=[]",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US09-02",
+   "step": "2. ogrenci-b aynı soru",
+   "expected": "200, aynı qa_id ve metin",
+   "actual": "200, qa_id 2→2",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US09-02",
+   "step": "Log: qcache hit ve AI kullanımı satırı",
+   "expected": "—",
+   "actual": "çalıştırılmadı: Railway logunda elle bakılır",
+   "ok": null
+  },
+  {
+   "scenario": "MT-US09-03",
+   "step": "1. Aynı soru (büyük/küçük harf, noktalama farkı)",
+   "expected": "200, aynı cevap, ≤ 1 sn",
+   "actual": "200, aynı=True, 1.09 sn",
+   "ok": false
+  },
+  {
+   "scenario": "MT-US09-03",
+   "step": "2. Log: qcache hit, yeni AI satırı yok",
+   "expected": "—",
+   "actual": "çalıştırılmadı: Railway logunda elle bakılır",
+   "ok": null
+  },
+  {
+   "scenario": "MT-US09-04",
+   "step": "1. Doküman listesi",
+   "expected": "403 NOT_COMMUNITY_MEMBER",
+   "actual": "403 NOT_COMMUNITY_MEMBER",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US09-04",
+   "step": "2. Asistana soru",
+   "expected": "403 NOT_COMMUNITY_MEMBER",
+   "actual": "403 NOT_COMMUNITY_MEMBER",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US10-02",
+   "step": "1. Cevabı bildir",
+   "expected": "201",
+   "actual": "201",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US10-02",
+   "step": "2. Kuyrukta, gerekçesiyle",
+   "expected": "open, gerekçe var",
+   "actual": "open, ['Cevap yanlış görünüyor.']",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US10-02",
+   "step": "2. Kaldır",
+   "expected": "200, removed",
+   "actual": "200 removed",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US10-02",
+   "step": "3. Aynı soru: yeni cevap",
+   "expected": "aynı qa_id, answer_version 2",
+   "actual": "200, qa_id=1, v=2",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US10-02",
+   "step": "4. Eski sürümü bildir",
+   "expected": "409 ANSWER_VERSION_OUTDATED 'Bu cevap yenilendi. Güncel cevabı bildirebilirsiniz.'",
+   "actual": "409 ANSWER_VERSION_OUTDATED",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US10-02",
+   "step": "(ek) thread + answer_version",
+   "expected": "422 VALIDATION_ERROR",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US10-02",
+   "step": "(ek) answer, answer_version yok",
+   "expected": "422 VALIDATION_ERROR",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US08-03",
+   "step": "1. Yeni sürüm yükle",
+   "expected": "200, document_version 2",
+   "actual": "200 v=2",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US08-03",
+   "step": "2. 'Önceki sürüme dayalı' işareti",
+   "expected": "—",
+   "actual": "çalıştırılmadı: ⏳ #42 (soru listesi)",
+   "ok": null
+  },
+  {
+   "scenario": "MT-US08-03",
+   "step": "3. Aynı soru: yeni sürümden yeni cevap",
+   "expected": "document_version 2, qa_id ≠ 1",
+   "actual": "200, v=2, qa_id=4",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US08-03",
+   "step": "3. Log: qcache hit yok, yeni AI satırı var",
+   "expected": "—",
+   "actual": "çalıştırılmadı: Railway logunda elle bakılır",
+   "ok": null
+  },
+  {
+   "scenario": "MT-US08-04",
+   "step": "1. Dokümanı kaldır",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US08-04",
+   "step": "2. Kütüphanede yok",
+   "expected": "yok",
+   "actual": "False",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US08-04",
+   "step": "2. Soru sorulamaz",
+   "expected": "404 DOCUMENT_NOT_FOUND",
+   "actual": "404 DOCUMENT_NOT_FOUND",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-01",
+   "step": "Check-in: Mustafa İnan Kütüphanesi",
+   "expected": "201, is_repeat: false, lokasyon rozeti",
+   "actual": "201, repeat=False, [('location', 'Mustafa İnan Kütüphanesi'), ('activity', 'İlk Adım')]",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-01",
+   "step": "NFR-07 (en fazla 3 adım)",
+   "expected": "—",
+   "actual": "çalıştırılmadı: mobil ekran adımı (⏳ #30)",
+   "ok": null
+  },
+  {
+   "scenario": "MT-US13-02",
+   "step": "Yarıçap dışı",
+   "expected": "422 OUTSIDE_CHECKIN_RADIUS, distance_m 10'un katı > yarıçap",
+   "actual": "422 OUTSIDE_CHECKIN_RADIUS, distance_m=130, radius=60",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-02",
+   "step": "Rozetler değişmedi",
+   "expected": "aynı",
+   "actual": "aynı",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-02",
+   "step": "Olmayan lokasyon",
+   "expected": "404 LOCATION_NOT_FOUND",
+   "actual": "404 LOCATION_NOT_FOUND",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-04",
+   "step": "1. İlk check-in",
+   "expected": "201, is_repeat: false, lokasyon rozeti",
+   "actual": "201, ['Merkezî Derslik A']",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-04",
+   "step": "2. Koleksiyon",
+   "expected": "rozet kazanılmış, visited 2",
+   "actual": "True, 2",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-04",
+   "step": "3. Aynı gün tekrar",
+   "expected": "200, is_repeat: true, new_badges: [], aynı zaman",
+   "actual": "200, repeat=True, []",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-04",
+   "step": "3. visited_count değişmedi",
+   "expected": 2,
+   "actual": "2",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-04",
+   "step": "4. Ertesi gün aynı lokasyon",
+   "expected": "—",
+   "actual": "çalıştırılmadı: İstanbul saatiyle ertesi gün yapılır",
+   "ok": null
+  },
+  {
+   "scenario": "MT-US13-05",
+   "step": "1. ogrenci-a: demo_mode",
+   "expected": "false",
+   "actual": "False",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-05",
+   "step": "1. ogrenci-a: konumsuz check-in",
+   "expected": "403 DEMO_MODE_FORBIDDEN 'Konumsuz check-in yalnızca demo hesaplarına açıktır.'",
+   "actual": "403 DEMO_MODE_FORBIDDEN",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-05",
+   "step": "(hazırlık) Admin: demo işareti",
+   "expected": "200, is_demo: true",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-05",
+   "step": "2. demo: demo_mode",
+   "expected": "true",
+   "actual": "True",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-05",
+   "step": "2. Konumsuz check-in",
+   "expected": "201, is_demo: true, rozetlerde is_demo",
+   "actual": "201, is_demo=True, [True, True]",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-05",
+   "step": "(ek) Yalnızca latitude",
+   "expected": "422",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-05",
+   "step": "(ek) Konumsuz accuracy_m",
+   "expected": "422",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-06",
+   "step": "(hazırlık) GET /admin/users?q=",
+   "expected": "ogrenci-d bulunur",
+   "actual": "200, 1",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-06",
+   "step": "(hazırlık) demo işareti",
+   "expected": "200, is_demo: true",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-06",
+   "step": "(hazırlık) demo_mode, visited 0",
+   "expected": "true, 0",
+   "actual": "True, 0",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-06",
+   "step": "1. İlk check-in",
+   "expected": "201, lokasyon + İlk Adım, is_demo",
+   "actual": "201, ['Mustafa İnan Kütüphanesi', 'İlk Adım']",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-06",
+   "step": "2. Aynı lokasyon tekrar",
+   "expected": "200, is_repeat, [], aynı zaman",
+   "actual": "200, []",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-06",
+   "step": "5. farklı lokasyon",
+   "expected": "201, 'Kampüs Gezgini' (eşik 5)",
+   "actual": "201, ['Kampüs Gezgini']",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-06",
+   "step": "10. farklı lokasyon",
+   "expected": "201, 'Kampüs Kâşifi' (eşik 10)",
+   "actual": "201, ['Kampüs Kâşifi']",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-06",
+   "step": "23. farklı lokasyon",
+   "expected": "201, 'Ayazağa Ustası' (eşik 23)",
+   "actual": "201, ['Ayazağa Ustası']",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-06",
+   "step": "Aradaki check-in'ler yalnızca lokasyon rozeti",
+   "expected": "hepsi",
+   "actual": "hepsi",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-06",
+   "step": "6. Koleksiyon",
+   "expected": "demo_mode, visited 23, 4 aktivite rozeti eşik sırasıyla, hepsi is_demo",
+   "actual": "True, 23, [1, 5, 10, 23]",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-06",
+   "step": "6. badge_earned bildirimleri",
+   "expected": "27",
+   "actual": "27",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-06",
+   "step": "7. (temizlik) demo işaretini kaldır",
+   "expected": "200, is_demo: false",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US13-06",
+   "step": "7. demo_mode false, rozetler duruyor",
+   "expected": "false, 23",
+   "actual": "False, 23",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-01",
+   "step": "1. K adına etkinlik",
+   "expected": "201",
+   "actual": "201",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-01",
+   "step": "2. L adına etkinlik",
+   "expected": "403 NOT_CLUB_REPRESENTATIVE",
+   "actual": "403 NOT_CLUB_REPRESENTATIVE",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-01",
+   "step": "3. ogrenci-a: takvim ve harita",
+   "expected": "listede, lokasyon Merkezî Derslik B",
+   "actual": "True, Merkezî Derslik B",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-02",
+   "step": "Bitiş < başlangıç",
+   "expected": "422 EVENT_ENDS_BEFORE_START",
+   "actual": "422 EVENT_ENDS_BEFORE_START",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-03",
+   "step": "1. Lokasyon ve saati değiştir",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-03",
+   "step": "2. ogrenci-a: yeni saat ve lokasyon",
+   "expected": "Merkezî Derslik C, 2026-12-17T17:53",
+   "actual": "Merkezî Derslik C, 2026-12-17T17:53",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-03",
+   "step": "3. İptal et",
+   "expected": "200, status: cancelled",
+   "actual": "200 cancelled",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-03",
+   "step": "3. Listeden kalktı",
+   "expected": "yok",
+   "actual": "False",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-03",
+   "step": "3. Ayrıntı: iptal",
+   "expected": "200, cancelled",
+   "actual": "200 cancelled",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-04",
+   "step": "1. İki etkinlik, iki farklı lokasyon",
+   "expected": "2 ve 2",
+   "actual": "2, 2",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-04",
+   "step": "2. Ayrıntı: başlık, saat, açıklama, lokasyon",
+   "expected": "dolu",
+   "actual": "Hafta 0 prod1217, 2026-12-17T13:53:54Z, Elektrik-Elektronik Fakültesi",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-05",
+   "step": "happening_now=true",
+   "expected": "devam eden var, ileri yok",
+   "actual": "şu an=True, ileri=False",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-01",
+   "step": "1. Başlığı bildir",
+   "expected": "201",
+   "actual": "201",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-01",
+   "step": "1. Yorumu bildir",
+   "expected": "201",
+   "actual": "201",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-01",
+   "step": "2. İkisi kuyrukta, gerekçeleriyle",
+   "expected": "open, open",
+   "actual": "open, open",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-01",
+   "step": "3. Yorumu kaldır",
+   "expected": "200, removed",
+   "actual": "200 removed",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-01",
+   "step": "4. Yorum: is_removed, body null",
+   "expected": "True, None",
+   "actual": "True, None",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-11",
+   "step": "Tek kaldırma bildirimi, target_type comment",
+   "expected": "1, comment",
+   "actual": "1, comment",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-11",
+   "step": "actor: null, ek alan yok",
+   "expected": "actor None; reporter/reason/moderator yok",
+   "actual": "None, ['actor', 'created_at', 'event_type', 'id', 'is_read', 'target_id', 'target_title', 'target_type']",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-03",
+   "step": "1. Reddet",
+   "expected": "200, dismissed",
+   "actual": "200 dismissed",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-03",
+   "step": "2. Açık kuyrukta yok",
+   "expected": "yok",
+   "actual": "False",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-03",
+   "step": "3. Başlık değişmeden görünür",
+   "expected": "is_removed false, başlık dolu",
+   "actual": "False, US16-01 prod1217",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-03",
+   "step": "(ek) Kaldırılmış öğeyi reddet",
+   "expected": "409 ITEM_REMOVED",
+   "actual": "409 ITEM_REMOVED",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-07",
+   "step": "1. ogrenci-b tekrar bildirir",
+   "expected": "409 ALREADY_REPORTED",
+   "actual": "409 ALREADY_REPORTED",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-07",
+   "step": "2. Açık öğeler arasında değil",
+   "expected": "değil",
+   "actual": "False",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-07",
+   "step": "3. kulup-temsilcisi bildirir",
+   "expected": "201",
+   "actual": "201",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-07",
+   "step": "4. Yeniden açık, report_count 2, iki gerekçe",
+   "expected": "open, 2, 2",
+   "actual": "open, 2, 2",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-07",
+   "step": "4. Açık öğelerin başında",
+   "expected": "ilk",
+   "actual": "('thread', 3)",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-06",
+   "step": "1. Kendi başlığı",
+   "expected": "409 CANNOT_REPORT_OWN_ITEM 'Kendi içeriğinizi bildiremezsiniz.'",
+   "actual": "409 CANNOT_REPORT_OWN_ITEM",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-06",
+   "step": "2. ogrenci-b bildirir",
+   "expected": "201",
+   "actual": "201",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-06",
+   "step": "2. İkinci kez",
+   "expected": "409 ALREADY_REPORTED 'Bu içeriği zaten bildirdiniz.'",
+   "actual": "409 ALREADY_REPORTED",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-06",
+   "step": "3. Üye olmayan ogrenci-c",
+   "expected": "403 COMMUNITY_MEMBERS_ONLY 'Bu içeriği bildirmek için topluluğa katılın.'",
+   "actual": "403 COMMUNITY_MEMBERS_ONLY",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-06",
+   "step": "4. Kaldırılmış yorum",
+   "expected": "409 ITEM_REMOVED 'Bu içerik bir moderatör tarafından kaldırıldı.'",
+   "actual": "409 ITEM_REMOVED",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-06",
+   "step": "(ek) Olmayan öğe",
+   "expected": "404 ITEM_NOT_FOUND",
+   "actual": "404 ITEM_NOT_FOUND",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-06",
+   "step": "5. report_count 1",
+   "expected": "1",
+   "actual": "1",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-05",
+   "step": "1. T'yi kaldırmayı dene",
+   "expected": "403 CANNOT_MODERATE_OWN_ITEM 'Kendi içeriğiniz hakkında karar veremezsiniz.'",
+   "actual": "403 CANNOT_MODERATE_OWN_ITEM",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-05",
+   "step": "1. K'yi reddetmeyi dene",
+   "expected": "403 CANNOT_MODERATE_OWN_ITEM",
+   "actual": "403 CANNOT_MODERATE_OWN_ITEM",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-05",
+   "step": "2. Admin K'yi reddeder",
+   "expected": "200, dismissed",
+   "actual": "200 dismissed",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-05",
+   "step": "3. Admin T'yi kaldırır",
+   "expected": "200, removed",
+   "actual": "200 removed",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-05",
+   "step": "4. Admin kendi A'sını kaldırır",
+   "expected": "200, removed",
+   "actual": "200 removed",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-05",
+   "step": "4. Admin'e kaldırma bildirimi yok",
+   "expected": "0",
+   "actual": "0",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-08",
+   "step": "1. Yalnızca X'in öğeleri",
+   "expected": "hepsi X, X öğesi var, Y yok",
+   "actual": "topluluklar=[1]",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-08",
+   "step": "2. ?community_id=Y",
+   "expected": "403 FORBIDDEN",
+   "actual": "403 FORBIDDEN",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-08",
+   "step": "3. Admin ikisini de görür",
+   "expected": "X ve Y öğesi",
+   "actual": "X=True, Y=True",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-08",
+   "step": "4. Admin: X moderatörlüğünü kaldır",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-08",
+   "step": "4. Kuyruk boş",
+   "expected": "200, items: []",
+   "actual": "200 0",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-08",
+   "step": "5. (temizlik) yeniden ata",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-08",
+   "step": "(ek) Olmayan öğeye karar",
+   "expected": "404 MODERATION_ITEM_NOT_FOUND",
+   "actual": "404 MODERATION_ITEM_NOT_FOUND",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-09",
+   "step": "1. Başlık: is_removed, title/body boş",
+   "expected": "True, None, None",
+   "actual": "True, None, None",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-09",
+   "step": "1. Yorum: body null, is_removed false",
+   "expected": "None, False",
+   "actual": "None, False",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-09",
+   "step": "2. Yorumu bildir",
+   "expected": "409 ITEM_REMOVED",
+   "actual": "409 ITEM_REMOVED",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-10",
+   "step": "1. ogrenci-b bildirir",
+   "expected": "201",
+   "actual": "201",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-10",
+   "step": "1. moderator-x bildirir",
+   "expected": "201",
+   "actual": "201",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-10",
+   "step": "1. kulup-temsilcisi bildirir",
+   "expected": "201",
+   "actual": "201",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-10",
+   "step": "2. Başlık değişmeden görünür",
+   "expected": "is_removed false, aynı başlık",
+   "actual": "False, US16-10 prod1217",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-10",
+   "step": "3. report_count 3, üç gerekçe",
+   "expected": "3",
+   "actual": "3, ['Gerekçe B', 'Gerekçe K', 'Gerekçe M']",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-10",
+   "step": "3. reported_texts ve current_text",
+   "expected": "metin dolu ve aynı",
+   "actual": "1 metin, current=True",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-04",
+   "step": "1. Uygunsuz yorum",
+   "expected": "201",
+   "actual": "201",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-04",
+   "step": "2. ogrenci-b yorumu görür",
+   "expected": "is_removed false, body dolu",
+   "actual": "False, True",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-04",
+   "step": "3. Kuyrukta otomatik işaretli",
+   "expected": "open, report_count 0, ai_score ≥ 0.5",
+   "actual": "open, 0, 0.8, harassment",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-01",
+   "step": "2. İki yanıt bildirimi, okunmamış",
+   "expected": "2, okunmamış",
+   "actual": "2, [False, False]",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-01",
+   "step": "2. En yenisi üstte",
+   "expected": "created_at azalan",
+   "actual": "['2026-12-17T11:55:40Z', '2026-12-17T11:55:38Z']",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-01",
+   "step": "2. Okunmamış sayısı",
+   "expected": "2",
+   "actual": "2",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-01",
+   "step": "3. Birini aç (okundu)",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-01",
+   "step": "3. Okunmamış sayısı",
+   "expected": "1",
+   "actual": "1",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-01",
+   "step": "4. Tümünü okundu işaretle",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-01",
+   "step": "4. Okunmamış sayısı",
+   "expected": "0",
+   "actual": "0",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-05",
+   "step": "Ön koşul: okunmamış yanıt bildirimi",
+   "expected": "1, okunmamış",
+   "actual": "1, [False]",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-05",
+   "step": "Bildirimde başlık adı yok",
+   "expected": "target_title: null",
+   "actual": "None",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-05",
+   "step": "Başlık: 200, is_removed, title/body null",
+   "expected": "200, True, None, None",
+   "actual": "True, None, None",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-05",
+   "step": "Bildirimi okundu yap",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-05",
+   "step": "Okundu",
+   "expected": "is_read: true",
+   "actual": "True",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-06",
+   "step": "1. ogrenci-b: okundu yap",
+   "expected": "404 NOTIFICATION_NOT_FOUND 'Bildirim bulunamadı.'",
+   "actual": "404 NOTIFICATION_NOT_FOUND",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-06",
+   "step": "2. ogrenci-b listesinde yok",
+   "expected": "yok",
+   "actual": "False",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-06",
+   "step": "3. ogrenci-a okunmamış sayısı",
+   "expected": 2,
+   "actual": "2",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-02",
+   "step": "petition_community_created → ogrenci-a (community 3)",
+   "expected": "1 bildirim, başkasında yok",
+   "actual": "1, başka: yok",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-02",
+   "step": "petition_community_created → ogrenci-b (community 3)",
+   "expected": "1 bildirim, başkasında yok",
+   "actual": "1, başka: yok",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-02",
+   "step": "group_invitation → ogrenci-b (study_group 1)",
+   "expected": "1 bildirim, başkasında yok",
+   "actual": "1, başka: yok",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-02",
+   "step": "group_invitation → moderator-x (study_group 1)",
+   "expected": "1 bildirim, başkasında yok",
+   "actual": "1, başka: yok",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-02",
+   "step": "group_join_request → ogrenci-a (study_group 3)",
+   "expected": "2 bildirim, başkasında yok",
+   "actual": "2, başka: yok",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-02",
+   "step": "group_request_accepted → ogrenci-b (study_group 3)",
+   "expected": "1 bildirim, başkasında yok",
+   "actual": "1, başka: yok",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-02",
+   "step": "group_request_rejected → moderator-x (study_group 3)",
+   "expected": "1 bildirim, başkasında yok",
+   "actual": "1, başka: yok",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-02",
+   "step": "group_removed → ogrenci-b (study_group 3)",
+   "expected": "1 bildirim, başkasında yok",
+   "actual": "1, başka: yok",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-02",
+   "step": "group_removed → ogrenci-b (study_group 2)",
+   "expected": "1 bildirim, başkasında yok",
+   "actual": "1, başka: yok",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-02",
+   "step": "content_removed → ogrenci-a (comment 3)",
+   "expected": "1 bildirim, başkasında yok",
+   "actual": "1, başka: yok",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-02",
+   "step": "content_removed → moderator-x (thread 5)",
+   "expected": "1 bildirim, başkasında yok",
+   "actual": "1, başka: yok",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-02",
+   "step": "g: rozet kazanıldı (ogrenci-a)",
+   "expected": "kazanılan rozet sayısı (3)",
+   "actual": "3",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-02",
+   "step": "f: ilan olayları",
+   "expected": "—",
+   "actual": "çalıştırılmadı: ⏳ #23 (ilan API'si)",
+   "ok": null
+  },
+  {
+   "scenario": "MT-US01-03",
+   "step": "1. Doğrulanmış adresle kayıt",
+   "expected": "409 EMAIL_ALREADY_REGISTERED 'Bu adresle zaten bir hesap var. Giriş yapabilirsiniz.'",
+   "actual": "409 EMAIL_ALREADY_REGISTERED",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US17-02",
+   "step": "1. Eksik/yanlış sütun",
+   "expected": "422 CSV_INVALID, expected_columns, missing_columns",
+   "actual": "422 CSV_INVALID, beklenen=['course_code', 'course_name', 'crn', 'instructor'], eksik=['course_code']",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US17-02",
+   "step": "Güncel dönem ve katalog değişmedi",
+   "expected": "2026-2027-guz, 3",
+   "actual": "2026-2027-guz, 3",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US17-02",
+   "step": "(ek) Öğrenciyle yükle",
+   "expected": "403 FORBIDDEN",
+   "actual": "403 FORBIDDEN",
+   "ok": true
+  }
+ ]
+}
