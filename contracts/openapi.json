@@ -632,6 +632,25 @@
         "title": "ClientType",
         "type": "string"
       },
+      "ClubCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "examples": [
+              "Satranç Kulübü"
+            ],
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ClubCreate",
+        "type": "object"
+      },
       "ClubOut": {
         "properties": {
           "can_manage": {
@@ -2221,6 +2240,60 @@
         "title": "LocationCategory",
         "type": "string"
       },
+      "LocationCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/LocationCategory"
+          },
+          "checkin_radius_m": {
+            "description": "Check-in yarıçapı (metre).",
+            "maximum": 500.0,
+            "minimum": 10.0,
+            "title": "Checkin Radius M",
+            "type": "integer"
+          },
+          "code": {
+            "description": "Kalıcı kısa ad: küçük harf, rakam ve tire. Sonradan değiştirilemez.",
+            "examples": [
+              "mustafa-inan-kutuphanesi"
+            ],
+            "maxLength": 48,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "title": "Code",
+            "type": "string"
+          },
+          "latitude": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude",
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "category",
+          "latitude",
+          "longitude",
+          "checkin_radius_m"
+        ],
+        "title": "LocationCreate",
+        "type": "object"
+      },
       "LocationOut": {
         "description": "Haritada işaret ve check-in için kampüs noktası (FR-31, ADR-0010 §1).",
         "properties": {
@@ -2264,6 +2337,77 @@
           "checkin_radius_m"
         ],
         "title": "LocationOut",
+        "type": "object"
+      },
+      "LocationUpdate": {
+        "additionalProperties": false,
+        "description": "Yalnızca gönderilen alanlar değişir. `code` kalıcıdır, gönderilirse 422.",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocationCategory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "checkin_radius_m": {
+            "anyOf": [
+              {
+                "description": "Check-in yarıçapı (metre).",
+                "maximum": 500.0,
+                "minimum": 10.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkin Radius M"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": -90.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "maximum": 180.0,
+                "minimum": -180.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "LocationUpdate",
         "type": "object"
       },
       "LoginIn": {
@@ -4443,6 +4587,370 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/admin/clubs": {
+      "post": {
+        "description": "Ad baştaki/sondaki ve tekrarlanan boşluklar atılarak kaydedilir.",
+        "operationId": "admin_create_club",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClubCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubRef"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "İstek mevcut durumla çakışıyor."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Kulüp oluştur",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/clubs/{club_id}/representatives": {
+      "get": {
+        "operationId": "admin_list_club_representatives",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "club_id",
+            "required": true,
+            "schema": {
+              "title": "Club Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Sayfa başına öğe sayısı (en fazla 100).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Sayfa başına öğe sayısı (en fazla 100).",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_AdminUserOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "İstek geçersiz."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Kulübün temsilcileri",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/clubs/{club_id}/representatives/{user_id}": {
+      "delete": {
+        "description": "Kulüp adına etkinlik açma yetkisi hemen kalkar. Kullanıcının temsilcisi olduğu başka kulüp kalmadıysa `club_representative` rolü de kalkar. Temsilci değilse bir şey değişmez.",
+        "operationId": "admin_remove_club_representative",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "club_id",
+            "required": true,
+            "schema": {
+              "title": "Club Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Kulüp temsilciliğini geri al",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "description": "Kullanıcı kulüp adına etkinlik yayımlayabilir ve `club_representative` rolünü alır; ikisi de bir sonraki istekte geçerli. Zaten temsilciyse bir şey değişmez. E-postası doğrulanmamış hesap atanamaz (`409 USER_NOT_VERIFIED`).",
+        "operationId": "admin_add_club_representative",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "club_id",
+            "required": true,
+            "schema": {
+              "title": "Club Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "İstek mevcut durumla çakışıyor."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Kulübe temsilci ata",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/courses/import": {
       "post": {
         "description": "UTF-8 CSV, en fazla 2 MB; sütunlar: course_code, course_name, crn, instructor. Geçersiz satırlar atlanır ve gerekçesiyle raporda listelenir. Sütunları yanlış dosya bütünüyle reddedilir: `422 CSV_INVALID`, `details.expected_columns`. `make_current`, en az bir ders yüklendiyse dönemi güncel yapar.",
@@ -4515,6 +5023,250 @@
           }
         ],
         "summary": "Dönemin ders listesini CSV'den yükle",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/locations": {
+      "post": {
+        "description": "Nokta hemen etkinliklerde ve check-in'de kullanılabilir. Kısa ad (`code`) kalıcıdır; kaldırılmış bir noktanınki de yeniden kullanılamaz (`409 LOCATION_CODE_TAKEN`).",
+        "operationId": "admin_create_location",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "İstek mevcut durumla çakışıyor."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Kampüs noktası ekle",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/locations/{location_id}": {
+      "delete": {
+        "description": "Süren veya yaklaşan (iptal edilmemiş) etkinliği olan nokta kaldırılmaz (`409 LOCATION_HAS_UPCOMING_EVENTS`); önce etkinlikler taşınmalı ya da iptal edilmeli. Kaldırılan nokta listelerden çıkar; geçmiş etkinlikler ve check-in'ler kalır.",
+        "operationId": "admin_remove_location",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "title": "Location Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "İstek mevcut durumla çakışıyor."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Kampüs noktasını kaldır",
+        "tags": [
+          "admin"
+        ]
+      },
+      "patch": {
+        "description": "Yalnızca gönderilen alanlar değişir. `code` değiştirilemez (422).",
+        "operationId": "admin_update_location",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "title": "Location Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocationUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Kampüs noktasını düzenle",
         "tags": [
           "admin"
         ]
@@ -4993,7 +5745,7 @@
     },
     "/api/v1/admin/users/{user_id}/roles": {
       "put": {
-        "description": "Roller verilen kümeyle değişir ve kullanıcının bir sonraki isteğinde geçerli olur. Yönetici kendi `admin` rolünü kaldıramaz (`409 ADMIN_SELF_DEMOTION`); e-postası doğrulanmamış hesaba rol verilmez (`409 USER_NOT_VERIFIED`).",
+        "description": "Roller verilen kümeyle değişir ve kullanıcının bir sonraki isteğinde geçerli olur. Yönetici kendi `admin` rolünü kaldıramaz (`409 ADMIN_SELF_DEMOTION`); e-postası doğrulanmamış hesaba rol verilmez (`409 USER_NOT_VERIFIED`). `club_representative` kulüp temsilcilerinden gelir: kulübü olmayana verilemez, kulübü olandan alınamaz (`409 CLUB_ROLE_MANAGED`).",
         "operationId": "admin_set_user_roles",
         "parameters": [
           {

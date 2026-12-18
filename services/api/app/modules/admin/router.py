@@ -1,9 +1,12 @@
-"""T-12.1 yönetim uçları (#34; FR-43, FR-44, FR-46). Hepsi yalnızca `admin` rolüne açıktır."""
+"""Yönetim uçları: T-12.1 (#34; FR-43, FR-44, FR-46), T-12.3 (#218; FR-45, FR-47).
+
+Hepsi yalnızca `admin` rolüne açıktır.
+"""
 
 from collections.abc import Callable, Coroutine
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile, status
 from fastapi.routing import APIRoute
 from sqlalchemy.orm import Session
 
@@ -17,14 +20,19 @@ from app.modules.courses.public import (
     CourseImportReport,
     CsvInvalidError,
 )
+from app.modules.events.public import ClubRef
+from app.modules.locations.public import LocationOut
 from app.modules.users.public import Role
 
 from . import service
 from .schemas import (
     AdminUserOut,
+    ClubCreate,
     CurrentTermIn,
     CurrentTermOut,
     DemoAccountIn,
+    LocationCreate,
+    LocationUpdate,
     PetitionThresholdIn,
     PetitionThresholdOut,
     PetitionThresholdUpdateOut,
@@ -107,7 +115,9 @@ def get_user(user_id: int, db: Session = Depends(get_db)) -> AdminUserOut:
     description=(
         "Roller verilen kümeyle değişir ve kullanıcının bir sonraki isteğinde geçerli olur. "
         "Yönetici kendi `admin` rolünü kaldıramaz (`409 ADMIN_SELF_DEMOTION`); e-postası "
-        "doğrulanmamış hesaba rol verilmez (`409 USER_NOT_VERIFIED`)."
+        "doğrulanmamış hesaba rol verilmez (`409 USER_NOT_VERIFIED`). `club_representative` "
+        "kulüp temsilcilerinden gelir: kulübü olmayana verilemez, kulübü olandan alınamaz "
+        "(`409 CLUB_ROLE_MANAGED`)."
     ),
 )
 def set_user_roles(
@@ -230,3 +240,123 @@ def set_petition_threshold(
     body: PetitionThresholdIn, db: Session = Depends(get_db)
 ) -> PetitionThresholdUpdateOut:
     return service.set_petition_threshold(db, body.threshold)
+
+
+# ---------------------------------------------------------------------------
+# Kampüs noktaları (FR-45, #218)
+# ---------------------------------------------------------------------------
+@router.post(
+    "/locations",
+    response_model=LocationOut,
+    status_code=status.HTTP_201_CREATED,
+    responses=error_responses(401, 403, 409, 422),
+    summary="Kampüs noktası ekle",
+    description=(
+        "Nokta hemen etkinliklerde ve check-in'de kullanılabilir. Kısa ad (`code`) kalıcıdır; "
+        "kaldırılmış bir noktanınki de yeniden kullanılamaz (`409 LOCATION_CODE_TAKEN`)."
+    ),
+)
+def create_location(body: LocationCreate, db: Session = Depends(get_db)) -> LocationOut:
+    return service.create_location(db, body)
+
+
+@router.patch(
+    "/locations/{location_id}",
+    response_model=LocationOut,
+    responses=error_responses(401, 403, 404, 422),
+    summary="Kampüs noktasını düzenle",
+    description="Yalnızca gönderilen alanlar değişir. `code` değiştirilemez (422).",
+)
+def update_location(
+    location_id: int, body: LocationUpdate, db: Session = Depends(get_db)
+) -> LocationOut:
+    return service.update_location(db, location_id, body)
+
+
+@router.delete(
+    "/locations/{location_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses=error_responses(401, 403, 404, 409, 422),
+    summary="Kampüs noktasını kaldır",
+    description=(
+        "Süren veya yaklaşan (iptal edilmemiş) etkinliği olan nokta kaldırılmaz "
+        "(`409 LOCATION_HAS_UPCOMING_EVENTS`); önce etkinlikler taşınmalı ya da iptal edilmeli. "
+        "Kaldırılan nokta listelerden çıkar; geçmiş etkinlikler ve check-in'ler kalır."
+    ),
+)
+def remove_location(location_id: int, db: Session = Depends(get_db)) -> Response:
+    service.remove_location(db, location_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------------------------------------------------------------------------
+# Kulüpler ve temsilciler (FR-47, #218)
+# ---------------------------------------------------------------------------
+@router.post(
+    "/clubs",
+    response_model=ClubRef,
+    status_code=status.HTTP_201_CREATED,
+    responses=error_responses(401, 403, 409, 422),
+    summary="Kulüp oluştur",
+    description="Ad baştaki/sondaki ve tekrarlanan boşluklar atılarak kaydedilir.",
+)
+def create_club(body: ClubCreate, db: Session = Depends(get_db)) -> ClubRef:
+    return service.create_club(db, body.name)
+
+
+@router.get(
+    "/clubs/{club_id}/representatives",
+    response_model=Page[AdminUserOut],
+    responses=error_responses(400, 401, 403, 404, 422),
+    summary="Kulübün temsilcileri",
+)
+def list_club_representatives(
+    club_id: int, params: CursorParams = Depends(), db: Session = Depends(get_db)
+) -> Page[AdminUserOut]:
+    page = service.list_club_representatives(db, club_id, params)
+    return Page[AdminUserOut](items=page.items, next_cursor=page.next_cursor)
+
+
+@router.put(
+    "/clubs/{club_id}/representatives/{user_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses=error_responses(401, 403, 404, 409, 422),
+    summary="Kulübe temsilci ata",
+    description=(
+        "Kullanıcı kulüp adına etkinlik yayımlayabilir ve `club_representative` rolünü alır; "
+        "ikisi de bir sonraki istekte geçerli. Zaten temsilciyse bir şey değişmez. E-postası "
+        "doğrulanmamış hesap atanamaz (`409 USER_NOT_VERIFIED`)."
+    ),
+)
+def add_club_representative(
+    club_id: int,
+    user_id: int,
+    admin: CurrentUser = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> Response:
+    service.add_club_representative(db, admin.id, club_id, user_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete(
+    "/clubs/{club_id}/representatives/{user_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses=error_responses(401, 403, 404, 422),
+    summary="Kulüp temsilciliğini geri al",
+    description=(
+        "Kulüp adına etkinlik açma yetkisi hemen kalkar. Kullanıcının temsilcisi olduğu başka "
+        "kulüp kalmadıysa `club_representative` rolü de kalkar. Temsilci değilse bir şey "
+        "değişmez."
+    ),
+)
+def remove_club_representative(
+    club_id: int,
+    user_id: int,
+    admin: CurrentUser = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> Response:
+    service.remove_club_representative(db, admin.id, club_id, user_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

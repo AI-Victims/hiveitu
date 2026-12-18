@@ -105,10 +105,13 @@ def test_club_integrity_error_other_than_a_duplicate_is_not_a_409(
 
 
 def test_concurrent_duplicate_representative_is_ignored(
-    db: Session, clubs: dict[str, int], rep_k: User, monkeypatch: pytest.MonkeyPatch
+    db: Session, clubs: dict[str, int], rep_k: User
 ) -> None:
-    """Çift tıklama: ön kontrolü geçen ikinci ekleme 1062'ye takılır ve sessizce geçer (M-03)."""
-    monkeypatch.setattr(event_service, "_is_representative", lambda *_: False)
+    """Çift tıklama: ikinci ekleme 1062'ye takılır ve sessizce geçer (M-03).
+
+    #317'den beri ön kontrol yok (eski görüntüde silinmiş satırı "var" sanıyordu); `rep_k` zaten
+    temsilci olduğu için ekleme her zaman doğrudan 1062'ye gider.
+    """
     add_club_representative(db, clubs["K"], rep_k.id)
     count = db.scalar(
         select(func.count())

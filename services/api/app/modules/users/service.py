@@ -9,7 +9,7 @@ eder.
 from collections.abc import Iterable
 from datetime import datetime
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, insert, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError
@@ -113,19 +113,63 @@ def lock_active_admin(db: Session, admin_id: int, *, target_id: int) -> bool:
 
 
 def set_user_roles(db: Session, user_id: int, roles: Iterable[Role]) -> User:
-    """Kullanıcının rollerini verilen kümeyle değiştirir. Etkisi bir sonraki istekte görülür."""
-    wanted = {Role(r).value for r in roles}
+    """Kullanıcının rollerini verilen kümeyle değiştirir. Etkisi bir sonraki istekte görülür.
+
+    Fark kilitli okumayla hesaplanır ve doğrudan SQL ile yazılır: oturumdaki `user.roles`
+    isteğin başındaki görüntü olabilir; aynı anda rolü değiştiren bir istekten sonra var olan
+    rolü ekleyip 500 alırdı (#317 incelemesi, ADR-0014 §3).
+    """
+    wanted = {Role(r) for r in roles}
     if not wanted:
         raise ValueError("Bir kullanıcının en az bir rolü olmalı.")
     user = _require_user(db, user_id)
-    current = {r.role: r for r in user.roles}
-    for role, link in current.items():
-        if role not in wanted:
-            user.roles.remove(link)
-    for role in sorted(wanted - current.keys()):
-        user.roles.append(UserRole(role=role))
+    current = locked_roles(db, user_id)
+    for role in sorted(current - wanted):
+        revoke_role(db, user_id, role)
+    for role in sorted(wanted - current):
+        grant_role(db, user_id, role)
+    # Yazılacak bir şey olmasa da (istenen küme aynı anda gelen bir değişiklikle zaten oluşmuş)
+    # oturumdaki liste istek başındaki görüntüdür; commit'ten sonra yeniden okunur.
+    _forget_roles(db, user_id)
     db.commit()
     return user
+
+
+def locked_roles(db: Session, user_id: int) -> set[Role]:
+    """Kullanıcının rollerini kilitli okur: en son commit edilmiş hâl (#218).
+
+    Düz okuma REPEATABLE READ'de isteğin ilk okumasındaki görüntüyü verir ve bu arada başka
+    bir isteğin verdiği/aldığı rolü görmez (ADR-0014). Çağıran önce kullanıcının satırını
+    kilitler (`lock_active_admin`); rolü değiştiren her yol aynı kilidi alır.
+    """
+    rows = db.scalars(select(UserRole.role).where(UserRole.user_id == user_id).with_for_update())
+    return {Role(role) for role in rows}
+
+
+def grant_role(db: Session, user_id: int, role: Role) -> None:
+    """Rolü ekler; zaten varsa bir şey yapmaz. Commit çağıranındır (#218).
+
+    Oturumda eski görüntüden yüklenmiş bir `UserRole` nesnesi olabilir; ORM yerine doğrudan
+    `INSERT` kullanılır. Kullanıcı satırı kilitli olmalı (`locked_roles`).
+    """
+    if role not in locked_roles(db, user_id):
+        db.execute(insert(UserRole).values(user_id=user_id, role=Role(role).value))
+        _forget_roles(db, user_id)
+
+
+def revoke_role(db: Session, user_id: int, role: Role) -> None:
+    """Rolü kaldırır; yoksa bir şey yapmaz. Commit çağıranındır (#218)."""
+    db.execute(
+        delete(UserRole).where(UserRole.user_id == user_id, UserRole.role == Role(role).value)
+    )
+    _forget_roles(db, user_id)
+
+
+def _forget_roles(db: Session, user_id: int) -> None:
+    """Doğrudan SQL'den sonra oturumdaki `user.roles` eskir; sonraki erişimde yeniden okunur."""
+    user = db.get(User, user_id)
+    if user is not None:
+        db.expire(user, ["roles"])
 
 
 def set_user_status(db: Session, user_id: int, status: UserStatus) -> User:

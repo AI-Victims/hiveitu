@@ -157,7 +157,11 @@ def update_location(
     checkin_radius_m: int | None = None,
 ) -> LocationOut:
     """Yalnızca verilen alanları değiştirir. Kaldırılmış lokasyon için `LOCATION_NOT_FOUND`."""
-    row = db.scalar(select(CampusLocation).where(CampusLocation.id == location_id, _active()))
+    # Kilitli okuma: aynı anda kaldırılan nokta kilit açılınca kaldırılmış görünür (404); düz
+    # okuma isteğin başındaki görüntüde onu etkin görüp güncellerdi (#317 incelemesi).
+    row = db.scalar(
+        _select_active(location_id).with_for_update().execution_options(populate_existing=True)
+    )
     if row is None:
         raise not_found()
     if name is not None:

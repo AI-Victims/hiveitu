@@ -5,10 +5,11 @@
 - `admin` (#34, FR-45): `create_location`, `update_location`. Kaldırma için
   `events.public.remove_location_unless_upcoming` (kilitli; yaklaşan etkinliği olanı reddeder).
 - `events`: `get_location(for_share=True)` ve `lock_location` (kaldırma ile etkinlik açma sırayla).
+- `admin` (#218): `CODE_MAX`, `NAME_MAX` nokta doğrulaması için.
 - Dev/test: `seed_campus_locations` (idempotent; migration aynı listeyi prod'a ekler).
 """
 
-from .models import CampusLocation, LocationCategory
+from .models import CODE_MAX, NAME_MAX, CampusLocation, LocationCategory
 from .schemas import LocationOut
 from .service import (
     LOCATION_NOT_FOUND,
@@ -21,6 +22,8 @@ from .service import (
 )
 
 __all__ = [
+    "CODE_MAX",
+    "NAME_MAX",
     "LOCATION_NOT_FOUND",
     "CampusLocation",
     "LocationCategory",

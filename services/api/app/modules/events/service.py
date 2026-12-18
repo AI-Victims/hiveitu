@@ -6,7 +6,7 @@ için giriş yeterlidir. "Şu an" sunucunun saatine göre hesaplanır (`clock.ut
 
 from datetime import datetime
 
-from sqlalchemy import Select, exists, select
+from sqlalchemy import Select, delete, exists, insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -343,25 +343,53 @@ def add_club_representative(db: Session, club_id: int, user_id: int) -> None:
         raise ConflictError(
             "USER_NOT_VERIFIED", "E-postası doğrulanmamış bir hesap kulüp temsilcisi yapılamaz."
         )
-    if _is_representative(db, club_id, user_id):
-        return
+    # Ön kontrol yok: düz okuma isteğin başındaki görüntüyü görür ve bu arada silinmiş satırı
+    # "zaten var" sanardı (#317 incelemesi). Doğrudan `INSERT`; yalnızca 1062 "zaten temsilci".
     try:
         with db.begin_nested():
-            db.add(ClubRepresentative(club_id=club_id, user_id=user_id))
-            db.flush()
+            db.execute(insert(ClubRepresentative).values(club_id=club_id, user_id=user_id))
     except IntegrityError as exc:
-        # Eşzamanlı aynı ekleme (çift tıklama): yalnızca 1062 "zaten temsilci" demektir.
         if getattr(exc.orig, "args", (None,))[0] != _MYSQL_DUPLICATE_ENTRY:
             raise
 
 
-def _is_representative(db: Session, club_id: int, user_id: int) -> bool:
-    return db.get(ClubRepresentative, (club_id, user_id)) is not None
-
-
 def remove_club_representative(db: Session, club_id: int, user_id: int) -> None:
-    """Temsilciliği geri alır; temsilci değilse bir şey yapmaz (flush)."""
-    row = db.get(ClubRepresentative, (club_id, user_id))
-    if row is not None:
-        db.delete(row)
-        db.flush()
+    """Temsilciliği geri alır; temsilci değilse bir şey yapmaz. Bilinmeyen kulüp: 404."""
+    if db.get(Club, club_id) is None:
+        raise _club_not_found()
+    # Doğrudan `DELETE`: oturumdaki eski görüntü satırı hâlâ var sanabilir.
+    db.execute(
+        delete(ClubRepresentative).where(
+            ClubRepresentative.club_id == club_id, ClubRepresentative.user_id == user_id
+        )
+    )
+
+
+def represented_club_ids(db: Session, user_id: int) -> set[int]:
+    """Kullanıcının temsilcisi olduğu kulüpler, kilitli okumayla (en son commit edilmiş hâl).
+
+    Rol senkronu (#218) bununla karar verir: düz okuma, aynı anda commit edilen bir atamayı
+    veya geri almayı görmezdi (ADR-0014). Çağıran önce kullanıcı satırını kilitler.
+    """
+    rows = db.scalars(
+        select(ClubRepresentative.club_id)
+        .where(ClubRepresentative.user_id == user_id)
+        .with_for_update(read=True)
+    )
+    return set(rows)
+
+
+def list_club_representative_ids(
+    db: Session, club_id: int, params: CursorParams
+) -> CursorPage[int]:
+    """Kulübün temsilcileri (kullanıcı id'leri, artan). Bilinmeyen kulüp: 404."""
+    if db.get(Club, club_id) is None:
+        raise _club_not_found()
+    page = paginate(
+        db,
+        select(ClubRepresentative).where(ClubRepresentative.club_id == club_id),
+        params,
+        order_by=(ClubRepresentative.user_id,),
+        descending=False,
+    )
+    return CursorPage(items=[row.user_id for row in page.items], next_cursor=page.next_cursor)
