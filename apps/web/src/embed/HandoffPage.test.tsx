@@ -76,7 +76,7 @@ describe("HandoffPage", () => {
   it("takas reddedilirse hata gösterir, oturum açmaz ve kodu URL'den siler", async () => {
     setTokens({ accessToken: "old-access", refreshToken: "old-refresh" });
     vi.mocked(api.POST).mockResolvedValueOnce({
-      error: { error: { code: "HANDOFF_CODE_INVALID", message: "invalid" } },
+      error: { error: { code: "INVALID_HANDOFF_CODE", message: "invalid" } },
     } as never);
 
     const router = renderAt("/embed/handoff?code=used&next=/embed/courses");
@@ -88,12 +88,14 @@ describe("HandoffPage", () => {
     expect(getRefreshToken()).toBeNull();
   });
 
-  it("sunucuya ulaşılamazsa hata gösterir", async () => {
+  it("sunucuya ulaşılamazsa hata gösterir ve kodu URL'den siler", async () => {
     vi.mocked(api.POST).mockRejectedValueOnce(new TypeError("Failed to fetch"));
 
-    renderAt("/embed/handoff?code=abc123");
+    const router = renderAt("/embed/handoff?code=abc123");
 
     expect(await screen.findByText(HANDOFF_ERROR_MESSAGE)).toBeTruthy();
+    await waitFor(() => expect(router.state.location.search).toBe(""));
+    expect(router.state.historyAction).toBe("REPLACE");
     expect(getAccessToken()).toBeNull();
   });
 });
