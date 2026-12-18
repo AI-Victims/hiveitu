@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { router, Stack } from "expo-router";
-import { renderRouter } from "expo-router/testing-library";
+import { renderRouter, screen as routerScreen } from "expo-router/testing-library";
 import type { ReactNode } from "react";
 import { Alert, StyleSheet, type AlertButton } from "react-native";
 
@@ -95,7 +95,12 @@ async function renderScreen() {
   // Sekme odağı (`useFocusEffect`) için gezinme bağlamı gerekir. `Stack`, sekmeler gibi ekranı
   // başka sayfaya geçince de mount'lu tutar; `other` geri dönüş testleri için.
   return renderRouter(
-    { _layout: () => <Stack screenOptions={{ headerShown: false }} />, index: ProfileScreen, other: () => null },
+    {
+      _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+      index: ProfileScreen,
+      other: () => null,
+      "profile/badges": () => null,
+    },
     { initialUrl: "/", wrapper },
   );
 }
@@ -131,6 +136,16 @@ test("rozetler, topluluklar ve aktif ilanlar profilde görünür (kabul kriteri)
   expect(within(listings).getByText("Akşam halı saha")).toBeOnTheScreen();
   expect(within(listings).getByText("Spor · Stadyum · 20.12.2026 19:00")).toBeOnTheScreen();
   expect(within(listings).getByText("8/10 katılımcı")).toBeOnTheScreen();
+});
+
+test("rozetler bölümündeki 'Rozetlerim' düğmesi rozet koleksiyonunu açar (#30)", async () => {
+  serve({ profile: profile() });
+  await renderScreen();
+
+  const badges = within(await screen.findByTestId("profile-badges"));
+  await fireEvent.press(badges.getByRole("button", { name: "Rozetlerim ve check-in" }));
+
+  await waitFor(() => expect(routerScreen).toHavePathname("/profile/badges"));
 });
 
 test("boş bölümlerde açıklayıcı metin görünür", async () => {

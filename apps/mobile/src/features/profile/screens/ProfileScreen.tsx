@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -191,6 +191,16 @@ export default function ProfileScreen() {
           testID="profile-badges"
           title={`Rozetler (${data.badges.length})`}
           empty="Henüz rozet kazanmadınız."
+          footer={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Rozetlerim ve check-in"
+              style={styles.button}
+              onPress={() => router.push("/profile/badges")}
+            >
+              <Text style={styles.buttonText}>Rozetlerim ve check-in</Text>
+            </Pressable>
+          }
         >
           {data.badges.map((badge) => (
             <Item
@@ -236,11 +246,13 @@ function Section({
   testID,
   title,
   empty,
+  footer,
   children,
 }: {
   testID: string;
   title: string;
   empty: string;
+  footer?: ReactNode;
   children: ReactNode[];
 }) {
   return (
@@ -249,6 +261,7 @@ function Section({
         {title}
       </Text>
       {children.length > 0 ? children : <Text style={styles.secondary}>{empty}</Text>}
+      {footer}
     </View>
   );
 }
