@@ -27,7 +27,7 @@ function fileProblem(file: File | null): string | null {
   return null;
 }
 
-function Report({ report }: { report: ImportReport }) {
+function Report({ report, makeCurrent }: { report: ImportReport; makeCurrent: boolean }) {
   const counts = [
     `Yüklenen ders: ${report.courses_loaded}`,
     `Yüklenen şube: ${report.sections_loaded}`,
@@ -42,6 +42,10 @@ function Report({ report }: { report: ImportReport }) {
       <Typography variant="body2" sx={wrapText}>
         Dönem: {report.term_code}
       </Typography>
+      {/* Sunucu make_current'ı yalnızca en az bir ders yüklendiyse uygular (admin/service.py). */}
+      {makeCurrent && report.courses_loaded === 0 && (
+        <Alert severity="warning">Geçerli satır olmadığı için dönem güncel yapılmadı.</Alert>
+      )}
       <Stack component="ul" spacing={0.5} sx={{ m: 0, pl: 2 }}>
         {counts.map((text) => (
           <Typography component="li" variant="body2" key={text}>
@@ -104,7 +108,7 @@ export function CourseImportForm() {
     <Stack component="form" spacing={2} onSubmit={submit} noValidate sx={{ minWidth: 0 }}>
       <Typography variant="body2" color="text.secondary" sx={wrapText}>
         UTF-8 CSV, en fazla 2 MB. Sütunlar: course_code, course_name, crn, instructor. Geçersiz satırlar
-        atlanır ve raporda gerekçesiyle listelenir.
+        atlanır ve raporda gerekçesiyle listelenir. Bu dönemde dosyada olmayan dersler ve şubeler pasifleşir.
       </Typography>
       <Stack spacing={0.5} sx={{ minWidth: 0 }}>
         <Button component="label" variant="outlined" sx={{ alignSelf: "flex-start", minHeight: 44 }}>
@@ -162,7 +166,9 @@ export function CourseImportForm() {
           {errorMessage(importCourses.error)}
         </Alert>
       )}
-      {importCourses.data && <Report report={importCourses.data} />}
+      {importCourses.data && (
+        <Report report={importCourses.data} makeCurrent={importCourses.variables?.makeCurrent ?? false} />
+      )}
     </Stack>
   );
 }

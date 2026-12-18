@@ -177,6 +177,34 @@ describe("course import", () => {
     expect(within(section).queryByRole("table")).toBeNull();
   });
 
+  it("explains that courses and sections missing from the file are deactivated", async () => {
+    setup();
+    const section = await importSection();
+    expect(
+      within(section).getByText(/Bu dönemde dosyada olmayan dersler ve şubeler pasifleşir\./),
+    ).toBeTruthy();
+  });
+
+  it("warns that the term was not made current when no course was loaded", async () => {
+    setup({ post: () => ok(report({ courses_loaded: 0, sections_loaded: 0 })) });
+    const section = await fillImport({ makeCurrent: true });
+    upload(section);
+    expect(
+      await within(section).findByText("Geçerli satır olmadığı için dönem güncel yapılmadı."),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    { makeCurrent: false, loaded: 0 },
+    { makeCurrent: true, loaded: 12 },
+  ])("shows no term warning when makeCurrent=$makeCurrent and $loaded courses loaded", async ({ makeCurrent, loaded }) => {
+    setup({ post: () => ok(report({ courses_loaded: loaded })) });
+    const section = await fillImport({ makeCurrent });
+    upload(section);
+    await within(section).findByRole("heading", { name: "Yükleme raporu" });
+    expect(within(section).queryByText("Geçerli satır olmadığı için dönem güncel yapılmadı.")).toBeNull();
+  });
+
   it("disables the upload button while the upload is in flight", async () => {
     let resolve: (value: unknown) => void = () => {};
     setup({ post: () => new Promise((r) => (resolve = r)) });
