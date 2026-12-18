@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-query";
 
 import { api } from "../../app/api";
-import { toApiError } from "./errors";
+import { shouldRetry, toApiError } from "./errors";
 
 export { PetitionApiError } from "./errors";
 
@@ -30,17 +30,27 @@ export const PETITION_TYPE_LABELS: Record<PetitionType, string> = {
 
 export const petitionKeys = {
   all: ["petitions"] as const,
-  list: (type: PetitionType | null) => ["petitions", "list", type ?? "all"] as const,
+  list: (type: PetitionType | null, courseId: number | null = null) =>
+    courseId === null
+      ? (["petitions", "list", type ?? "all"] as const)
+      : (["petitions", "list", type ?? "all", { courseId }] as const),
+  detail: (petitionId: number) => ["petitions", "detail", petitionId] as const,
 };
 
 export const courseSearchKey = (q: string) => ["courses", "search", q] as const;
 
-export function petitionListOptions(client: PetitionsApi, type: PetitionType | null) {
+export function petitionListOptions(
+  client: PetitionsApi,
+  type: PetitionType | null,
+  courseId: number | null = null,
+) {
   return queryOptions({
-    queryKey: petitionKeys.list(type),
+    queryKey: petitionKeys.list(type, courseId),
+    retry: shouldRetry,
     queryFn: async () => {
+      const query = { type: type ?? undefined, limit: 50 };
       const { data, error, response } = await client.GET("/api/v1/petitions", {
-        params: { query: { type: type ?? undefined, limit: 50 } },
+        params: { query: courseId === null ? query : { ...query, course_id: courseId } },
       });
       if (data === undefined) throw toApiError(error, response);
       return data;
@@ -94,8 +104,8 @@ export function refreshPetitions(queryClient: QueryClient) {
   return queryClient.invalidateQueries({ queryKey: petitionKeys.all });
 }
 
-export function usePetitions(type: PetitionType | null) {
-  return useQuery(petitionListOptions(api, type));
+export function usePetitions(type: PetitionType | null, courseId: number | null = null) {
+  return useQuery(petitionListOptions(api, type, courseId));
 }
 
 export function useCourseSearch(q: string) {

@@ -9,7 +9,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useState } from "react";
-import { Link as RouterLink } from "react-router-dom";
+import { Link as RouterLink, useSearchParams } from "react-router-dom";
 
 import {
   PETITION_TYPE_LABELS,
@@ -19,6 +19,9 @@ import {
   useWithdrawSignature,
 } from "../api";
 import { PetitionCard } from "../components/PetitionCard";
+import { QueryErrorAlert } from "../components/QueryErrorAlert";
+import { getErrorMessage } from "../errors";
+import { petitionDetailPath, usePetitionsBasePath } from "../paths";
 
 const TYPE_FILTERS: { value: PetitionType | null; label: string }[] = [
   { value: null, label: "Tümü" },
@@ -28,10 +31,25 @@ const TYPE_FILTERS: { value: PetitionType | null; label: string }[] = [
   })),
 ];
 
+function parseCourseId(raw: string | null): number | null {
+  if (raw === null || !/^\d+$/.test(raw)) return null;
+  const id = Number(raw);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+function emptyMessage(type: PetitionType | null, courseId: number | null): string {
+  if (courseId !== null) return "Bu ders için henüz dilekçe açılmamış.";
+  if (type !== null) return "Bu türde dilekçe yok.";
+  return "Henüz dilekçe yok. İlk dilekçeyi siz açabilirsiniz.";
+}
+
 /** Dilekçeler ana sayfası: tür filtresi, imza sayısı, tek tıkla imzala / geri çek. */
 export function PetitionsPage() {
   const [type, setType] = useState<PetitionType | null>(null);
-  const petitions = usePetitions(type);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const courseId = parseCourseId(searchParams.get("course_id"));
+  const basePath = usePetitionsBasePath();
+  const petitions = usePetitions(type, courseId);
   const sign = useSignPetition();
   const withdraw = useWithdrawSignature();
 
@@ -54,7 +72,7 @@ export function PetitionsPage() {
         </Typography>
         <Button
           component={RouterLink}
-          to="new"
+          to={`${basePath}/new`}
           variant="contained"
           startIcon={<AddIcon />}
           sx={{ minHeight: 44 }}
@@ -84,9 +102,27 @@ export function PetitionsPage() {
         ))}
       </Stack>
 
+      {courseId !== null && (
+        <Alert
+          severity="info"
+          action={
+            <Button
+              color="inherit"
+              size="small"
+              onClick={() => setSearchParams({})}
+              sx={{ minHeight: 44 }}
+            >
+              Tümünü göster
+            </Button>
+          }
+        >
+          Yalnızca seçili dersin dilekçeleri gösteriliyor.
+        </Alert>
+      )}
+
       {actionError && (
         <Alert severity="error" onClose={() => (sign.error ? sign.reset() : withdraw.reset())}>
-          {actionError.message}
+          {getErrorMessage(actionError)}
         </Alert>
       )}
 
@@ -95,24 +131,20 @@ export function PetitionsPage() {
           <CircularProgress aria-label="Dilekçeler yükleniyor" />
         </Box>
       ) : petitions.isError ? (
-        <Alert
-          severity="error"
-          action={
-            <Button color="inherit" size="small" onClick={() => petitions.refetch()}>
-              Tekrar dene
-            </Button>
-          }
-        >
-          Dilekçeler yüklenemedi.
-        </Alert>
+        <QueryErrorAlert
+          error={petitions.error}
+          title="Dilekçeler yüklenemedi."
+          onRetry={() => void petitions.refetch()}
+        />
       ) : petitions.data.items.length === 0 ? (
-        <Typography color="text.secondary">Bu türde dilekçe yok.</Typography>
+        <Typography color="text.secondary">{emptyMessage(type, courseId)}</Typography>
       ) : (
         <Stack spacing={1.5} component="section" aria-label="Dilekçe listesi">
           {petitions.data.items.map((petition) => (
             <PetitionCard
               key={petition.id}
               petition={petition}
+              detailPath={petitionDetailPath(basePath, petition.id)}
               busy={busyId === petition.id}
               onSign={(id) => sign.mutate(id)}
               onWithdraw={(id) => withdraw.mutate(id)}

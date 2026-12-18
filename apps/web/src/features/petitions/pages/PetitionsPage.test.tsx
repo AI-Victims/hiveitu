@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { PetitionApiError } from "../errors";
 import { makePetition } from "../testData";
 import { PetitionsPage } from "./PetitionsPage";
 
@@ -52,7 +53,8 @@ describe("PetitionsPage", () => {
 
     const html = render();
 
-    expect(hooks.usePetitions).toHaveBeenCalledWith(null);
+    expect(hooks.usePetitions).toHaveBeenCalledWith(null, null);
+    expect(html).toContain('href="/petitions/2"');
     expect(html).toContain("Kontenjan artsın");
     expect(html).toContain("Şube açılsın");
     expect(html).toContain("<strong>12</strong> imza");
@@ -74,7 +76,33 @@ describe("PetitionsPage", () => {
     }
     expect(html).toContain('aria-label="Dilekçe türü"');
     expect(html).toContain('href="/petitions/new"');
-    expect(html).toContain("Bu türde dilekçe yok.");
+    expect(html).toContain("Henüz dilekçe yok.");
+  });
+
+  it("?course_id= ile yalnızca o dersin dilekçelerini ister", () => {
+    hooks.usePetitions.mockReturnValue({
+      isPending: false,
+      isError: false,
+      data: { items: [], next_cursor: null },
+    });
+
+    const html = render("/petitions?course_id=10");
+
+    expect(hooks.usePetitions).toHaveBeenLastCalledWith(null, 10);
+    expect(html).toContain("Yalnızca seçili dersin dilekçeleri");
+    expect(html).toContain("Bu ders için henüz dilekçe açılmamış.");
+  });
+
+  it("geçersiz course_id filtresi yok sayılır", () => {
+    hooks.usePetitions.mockReturnValue({
+      isPending: false,
+      isError: false,
+      data: { items: [], next_cursor: null },
+    });
+
+    render("/petitions?course_id=abc");
+
+    expect(hooks.usePetitions).toHaveBeenLastCalledWith(null, null);
   });
 
   it("embed modunda Yeni dilekçe bağlantısı /embed altında kalır", () => {
@@ -84,17 +112,47 @@ describe("PetitionsPage", () => {
       data: { items: [], next_cursor: null },
     });
 
-    expect(render("/embed/petitions")).toContain('href="/embed/petitions/new"');
+    hooks.usePetitions.mockReturnValue({
+      isPending: false,
+      isError: false,
+      data: { items: [makePetition({ id: 5 })], next_cursor: null },
+    });
+    const html = render("/embed/petitions");
+    expect(html).toContain('href="/embed/petitions/new"');
+    expect(html).toContain('href="/embed/petitions/5"');
   });
 
   it("yüklenirken ve hata durumunda mesaj gösterir", () => {
     hooks.usePetitions.mockReturnValue({ isPending: true, isError: false });
     expect(render()).toContain("Dilekçeler yükleniyor");
 
-    hooks.usePetitions.mockReturnValue({ isPending: false, isError: true, refetch: vi.fn() });
+    hooks.usePetitions.mockReturnValue({
+      isPending: false,
+      isError: true,
+      error: new Error("x"),
+      refetch: vi.fn(),
+    });
     const html = render();
     expect(html).toContain("Dilekçeler yüklenemedi.");
     expect(html).toContain("Tekrar dene");
+  });
+
+  it.each([
+    [401, "Giriş yapmanız gerekiyor", false],
+    [403, "Bu sayfaya erişiminiz yok", false],
+    [503, "Hizmet şu an kullanılamıyor", true],
+  ])("liste %i hatasında durumuna uygun mesaj gösterir", (status, title, retry) => {
+    hooks.usePetitions.mockReturnValue({
+      isPending: false,
+      isError: true,
+      error: new PetitionApiError("mesaj", status, null),
+      refetch: vi.fn(),
+    });
+
+    const html = render();
+
+    expect(html).toContain(title);
+    expect(html.includes("Tekrar dene")).toBe(retry);
   });
 
   it("imza hatasını ve işlemdeki dilekçenin düğmesini devre dışı gösterir", () => {

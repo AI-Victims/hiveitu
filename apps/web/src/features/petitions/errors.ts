@@ -65,6 +65,12 @@ export function toApiError(error: unknown, response?: Response): PetitionApiErro
   return new PetitionApiError(message, status, code, details);
 }
 
+/** 4xx hatalarda tekrar denenmez; diğerlerinde bir kez denenir. */
+export function shouldRetry(failureCount: number, error: unknown): boolean {
+  if (error instanceof PetitionApiError && error.status >= 400 && error.status < 500) return false;
+  return failureCount < 1;
+}
+
 export function errorStatus(err: unknown): number | null {
   return err instanceof PetitionApiError ? err.status : null;
 }

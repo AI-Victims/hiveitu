@@ -21,7 +21,7 @@ describe("PetitionCard", () => {
   it("imzalanmamış dilekçede tek tık imzalar", () => {
     const onSign = vi.fn();
     const onWithdraw = vi.fn();
-    const tree = PetitionCard({ petition: makePetition({ id: 9 }), busy: false, onSign, onWithdraw });
+    const tree = PetitionCard({ petition: makePetition({ id: 9 }), detailPath: "/petitions/9", busy: false, onSign, onWithdraw });
 
     findButton(tree, "İmzala")?.props.onClick?.();
 
@@ -34,8 +34,7 @@ describe("PetitionCard", () => {
     const onWithdraw = vi.fn();
     const tree = PetitionCard({
       petition: makePetition({ id: 9, my_signature: true }),
-      busy: false,
-      onSign,
+      detailPath: "/petitions/9", busy: false, onSign,
       onWithdraw,
     });
 
@@ -46,7 +45,7 @@ describe("PetitionCard", () => {
   });
 
   it("işlem sürerken düğme devre dışıdır", () => {
-    const tree = PetitionCard({ petition: makePetition(), busy: true, onSign: vi.fn(), onWithdraw: vi.fn() });
+    const tree = PetitionCard({ petition: makePetition(), detailPath: "/petitions/9", busy: true, onSign: vi.fn(), onWithdraw: vi.fn() });
 
     expect(findButton(tree, "İmzala")?.props.disabled).toBe(true);
   });

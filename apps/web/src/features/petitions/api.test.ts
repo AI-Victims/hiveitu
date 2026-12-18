@@ -55,6 +55,21 @@ describe("petitions api", () => {
     expect(GET.mock.calls[0]?.[1]).toEqual({ params: { query: { type: undefined, limit: 50 } } });
   });
 
+  it("ders filtresiyle course_id gönderir ve ayrı anahtar kullanır", async () => {
+    const GET = vi.fn().mockResolvedValue({
+      data: { items: [], next_cursor: null },
+      response: response(200),
+    });
+    const options = petitionListOptions(fakeClient({ GET }), null, 10);
+
+    await new QueryClient().fetchQuery(options);
+
+    expect(options.queryKey).toEqual(["petitions", "list", "all", { courseId: 10 }]);
+    expect(GET.mock.calls[0]?.[1]).toEqual({
+      params: { query: { type: undefined, limit: 50, course_id: 10 } },
+    });
+  });
+
   it("API hatasını Türkçe mesajlı PetitionApiError'a çevirir", async () => {
     const PUT = vi.fn().mockResolvedValue({
       error: { error: { code: "PETITION_ALREADY_SIGNED", message: "Bu dilekçeyi zaten imzaladınız." } },

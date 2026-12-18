@@ -1,16 +1,19 @@
-import { Box, Button, Card, CardContent, Chip, Stack, Typography } from "@mui/material";
+import { Box, Button, Card, CardContent, Chip, Link, Stack, Typography } from "@mui/material";
+import { Link as RouterLink } from "react-router-dom";
 
 import { PETITION_TYPE_LABELS, type Petition } from "../api";
 
 interface PetitionCardProps {
   petition: Petition;
+  /** Başlık bu sayfaya bağlanır (detay, imza sayısı). */
+  detailPath: string;
   busy: boolean;
   onSign: (petitionId: number) => void;
   onWithdraw: (petitionId: number) => void;
 }
 
 /** Dilekçe özeti; imzalama ve geri çekme tek tıkla yapılır (FR-14, NFR-07). */
-export function PetitionCard({ petition, busy, onSign, onWithdraw }: PetitionCardProps) {
+export function PetitionCard({ petition, detailPath, busy, onSign, onWithdraw }: PetitionCardProps) {
   const signed = petition.my_signature;
   return (
     <Card variant="outlined" component="article" aria-labelledby={`petition-${petition.id}`}>
@@ -26,7 +29,9 @@ export function PetitionCard({ petition, busy, onSign, onWithdraw }: PetitionCar
             component="h2"
             sx={{ overflowWrap: "anywhere" }}
           >
-            {petition.title}
+            <Link component={RouterLink} to={detailPath} underline="hover" color="inherit">
+              {petition.title}
+            </Link>
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
             {petition.course_name} · {petition.creator.full_name}
