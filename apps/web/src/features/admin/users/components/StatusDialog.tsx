@@ -7,6 +7,7 @@ import {
   DialogContentText,
   DialogTitle,
 } from "@mui/material";
+import { useState } from "react";
 
 import { type AdminUser, useSetStatus } from "../api";
 import { errorMessage } from "../errors";
@@ -19,7 +20,8 @@ interface Props {
 /** Askıya alma ve etkinleştirme her zaman onaydan sonra gönderilir. */
 export function StatusDialog({ user, onClose }: Props) {
   const mutation = useSetStatus();
-  const suspend = user.status === "active";
+  // Hedef, diyalog açılırken sabitlenir: açıkken satır yenilense de düğme ve gövde değişmez.
+  const [suspend] = useState(() => user.status === "active");
   const action = suspend ? "Askıya al" : "Etkinleştir";
 
   return (

@@ -1,6 +1,7 @@
 import {
   type InfiniteData,
   type QueryClient,
+  keepPreviousData,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -9,7 +10,7 @@ import {
 import type { components } from "@hiveitu/shared";
 
 import { api } from "../../../app/api";
-import { AdminUsersApiError, NETWORK_ERROR, toAdminUsersApiError } from "./errors";
+import { AdminUsersApiError, NETWORK_ERROR, isForbidden, toAdminUsersApiError } from "./errors";
 
 export type AdminUser = components["schemas"]["AdminUserOut"];
 export type UserStatus = components["schemas"]["UserStatus"];
@@ -62,6 +63,8 @@ export function useUsers(q: string, enabled: boolean) {
   return useInfiniteQuery({
     queryKey: usersKeys.list(q),
     enabled,
+    // Yeni arama yüklenirken önceki sonuçlar ekranda kalır.
+    placeholderData: keepPreviousData,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) =>
       unwrap<UsersPage>(() =>
@@ -104,6 +107,10 @@ function useUserMutation<V>(
     onSuccess: (updated) => {
       syncUser(queryClient, updated);
       afterSync?.(queryClient, updated);
+    },
+    // İşlem sırasında yönetici yetkisi kalktıysa sayfa `users/me`'yi yeniden okuyup yetki mesajına geçer.
+    onError: (error) => {
+      if (isForbidden(error)) void queryClient.invalidateQueries({ queryKey: usersKeys.me, exact: true });
     },
   });
 }
