@@ -8,6 +8,9 @@ import {
 } from "@tanstack/react-query";
 
 import { api } from "../../app/api";
+import { toApiError } from "./errors";
+
+export { PetitionApiError } from "./errors";
 
 export type Petition = components["schemas"]["PetitionOut"];
 export type PetitionType = Petition["type"];
@@ -15,7 +18,6 @@ export type PetitionCreate = components["schemas"]["PetitionCreate"];
 export type PetitionDraftIn = components["schemas"]["PetitionDraftIn"];
 export type PetitionDraft = components["schemas"]["PetitionDraftOut"];
 export type CourseSummary = components["schemas"]["CourseSummaryOut"];
-type ApiErrorBody = components["schemas"]["ErrorResponse"];
 
 /** Testlerde sahte istemci verebilmek için yalnızca kullanılan yüzey. */
 export type PetitionsApi = Pick<typeof api, "GET" | "POST" | "PUT" | "DELETE">;
@@ -33,30 +35,6 @@ export const petitionKeys = {
 
 export const courseSearchKey = (q: string) => ["courses", "search", q] as const;
 
-/** API hatasını kullanıcıya gösterilecek Türkçe mesaja çevirir. */
-export class PetitionApiError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-    readonly code: string | null,
-    readonly details: Record<string, unknown> | null = null,
-  ) {
-    super(message);
-    this.name = "PetitionApiError";
-  }
-}
-
-function toError(error: unknown, response: Response): PetitionApiError {
-  const body = error as Partial<ApiErrorBody> | undefined;
-  const message = body?.error?.message ?? "İşlem tamamlanamadı. Lütfen tekrar deneyin.";
-  return new PetitionApiError(
-    message,
-    response.status,
-    body?.error?.code ?? null,
-    body?.error?.details ?? null,
-  );
-}
-
 export function petitionListOptions(client: PetitionsApi, type: PetitionType | null) {
   return queryOptions({
     queryKey: petitionKeys.list(type),
@@ -64,7 +42,7 @@ export function petitionListOptions(client: PetitionsApi, type: PetitionType | n
       const { data, error, response } = await client.GET("/api/v1/petitions", {
         params: { query: { type: type ?? undefined, limit: 50 } },
       });
-      if (data === undefined) throw toError(error, response);
+      if (data === undefined) throw toApiError(error, response);
       return data;
     },
   });
@@ -78,7 +56,7 @@ export function courseSearchOptions(client: PetitionsApi, q: string) {
       const { data, error, response } = await client.GET("/api/v1/courses", {
         params: { query: { q: q.trim(), limit: 10 } },
       });
-      if (data === undefined) throw toError(error, response);
+      if (data === undefined) throw toApiError(error, response);
       return data.items;
     },
   });
@@ -86,13 +64,13 @@ export function courseSearchOptions(client: PetitionsApi, q: string) {
 
 export async function createPetition(client: PetitionsApi, body: PetitionCreate) {
   const { data, error, response } = await client.POST("/api/v1/petitions", { body });
-  if (data === undefined) throw toError(error, response);
+  if (data === undefined) throw toApiError(error, response);
   return data;
 }
 
 export async function draftPetition(client: PetitionsApi, body: PetitionDraftIn) {
   const { data, error, response } = await client.POST("/api/v1/petitions/draft", { body });
-  if (data === undefined) throw toError(error, response);
+  if (data === undefined) throw toApiError(error, response);
   return data;
 }
 
@@ -100,7 +78,7 @@ export async function signPetition(client: PetitionsApi, petitionId: number) {
   const { data, error, response } = await client.PUT("/api/v1/petitions/{petition_id}/signature", {
     params: { path: { petition_id: petitionId } },
   });
-  if (data === undefined) throw toError(error, response);
+  if (data === undefined) throw toApiError(error, response);
   return data;
 }
 
@@ -108,7 +86,7 @@ export async function withdrawSignature(client: PetitionsApi, petitionId: number
   const { error, response } = await client.DELETE("/api/v1/petitions/{petition_id}/signature", {
     params: { path: { petition_id: petitionId } },
   });
-  if (!response.ok) throw toError(error, response);
+  if (!response.ok) throw toApiError(error, response);
 }
 
 /** İmza, geri çekme ve yeni dilekçeden sonra tüm dilekçe listeleri tazelenir. */

@@ -1,11 +1,11 @@
 import {
-  PetitionApiError,
   type CourseSummary,
   type PetitionCreate,
   type PetitionDraft,
   type PetitionDraftIn,
   type PetitionType,
 } from "./api";
+import { PetitionApiError } from "./errors";
 
 /** Sınırlar backend `PetitionCreate` / `PetitionDraftIn` ile aynıdır. */
 export const LIMITS = {
