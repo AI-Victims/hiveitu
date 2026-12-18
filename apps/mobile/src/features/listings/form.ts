@@ -71,15 +71,18 @@ export function validateListingForm(values: ListingFormValues, now: Date): Listi
   return errors;
 }
 
-/** Doğrulanmış formu istek gövdesine çevirir. */
+/** Doğrulanmış formu istek gövdesine çevirir; doğrulanmamış alanda değer uydurmaz, hata fırlatır. */
 export function toListingCreate(values: ListingFormValues): ListingCreate {
-  if (!values.startsAt) throw new Error("startsAt doğrulanmadan gövde kurulamaz");
+  const capacity = parseCapacity(values.capacity);
+  if (!values.startsAt || capacity === null) {
+    throw new Error("toListingCreate yalnızca validateListingForm'dan geçmiş formla çağrılır");
+  }
   return {
     category: values.category,
     title: values.title.trim(),
     place: values.place.trim(),
     description: values.description.trim(),
-    capacity: parseCapacity(values.capacity) ?? CAPACITY_MIN,
+    capacity,
     starts_at: values.startsAt.toISOString(),
   };
 }
@@ -108,13 +111,14 @@ function startOfDay(date: Date): number {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 }
 
-/** "Bugün 18:00", "Yarın 09:05" ya da "20 Aralık Pazar 14:00". */
+/** "Bugün 18:00", "Yarın 09:05", "20 Aralık Pazar 14:00"; başka yıldaysa "5 Ocak 2027 Salı 14:00". */
 export function formatDateTime(date: Date, now: Date): string {
   const clock = `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
   const days = Math.round((startOfDay(date) - startOfDay(now)) / 86_400_000);
   if (days === 0) return `Bugün ${clock}`;
   if (days === 1) return `Yarın ${clock}`;
-  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${WEEKDAYS[date.getDay()]} ${clock}`;
+  const year = date.getFullYear() === now.getFullYear() ? "" : ` ${date.getFullYear()}`;
+  return `${date.getDate()} ${MONTHS[date.getMonth()]}${year} ${WEEKDAYS[date.getDay()]} ${clock}`;
 }
 
 export function formatListingTime(iso: string, now: Date): string {
