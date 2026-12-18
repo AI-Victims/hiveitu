@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PetitionApiError } from "../api";
+import { toApiError } from "../errors";
 import { NewPetitionPage } from "./NewPetitionPage";
 
 const hooks = vi.hoisted(() => ({
@@ -137,5 +138,49 @@ describe("NewPetitionPage", () => {
     expect(html).toContain("Bu alan gerekli.");
     expect(html).not.toContain("Yapay zekâ taslağı bu gerekçeyle yazılır.");
     expect(html).not.toContain("String should");
+  });
+
+  it("yayımlamada PETITION_DUPLICATE_COURSE 409'u Türkçe mesajla ders alanında gösterir", () => {
+    hooks.useCreatePetition.mockReturnValue(
+      idleMutation({
+        error: toApiError(
+          { error: { code: "PETITION_DUPLICATE_COURSE", message: "x" } },
+          new Response(null, { status: 409 }),
+        ),
+      }),
+    );
+
+    const html = render("/petitions/new?type=unoffered_course");
+
+    expect(html).toMatch(/Mui-error[^]*Bu ders için zaten bir dilekçe açılmış/);
+  });
+
+  it("açılmayan derste COURSE_IN_CATALOG 422'yi ders kodunun altında gösterir", () => {
+    hooks.useCreatePetition.mockReturnValue(
+      idleMutation({
+        error: toApiError(
+          { error: { code: "COURSE_IN_CATALOG", message: "x" } },
+          new Response(null, { status: 422 }),
+        ),
+      }),
+    );
+
+    const html = render("/petitions/new?type=unoffered_course");
+
+    expect(html).toContain("Ders kodu");
+    expect(html).toMatch(/Mui-error[^]*Bu ders katalogda var/);
+  });
+
+  it("403'te öğrenci hesabı mesajını gösterir", () => {
+    hooks.useCreatePetition.mockReturnValue(
+      idleMutation({
+        error: toApiError(
+          { error: { code: "FORBIDDEN", message: "x" } },
+          new Response(null, { status: 403 }),
+        ),
+      }),
+    );
+
+    expect(render()).toContain("yalnızca öğrenci hesaplarına açıktır");
   });
 });

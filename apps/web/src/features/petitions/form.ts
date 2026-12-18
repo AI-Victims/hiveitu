@@ -1,4 +1,5 @@
 import {
+  PETITION_TYPE_LABELS,
   type CourseSummary,
   type PetitionCreate,
   type PetitionDraft,
@@ -38,6 +39,12 @@ export const emptyPetitionForm: PetitionFormState = {
   title: "",
   body: "",
 };
+
+/** `?type=` ile tür önceden seçilebilir (ör. katalogda olmayan ders için). */
+export function initialPetitionForm(type: string | null): PetitionFormState {
+  const known = type !== null && Object.hasOwn(PETITION_TYPE_LABELS, type);
+  return known ? { ...emptyPetitionForm, type: type as PetitionType } : emptyPetitionForm;
+}
 
 export function isCatalogType(type: PetitionType): boolean {
   return type !== "unoffered_course";
@@ -136,7 +143,10 @@ export interface ApiFeedback {
   manualFallback: boolean;
 }
 
-/** API hatasını forma bağlar: 409/404 ders alanına, 422 ilgili alanlara, 503 elle yazmaya. */
+/**
+ * API hatasını forma bağlar: 409 (PETITION_DUPLICATE_COURSE) / 404 ders alanına,
+ * COURSE_IN_CATALOG ders koduna, diğer 422'ler ilgili alanlara, 503 elle yazmaya.
+ */
 export function apiFeedback(error: Error | null, type: PetitionType): ApiFeedback | null {
   if (!error) return null;
   if (!(error instanceof PetitionApiError)) {
@@ -154,6 +164,9 @@ export function apiFeedback(error: Error | null, type: PetitionType): ApiFeedbac
   }
   if (error.status === 409 || error.status === 404) {
     return { fields: { [courseField]: error.message }, message: null, manualFallback: false };
+  }
+  if (error.code === "COURSE_IN_CATALOG") {
+    return { fields: { courseCode: error.message }, message: null, manualFallback: false };
   }
   if (error.status === 422) {
     const fields: PetitionFormErrors = {};

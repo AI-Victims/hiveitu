@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { PetitionApiError } from "./api";
-import { apiFeedback, applyDraft, buildDraftInput, buildPetitionCreate, emptyPetitionForm } from "./form";
+import {
+  apiFeedback,
+  applyDraft,
+  buildDraftInput,
+  buildPetitionCreate,
+  emptyPetitionForm,
+  initialPetitionForm,
+} from "./form";
 
 const course = { id: 10, code: "BLG 101E", name: "Giriş", demand_count: 0, instructors: [] };
 
@@ -146,6 +153,21 @@ describe("apiFeedback", () => {
     expect(apiFeedback(error, "new_section")?.fields).toEqual({
       course: "Bu ders için zaten bir dilekçe açılmış.",
     });
+  });
+
+  it("COURSE_IN_CATALOG ders kodu alanına bağlanır", () => {
+    const error = new PetitionApiError("Bu ders katalogda var.", 422, "COURSE_IN_CATALOG");
+    expect(apiFeedback(error, "unoffered_course")).toEqual({
+      fields: { courseCode: "Bu ders katalogda var." },
+      message: null,
+      manualFallback: false,
+    });
+  });
+
+  it("?type= ile bilinen tür önceden seçilir, bilinmeyen yok sayılır", () => {
+    expect(initialPetitionForm("unoffered_course").type).toBe("unoffered_course");
+    expect(initialPetitionForm("hack")).toBe(emptyPetitionForm);
+    expect(initialPetitionForm(null)).toBe(emptyPetitionForm);
   });
 
   it("422 alan hatalarını Türkçe alan mesajına, model hatasını genel mesaja çevirir", () => {

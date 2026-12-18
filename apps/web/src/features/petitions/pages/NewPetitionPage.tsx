@@ -14,7 +14,7 @@ import {
   Typography,
 } from "@mui/material";
 import { type FormEvent, useState } from "react";
-import { Link as RouterLink, useNavigate } from "react-router-dom";
+import { Link as RouterLink, useNavigate, useSearchParams } from "react-router-dom";
 
 import {
   PETITION_TYPE_LABELS,
@@ -29,18 +29,23 @@ import {
   applyDraft,
   buildDraftInput,
   buildPetitionCreate,
-  emptyPetitionForm,
+  initialPetitionForm,
   isCatalogType,
   type PetitionFormErrors,
   type PetitionFormState,
 } from "../form";
+import { petitionDetailPath, usePetitionsBasePath } from "../paths";
 
 /** Yeni dilekçe: tür, ders (katalog veya açılmayan ders), gerekçe, başlık ve metin (FR-13). */
 export function NewPetitionPage() {
   const navigate = useNavigate();
+  const basePath = usePetitionsBasePath();
   const create = useCreatePetition();
   const draft = usePetitionDraft();
-  const [form, setForm] = useState<PetitionFormState>(emptyPetitionForm);
+  const [searchParams] = useSearchParams();
+  const [form, setForm] = useState<PetitionFormState>(() =>
+    initialPetitionForm(searchParams.get("type")),
+  );
   const [localErrors, setLocalErrors] = useState<PetitionFormErrors>({});
 
   const draftFeedback = apiFeedback(draft.error, form.type);
@@ -80,7 +85,7 @@ export function NewPetitionPage() {
     }
     setLocalErrors({});
     create.mutate(result.value, {
-      onSuccess: () => navigate("..", { relative: "path" }),
+      onSuccess: (created) => navigate(petitionDetailPath(basePath, created.id)),
     });
   };
 
@@ -214,7 +219,7 @@ export function NewPetitionPage() {
       {createFeedback?.message && <Alert severity="error">{createFeedback.message}</Alert>}
 
       <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end", flexWrap: "wrap" }}>
-        <Button component={RouterLink} to=".." relative="path" sx={{ minHeight: 44 }}>
+        <Button component={RouterLink} to={basePath} sx={{ minHeight: 44 }}>
           Vazgeç
         </Button>
         <Button type="submit" variant="contained" disabled={busy} sx={{ minHeight: 44 }}>
