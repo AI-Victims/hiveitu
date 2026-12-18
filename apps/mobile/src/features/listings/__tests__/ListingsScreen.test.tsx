@@ -191,6 +191,28 @@ test("sonraki sayfa yüklenemezse altta tekrar dene çıkar ve aynı cursor'ı i
   expect(listingsCalls().filter((query) => query.cursor === "c2")).toHaveLength(2);
 });
 
+test("sonraki sayfa hatasının nedeni de gösterilir (geçersiz cursor)", async () => {
+  serve((query) => {
+    if (query.cursor === "c2") {
+      return {
+        error: { error: { code: "INVALID_CURSOR", message: "Invalid cursor.", details: {} } },
+        response: { status: 400 },
+      };
+    }
+    return ok([MATCH], "c2");
+  });
+  await renderScreen();
+  await screen.findByText("Halı saha maçı");
+
+  await act(async () => {
+    screen.getByTestId("listings-list").props.onEndReached();
+  });
+
+  expect(
+    await screen.findByText("İlanlar güncellenemedi. Sayfa bilgisi geçersizleşti. Listeyi yenileyin."),
+  ).toBeOnTheScreen();
+});
+
 test("aşağı çekince liste yenilenir", async () => {
   let items = [MATCH];
   serve(() => ok(items));
