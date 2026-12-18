@@ -148,12 +148,12 @@ test("pine dokununca o lokasyonun etkinlikleri altta listelenir", async () => {
   serve();
   await renderScreen();
 
-  fireEvent.press(await screen.findByLabelText("Mustafa İnan Kütüphanesi, 2 etkinlik"));
+  await fireEvent.press(await screen.findByLabelText("Mustafa İnan Kütüphanesi, 2 etkinlik"));
 
   expect(await screen.findByText("Kod Gecesi")).toBeOnTheScreen();
   expect(screen.getByText("Kitap Kulübü")).toBeOnTheScreen();
 
-  fireEvent.press(screen.getByLabelText("İTÜ Stadyumu, etkinlik yok"));
+  await fireEvent.press(screen.getByLabelText("İTÜ Stadyumu, etkinlik yok"));
 
   expect(await screen.findByText("Bu lokasyonda yaklaşan etkinlik yok.")).toBeOnTheScreen();
   expect(screen.queryByText("Kod Gecesi")).toBeNull();
@@ -163,7 +163,7 @@ test("takvim etkinlikleri güne göre gruplar", async () => {
   serve();
   await renderScreen();
 
-  fireEvent.press(await screen.findByRole("tab", { name: "Takvim" }));
+  await fireEvent.press(await screen.findByRole("tab", { name: "Takvim" }));
 
   expect(await screen.findByText("Bugün")).toBeOnTheScreen();
   expect(screen.getByText("20 Aralık Pazar")).toBeOnTheScreen();
@@ -175,10 +175,10 @@ test("takvim etkinlikleri güne göre gruplar", async () => {
 test("'Şu an gerçekleşenler' filtresi yalnızca sürenleri gösterir ve happening_now ile sorar", async () => {
   serve();
   await renderScreen();
-  fireEvent.press(await screen.findByRole("tab", { name: "Takvim" }));
+  await fireEvent.press(await screen.findByRole("tab", { name: "Takvim" }));
   await screen.findByText("Kitap Kulübü");
 
-  fireEvent.press(screen.getByRole("switch", { name: "Şu an gerçekleşenler" }));
+  await fireEvent.press(screen.getByRole("switch", { name: "Şu an gerçekleşenler" }));
 
   await waitFor(() => expect(screen.queryByText("Kitap Kulübü")).toBeNull());
   expect(screen.getByText("Kod Gecesi")).toBeOnTheScreen();
@@ -193,7 +193,7 @@ test("filtre açıkken haritadaki sayılar da yalnızca süren etkinliklere gör
   await renderScreen();
   await screen.findByLabelText("Mustafa İnan Kütüphanesi, 2 etkinlik");
 
-  fireEvent.press(screen.getByRole("switch", { name: "Şu an gerçekleşenler" }));
+  await fireEvent.press(screen.getByRole("switch", { name: "Şu an gerçekleşenler" }));
 
   expect(await screen.findByLabelText("Mustafa İnan Kütüphanesi, 1 etkinlik")).toBeOnTheScreen();
 });
@@ -201,8 +201,8 @@ test("filtre açıkken haritadaki sayılar da yalnızca süren etkinliklere gör
 test("süren etkinlik yoksa takvimde bunu söyler", async () => {
   serve({ nowEvents: [] });
   await renderScreen();
-  fireEvent.press(await screen.findByRole("tab", { name: "Takvim" }));
-  fireEvent.press(screen.getByRole("switch", { name: "Şu an gerçekleşenler" }));
+  await fireEvent.press(await screen.findByRole("tab", { name: "Takvim" }));
+  await fireEvent.press(screen.getByRole("switch", { name: "Şu an gerçekleşenler" }));
 
   expect(await screen.findByText("Şu an süren etkinlik yok.")).toBeOnTheScreen();
 });
@@ -210,7 +210,7 @@ test("süren etkinlik yoksa takvimde bunu söyler", async () => {
 test("yaklaşan etkinlik yoksa takvimde bunu söyler", async () => {
   serve({ events: [] });
   await renderScreen();
-  fireEvent.press(await screen.findByRole("tab", { name: "Takvim" }));
+  await fireEvent.press(await screen.findByRole("tab", { name: "Takvim" }));
 
   expect(await screen.findByText("Yaklaşan etkinlik yok.")).toBeOnTheScreen();
 });
@@ -222,7 +222,7 @@ test("etkinlikler alınamazsa hata ve 'Tekrar dene' gösterilir", async () => {
   expect(await screen.findByText("Etkinlikler alınamadı.")).toBeOnTheScreen();
 
   serve();
-  fireEvent.press(screen.getByRole("button", { name: "Tekrar dene" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Tekrar dene" }));
 
   expect(await screen.findByLabelText("Mustafa İnan Kütüphanesi, 2 etkinlik")).toBeOnTheScreen();
 });

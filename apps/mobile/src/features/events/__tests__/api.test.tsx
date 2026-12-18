@@ -8,9 +8,9 @@ const mockClient = { GET: jest.fn() };
 jest.mock("@/lib/api", () => ({ getApi: () => mockClient }));
 
 function wrapperFor(queryClient: QueryClient) {
-  return ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  );
+  return function Wrapper({ children }: { children: ReactNode }) {
+    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  };
 }
 
 function location(id: number) {
