@@ -117,6 +117,17 @@ test("ilanları zaman, yer, doluluk ve durum etiketleriyle listeler", async () =
   expect(listingsCalls()).toEqual([{ limit: 20 }]);
 });
 
+test("kendi ilanı kartta işaretlenir", async () => {
+  serve(() => ok([listing(4, { title: "Basket maçı", can_manage: true }), MATCH]));
+  await renderScreen();
+
+  expect(await screen.findByText("Senin ilanın")).toBeOnTheScreen();
+  expect(screen.getAllByText("Senin ilanın")).toHaveLength(1);
+  expect(
+    screen.getByLabelText("Basket maçı, Spor, 20 Aralık Pazar 18:00, Halı saha, 2/10 kişi, senin ilanın"),
+  ).toBeOnTheScreen();
+});
+
 test("kategori filtresi API'ye category ile sorar ve seçili görünür", async () => {
   serve((query) => (query.category === "game" ? ok([CHESS]) : ok([MATCH, CHESS, CANCELLED])));
   await renderScreen();
