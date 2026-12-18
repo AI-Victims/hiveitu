@@ -1,7 +1,7 @@
 # HiveITU Regresyon Testi
 
-> **Issue:** #50 (Q-10) · **WBS:** WBS-14.8 · **Sahip:** M-05 · **Durum:** Yerel prova yapıldı; Railway koşusu bekleniyor
-> **Son güncelleme:** 2026-12-15
+> **Issue:** #50 (Q-10) · **WBS:** WBS-14.8 · **Sahip:** M-05 · **Durum:** Yerel prova (15 Ara) ve Railway koşusu (17 Ara) yapıldı; MT-US17-01 ayrı koşulacak
+> **Son güncelleme:** 2026-12-18
 >
 > **Kaynaklar:** senaryolar `docs/qa/manual-test-cases.md` (#47; §5 adımlar, §7.3 ve §8 beklenen API yanıtları);
 > test stratejisi `docs/qa/test-strategy.md` §7, §9, §12; Tur 1 betiği `docs/qa/test-rounds/2026-12-07-tur1.py` (#48).
@@ -73,9 +73,14 @@ services/api/.venv/bin/python docs/qa/test-rounds/regresyon_api.py --base-url ht
 
 Betik `/health` `env: prod` dönen bir adrese `--local-db` ile çalıştırılmaz.
 
-## 3. Railway koşusu (yapılmadı)
+## 3. Railway koşusu
 
-Railway koşusu henüz yapılmadı. Gerekenler:
+- **Tarih ve ortam:** 17 Aralık 2026, 11:41–11:56 UTC. Tag `prod1217`. Railway API, commit `08d40c8` (`/health` `env: prod`).
+- **Kayıt:** `docs/qa/test-rounds/regr_prod_2026-12-17.json`.
+- **Sonuç:** 74 senaryo: 60 geçti, 7 geçti (kısmi), 1 kaldı (MT-US09-03), 5 çalıştırılamaz. MT-US17-01 atlandı (ayrı zaman dilimi).
+- **Kontroller:** 313 kontrolden 312'si geçti. Kalan 1 kontrol MT-US09-03'ün 1. adımıdır (bkz. §6).
+
+Koşu için gerekenler:
 
 - **Admin:** `--admin-email`; şifre `REGR_ADMIN_PASSWORD` ortam değişkeninden okunur ya da sorulur.
 - **Hesaplar:** `--accounts hesaplar.json` (commit edilmez): `{"ogrenci-a": {"email": …, "password": …}, …}`.
@@ -190,10 +195,12 @@ Kayıt: `docs/qa/test-rounds/2026-12-15-regresyon-yerel.json`.
 | B1 | Uygulamanın INFO logları hiç yazılmıyor. `qcache hit kind=…` ve `AI kullanımı: module=slides operation=answer` satırları `logger.info` ile yazılıyor, ama uygulamada logging yapılandırması yok: uvicorn yalnızca kendi logger'larını kuruyor. Bu yüzden `app.*` logger'larının INFO kayıtları atılıyor. WARNING satırları görünüyor: aynı koşuda 4 `Slayt cevabında geçerli [Slayt #S] referansı yok` satırı vardı. Railway imajı da aynı komutla başlıyor (`Dockerfile` `CMD uvicorn …`), bu yüzden orada da aynı sorun beklenir. | MT-US08-03, MT-US09-02 ve MT-US09-03'ün log adımları yapılamıyor. Bu adımlar NFR-12 (AI kullanım kaydı) ve FR-24'ün (saklanan cevap) kanıtı. Davranış adımları geçti: aynı `qa_id`, 1 sn altında yanıt, yeni sürümde yeni `qa_id`. | #252 |
 | N1 | Yerelde fake LLM, `[Slayt #S]` referansı üretmiyor. Bu yüzden MT-US09-01'de `page_refs` boş döndü. | Ortam notu, hata değil. Railway'de gerçek AI ile kontrol edilir. | — |
 | N2 | Yerelde fake LLM, içerik kontrolüne geçerli bir yanıt dönmüyor. Bu yüzden MT-US16-04'teki yorum `/moderation/unchecked`'e düştü. | Ortam notu. Senaryo Railway'de gerçek AI ile çalıştırılır. | — |
-| N3 | Yerelde imza eşiği hiç ayarlanmamıştı (`source: unset`). MT-US05-04 ve MT-US05-05 sonunda eşik geri boşaltılamadı (silme ucu yok); eşik 2'de kaldı. | Yalnızca prova veritabanında. | — |
+| N3 | Yerelde imza eşiği hiç ayarlanmamıştı (`source: unset`). MT-US05-04 ve MT-US05-05 sonunda eşik geri boşaltılamadı (silme ucu yok); eşik 2'de kaldı. Aynısı prod koşusunda da oldu: prod'da da başta `unset` idi, MT-US05-04 eşiği 2 yaptı ve geri boşaltılamadı. | Prova veritabanında ve prod'da eşik 2'de kaldı. Prod'da 17 Aralık'tan beri 2 imzaya ulaşan her açılmayan ders dilekçesi topluluk açar. | Karar Yusuf'ta: bilinçli bir değer mi atanacak, boşaltılacak mı (boşaltmak için DB yazması gerekir) |
+| B2 | MT-US09-03 (P1), Railway: aynı soru 1,09 sn'de yanıtlandı (hedef ≤ 1 sn). İçerik aynı (`aynı=True`). Logda `qcache hit` görüldü. | Hedefi 0,09 sn aşıyor. Neden Railway ağ gecikmesi. | Kabul. Issue açılmadı. |
 
 ## 7. Açık işler
 
-- Railway koşusu (§3), 14–18 Aralık penceresinde. MT-US17-01 duyurulmuş ayrı bir zaman diliminde yapılır.
+- MT-US17-01 duyurulmuş ayrı bir zaman diliminde Railway'de koşulur (Railway koşusu 17 Aralık'ta yapıldı, §3).
+- N3: prod'daki imza eşiği kararı (Yusuf).
 - Kısmi senaryoların elle yapılacak adımları (§5'teki "Bulgu" sütunu).
 - Açık hataların triyajı (#50 kabul kriteri): bu kayıtta yok.
