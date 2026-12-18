@@ -55,6 +55,43 @@ def test_log_keeps_log_retention_line(report: ModuleType) -> None:
     assert '"cleanupPeriodDays": 365' in text
 
 
+def test_report_header_names_only_the_main_repo(report: ModuleType) -> None:
+    # Ana repo hiveitu oldu (#57); başlık iki repoyu anlatmamalı (#310).
+    report.REPORT_MD.parent.mkdir(parents=True)
+    report.render_markdown_report([])
+
+    text = report.REPORT_MD.read_text(encoding="utf-8")
+    header = text.split("**Kapsam Kuralı:**")[0]
+    assert "`AI-Victims/hiveitu`" in header
+    assert "SoftwareEng-ai-magdurlari" not in header
+
+
+def test_report_scope_rule_still_names_both_folders(report: ModuleType) -> None:
+    # Eski oturumlar SoftwareEng-ai-magdurlari klasöründe çalıştı; kapsam ikisini de saymalı.
+    report.REPORT_MD.parent.mkdir(parents=True)
+    report.render_markdown_report([])
+
+    scope = next(
+        line
+        for line in report.REPORT_MD.read_text(encoding="utf-8").splitlines()
+        if "**Kapsam Kuralı:**" in line
+    )
+    assert "`hiveitu`" in scope
+    assert "`SoftwareEng-ai-magdurlari`" in scope
+
+
+def test_cli_repo_example_is_the_main_repo(
+    report: ModuleType, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr("sys.argv", ["ai_usage_report.py", "--help"])
+    with pytest.raises(SystemExit):
+        report.main()
+
+    out = capsys.readouterr().out
+    assert "AI-Victims/hiveitu" in out
+    assert "SoftwareEng-ai-magdurlari" not in out
+
+
 def test_log_appends_entry_and_recomputes_totals(report: ModuleType) -> None:
     report.log_session(_log_args())
     report.log_session(_log_args(task="#77", input_tokens=500, output_tokens=5, review_minutes=2))
