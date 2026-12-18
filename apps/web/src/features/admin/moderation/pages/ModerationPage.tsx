@@ -100,13 +100,14 @@ function PagedList<T extends { id: number }>({
   );
 }
 
-function QueueTab({ notify }: { notify: Notify }) {
+function QueueTab({ notify, clearFeedback }: { notify: Notify; clearFeedback: () => void }) {
   const [filter, setFilter] = useState<StateFilter>("open");
   const [toRemove, setToRemove] = useState<QueueItem | null>(null);
   const query = useQueue(filter === "all" ? null : filter, true);
   const remove = useRemoveItem();
   const dismiss = useDismissItem();
-  const busy = remove.isPending || dismiss.isPending;
+  const isBusy = (id: number) =>
+    (remove.isPending && remove.variables === id) || (dismiss.isPending && dismiss.variables === id);
 
   const onError = (error: unknown) => notify({ severity: "error", text: errorMessage(error, "İşlem yapılamadı.") });
 
@@ -131,7 +132,11 @@ function QueueTab({ notify }: { notify: Notify }) {
         size="small"
         color="primary"
         value={filter}
-        onChange={(_, value: StateFilter | null) => value && setFilter(value)}
+        onChange={(_, value: StateFilter | null) => {
+          if (!value) return;
+          setFilter(value);
+          clearFeedback();
+        }}
         aria-label="Durum filtresi"
         sx={{ flexWrap: "wrap" }}
       >
@@ -145,7 +150,7 @@ function QueueTab({ notify }: { notify: Notify }) {
         query={query}
         empty="Bu filtrede öğe yok."
         renderItem={(item) => (
-          <QueueItemCard item={item} busy={busy} onRemove={setToRemove} onDismiss={onDismiss} />
+          <QueueItemCard item={item} busy={isBusy(item.id)} onRemove={setToRemove} onDismiss={onDismiss} />
         )}
       />
       {toRemove && (
@@ -209,7 +214,7 @@ export function ModerationPage() {
             {feedback.text}
           </Alert>
         )}
-        {tab === "queue" ? <QueueTab notify={setFeedback} /> : <UncheckedTab notify={setFeedback} />}
+        {tab === "queue" ? <QueueTab notify={setFeedback} clearFeedback={() => setFeedback(null)} /> : <UncheckedTab notify={setFeedback} />}
       </>
     );
 

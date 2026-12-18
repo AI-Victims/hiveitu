@@ -1,5 +1,7 @@
 import { Box, Button, Card, CardActions, CardContent, Chip, Stack, Typography } from "@mui/material";
 
+import type { ReactNode } from "react";
+
 import type { ItemState, QueueItem } from "../api";
 import { TYPE_LABELS, categoryLabel, formatDate, wrapText } from "./common";
 
@@ -16,7 +18,9 @@ type Props = {
   onDismiss: (item: QueueItem) => void;
 };
 
-function TextBlock({ title, text }: { title: string; text: string }) {
+type AiFlag = QueueItem["ai_flags"][number];
+
+function TextBlock({ title, text, flags = [] }: { title: string; text: string; flags?: AiFlag[] }) {
   return (
     <Box>
       <Typography variant="caption" color="text.secondary" component="p">
@@ -25,7 +29,19 @@ function TextBlock({ title, text }: { title: string; text: string }) {
       <Typography variant="body1" sx={wrapText}>
         {text}
       </Typography>
+      {flags.map((flag) => (
+        <AiFlagInfo key={flag.content_version} flag={flag} />
+      ))}
     </Box>
+  );
+}
+
+function AiFlagInfo({ flag }: { flag: AiFlag }): ReactNode {
+  return (
+    <Typography variant="body2" color="warning.main" sx={wrapText}>
+      AI işaretledi (sürüm {flag.content_version}) · {flag.score.toFixed(2)} · {categoryLabel(flag.category)} ·{" "}
+      {flag.reason}
+    </Typography>
   );
 }
 
@@ -34,6 +50,14 @@ export function QueueItemCard({ item, busy, onRemove, onDismiss }: Props) {
   const removed = item.state === "removed";
   const shownText = item.current_text ?? item.removed_text;
   const otherTexts = item.reported_texts.filter((reported) => reported.text !== shownText);
+
+  // AI işaretli sürümün metni zaten bir blokta görünüyorsa bilgi o bloğa eklenir; yoksa ayrı blok olur.
+  const flagsOfCurrent = item.ai_flags.filter((flag) => flag.text === shownText);
+  const flagsOfOther = (version: number, text: string) =>
+    item.ai_flags.filter((flag) => flag.text !== shownText && (flag.content_version === version || flag.text === text));
+  const claimed = new Set(flagsOfCurrent);
+  for (const reported of otherTexts) for (const flag of flagsOfOther(reported.content_version, reported.text)) claimed.add(flag);
+  const standaloneFlags = item.ai_flags.filter((flag) => !claimed.has(flag));
 
   return (
     <Card component="article" aria-label={`${label} (kayıt ${item.id})`} variant="outlined">
@@ -50,7 +74,7 @@ export function QueueItemCard({ item, busy, onRemove, onDismiss }: Props) {
           </Stack>
 
           {item.current_text !== null ? (
-            <TextBlock title="Şu anki metin" text={item.current_text} />
+            <TextBlock title="Şu anki metin" text={item.current_text} flags={flagsOfCurrent} />
           ) : (
             !removed && (
               <Typography variant="body2" color="text.secondary">
@@ -74,6 +98,16 @@ export function QueueItemCard({ item, busy, onRemove, onDismiss }: Props) {
               key={reported.content_version}
               title={`Bildirilen metin (sürüm ${reported.content_version})`}
               text={reported.text}
+              flags={flagsOfOther(reported.content_version, reported.text)}
+            />
+          ))}
+
+          {standaloneFlags.map((flag) => (
+            <TextBlock
+              key={`flag-${flag.content_version}`}
+              title={`İşaretlenen metin (sürüm ${flag.content_version})`}
+              text={flag.text}
+              flags={[flag]}
             />
           ))}
 
