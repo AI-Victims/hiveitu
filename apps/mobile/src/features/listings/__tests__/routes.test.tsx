@@ -2,7 +2,8 @@ import { router } from "expo-router";
 import { act, renderRouter, screen } from "expo-router/testing-library";
 import { Text } from "react-native";
 
-import * as ListingsLayout from "../../../../app/(tabs)/listings/_layout";
+// `app/` route dosyası; authFlow.test.tsx'teki gibi feature import kuralının dışından yüklenir.
+const ListingsLayout = jest.requireActual("../../../../app/(tabs)/listings/_layout");
 
 function List() {
   return <Text>ilan listesi</Text>;
