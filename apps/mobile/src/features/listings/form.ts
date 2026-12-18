@@ -10,6 +10,8 @@ export type ListingCreate = components["schemas"]["ListingCreate"];
 export const TITLE_MAX = 120;
 export const PLACE_MAX = 200;
 export const DESCRIPTION_MAX = 2000;
+/** Sunucu UTC yılı bundan büyük zamanı reddeder (`listings/schemas.py` `MAX_YEAR`, #270). */
+export const MAX_YEAR = 2100;
 export const CAPACITY_MIN = 1;
 export const CAPACITY_MAX = 100;
 
@@ -67,6 +69,9 @@ export function validateListingForm(values: ListingFormValues, now: Date): Listi
 
   if (!values.startsAt) errors.startsAt = "Başlangıç tarihi ve saati seçin.";
   else if (values.startsAt.getTime() <= now.getTime()) errors.startsAt = "İlanın zamanı gelecekte olmalı.";
+  else if (values.startsAt.getUTCFullYear() > MAX_YEAR) {
+    errors.startsAt = `İlanın tarihi ${MAX_YEAR} yılından sonra olamaz.`;
+  }
 
   return errors;
 }

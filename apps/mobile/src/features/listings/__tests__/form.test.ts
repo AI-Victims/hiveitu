@@ -67,6 +67,15 @@ describe("validateListingForm", () => {
       "İlanın zamanı gelecekte olmalı.",
     );
   });
+
+  test("2100 yılından sonraki zaman reddedilir (sunucu MAX_YEAR, UTC)", () => {
+    expect(validateListingForm(values({ startsAt: new Date(Date.UTC(2101, 0, 1, 0, 0)) }), NOW).startsAt).toBe(
+      "İlanın tarihi 2100 yılından sonra olamaz.",
+    );
+    expect(validateListingForm(values({ startsAt: new Date(Date.UTC(2100, 11, 31, 20, 0)) }), NOW).startsAt).toBe(
+      undefined,
+    );
+  });
 });
 
 describe("toListingCreate", () => {

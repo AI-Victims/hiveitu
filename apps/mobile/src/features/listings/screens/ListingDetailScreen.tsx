@@ -180,9 +180,15 @@ function Actions({
   onRun: (kind: "join" | "leave") => void;
   onCancel: () => void;
 }) {
-  if (listing.is_removed) return null;
+  const started = new Date(listing.starts_at).getTime() <= now.getTime();
+  // Kaldırılmış ilanda yalnızca katılımcı, ilan başlamadıysa ayrılabilir (API `leave`, web ile aynı).
+  if (listing.is_removed) {
+    return listing.is_participant && !started ? (
+      <ActionButton label="İlandan ayrıl" kind="secondary" pending={pending} onPress={() => onRun("leave")} />
+    ) : null;
+  }
   // Başlamış ilanda katılma ve ayrılma 409 `LISTING_STARTED` (API); düğme hiç gösterilmez.
-  if (new Date(listing.starts_at).getTime() <= now.getTime()) {
+  if (started) {
     return <Text style={shared.infoText}>İlanın başlangıç zamanı geçti.</Text>;
   }
   const active = listing.status === "active";
