@@ -16,7 +16,7 @@ import {
 import { type FormEvent, useState } from "react";
 
 import { type ImportReport, MAX_CSV_BYTES, TERM_CODE_MAX, TERM_NAME_MAX, useImportCourses } from "../api";
-import { errorMessage } from "../errors";
+import { EXPECTED_COLUMNS, errorMessage } from "../errors";
 import { wrapText } from "./common";
 
 function fileProblem(file: File | null): string | null {
@@ -28,12 +28,17 @@ function fileProblem(file: File | null): string | null {
 }
 
 function Report({ report, makeCurrent }: { report: ImportReport; makeCurrent: boolean }) {
-  const counts = [
-    `Yüklenen ders: ${report.courses_loaded}`,
-    `Yüklenen şube: ${report.sections_loaded}`,
+  const loaded = [`Yüklenen ders: ${report.courses_loaded}`, `Yüklenen şube: ${report.sections_loaded}`];
+  const deactivated = [
     `Pasifleşen ders: ${report.courses_deactivated}`,
     `Pasifleşen şube: ${report.sections_deactivated}`,
   ];
+  const lines = (texts: string[]) =>
+    texts.map((text) => (
+      <Typography component="li" variant="body2" key={text}>
+        {text}
+      </Typography>
+    ));
   return (
     <Stack spacing={1} sx={{ minWidth: 0 }}>
       <Typography variant="h6" component="h3">
@@ -42,17 +47,29 @@ function Report({ report, makeCurrent }: { report: ImportReport; makeCurrent: bo
       <Typography variant="body2" sx={wrapText}>
         Dönem: {report.term_code}
       </Typography>
+      {/* Geçerli satır yoksa sunucu kataloğa dokunmaz (courses/service.py). */}
+      {report.courses_loaded === 0 && (
+        <Alert severity="info">Geçerli satır olmadığı için hiçbir şey yüklenmedi; katalog değişmedi.</Alert>
+      )}
       {/* Sunucu make_current'ı yalnızca en az bir ders yüklendiyse uygular (admin/service.py). */}
       {makeCurrent && report.courses_loaded === 0 && (
         <Alert severity="warning">Geçerli satır olmadığı için dönem güncel yapılmadı.</Alert>
       )}
       <Stack component="ul" spacing={0.5} sx={{ m: 0, pl: 2 }}>
-        {counts.map((text) => (
-          <Typography component="li" variant="body2" key={text}>
-            {text}
-          </Typography>
-        ))}
+        {lines(loaded)}
       </Stack>
+      {/* Kısmen geçerli bir dosya, dosyada olmayan dersleri pasifleştirir: bunu gözden kaçırmasın. */}
+      {report.courses_deactivated > 0 ? (
+        <Alert severity="warning">
+          <Stack component="ul" spacing={0.5} sx={{ m: 0, pl: 2 }}>
+            {lines(deactivated)}
+          </Stack>
+        </Alert>
+      ) : (
+        <Stack component="ul" spacing={0.5} sx={{ m: 0, pl: 2 }}>
+          {lines(deactivated)}
+        </Stack>
+      )}
       {report.skipped_rows.length === 0 ? (
         <Typography variant="body2">Atlanan satır yok.</Typography>
       ) : (
@@ -107,8 +124,8 @@ export function CourseImportForm() {
   return (
     <Stack component="form" spacing={2} onSubmit={submit} noValidate sx={{ minWidth: 0 }}>
       <Typography variant="body2" color="text.secondary" sx={wrapText}>
-        UTF-8 CSV, en fazla 2 MB. Sütunlar: course_code, course_name, crn, instructor. Geçersiz satırlar
-        atlanır ve raporda gerekçesiyle listelenir. Bu dönemde dosyada olmayan dersler ve şubeler pasifleşir.
+        UTF-8 CSV, en fazla 2 MB. Sütunlar: {EXPECTED_COLUMNS.join(", ")}. Geçersiz satırlar atlanır ve
+        raporda gerekçesiyle listelenir. Bu dönemde dosyada olmayan dersler ve şubeler pasifleşir.
       </Typography>
       <Stack spacing={0.5} sx={{ minWidth: 0 }}>
         <Button component="label" variant="outlined" sx={{ alignSelf: "flex-start", minHeight: 44 }}>
@@ -118,6 +135,10 @@ export function CourseImportForm() {
             type="file"
             accept=".csv,text/csv"
             aria-label="CSV dosyası"
+            // Aynı dosya yeniden seçilince de onChange tetiklensin (düzeltilip aynı adla seçilen dosya).
+            onClick={(event) => {
+              event.currentTarget.value = "";
+            }}
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
           />
         </Button>
