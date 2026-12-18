@@ -21,6 +21,7 @@ import {
   toEventLocation,
 } from "../testFixtures";
 import type { ClubOut, EventOut, LocationOut } from "../types";
+import { MAP_EDGE_PADDING_PX, SELECTED_PIN_RADIUS } from "../components/CampusMap";
 import { EventsPage } from "./EventsPage";
 
 vi.mock("../../../app/api", () => ({
@@ -39,8 +40,22 @@ vi.mock("../../auth", () => ({
 vi.mock("leaflet/dist/leaflet.css", () => ({}));
 
 vi.mock("react-leaflet", () => ({
-  MapContainer: ({ children }: { children?: ReactNode }) => (
-    <div data-testid="campus-map">{children}</div>
+  MapContainer: ({
+    children,
+    boundsOptions,
+    zoomSnap,
+  }: {
+    children?: ReactNode;
+    boundsOptions?: { padding?: [number, number] };
+    zoomSnap?: number;
+  }) => (
+    <div
+      data-testid="campus-map"
+      data-padding={boundsOptions?.padding?.join(",")}
+      data-zoom-snap={zoomSnap}
+    >
+      {children}
+    </div>
   ),
   TileLayer: ({ url, attribution }: { url: string; attribution?: string }) => (
     <div data-testid="tile-layer" data-url={url} data-attribution={attribution} />
@@ -348,6 +363,18 @@ describe("EventsPage", () => {
         "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.",
       ),
     ).toBeTruthy();
+  });
+
+  it("fits the campus with padding and fractional zoom so edge pins stay visible", async () => {
+    setupApi({ events: () => ({ items: [], next_cursor: null }) });
+
+    renderEventsPage();
+    fireEvent.click(screen.getByRole("tab", { name: "Harita" }));
+
+    const map = await screen.findByTestId("campus-map");
+    expect(map.getAttribute("data-padding")).toBe(`${MAP_EDGE_PADDING_PX},${MAP_EDGE_PADDING_PX}`);
+    expect(MAP_EDGE_PADDING_PX).toBeGreaterThanOrEqual(SELECTED_PIN_RADIUS);
+    expect(Number(map.getAttribute("data-zoom-snap"))).toBeLessThan(1);
   });
 
   it("renders a pin for every campus location and lists a pin's events", async () => {
