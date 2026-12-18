@@ -1,7 +1,6 @@
 # Railway Deploy Rehberi (API ve web)
 
-> WBS-13.3 · #43 · ADR-0012 (#80, **henüz Proposed**). ADR kabul edilirken değişen bir karar olursa bu rehber de güncellenir.
-> `TBD`: ekip kararı bekliyor. "Doğrulanacak": Railway'de ilk kurulumda kontrol edilecek.
+> WBS-13.3 · #43 · ADR-0012 (#80; WBS-17.4 tasarım incelemesinde kabul edildi, 2026-12-18). ADR'deki bir karar değişirse bu rehber de güncellenir.
 
 ## 1. Genel bakış
 
