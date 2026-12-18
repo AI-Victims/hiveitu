@@ -62,3 +62,7 @@ export function catalogBasePath(pathname: string): string {
 export function courseDetailPath(pathname: string, courseId: number): string {
   return `${catalogBasePath(pathname)}/${courseId}`;
 }
+
+export function courseCommunityPath(pathname: string, courseId: number): string {
+  return `${courseDetailPath(pathname, courseId)}/community`;
+}
