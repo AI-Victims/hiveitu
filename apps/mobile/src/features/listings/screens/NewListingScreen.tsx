@@ -65,7 +65,13 @@ export default function NewListingScreen() {
   return (
     <KeyboardAvoidingView style={shared.container} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <Stack.Screen options={{ title: "Yeni ilan" }} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      {/* iOS'un sayı klavyesinde "Bitti" yok: kaydırınca klavye kapanır. */}
+      <ScrollView
+        testID="new-listing-form"
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+      >
         <View style={styles.field}>
           <Text style={styles.label}>Kategori</Text>
           <View style={styles.categories} accessibilityRole="radiogroup">

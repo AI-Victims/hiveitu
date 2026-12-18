@@ -1,6 +1,15 @@
 import { Stack, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useCallback, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 import { theme } from "@/theme";
 
@@ -35,6 +44,17 @@ function ListingDetail({ id }: { id: number }) {
   const listing = useListing(id);
   const action = useListingAction(id);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const { refetch } = listing;
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refetch]);
 
   if (listing.isPending) {
     return (
@@ -55,7 +75,7 @@ function ListingDetail({ id }: { id: number }) {
             style={shared.secondaryButton}
             accessibilityRole="button"
             accessibilityLabel="Tekrar dene"
-            onPress={() => void listing.refetch()}
+            onPress={() => void refetch()}
           >
             <Text style={shared.secondaryButtonText}>Tekrar dene</Text>
           </Pressable>
@@ -71,15 +91,24 @@ function ListingDetail({ id }: { id: number }) {
   };
 
   const confirmCancel = () => {
-    Alert.alert("İlanı iptal et", "İlan iptal edilince kimse katılamaz. Katılımcılar listede kalır.", [
-      { text: "Vazgeç", style: "cancel" },
-      { text: "İptal et", style: "destructive", onPress: () => run("cancel") },
-    ]);
+    Alert.alert(
+      "İlanı iptal et",
+      "İlan iptal edilince kimse katılamaz ve katılımcılara bildirim gider. Bu işlem geri alınamaz.",
+      [
+        { text: "Vazgeç", style: "cancel" },
+        { text: "İptal et", style: "destructive", onPress: () => run("cancel") },
+      ],
+    );
   };
 
   const now = new Date();
   return (
-    <ScrollView style={shared.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      testID="listing-detail"
+      style={shared.container}
+      contentContainerStyle={styles.content}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+    >
       <ListingBody listing={listing.data} now={now} />
       {actionError ? (
         <Text style={shared.errorText} accessibilityRole="alert">
