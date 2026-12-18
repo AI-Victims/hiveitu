@@ -1,6 +1,6 @@
 # ADR-0013: AI Moderation and Content Reporting — Publish First, Check in the Background, Humans Remove
 
-- **Status:** Proposed (reports and queue implemented in #186, AI check in #202, periodic retry and unchecked filter in #222; shared concurrency limit in #236 and #241; budget used up in #244; flagged text per version in #283; implementation notes added in #194; meeting decisions of 2026-12-14 added in #254; threshold result added in #36; to be reviewed in WBS-17.4 design review 2)
+- **Status:** Accepted (WBS-17.4 design review: three sessions with the TA and the written review of 17–18 December 2026, no objections. Reports and queue implemented in #186, AI check in #202, periodic retry and unchecked filter in #222; shared concurrency limit in #236 and #241; budget used up in #244; flagged text per version in #283; implementation notes added in #194; meeting decisions of 2026-12-14 added in #254; threshold result added in #36)
 - **Related:** T-12.1 moderation and admin API (#34), admin web (#35), communities (#15), listings (#23), F-03 LLM layer (#3), Q-01 evaluation sets (#36), document chat question cache (#41), WBS-17.2 (#51), monthly AI budget (#216), shared LLM concurrency limit (#210); ADR-0001, ADR-0004, ADR-0006, ADR-0007, ADR-0008, ADR-0009, ADR-0012
 - **Requirements:** FR-40, FR-41, FR-42, NFR-06, NFR-09, NFR-12 (Requirements Specification v1.1)
 

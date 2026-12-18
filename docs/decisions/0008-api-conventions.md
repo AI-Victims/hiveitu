@@ -1,6 +1,6 @@
 # ADR-0008: API Conventions — Versioned REST under `/api/v1`, One Error Envelope, Opaque Cursor Pagination
 
-- **Status:** Proposed (implemented in PR #55 and its follow-ups in PR #82, both merged; written from those PRs, checked by their author Hamza on PR #68, to be reviewed in WBS-17.4 design review 1)
+- **Status:** Accepted (WBS-17.4 design review: three sessions with the TA and the written review of 17–18 December 2026, no objections. Implemented in PR #55 and its follow-ups in PR #82; written from those PRs and checked by their author Hamza on PR #68)
 - **Related:** F-02 (#2, PR #55), F-02 follow-ups (#75, PR #82), WBS-17.2 (#51); ADR-0001 (modules), ADR-0002 (OpenAPI contract and shared client); ADR-0009 (polling with `?since=`, implemented)
 - **Requirements:** NFR-01, NFR-03, NFR-09, NFR-11 (Requirements Specification v1.1); maintainability and usability rows of Project Plan v1.2 §1.4
 

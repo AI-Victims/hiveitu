@@ -1,6 +1,6 @@
 # ADR-0004: Birleşik LLM Soyutlama Katmanı — Claude Haiku 5.5 Birincil, Gemini Yedek ve Fake Test Sağlayıcısı
 
-- **Durum:** Kabul Edildi (Bağlayıcı)
+- **Durum:** Kabul Edildi (Bağlayıcı). *Prod notu (WBS-17.4, 2026-12-18):* Prod'da Gemini anahtarı tanımlı değil, bu yüzden prod'da yedek sağlayıcı yok; Claude hata verince istek `LLM_UNAVAILABLE` ile biter ([ADR-0012](0012-deployment-and-environments.md) §5.2). Kod ve yerel/test davranışı değişmedi.
 - **Bağlam:** Dilekçe taslağı üretimi (`T-04`), ders slayt asistanı (`T-06`) ve otomatik içerik moderasyonu (`T-12`) LLM kullanır. Sağlayıcı kesintilerine karşı yedeklilik ve CI/yerel testlerde sıfır maliyet/sıfır ağ bağımlılığı gereklidir.
 - **Karar:**
   1. Modüller `anthropic` veya `google-genai` SDK'larını doğrudan çağıramaz; yalnızca `app.core.llm` servisini kullanır.
