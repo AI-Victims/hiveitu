@@ -93,6 +93,7 @@ Koşu için gerekenler:
 - **Dersler:** `--course-z` (en az iki farklı eğitmenli şube), `--course-x`, `--course-y`.
 - **Kulüpler:** `--club-k`, `--club-l`. `kulup-temsilcisi` yalnızca K'nin temsilcisi olmalıdır. Kulüp ucu olmadığı için
   kulüpler `railway ssh` ile açılır (#250). Verilmezse MT-US12-01 … 05 "çalıştırılamaz" olur.
+- **Betik ve CI:** Betik `docs/` altında olduğu için CI'daki ruff ve pytest onu kontrol etmiyor; elle temiz tutulur (`ruff check` ve `ruff format --check`, `services/api` ayarlarıyla).
 - **Log kontrolleri** (MT-US08-03, MT-US09-02, MT-US09-03) Railway loglarında elle yapılır. B1'e bakın.
 - Önce ortam kontrolü yapılır (`manual-test-cases.md` §2): `/health` commit'i ve `alembic current`.
 

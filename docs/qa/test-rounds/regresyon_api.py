@@ -41,6 +41,7 @@ import json
 import os
 import random
 import re
+import secrets
 import string
 import subprocess
 import sys
@@ -311,6 +312,11 @@ def verify(token: str, pw: str) -> httpx.Response:
     return HTTP.post("/auth/verify-email", json={"token": token, "password": pw})
 
 
+def new_password() -> str:
+    """Rastgele, kurallara uyan şifre. Yalnızca bellekte tutulur; JSON'a ve loga yazılmaz."""
+    return secrets.token_urlsafe(16) + "Aa1!"
+
+
 def new_address(key: str) -> str:
     return f"regr{R.tag}.{key}@itu.edu.tr"
 
@@ -322,7 +328,7 @@ def open_account(key: str, name: str) -> User:
         return User(key, acc["email"], acc["password"]).ensure()
     if not R.local and not R.args.register_remote:
         raise RuntimeError(f"{key} hesabı --accounts dosyasında yok")
-    email, pw = new_address(key), f"Regr-{key}-{R.tag}!"
+    email, pw = new_address(key), new_password()
     need(register(email, pw, name), 201, f"{key} kaydı")
     need(verify(latest_token(email), pw), 200, f"{key} doğrulaması")
     return User(key, email, pw).ensure()
@@ -334,7 +340,7 @@ def set_roles(u: User, roles: list[str]) -> httpx.Response:
 
 def setup_admin() -> None:
     if R.local:
-        email, pw = new_address("admin"), f"Regr-admin-{R.tag}!"
+        email, pw = new_address("admin"), new_password()
         need(register(email, pw, "Regresyon Admin"), 201, "admin kaydı")
         need(verify(latest_token(email), pw), 200, "admin doğrulaması")
         p = container("python", "scripts/manage_users.py", "set-roles", email, "student", "admin")
@@ -566,7 +572,7 @@ def fresh(key: str) -> tuple[str, str]:
         return R.accounts[key]["email"], R.accounts[key]["password"]
     if not R.local:
         raise Skip(f"Railway'de yeni posta kutusu gerekir (--accounts '{key}')")
-    return new_address(key), f"Regr-{key}-{R.tag}!"
+    return new_address(key), new_password()
 
 
 def days_until(iso: str) -> float:
