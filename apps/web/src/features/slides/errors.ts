@@ -47,6 +47,16 @@ export const DOCUMENT_MESSAGES: Record<string, string> = {
   VALIDATION_ERROR: "Gönderilen bilgiler geçerli değil. Başlığı (1–200 karakter), dosyayı ve onayı kontrol edin.",
 };
 
+/** Asistan cevabı bildirimi (#42) için özel mesajlar. */
+export const REPORT_MESSAGES: Record<string, string> = {
+  NETWORK_ERROR: MESSAGES.NETWORK_ERROR ?? "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.",
+  VALIDATION_ERROR: "Bildirim gerekçesi 1–500 karakter olmalı.",
+  ALREADY_REPORTED: "Bu cevabı zaten bildirdiniz.",
+  CANNOT_REPORT_OWN_ITEM: "Kendi cevabınızı bildiremezsiniz.",
+  ITEM_REMOVED: "Bu cevap zaten moderatör tarafından kaldırıldı.",
+  ANSWER_VERSION_OUTDATED: "Cevap yenilendi; güncel cevabı bildirebilirsiniz.",
+};
+
 export function errorMessage(error: unknown, overrides: Record<string, string> = {}): string {
   const apiError = error instanceof SlidesApiError ? error : null;
   // Kodsuz 413 gövdeyi okumayan bir vekil sunucudan gelebilir.
