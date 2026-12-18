@@ -13,7 +13,7 @@ jest.mock("@/lib/api", () => ({ getApi: () => mockClient }));
 jest.mock("@react-native-community/datetimepicker", () => {
   const React = jest.requireActual<typeof import("react")>("react");
   const { View } = jest.requireActual<typeof import("react-native")>("react-native");
-  const Picker = (props: { mode: string; minimumDate?: Date }) =>
+  const Picker = (props: { mode: string; minimumDate?: Date; maximumDate?: Date }) =>
     React.createElement(View, { ...props, testID: `picker-${props.mode}` });
   return { __esModule: true, default: Picker };
 });
@@ -148,6 +148,15 @@ test("tarih seçici geçmiş günü seçtirmez", async () => {
   const picker = await screen.findByTestId("picker-date");
   expect((picker.props.minimumDate as Date).getTime()).toBeLessThanOrEqual(NOW.getTime());
   expect((picker.props.minimumDate as Date).getDate()).toBe(18);
+});
+
+test("tarih seçici 2100'den sonrasını seçtirmez (sunucu sınırı, #270)", async () => {
+  await renderScreen();
+
+  await fireEvent.press(await screen.findByRole("button", { name: "Tarih seç" }));
+
+  const max = (await screen.findByTestId("picker-date")).props.maximumDate as Date;
+  expect([max.getFullYear(), max.getMonth(), max.getDate()]).toEqual([2100, 11, 31]);
 });
 
 test("eksik alanlarda hataları gösterir ve istek göndermez", async () => {

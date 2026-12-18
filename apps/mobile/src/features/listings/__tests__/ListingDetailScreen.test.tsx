@@ -211,22 +211,64 @@ test("iptal edilmiş ilanda katılımcı olmayan için düğme yok", async () =>
   expect(screen.queryByRole("button", { name: "İlan dolu" })).toBeNull();
 });
 
+function removed(overrides: Partial<Listing> = {}): Listing {
+  return listing({ is_removed: true, title: "", description: "", place: "", ...overrides });
+}
+
 test("kaldırılmış ilanın içeriği ve katılımcıları gösterilmez", async () => {
-  current = listing({
-    is_removed: true,
-    title: "",
-    description: "",
-    place: "",
-    is_participant: true,
-    participants: [{ id: 5, full_name: "Mehmet Kaya" }],
-  });
+  current = removed({ is_participant: true, participants: [{ id: 5, full_name: "Mehmet Kaya" }] });
   serve();
   await renderScreen();
 
   expect(await screen.findByText("Bu ilan bir moderatör tarafından kaldırıldı.")).toBeOnTheScreen();
   expect(screen.queryByRole("button", { name: "İlana katıl" })).toBeNull();
-  expect(screen.queryByText("Krampon getirin.")).toBeNull();
+  expect(screen.queryByText("Halı saha maçı")).toBeNull();
   expect(screen.queryByText("Mehmet Kaya")).toBeNull();
+});
+
+test("kaldırılmış ilandan katılımcı ayrılabilir; ayrılınca düğme kalkar (API ve web ile aynı)", async () => {
+  current = removed({ is_participant: true, participants: [{ id: 5, full_name: "Mehmet Kaya" }] });
+  serve((path) => {
+    if (path === LEAVE) {
+      current = removed({ is_participant: false, participant_count: 2, participants: null });
+      return ok(current);
+    }
+    throw new Error(`beklenmeyen POST ${path}`);
+  });
+  await renderScreen();
+
+  await fireEvent.press(await screen.findByRole("button", { name: "İlandan ayrıl" }));
+
+  expect(mockClient.POST).toHaveBeenCalledWith(LEAVE, { params: { path: { listing_id: 1 } } });
+  await waitFor(() => expect(screen.queryByRole("button", { name: "İlandan ayrıl" })).toBeNull());
+  expect(screen.queryByRole("button", { name: "İlana katıl" })).toBeNull();
+  expect(screen.getByText("Bu ilan bir moderatör tarafından kaldırıldı.")).toBeOnTheScreen();
+});
+
+test("kaldırılmış ilanda katılımcı olmayana ve açan kişiye düğme yok", async () => {
+  current = removed();
+  serve();
+  const view = await renderScreen();
+
+  expect(await screen.findByText("Bu ilan bir moderatör tarafından kaldırıldı.")).toBeOnTheScreen();
+  expect(screen.queryByRole("button")).toBeNull();
+
+  current = removed({ can_manage: true, participants: [] });
+  await act(async () => {
+    await queryClient.invalidateQueries();
+  });
+  await waitFor(() => expect(mockClient.GET).toHaveBeenCalledTimes(2));
+  expect(screen.queryByRole("button", { name: "İlanı iptal et" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "İlandan ayrıl" })).toBeNull();
+  view.unmount();
+});
+
+test("başlamış kaldırılmış ilanda ayrılma düğmesi yok", async () => {
+  current = removed({ is_participant: true, starts_at: at(18, 9) });
+  serve();
+  await renderScreen();
+
+  expect(await screen.findByText("Bu ilan bir moderatör tarafından kaldırıldı.")).toBeOnTheScreen();
   expect(screen.queryByRole("button", { name: "İlandan ayrıl" })).toBeNull();
 });
 
