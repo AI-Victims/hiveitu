@@ -6,7 +6,7 @@ için giriş yeterlidir. "Şu an" sunucunun saatine göre hesaplanır (`clock.ut
 
 from datetime import datetime
 
-from sqlalchemy import Select, delete, exists, select
+from sqlalchemy import Select, delete, exists, insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -343,20 +343,14 @@ def add_club_representative(db: Session, club_id: int, user_id: int) -> None:
         raise ConflictError(
             "USER_NOT_VERIFIED", "E-postası doğrulanmamış bir hesap kulüp temsilcisi yapılamaz."
         )
-    if _is_representative(db, club_id, user_id):
-        return
+    # Ön kontrol yok: düz okuma isteğin başındaki görüntüyü görür ve bu arada silinmiş satırı
+    # "zaten var" sanardı (#317 incelemesi). Doğrudan `INSERT`; yalnızca 1062 "zaten temsilci".
     try:
         with db.begin_nested():
-            db.add(ClubRepresentative(club_id=club_id, user_id=user_id))
-            db.flush()
+            db.execute(insert(ClubRepresentative).values(club_id=club_id, user_id=user_id))
     except IntegrityError as exc:
-        # Eşzamanlı aynı ekleme (çift tıklama): yalnızca 1062 "zaten temsilci" demektir.
         if getattr(exc.orig, "args", (None,))[0] != _MYSQL_DUPLICATE_ENTRY:
             raise
-
-
-def _is_representative(db: Session, club_id: int, user_id: int) -> bool:
-    return db.get(ClubRepresentative, (club_id, user_id)) is not None
 
 
 def remove_club_representative(db: Session, club_id: int, user_id: int) -> None:

@@ -101,6 +101,8 @@ Radius = Annotated[
 
 
 class LocationCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     code: LocationCode = Field(
         description="Kalıcı kısa ad: küçük harf, rakam ve tire. Sonradan değiştirilemez.",
         examples=["mustafa-inan-kutuphanesi"],
@@ -125,6 +127,8 @@ class LocationUpdate(BaseModel):
 
 
 class ClubCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     name: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=CLUB_NAME_MAX)
     ] = Field(examples=["Satranç Kulübü"])

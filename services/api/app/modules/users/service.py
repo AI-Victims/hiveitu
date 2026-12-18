@@ -113,17 +113,21 @@ def lock_active_admin(db: Session, admin_id: int, *, target_id: int) -> bool:
 
 
 def set_user_roles(db: Session, user_id: int, roles: Iterable[Role]) -> User:
-    """Kullanıcının rollerini verilen kümeyle değiştirir. Etkisi bir sonraki istekte görülür."""
-    wanted = {Role(r).value for r in roles}
+    """Kullanıcının rollerini verilen kümeyle değiştirir. Etkisi bir sonraki istekte görülür.
+
+    Fark kilitli okumayla hesaplanır ve doğrudan SQL ile yazılır: oturumdaki `user.roles`
+    isteğin başındaki görüntü olabilir; aynı anda rolü değiştiren bir istekten sonra var olan
+    rolü ekleyip 500 alırdı (#317 incelemesi, ADR-0014 §3).
+    """
+    wanted = {Role(r) for r in roles}
     if not wanted:
         raise ValueError("Bir kullanıcının en az bir rolü olmalı.")
     user = _require_user(db, user_id)
-    current = {r.role: r for r in user.roles}
-    for role, link in current.items():
-        if role not in wanted:
-            user.roles.remove(link)
-    for role in sorted(wanted - current.keys()):
-        user.roles.append(UserRole(role=role))
+    current = locked_roles(db, user_id)
+    for role in sorted(current - wanted):
+        revoke_role(db, user_id, role)
+    for role in sorted(wanted - current):
+        grant_role(db, user_id, role)
     db.commit()
     return user
 
