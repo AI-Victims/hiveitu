@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { CheckInButton } from "@/features/badges";
 import { theme } from "@/theme";
 
 import { useEvents, useLocations } from "../api";
@@ -104,9 +105,12 @@ export default function ExploreScreen() {
         <View style={styles.panel}>
           {selected ? (
             <>
-              <Text style={styles.panelTitle} accessibilityRole="header">
-                {selected.name}
-              </Text>
+              <View style={styles.panelHeader}>
+                <Text style={styles.panelTitle} accessibilityRole="header">
+                  {selected.name}
+                </Text>
+                <CheckInButton locationId={selected.id} locationName={selected.name} />
+              </View>
               {selectedEvents.length > 0 ? (
                 <ScrollView style={styles.panelList}>
                   {selectedEvents.map((event) => (
@@ -320,7 +324,14 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: theme.colors.border,
   },
+  panelHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[3],
+    paddingRight: theme.spacing[4],
+  },
   panelTitle: {
+    flex: 1,
     paddingHorizontal: theme.spacing[4],
     color: theme.colors.primary,
     fontSize: theme.fontSize.lg,

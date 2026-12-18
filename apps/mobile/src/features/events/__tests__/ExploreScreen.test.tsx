@@ -40,6 +40,21 @@ jest.mock("react-native-maps", () => {
   return { __esModule: true, default: MapView, Marker };
 });
 
+// Check-in düğmesi rozet feature'ının; kendi testleri orada. Burada yalnızca hangi lokasyon için
+// çizildiği görülsün diye basit bir düğmeyle değiştirilir.
+jest.mock("@/features/badges", () => {
+  const React = jest.requireActual<typeof import("react")>("react");
+  const { Pressable } = jest.requireActual<typeof import("react-native")>("react-native");
+  return {
+    CheckInButton: ({ locationId, locationName }: { locationId: number; locationName: string }) =>
+      React.createElement(Pressable, {
+        accessibilityRole: "button",
+        accessibilityLabel: `${locationName} için check-in yap`,
+        testID: `checkin-${locationId}`,
+      }),
+  };
+});
+
 type Query = { cursor?: string; happening_now?: boolean };
 type EventsPage = { items: CampusEvent[]; next_cursor: string | null };
 type EventsResult = { data?: EventsPage; error?: unknown; response: { status: number } };
@@ -182,6 +197,19 @@ test("pine dokununca o lokasyonun etkinlikleri altta listelenir", async () => {
 
   expect(await screen.findByText("Bu lokasyonda yaklaşan etkinlik yok.")).toBeOnTheScreen();
   expect(screen.queryByText("Kod Gecesi")).toBeNull();
+});
+
+test("seçili lokasyonun kartında o lokasyon için check-in düğmesi görünür (FR-34)", async () => {
+  serve();
+  await renderScreen();
+
+  await screen.findByLabelText("İTÜ Stadyumu, etkinlik yok");
+  expect(screen.queryByRole("button", { name: /için check-in yap$/ })).toBeNull();
+
+  await fireEvent.press(screen.getByLabelText("İTÜ Stadyumu, etkinlik yok"));
+
+  expect(await screen.findByRole("button", { name: "İTÜ Stadyumu için check-in yap" })).toBeOnTheScreen();
+  expect(screen.getByTestId("checkin-2")).toBeOnTheScreen();
 });
 
 test("takvim etkinlikleri güne göre gruplar", async () => {
