@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
+import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import type { ReactNode } from "react";
 
 import type { CampusEvent, CampusLocation } from "../api";
@@ -18,11 +18,15 @@ jest.mock("react-native-maps", () => {
     accessibilityLabel,
     onPress,
     pinColor,
+    opacity,
+    zIndex,
     testID,
   }: {
     accessibilityLabel?: string;
     onPress?: () => void;
     pinColor?: string;
+    opacity?: number;
+    zIndex?: number;
     testID?: string;
   }) =>
     React.createElement(Pressable, {
@@ -31,11 +35,14 @@ jest.mock("react-native-maps", () => {
       onPress,
       testID,
       accessibilityHint: pinColor,
+      style: { opacity: opacity ?? 1, zIndex: zIndex ?? 0 },
     });
   return { __esModule: true, default: MapView, Marker };
 });
 
 type Query = { cursor?: string; happening_now?: boolean };
+type EventsPage = { items: CampusEvent[]; next_cursor: string | null };
+type EventsResult = { data?: EventsPage; error?: unknown; response: { status: number } };
 
 function at(day: number, hour: number): string {
   return new Date(2026, 11, day, hour, 0).toISOString();
@@ -83,27 +90,45 @@ function event(id: number, location: CampusLocation, overrides: Partial<CampusEv
 }
 
 const UPCOMING = [
-  event(10, LIBRARY, { title: "Kod Gecesi", starts_at: at(18, 10), ends_at: at(18, 12) }),
+  // Test saati 18 Aralık 09:30: Kod Gecesi şu an sürüyor.
+  event(10, LIBRARY, {
+    title: "Kod Gecesi",
+    description: "Arduino ile sabaha kadar kodlama.",
+    starts_at: at(18, 9),
+    ends_at: at(18, 12),
+  }),
   event(11, LIBRARY, { title: "Kitap Kulübü", starts_at: at(20, 14), ends_at: at(20, 15) }),
 ];
 const NOW_EVENTS = [UPCOMING[0]];
+
+function ok(page: EventsPage): EventsResult {
+  return { data: page, response: { status: 200 } };
+}
+
+const SERVER_ERROR: EventsResult = {
+  error: { error: { code: "INTERNAL", message: "Etkinlikler alınamadı.", details: {} } },
+  response: { status: 500 },
+};
 
 function serve({
   events = UPCOMING,
   nowEvents = NOW_EVENTS,
   eventsFail = false,
-}: { events?: CampusEvent[]; nowEvents?: CampusEvent[]; eventsFail?: boolean } = {}) {
+  eventsHandler,
+}: {
+  events?: CampusEvent[];
+  nowEvents?: CampusEvent[];
+  eventsFail?: boolean;
+  /** Sayfalama ve gecikme senaryoları için `/events` yanıtını tamamen belirler. */
+  eventsHandler?: (query: Query) => Promise<EventsResult> | EventsResult;
+} = {}) {
   mockClient.GET.mockImplementation(async (path: string, init: { params: { query: Query } }) => {
     if (path === "/api/v1/locations") {
       return { data: { items: [LIBRARY, STADIUM], next_cursor: null }, response: { status: 200 } };
     }
     if (path === "/api/v1/events") {
-      if (eventsFail) {
-        return {
-          error: { error: { code: "INTERNAL", message: "Etkinlikler alınamadı.", details: {} } },
-          response: { status: 500 },
-        };
-      }
+      if (eventsHandler) return eventsHandler(init.params.query);
+      if (eventsFail) return SERVER_ERROR;
       const items = init.params.query.happening_now ? nowEvents : events;
       return { data: { items, next_cursor: null }, response: { status: 200 } };
     }
@@ -225,4 +250,129 @@ test("etkinlikler alınamazsa hata ve 'Tekrar dene' gösterilir", async () => {
   await fireEvent.press(screen.getByRole("button", { name: "Tekrar dene" }));
 
   expect(await screen.findByLabelText("Mustafa İnan Kütüphanesi, 2 etkinlik")).toBeOnTheScreen();
+});
+
+function eventsCalls(): Query[] {
+  return mockClient.GET.mock.calls
+    .filter(([path]) => path === "/api/v1/events")
+    .map(([, init]) => (init as { params: { query: Query } }).params.query);
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
+test("Android pinin yalnızca tonunu çizer: etkinliksiz pin soluk, seçili pin en üstte", async () => {
+  serve();
+  await renderScreen();
+
+  const library = await screen.findByLabelText("Mustafa İnan Kütüphanesi, 2 etkinlik");
+  expect(library).toHaveStyle({ opacity: 1, zIndex: 1 });
+  expect(screen.getByLabelText("İTÜ Stadyumu, etkinlik yok")).toHaveStyle({ opacity: 0.45, zIndex: 0 });
+
+  await fireEvent.press(screen.getByLabelText("İTÜ Stadyumu, etkinlik yok"));
+
+  expect(screen.getByLabelText("İTÜ Stadyumu, etkinlik yok")).toHaveStyle({ opacity: 1, zIndex: 2 });
+});
+
+test("etkinlik açıklaması lokasyon panelinde ve takvimde görünür", async () => {
+  serve();
+  await renderScreen();
+
+  await fireEvent.press(await screen.findByLabelText("Mustafa İnan Kütüphanesi, 2 etkinlik"));
+  expect(await screen.findByText("Arduino ile sabaha kadar kodlama.")).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByRole("tab", { name: "Takvim" }));
+  expect(await screen.findByText("Arduino ile sabaha kadar kodlama.")).toBeOnTheScreen();
+  expect(
+    screen.getByLabelText(
+      "Kod Gecesi. 09:00–12:00. Mustafa İnan Kütüphanesi · Robotik Kulübü. Arduino ile sabaha kadar kodlama.. Şu an sürüyor",
+      { exact: false },
+    ),
+  ).toBeOnTheScreen();
+});
+
+test("süren etkinlik takvimde 'Şu an' etiketiyle işaretlenir", async () => {
+  serve();
+  await renderScreen();
+  await fireEvent.press(await screen.findByRole("tab", { name: "Takvim" }));
+
+  expect(await screen.findByText("Şu an")).toBeOnTheScreen();
+  expect(screen.getByLabelText(/^Kod Gecesi\..*Şu an sürüyor$/)).toBeOnTheScreen();
+  expect(screen.getByLabelText(/^Kitap Kulübü\./)).not.toHaveAccessibleName(/Şu an sürüyor/);
+});
+
+test("sonraki sayfa yüklenemezse listenin altından aynı cursor ile tekrar denenir", async () => {
+  const second = deferred<EventsResult>();
+  let secondAttempts = 0;
+  serve({
+    eventsHandler: (query) => {
+      if (query.cursor !== "c-2") return ok({ items: UPCOMING, next_cursor: "c-2" });
+      secondAttempts += 1;
+      return secondAttempts === 1
+        ? second.promise
+        : ok({ items: [event(12, STADIUM, { title: "Bahar Şenliği", starts_at: at(21, 18), ends_at: at(21, 22) })], next_cursor: null });
+    },
+  });
+  await renderScreen();
+  await fireEvent.press(await screen.findByRole("tab", { name: "Takvim" }));
+  await screen.findByText("Kitap Kulübü");
+
+  await act(async () => {
+    screen.getByTestId("events-calendar").props.onEndReached();
+  });
+  expect(await screen.findByLabelText("Daha fazla etkinlik yükleniyor")).toBeOnTheScreen();
+
+  await act(async () => {
+    second.resolve(SERVER_ERROR);
+  });
+  const retry = await screen.findByRole("button", { name: "Daha fazla etkinliği yeniden yükle" });
+
+  await fireEvent.press(retry);
+
+  expect(await screen.findByText("Bahar Şenliği")).toBeOnTheScreen();
+  expect(eventsCalls().filter((query) => query.cursor === "c-2")).toHaveLength(2);
+});
+
+test("takvimde aşağı çekince etkinlikler yeniden yüklenir", async () => {
+  const items = [...UPCOMING];
+  serve({ eventsHandler: () => ok({ items: [...items], next_cursor: null }) });
+  await renderScreen();
+  await fireEvent.press(await screen.findByRole("tab", { name: "Takvim" }));
+  await screen.findByText("Kitap Kulübü");
+
+  items.push(event(13, STADIUM, { title: "Satranç Turnuvası", starts_at: at(19, 13), ends_at: at(19, 17) }));
+  await act(async () => {
+    await screen.getByTestId("events-calendar").props.onRefresh();
+  });
+
+  expect(await screen.findByText("Satranç Turnuvası")).toBeOnTheScreen();
+});
+
+test("filtre değişip yeni liste gelmeden listenin sonu önceki filtrenin cursor'ını istemez", async () => {
+  const nowPage = deferred<EventsResult>();
+  serve({
+    eventsHandler: (query) =>
+      query.happening_now ? nowPage.promise : ok({ items: UPCOMING, next_cursor: "c-2" }),
+  });
+  await renderScreen();
+  await fireEvent.press(await screen.findByRole("tab", { name: "Takvim" }));
+  await screen.findByText("Kitap Kulübü");
+
+  await fireEvent.press(screen.getByRole("switch", { name: "Şu an gerçekleşenler" }));
+  await act(async () => {
+    screen.getByTestId("events-calendar").props.onEndReached();
+  });
+  await act(async () => {
+    nowPage.resolve(ok({ items: NOW_EVENTS, next_cursor: null }));
+  });
+
+  await waitFor(() => expect(screen.queryByText("Kitap Kulübü")).toBeNull());
+  expect(eventsCalls().some((query) => query.cursor === "c-2")).toBe(false);
+  // Yeni filtre için tek istek: önceki listenin "sonraki sayfa"sı yeni listeyi baştan istetmez.
+  expect(eventsCalls().filter((query) => query.happening_now)).toHaveLength(1);
 });
