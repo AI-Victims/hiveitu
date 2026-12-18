@@ -55,12 +55,28 @@ export type Options = {
 };
 type Handler = (options: Options) => unknown;
 
-/** Yol bazlı sahte: bilinmeyen yol testi başarısız eder. */
+const unexpected: string[] = [];
+
+/**
+ * Şimdiye kadar kaydedilen beklenmeyen istekleri döndürür ve listeyi boşaltır. Testler bunu
+ * `afterEach`'te `expect(takeUnexpected()).toEqual([])` ile denetler.
+ */
+export function takeUnexpected(): string[] {
+  return unexpected.splice(0);
+}
+
+/**
+ * Yol bazlı sahte. Bilinmeyen yol fırlatılmaz (`unwrap` onu ağ hatasına çevirir ve test yanlışlıkla
+ * geçebilir); kaydedilir ve hiç sonuçlanmayan bir söz döner. Test `afterEach`'te başarısız olur.
+ */
 export function routeApi(mock: unknown, handlers: Record<string, Handler>) {
   vi.mocked(mock as (path: string, options: never) => Promise<unknown>).mockImplementation(
     async (path: string, options: never) => {
       const handler = handlers[path];
-      if (!handler) throw new Error(`Beklenmeyen istek ${path}`);
+      if (!handler) {
+        unexpected.push(path);
+        return new Promise<never>(() => {});
+      }
       return handler(options ?? ({} as never));
     },
   );
