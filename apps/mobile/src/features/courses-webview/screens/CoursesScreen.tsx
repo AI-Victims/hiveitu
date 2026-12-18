@@ -1,15 +1,243 @@
-import { Text, View } from "react-native";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useMemo, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  BackHandler,
+  Linking,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { WebView, type WebViewNavigation } from "react-native-webview";
+import type {
+  ShouldStartLoadRequest,
+  WebViewHttpErrorEvent,
+} from "react-native-webview/lib/WebViewTypes";
 
-import { placeholderStyles as styles } from "@/theme";
+import { theme } from "@/theme";
 
-// Boş ekran (#6). İçeriği #12 (T-11.3) ekler.
+import { SectionTabs } from "../components/SectionTabs";
+import {
+  buildEmbedUrl,
+  getWebBaseUrl,
+  isEmbedPage,
+  isHandoffPage,
+  isWebOrigin,
+} from "../embedUrl";
+import { useHandoffUrl } from "../hooks/useHandoffUrl";
+import { visibleSections, type CourseSection } from "../sections";
+
+export const CONFIG_ERROR_MESSAGE = "Dersler şu anda açılamıyor: web adresi ayarlanmamış.";
+export const LOAD_ERROR_MESSAGE = "Sayfa yüklenemedi. Lütfen tekrar deneyin.";
+
+/** Web oturumu düşerse (giriş sayfasına yönlenirse) en fazla bu aralıkta bir kez yeni handoff. */
+const RENEW_INTERVAL_MS = 30_000;
+
+function readWebBaseUrl(): string | null {
+  try {
+    return getWebBaseUrl();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Dersler sekmesi (FR-39, ADR-0003, T-11.3): ders özellikleri web'in `/embed/*` sayfalarıdır.
+ * Mobil oturumdan tek kullanımlık bir handoff kodu alınır; kullanıcı ikinci kez giriş yapmaz.
+ *
+ * Güvenlik:
+ * - WebView `incognito`: web oturumu cihaza yazılmaz, yalnızca WebView yaşarken bellektedir.
+ *   Çıkışta oturum kapısı sekmeleri kaldırır, WebView ve içindeki oturum da gider.
+ * - Yalnızca web uygulamasının adresi WebView'da açılır; diğer bağlantılar sistem tarayıcısında.
+ */
 export default function CoursesScreen() {
+  const webBaseUrl = useMemo(() => readWebBaseUrl(), []);
+  const sections = useMemo(() => visibleSections(), []);
+  const [selected, setSelected] = useState<CourseSection>(sections[0]);
+  const { state, restart } = useHandoffUrl(webBaseUrl, sections[0].path);
+
+  // Oturum açıldıktan sonra seçilen bölümün adresi; null iken handoff adresi açılır.
+  const [sectionUri, setSectionUri] = useState<string | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+
+  const webViewRef = useRef<WebView<object>>(null);
+  const canGoBackRef = useRef(false);
+  const lastRenewRef = useRef(0);
+
+  const restartHandoff = useCallback(
+    (next: string) => {
+      setSectionUri(null);
+      setSessionReady(false);
+      setLoadError(false);
+      canGoBackRef.current = false;
+      restart(next);
+    },
+    [restart],
+  );
+
+  // Android geri tuşu önce WebView geçmişinde geri gider.
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+        if (!canGoBackRef.current) return false;
+        webViewRef.current?.goBack();
+        return true;
+      });
+      return () => subscription.remove();
+    }, []),
+  );
+
+  const onSelect = useCallback(
+    (section: CourseSection) => {
+      if (!webBaseUrl) return;
+      setSelected(section);
+      setSectionUri(buildEmbedUrl(webBaseUrl, section.path));
+    },
+    [webBaseUrl],
+  );
+
+  const onNavigationStateChange = useCallback(
+    (navigation: WebViewNavigation) => {
+      if (!webBaseUrl) return;
+      canGoBackRef.current = navigation.canGoBack;
+      if (isEmbedPage(webBaseUrl, navigation.url)) {
+        setSessionReady(true);
+        return;
+      }
+      if (!isWebOrigin(webBaseUrl, navigation.url) || isHandoffPage(webBaseUrl, navigation.url)) {
+        return;
+      }
+      // Embed dışına (ör. web giriş sayfasına) düştü: web oturumu yok veya süresi doldu.
+      const now = Date.now();
+      if (now - lastRenewRef.current >= RENEW_INTERVAL_MS) {
+        lastRenewRef.current = now;
+        restartHandoff(selected.path);
+      } else {
+        setLoadError(true);
+      }
+    },
+    [webBaseUrl, restartHandoff, selected.path],
+  );
+
+  const onShouldStartLoadWithRequest = useCallback(
+    (request: ShouldStartLoadRequest) => {
+      if (!webBaseUrl) return false;
+      if (isWebOrigin(webBaseUrl, request.url) || request.url.startsWith("about:")) return true;
+      Linking.openURL(request.url).catch(() => undefined);
+      return false;
+    },
+    [webBaseUrl],
+  );
+
+  const retry = useCallback(() => restartHandoff(selected.path), [restartHandoff, selected.path]);
+
+  if (!webBaseUrl) {
+    return <Message text={CONFIG_ERROR_MESSAGE} />;
+  }
+
+  const uri = sectionUri ?? (state.status === "ready" ? state.url : null);
+  const errorText = state.status === "error" ? state.message : loadError ? LOAD_ERROR_MESSAGE : null;
+
   return (
     <View style={styles.container}>
-      <Text style={styles.title} accessibilityRole="header">
-        Dersler
-      </Text>
-      <Text style={styles.body}>Ders kataloğu burada açılacak.</Text>
+      <SectionTabs
+        sections={sections}
+        selectedKey={selected.key}
+        disabled={!sessionReady}
+        onSelect={onSelect}
+      />
+      {errorText ? (
+        <Message text={errorText} onRetry={retry} />
+      ) : uri ? (
+        <WebView
+          ref={webViewRef}
+          testID="courses-webview"
+          accessibilityLabel={`${selected.label} sayfası`}
+          source={{ uri }}
+          style={styles.webView}
+          incognito
+          setSupportMultipleWindows={false}
+          startInLoadingState
+          renderLoading={() => <Loading />}
+          onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
+          onNavigationStateChange={onNavigationStateChange}
+          onError={() => setLoadError(true)}
+          // Yalnızca ana sayfanın yanıtı için çağrılır; 4xx/5xx boş bir sayfada sessiz kalmasın.
+          onHttpError={(event: WebViewHttpErrorEvent) => {
+            if (event.nativeEvent.statusCode >= 400) setLoadError(true);
+          }}
+        />
+      ) : (
+        <Loading />
+      )}
     </View>
   );
 }
+
+function Loading() {
+  return (
+    <View style={styles.center}>
+      <ActivityIndicator color={theme.colors.primary} accessibilityLabel="Dersler yükleniyor" />
+      <Text style={styles.body}>Dersler hazırlanıyor…</Text>
+    </View>
+  );
+}
+
+function Message({ text, onRetry }: { text: string; onRetry?: () => void }) {
+  return (
+    <View style={styles.center}>
+      <Text style={styles.body} accessibilityRole="alert">
+        {text}
+      </Text>
+      {onRetry ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Tekrar dene"
+          onPress={onRetry}
+          style={styles.button}
+        >
+          <Text style={styles.buttonLabel}>Tekrar dene</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+  },
+  webView: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+  },
+  center: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: theme.spacing[4],
+    gap: theme.spacing[3],
+    backgroundColor: theme.colors.background,
+  },
+  body: {
+    color: theme.colors.textSecondary,
+    fontSize: theme.fontSize.md,
+    textAlign: "center",
+  },
+  button: {
+    minHeight: theme.minTouchTarget,
+    minWidth: theme.minTouchTarget,
+    paddingHorizontal: theme.spacing[4],
+    justifyContent: "center",
+    borderRadius: theme.spacing[2],
+    backgroundColor: theme.colors.primary,
+  },
+  buttonLabel: {
+    color: theme.colors.primaryContrast,
+    fontSize: theme.fontSize.md,
+    fontWeight: theme.fontWeight.semibold,
+  },
+});

@@ -1,0 +1,179 @@
+import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
+import { Linking } from "react-native";
+
+import { NETWORK_ERROR_MESSAGE } from "../api";
+import CoursesScreen, { CONFIG_ERROR_MESSAGE, LOAD_ERROR_MESSAGE } from "../screens/CoursesScreen";
+
+const WEB = "http://192.168.1.10:5173";
+
+const mockClient = { POST: jest.fn() };
+jest.mock("@/lib/api", () => ({ getApi: () => mockClient }));
+
+// Testte gerçek WebView yok: son verilen prop'lar saklanır, olaylar elle tetiklenir.
+type WebViewProps = {
+  source: { uri: string };
+  incognito?: boolean;
+  onShouldStartLoadWithRequest: (request: { url: string }) => boolean;
+  onNavigationStateChange: (navigation: { url: string; canGoBack: boolean }) => void;
+  onError: () => void;
+  onHttpError: (event: { nativeEvent: { statusCode: number } }) => void;
+};
+let mockWebViewProps: WebViewProps | null = null;
+jest.mock("react-native-webview", () => {
+  const React = jest.requireActual<typeof import("react")>("react");
+  const { View } = jest.requireActual<typeof import("react-native")>("react-native");
+  const WebView = React.forwardRef(function MockWebView(props: WebViewProps & { testID?: string }, _ref) {
+    mockWebViewProps = props;
+    return React.createElement(View, { testID: props.testID });
+  });
+  return { __esModule: true, WebView, default: WebView };
+});
+
+function webView(): WebViewProps {
+  if (!mockWebViewProps) throw new Error("WebView render edilmedi");
+  return mockWebViewProps;
+}
+
+function handoffOk(code: string) {
+  return {
+    data: { handoff_code: code, expires_in: 60, expires_at: "2026-12-18T10:00:00Z" },
+    response: { status: 201 },
+  };
+}
+
+async function navigate(url: string) {
+  await act(async () => webView().onNavigationStateChange({ url, canGoBack: false }));
+}
+
+async function renderScreen() {
+  await renderRouter({ index: CoursesScreen }, { initialUrl: "/" });
+  await screen.findByTestId("courses-webview");
+}
+
+const originalWebUrl = process.env.EXPO_PUBLIC_WEB_URL;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockWebViewProps = null;
+  process.env.EXPO_PUBLIC_WEB_URL = WEB;
+});
+
+afterAll(() => {
+  process.env.EXPO_PUBLIC_WEB_URL = originalWebUrl;
+});
+
+test("handoff koduyla katalogu açar; ikinci giriş istemez ve depolamaz", async () => {
+  mockClient.POST.mockResolvedValueOnce(handoffOk("kod-1"));
+  await renderScreen();
+
+  const url = new URL(webView().source.uri);
+  expect(url.origin + url.pathname).toBe(`${WEB}/embed/handoff`);
+  expect(url.searchParams.get("code")).toBe("kod-1");
+  expect(url.searchParams.get("next")).toBe("/embed/courses");
+  expect(webView().incognito).toBe(true);
+  expect(mockClient.POST).toHaveBeenCalledWith("/api/v1/auth/handoff");
+});
+
+test("oturum açılana kadar bölümler kilitli; sonra bölüm değişimi yeni handoff istemez", async () => {
+  mockClient.POST.mockResolvedValueOnce(handoffOk("kod-1"));
+  await renderScreen();
+
+  const studyGroups = () => screen.getByRole("tab", { name: "Çalışma Grupları" });
+  expect(studyGroups()).toBeDisabled();
+
+  await navigate(`${WEB}/embed/courses`);
+  expect(studyGroups()).toBeEnabled();
+
+  await fireEvent.press(studyGroups());
+  expect(webView().source.uri).toBe(`${WEB}/embed/study-groups`);
+  await fireEvent.press(screen.getByRole("tab", { name: "Slayt Asistanı" }));
+  expect(webView().source.uri).toBe(`${WEB}/embed/slides`);
+  expect(mockClient.POST).toHaveBeenCalledTimes(1);
+});
+
+test("web sayfası olmayan bölümler gösterilmez", async () => {
+  mockClient.POST.mockResolvedValueOnce(handoffOk("kod-1"));
+  await renderScreen();
+
+  expect(screen.getAllByRole("tab").map((tab) => tab.props.accessibilityLabel)).toEqual([
+    "Katalog",
+    "Çalışma Grupları",
+    "Slayt Asistanı",
+  ]);
+});
+
+test("handoff başarısızsa hata gösterir; tekrar dene yeni kod ister", async () => {
+  mockClient.POST.mockRejectedValueOnce(new TypeError("Network request failed"));
+  await renderRouter({ index: CoursesScreen }, { initialUrl: "/" });
+
+  expect(await screen.findByText(NETWORK_ERROR_MESSAGE)).toBeOnTheScreen();
+  expect(screen.queryByTestId("courses-webview")).toBeNull();
+
+  mockClient.POST.mockResolvedValueOnce(handoffOk("kod-2"));
+  await fireEvent.press(screen.getByRole("button", { name: "Tekrar dene" }));
+
+  await screen.findByTestId("courses-webview");
+  expect(new URL(webView().source.uri).searchParams.get("code")).toBe("kod-2");
+  expect(mockClient.POST).toHaveBeenCalledTimes(2);
+});
+
+test("yalnızca web uygulaması WebView'da açılır; diğer bağlantılar tarayıcıda", async () => {
+  const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+  mockClient.POST.mockResolvedValueOnce(handoffOk("kod-1"));
+  await renderScreen();
+
+  expect(webView().onShouldStartLoadWithRequest({ url: `${WEB}/embed/courses/3` })).toBe(true);
+  expect(webView().onShouldStartLoadWithRequest({ url: "https://www.itu.edu.tr/duyuru" })).toBe(
+    false,
+  );
+  expect(openURL).toHaveBeenCalledWith("https://www.itu.edu.tr/duyuru");
+  expect(openURL).toHaveBeenCalledTimes(1);
+});
+
+test("web oturumu düşerse seçili bölüm için bir kez yeni handoff ister, tekrarında hata gösterir", async () => {
+  mockClient.POST.mockResolvedValueOnce(handoffOk("kod-1"));
+  await renderScreen();
+  await navigate(`${WEB}/embed/courses`);
+  await fireEvent.press(screen.getByRole("tab", { name: "Slayt Asistanı" }));
+
+  mockClient.POST.mockResolvedValueOnce(handoffOk("kod-2"));
+  await navigate(`${WEB}/auth/login`);
+
+  await waitFor(() =>
+    expect(new URL(webView().source.uri).searchParams.get("code")).toBe("kod-2"),
+  );
+  expect(new URL(webView().source.uri).searchParams.get("next")).toBe("/embed/slides");
+
+  await navigate(`${WEB}/auth/login`);
+  expect(screen.getByText(LOAD_ERROR_MESSAGE)).toBeOnTheScreen();
+  expect(mockClient.POST).toHaveBeenCalledTimes(2);
+});
+
+test("sayfa yüklenemezse hata ve tekrar dene gösterir", async () => {
+  mockClient.POST.mockResolvedValueOnce(handoffOk("kod-1"));
+  await renderScreen();
+
+  await act(async () => webView().onError());
+  expect(screen.getByText(LOAD_ERROR_MESSAGE)).toBeOnTheScreen();
+
+  mockClient.POST.mockResolvedValueOnce(handoffOk("kod-2"));
+  await fireEvent.press(screen.getByRole("button", { name: "Tekrar dene" }));
+  await screen.findByTestId("courses-webview");
+  expect(new URL(webView().source.uri).searchParams.get("code")).toBe("kod-2");
+});
+
+test.each([404, 503])("sayfa %i dönerse hata gösterir", async (statusCode) => {
+  mockClient.POST.mockResolvedValueOnce(handoffOk("kod-1"));
+  await renderScreen();
+
+  await act(async () => webView().onHttpError({ nativeEvent: { statusCode } }));
+  expect(screen.getByText(LOAD_ERROR_MESSAGE)).toBeOnTheScreen();
+});
+
+test("web adresi ayarlı değilse istek atmadan açıklama gösterir", async () => {
+  delete process.env.EXPO_PUBLIC_WEB_URL;
+  await renderRouter({ index: CoursesScreen }, { initialUrl: "/" });
+
+  expect(await screen.findByText(CONFIG_ERROR_MESSAGE)).toBeOnTheScreen();
+  expect(mockClient.POST).not.toHaveBeenCalled();
+});
