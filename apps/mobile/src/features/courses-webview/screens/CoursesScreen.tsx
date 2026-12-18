@@ -164,8 +164,9 @@ export default function CoursesScreen() {
           onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
           onNavigationStateChange={onNavigationStateChange}
           onError={() => setLoadError(true)}
+          // Yalnızca ana sayfanın yanıtı için çağrılır; 4xx/5xx boş bir sayfada sessiz kalmasın.
           onHttpError={(event: WebViewHttpErrorEvent) => {
-            if (event.nativeEvent.statusCode >= 500) setLoadError(true);
+            if (event.nativeEvent.statusCode >= 400) setLoadError(true);
           }}
         />
       ) : (

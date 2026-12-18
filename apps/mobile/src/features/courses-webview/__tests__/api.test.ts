@@ -1,4 +1,9 @@
-import { createHandoffCode, HANDOFF_ERROR_MESSAGE, NETWORK_ERROR_MESSAGE } from "../api";
+import {
+  createHandoffCode,
+  HANDOFF_ERROR_MESSAGE,
+  NETWORK_ERROR_MESSAGE,
+  RATE_LIMIT_MESSAGE,
+} from "../api";
 
 const mockClient = { POST: jest.fn() };
 jest.mock("@/lib/api", () => ({ getApi: () => mockClient }));
@@ -25,6 +30,11 @@ test("sunucu hatasında sunucunun mesajını kullanır", async () => {
 test("mesajsız hatada genel mesaj döner", async () => {
   mockClient.POST.mockResolvedValue({ error: {}, response: { status: 500 } });
   await expect(createHandoffCode()).rejects.toThrow(HANDOFF_ERROR_MESSAGE);
+});
+
+test("mesajsız 429'da hız sınırı mesajı döner", async () => {
+  mockClient.POST.mockResolvedValue({ error: {}, response: { status: 429 } });
+  await expect(createHandoffCode()).rejects.toThrow(RATE_LIMIT_MESSAGE);
 });
 
 test("ağ hatasında bağlantı mesajı döner", async () => {

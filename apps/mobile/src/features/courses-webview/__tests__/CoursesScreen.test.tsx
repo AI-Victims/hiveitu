@@ -16,6 +16,7 @@ type WebViewProps = {
   onShouldStartLoadWithRequest: (request: { url: string }) => boolean;
   onNavigationStateChange: (navigation: { url: string; canGoBack: boolean }) => void;
   onError: () => void;
+  onHttpError: (event: { nativeEvent: { statusCode: number } }) => void;
 };
 let mockWebViewProps: WebViewProps | null = null;
 jest.mock("react-native-webview", () => {
@@ -159,6 +160,14 @@ test("sayfa yüklenemezse hata ve tekrar dene gösterir", async () => {
   await fireEvent.press(screen.getByRole("button", { name: "Tekrar dene" }));
   await screen.findByTestId("courses-webview");
   expect(new URL(webView().source.uri).searchParams.get("code")).toBe("kod-2");
+});
+
+test.each([404, 503])("sayfa %i dönerse hata gösterir", async (statusCode) => {
+  mockClient.POST.mockResolvedValueOnce(handoffOk("kod-1"));
+  await renderScreen();
+
+  await act(async () => webView().onHttpError({ nativeEvent: { statusCode } }));
+  expect(screen.getByText(LOAD_ERROR_MESSAGE)).toBeOnTheScreen();
 });
 
 test("web adresi ayarlı değilse istek atmadan açıklama gösterir", async () => {
