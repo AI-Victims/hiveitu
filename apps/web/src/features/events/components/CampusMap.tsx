@@ -10,7 +10,8 @@ import { CircleMarker, MapContainer, TileLayer, Tooltip } from "react-leaflet";
 
 import type { LocationOut } from "../types";
 
-const TILE_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
+// OSM karo sunucusu artık alt alan adı ({s}) yerine tek adresi öneriyor.
+const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const TILE_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları';
 const SINGLE_LOCATION_ZOOM = 17;

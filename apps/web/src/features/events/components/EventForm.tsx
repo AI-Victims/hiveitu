@@ -4,6 +4,7 @@ import { Link as RouterLink } from "react-router-dom";
 
 import {
   DESCRIPTION_MAX,
+  MAX_DATETIME_LOCAL,
   TITLE_MAX,
   validateEventForm,
   type EventFormErrors,
@@ -148,7 +149,7 @@ export function EventForm(props: EventFormProps) {
         onChange={(event) => updateField("startsAt", event.target.value)}
         error={Boolean(errors.startsAt)}
         helperText={errors.startsAt}
-        slotProps={{ inputLabel: { shrink: true } }}
+        slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: MAX_DATETIME_LOCAL } }}
         fullWidth
         required
       />
@@ -161,7 +162,7 @@ export function EventForm(props: EventFormProps) {
         onChange={(event) => updateField("endsAt", event.target.value)}
         error={Boolean(errors.endsAt)}
         helperText={errors.endsAt}
-        slotProps={{ inputLabel: { shrink: true } }}
+        slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: MAX_DATETIME_LOCAL } }}
         fullWidth
         required
       />

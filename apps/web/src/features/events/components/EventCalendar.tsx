@@ -84,7 +84,7 @@ export function EventCalendar({ weekStart, onWeekChange, happeningNow }: EventCa
         </Alert>
       ) : sections.length === 0 ? (
         <Alert severity="info">
-          {happeningNow ? "Şu an gerçekleşen etkinlik yok." : "Bu hafta etkinlik yok."}
+          {happeningNow ? "Şu an gerçekleşen etkinlik yok." : "Seçili haftada etkinlik yok."}
         </Alert>
       ) : (
         <Stack spacing={2}>

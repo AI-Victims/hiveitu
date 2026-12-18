@@ -172,6 +172,10 @@ function syncEventInCache(queryClient: QueryClient, event: EventOut): void {
   void queryClient.invalidateQueries({ queryKey: eventKeys.lists() });
 }
 
+function refreshEvent(queryClient: QueryClient, eventId: number): void {
+  void queryClient.invalidateQueries({ queryKey: eventKeys.detail(eventId) });
+}
+
 export function useCreateEventMutation() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -197,6 +201,8 @@ export function useUpdateEventMutation(eventId: number) {
         "Etkinlik güncellenemedi.",
       ),
     onSuccess: (updated) => syncEventInCache(queryClient, updated),
+    // Ör. EVENT_CANCELLED: etkinlik bu arada değişmiş olabilir; güncel hâli yeniden okunur.
+    onError: () => refreshEvent(queryClient, eventId),
   });
 }
 
@@ -212,5 +218,6 @@ export function useCancelEventMutation(eventId: number) {
         "Etkinlik iptal edilemedi.",
       ),
     onSuccess: (cancelled) => syncEventInCache(queryClient, cancelled),
+    onError: () => refreshEvent(queryClient, eventId),
   });
 }

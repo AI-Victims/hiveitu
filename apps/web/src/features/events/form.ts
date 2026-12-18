@@ -2,6 +2,15 @@ import type { ClubOut, EventCreate, EventOut, EventUpdate } from "./types";
 
 export const TITLE_MAX = 200;
 export const DESCRIPTION_MAX = 2000;
+/** API ile aynı ürün kararı (#270): UTC'ye çevrilmiş zaman 2100 yılından sonra olamaz. */
+export const MAX_YEAR = 2100;
+/** `datetime-local` seçicisinin üst sınırı (yerel saat). */
+export const MAX_DATETIME_LOCAL = `${MAX_YEAR}-12-31T23:59`;
+const AFTER_MAX_YEAR = `Etkinlik tarihi ${MAX_YEAR} yılından sonra olamaz.`;
+
+function isAfterMaxYear(iso: string): boolean {
+  return new Date(iso).getUTCFullYear() > MAX_YEAR;
+}
 
 export interface EventFormValues {
   clubId: string;
@@ -114,6 +123,8 @@ export function validateEventForm(
     startsAtIso = fromLocalDateTimeInput(values.startsAt);
     if (!startsAtIso) {
       errors.startsAt = "Geçerli bir tarih ve saat girin.";
+    } else if (isAfterMaxYear(startsAtIso)) {
+      errors.startsAt = AFTER_MAX_YEAR;
     }
   }
 
@@ -123,6 +134,8 @@ export function validateEventForm(
     const endsAtIso = fromLocalDateTimeInput(values.endsAt);
     if (!endsAtIso) {
       errors.endsAt = "Geçerli bir tarih ve saat girin.";
+    } else if (isAfterMaxYear(endsAtIso)) {
+      errors.endsAt = AFTER_MAX_YEAR;
     } else if (startsAtIso && Date.parse(endsAtIso) <= Date.parse(startsAtIso)) {
       errors.endsAt = "Bitiş, başlangıçtan sonra olmalı.";
     }
