@@ -105,7 +105,7 @@ def test_club_integrity_error_other_than_a_duplicate_is_not_a_409(
 
 
 def test_concurrent_duplicate_representative_is_ignored(
-    db: Session, clubs: dict[str, int], rep_k: User, monkeypatch: pytest.MonkeyPatch
+    db: Session, clubs: dict[str, int], rep_k: User
 ) -> None:
     """Çift tıklama: ikinci ekleme 1062'ye takılır ve sessizce geçer (M-03).
 

@@ -128,6 +128,9 @@ def set_user_roles(db: Session, user_id: int, roles: Iterable[Role]) -> User:
         revoke_role(db, user_id, role)
     for role in sorted(wanted - current):
         grant_role(db, user_id, role)
+    # Yazılacak bir şey olmasa da (istenen küme aynı anda gelen bir değişiklikle zaten oluşmuş)
+    # oturumdaki liste istek başındaki görüntüdür; commit'ten sonra yeniden okunur.
+    _forget_roles(db, user_id)
     db.commit()
     return user
 
