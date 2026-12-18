@@ -30,22 +30,41 @@ export default function ProfileScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const signOut = useSignOut();
   const [signingOut, setSigningOut] = useState(false);
+  const signingOutRef = useRef(false);
 
   // Onaydan sonra çıkış yapılır. `useSignOut` bekleme durumu vermez; çift basışı bu durum engeller.
+  // Durum güncellemesi bir sonraki karede görünür; aynı karedeki ikinci basışı ref kilidi keser.
+  const busyRef = useRef(false);
   const confirmSignOut = useCallback(() => {
-    if (signingOut) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     Alert.alert("Çıkış yap", "Çıkış yapmak istediğinize emin misiniz?", [
-      { text: "Vazgeç", style: "cancel" },
+      {
+        text: "Vazgeç",
+        style: "cancel",
+        onPress: () => {
+          busyRef.current = false;
+        },
+      },
       {
         text: "Çıkış yap",
         style: "destructive",
         onPress: () => {
+          if (signingOutRef.current) return;
+          signingOutRef.current = true;
           setSigningOut(true);
-          void signOut().finally(() => setSigningOut(false));
+          // Yerel oturum `useSignOut` içinde kapanır; reddedilen Promise yakalanmadan kalmasın.
+          void signOut()
+            .catch(() => undefined)
+            .finally(() => {
+              signingOutRef.current = false;
+              busyRef.current = false;
+              setSigningOut(false);
+            });
         },
       },
     ]);
-  }, [signOut, signingOut]);
+  }, [signOut]);
 
   const signOutButton = (
     <Pressable
@@ -292,6 +311,7 @@ const styles = StyleSheet.create({
   errorText: { color: theme.colors.error, fontSize: theme.fontSize.md, textAlign: "center" },
   button: {
     minHeight: theme.minTouchTarget,
+    alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: theme.spacing[4],
     borderRadius: theme.spacing[2],
