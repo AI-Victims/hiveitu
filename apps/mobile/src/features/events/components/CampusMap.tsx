@@ -1,0 +1,84 @@
+import MapView, { Marker } from "react-native-maps";
+import { StyleSheet } from "react-native";
+
+import { theme } from "@/theme";
+
+import type { CampusEvent, CampusLocation } from "../api";
+
+/**
+ * Ayazağa kampüsünün tamamı ilk açılışta görünür: seed'deki 23 lokasyonun ortası, kenarlarda pay
+ * bırakarak (en doğudaki Vadi Yurtları dahil).
+ */
+export const AYAZAGA_REGION = {
+  latitude: 41.10486,
+  longitude: 29.02714,
+  latitudeDelta: 0.012,
+  longitudeDelta: 0.022,
+};
+
+/** Etkinliği olmayan pinin saydamlığı. */
+const IDLE_PIN_OPACITY = 0.45;
+
+export function markerLabel(location: CampusLocation, eventCount: number): string {
+  return eventCount > 0
+    ? `${location.name}, ${eventCount} etkinlik`
+    : `${location.name}, etkinlik yok`;
+}
+
+/**
+ * Lokasyon pinleri. Etkinliği olan lokasyonlar vurgulu renkte; pine dokunmak lokasyonu seçer.
+ * Expo Go'da iOS Apple Maps, Android Google Maps kullanır (API anahtarı gerekmez).
+ * Android pin renginin yalnızca tonunu çizer (lacivert ile gri neredeyse aynı mavi olur); bu yüzden
+ * etkinliksiz pinler ayrıca soluk, seçili ve etkinlikli pinler üstte.
+ */
+export function CampusMap({
+  locations,
+  eventsByLocation,
+  selectedId,
+  onSelect,
+}: {
+  locations: CampusLocation[];
+  eventsByLocation: Map<number, CampusEvent[]>;
+  selectedId: number | null;
+  onSelect: (locationId: number) => void;
+}) {
+  return (
+    <MapView
+      style={styles.map}
+      initialRegion={AYAZAGA_REGION}
+      accessibilityLabel="Ayazağa kampüs haritası"
+    >
+      {locations.map((location) => {
+        const count = eventsByLocation.get(location.id)?.length ?? 0;
+        const selected = location.id === selectedId;
+        return (
+          <Marker
+            key={location.id}
+            testID={`marker-${location.id}`}
+            identifier={String(location.id)}
+            coordinate={{ latitude: location.latitude, longitude: location.longitude }}
+            title={location.name}
+            description={count > 0 ? `${count} etkinlik` : undefined}
+            pinColor={
+              selected
+                ? theme.colors.secondary
+                : count > 0
+                  ? theme.colors.primary
+                  : theme.colors.textSecondary
+            }
+            opacity={selected || count > 0 ? 1 : IDLE_PIN_OPACITY}
+            zIndex={selected ? 2 : count > 0 ? 1 : 0}
+            accessibilityLabel={markerLabel(location, count)}
+            onPress={() => onSelect(location.id)}
+          />
+        );
+      })}
+    </MapView>
+  );
+}
+
+const styles = StyleSheet.create({
+  map: {
+    flex: 1,
+  },
+});
