@@ -152,8 +152,7 @@ def render_markdown_report(sessions: list[dict[str, Any]]) -> None:
     lines = [
         "# 📊 HiveITU — Şeffaf AI Token ve İnsan İnceleme Süresi Raporu",
         "",
-        "> Bu dosya hem özel geliştirme repomuz (`hiveitu`) hem de hocanın izlediği resmi ders repomuz",
-        "> (`SoftwareEng-ai-magdurlari`) üzerinde her görev/oturum sonunda güncellenir.",
+        "> Bu dosya ana repomuz `AI-Victims/hiveitu` üzerinde her görev/oturum sonunda güncellenir.",
         "> - **Ölçüm Araçları:** [`ccusage`](https://ccusage.com/) / [`tokscale`](https://github.com/junhoyeo/tokscale) / Online Account Usage",
         "> - **Kapsam Kuralı:** Yalnızca bu dersin projesine (`hiveitu` / `SoftwareEng-ai-magdurlari`) ait oturumlar dahil edilmiştir; diğer ders/kişisel projeler filtrelenerek hariç tutulmuştur.",
         LOG_RETENTION_LINE,
@@ -384,7 +383,7 @@ def main() -> int:
     parser.add_argument("--check-env", help="PR gövdesini belirtilen ortam değişkeninden oku ve doğrula")
     parser.add_argument("--check-file", type=Path, help="PR gövdesini dosyadan oku ve doğrula")
     parser.add_argument("--summary", action="store_true", help="Merge edilmiş PR'lardan ve yerel kayıtlardan özet üret")
-    parser.add_argument("--repo", help="Özet için hedef GitHub reposu (ör. itu-itis23-bastugy22/SoftwareEng-ai-magdurlari)")
+    parser.add_argument("--repo", help="Özet için hedef GitHub reposu (ör. AI-Victims/hiveitu)")
     parser.add_argument("--import-ccusage", type=Path, help="ccusage JSON çıktısından sadece bu projenin oturumlarını filtrele")
 
     parser.add_argument(

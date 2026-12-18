@@ -1,7 +1,6 @@
 # 📊 HiveITU — Şeffaf AI Token ve İnsan İnceleme Süresi Raporu
 
-> Bu dosya hem özel geliştirme repomuz (`hiveitu`) hem de hocanın izlediği resmi ders repomuz
-> (`SoftwareEng-ai-magdurlari`) üzerinde her görev/oturum sonunda güncellenir.
+> Bu dosya ana repomuz `AI-Victims/hiveitu` üzerinde her görev/oturum sonunda güncellenir.
 > - **Ölçüm Araçları:** [`ccusage`](https://ccusage.com/) / [`tokscale`](https://github.com/junhoyeo/tokscale) / Online Account Usage
 > - **Kapsam Kuralı:** Yalnızca bu dersin projesine (`hiveitu` / `SoftwareEng-ai-magdurlari`) ait oturumlar dahil edilmiştir; diğer ders/kişisel projeler filtrelenerek hariç tutulmuştur.
 > - **Log Saklama Kuralı:** Tüm ekip üyelerinde `~/.claude/settings.json` içinde `"cleanupPeriodDays": 365` aktiftir (`python scripts/ai_usage_report.py --setup-logs`).
