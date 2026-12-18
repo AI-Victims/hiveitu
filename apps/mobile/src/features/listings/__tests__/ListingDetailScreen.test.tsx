@@ -201,14 +201,33 @@ test("iptal edilmiş ilanda katılınamaz ama katılımcı ayrılabilir", async 
   expect(screen.queryByRole("button", { name: "İlana katıl" })).toBeNull();
 });
 
-test("kaldırılmış ilanın içeriği gösterilmez", async () => {
-  current = listing({ is_removed: true, title: "", description: "", place: "" });
+test("iptal edilmiş ilanda katılımcı olmayan için düğme yok", async () => {
+  current = listing({ status: "cancelled" });
+  serve();
+  await renderScreen();
+
+  expect(await screen.findByText("Bu ilan iptal edildi.")).toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: "İlana katıl" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "İlan dolu" })).toBeNull();
+});
+
+test("kaldırılmış ilanın içeriği ve katılımcıları gösterilmez", async () => {
+  current = listing({
+    is_removed: true,
+    title: "",
+    description: "",
+    place: "",
+    is_participant: true,
+    participants: [{ id: 5, full_name: "Mehmet Kaya" }],
+  });
   serve();
   await renderScreen();
 
   expect(await screen.findByText("Bu ilan bir moderatör tarafından kaldırıldı.")).toBeOnTheScreen();
   expect(screen.queryByRole("button", { name: "İlana katıl" })).toBeNull();
   expect(screen.queryByText("Krampon getirin.")).toBeNull();
+  expect(screen.queryByText("Mehmet Kaya")).toBeNull();
+  expect(screen.queryByRole("button", { name: "İlandan ayrıl" })).toBeNull();
 });
 
 test("açan kişi katılamaz; onaylarsa ilanı iptal eder", async () => {
@@ -256,6 +275,8 @@ test("ilan bulunamazsa mesaj gösterir", async () => {
   await renderScreen();
 
   expect(await screen.findByText("İlan bulunamadı.")).toBeOnTheScreen();
+  // Silinmiş ilan tekrar denemekle gelmez.
+  expect(screen.queryByRole("button", { name: "Tekrar dene" })).toBeNull();
 });
 
 test("detay yüklenemezse tekrar dene sunar", async () => {

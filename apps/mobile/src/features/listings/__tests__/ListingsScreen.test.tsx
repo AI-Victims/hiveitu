@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
+import { router } from "expo-router";
+import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
 import type { ReactNode } from "react";
 import { Text } from "react-native";
 
@@ -123,8 +124,8 @@ test("kategori filtresi API'ye category ile sorar ve seçili görünür", async 
 
   await fireEvent.press(screen.getByRole("button", { name: "Oyun" }));
 
-  await waitFor(() => expect(screen.queryByText("Halı saha maçı")).toBeNull());
-  expect(screen.getByText("Satranç turnuvası")).toBeOnTheScreen();
+  expect(await screen.findByText("Satranç turnuvası")).toBeOnTheScreen();
+  expect(screen.queryByText("Halı saha maçı")).toBeNull();
   expect(listingsCalls()).toContainEqual({ limit: 20, category: "game" });
   expect(screen.getByRole("button", { name: "Oyun" })).toBeSelected();
   expect(screen.getByRole("button", { name: "Tümü" })).not.toBeSelected();
@@ -213,7 +214,6 @@ test("ilana dokununca detayına, yeni ilan düğmesiyle oluşturma ekranına gid
   expect(screen.getByText("detay ekranı")).toBeOnTheScreen();
 
   await act(async () => {
-    const { router } = await import("expo-router");
     router.back();
   });
   await fireEvent.press(await screen.findByRole("button", { name: "Yeni ilan aç" }));

@@ -74,10 +74,10 @@ async function pick(mode: "date" | "time", value: Date) {
 }
 
 async function fillValidForm() {
-  await fireEvent.press(screen.getByRole("radio", { name: "Oyun" }));
-  fireEvent.changeText(screen.getByLabelText("Başlık"), "  Satranç ");
-  fireEvent.changeText(screen.getByLabelText("Yer"), " Kütüphane ");
-  fireEvent.changeText(screen.getByLabelText("Kapasite"), "4");
+  await fireEvent.press(await screen.findByRole("radio", { name: "Oyun" }));
+  await fireEvent.changeText(screen.getByLabelText("Başlık"), "  Satranç ");
+  await fireEvent.changeText(screen.getByLabelText("Yer"), " Kütüphane ");
+  await fireEvent.changeText(screen.getByLabelText("Kapasite"), "4");
   await fireEvent.press(screen.getByRole("button", { name: "Tarih seç" }));
   await pick("date", new Date(2026, 11, 20, 0, 0));
   await fireEvent.press(screen.getByRole("button", { name: "Saat seç" }));
@@ -120,14 +120,14 @@ test("formu doldurunca ilanı açar ve yeni ilanın detayına gider", async () =
 test("kategori varsayılan olarak Spor seçili", async () => {
   await renderScreen();
 
-  expect(screen.getByRole("radio", { name: "Spor" })).toBeChecked();
+  expect(await screen.findByRole("radio", { name: "Spor" })).toBeChecked();
   expect(screen.getByRole("radio", { name: "Oyun" })).not.toBeChecked();
 });
 
 test("tarih seçici geçmiş günü seçtirmez", async () => {
   await renderScreen();
 
-  await fireEvent.press(screen.getByRole("button", { name: "Tarih seç" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Tarih seç" }));
 
   const picker = await screen.findByTestId("picker-date");
   expect((picker.props.minimumDate as Date).getTime()).toBeLessThanOrEqual(NOW.getTime());
@@ -137,7 +137,7 @@ test("tarih seçici geçmiş günü seçtirmez", async () => {
 test("eksik alanlarda hataları gösterir ve istek göndermez", async () => {
   await renderScreen();
 
-  await fireEvent.press(screen.getByRole("button", { name: "İlanı yayımla" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "İlanı yayımla" }));
 
   expect(await screen.findByText("Başlık girin.")).toBeOnTheScreen();
   expect(screen.getByText("Yer bilgisi girin.")).toBeOnTheScreen();
@@ -148,9 +148,9 @@ test("eksik alanlarda hataları gösterir ve istek göndermez", async () => {
 
 test("bugün geçmiş bir saat seçilirse istek göndermez", async () => {
   await renderScreen();
-  fireEvent.changeText(screen.getByLabelText("Başlık"), "Maç");
-  fireEvent.changeText(screen.getByLabelText("Yer"), "Saha");
-  fireEvent.changeText(screen.getByLabelText("Kapasite"), "5");
+  await fireEvent.changeText(await screen.findByLabelText("Başlık"), "Maç");
+  await fireEvent.changeText(screen.getByLabelText("Yer"), "Saha");
+  await fireEvent.changeText(screen.getByLabelText("Kapasite"), "5");
   await fireEvent.press(screen.getByRole("button", { name: "Tarih seç" }));
   await pick("date", new Date(2026, 11, 18, 0, 0));
   await fireEvent.press(screen.getByRole("button", { name: "Saat seç" }));
@@ -182,8 +182,12 @@ test("gönderim sürerken düğme pasif; ikinci basış ikinci istek göndermez"
   await renderScreen();
 
   await fillValidForm();
-  await fireEvent.press(screen.getByRole("button", { name: "İlanı yayımla" }));
-  await fireEvent.press(screen.getByRole("button", { name: "İlanı yayımla" }));
+  // İki dokunuş aynı karede gelirse düğme henüz pasifleşmemiştir.
+  const submit = screen.getByRole("button", { name: "İlanı yayımla" });
+  await act(async () => {
+    void fireEvent.press(submit);
+    void fireEvent.press(submit);
+  });
 
   expect(screen.getByRole("button", { name: "İlanı yayımla" })).toBeDisabled();
   expect(mockClient.POST).toHaveBeenCalledTimes(1);
