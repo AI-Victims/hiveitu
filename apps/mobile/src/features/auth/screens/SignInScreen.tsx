@@ -21,7 +21,8 @@ export default function SignInScreen() {
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState("");
-  const [needsVerification, setNeedsVerification] = useState(false);
+  // Doğrulanmamış hatası alındığı andaki adres; alan sonradan değişse de link bu adrese istenir.
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
@@ -29,7 +30,7 @@ export default function SignInScreen() {
     const nextErrors = validateLogin(email, password);
     setErrors(nextErrors);
     setFormError("");
-    setNeedsVerification(false);
+    setUnverifiedEmail(null);
     setSubmitted(true);
     if (Object.keys(nextErrors).length > 0) return;
 
@@ -37,7 +38,7 @@ export default function SignInScreen() {
     try {
       const result = await login(email, password);
       if (!result.ok) {
-        setNeedsVerification(result.code === "EMAIL_NOT_VERIFIED");
+        setUnverifiedEmail(result.code === "EMAIL_NOT_VERIFIED" ? normalizeEmail(email) : null);
         setFormError(result.message);
         return;
       }
@@ -59,7 +60,7 @@ export default function SignInScreen() {
     <AuthLayout title="Giriş yap" description="HiveITU'ya ITU e-posta adresinizle oturum açın.">
       {endedMessage ? <Notice tone="warning">{endedMessage}</Notice> : null}
       {formError ? <Notice tone="error">{formError}</Notice> : null}
-      {needsVerification ? <ResendVerification email={normalizeEmail(email)} /> : null}
+      {unverifiedEmail ? <ResendVerification email={unverifiedEmail} /> : null}
       <FormField
         label="ITU e-posta adresi"
         value={email}

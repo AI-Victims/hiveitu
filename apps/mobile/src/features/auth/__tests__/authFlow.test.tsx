@@ -157,6 +157,8 @@ test("doğrulanmamış hesapta web'deki metin ve linki yeniden gönderme sunulur
       "Hesabınız doğrulanmamış. E-postanıza gelen doğrulama linkini kullanın veya yeni bir link isteyin.",
     ),
   ).toBeOnTheScreen();
+  // Hatadan sonra alan değişse de link, hata alınan adrese istenir.
+  await fireEvent.changeText(screen.getByLabelText("ITU e-posta adresi"), "baska@itu.edu.tr");
   await fireEvent.press(screen.getByRole("button", { name: "Doğrulama linkini yeniden gönder" }));
 
   expect(
