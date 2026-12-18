@@ -44,8 +44,10 @@ export function AppShell() {
                 color="inherit"
                 component={RouterLink}
                 to={`/${item.path}`}
+                sx={{ gap: 1 }}
               >
                 {item.navLabel}
+                {item.navBadge ? <item.navBadge /> : null}
               </Button>
             ))}
           </Box>
@@ -63,6 +65,7 @@ export function AppShell() {
                 onClick={() => setDrawerOpen(false)}
               >
                 <ListItemText primary={item.navLabel} />
+                {item.navBadge ? <item.navBadge /> : null}
               </ListItemButton>
             ))}
           </List>

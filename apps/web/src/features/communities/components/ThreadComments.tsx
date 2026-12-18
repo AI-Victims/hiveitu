@@ -9,8 +9,9 @@ import {
 } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 
-import { createComment, fetchComments, type Comment } from "../api";
-import { errorMessage } from "../errors";
+import { createComment, fetchComments, reportContent, type Comment } from "../api";
+import { errorCode, errorMessage, reportErrorMessage } from "../errors";
+import { ReportContentDialog } from "./ReportContentDialog";
 import { formatDateTime } from "../format";
 import { wrapText } from "../paths";
 
@@ -36,6 +37,11 @@ export function ThreadComments({ threadId }: { threadId: number }) {
   const [body, setBody] = useState("");
   const [postError, setPostError] = useState<string | null>(null);
   const [posting, setPosting] = useState(false);
+  const [reportTarget, setReportTarget] = useState<Comment | null>(null);
+  const [reportError, setReportError] = useState("");
+  const [reporting, setReporting] = useState(false);
+  const [reportedIds, setReportedIds] = useState<Set<number>>(() => new Set());
+  const [reportNotice, setReportNotice] = useState<{ severity: "success" | "error"; text: string } | null>(null);
 
   const nextSinceRef = useRef<string | null>(null);
   const pollingInFlightRef = useRef(false);
@@ -162,6 +168,33 @@ export function ThreadComments({ threadId }: { threadId: number }) {
     }
   }
 
+  async function submitCommentReport(reason: string): Promise<boolean> {
+    if (!reportTarget) return false;
+    const target = reportTarget;
+    setReportError("");
+    setReporting(true);
+    try {
+      await reportContent("comment", target.id, reason);
+      setReportTarget(null);
+      setReportedIds((current) => new Set(current).add(target.id));
+      setReportNotice({ severity: "success", text: "Bildirim moderasyon kuyruğuna iletildi." });
+      return true;
+    } catch (error) {
+      const message = reportErrorMessage(error);
+      if (errorCode(error) === "ITEM_REMOVED") {
+        setReportTarget(null);
+        setReportError("");
+        setReportNotice({ severity: "error", text: message });
+        setReloadKey((key) => key + 1);
+        return false;
+      }
+      setReportError(message);
+      return false;
+    } finally {
+      setReporting(false);
+    }
+  }
+
   return (
     <Paper variant="outlined" sx={{ p: 2, minWidth: 0 }} component="section" aria-labelledby="comments-title">
       <Stack spacing={2}>
@@ -192,6 +225,7 @@ export function ThreadComments({ threadId }: { threadId: number }) {
           </Alert>
         ) : null}
         {pollError ? <Alert severity="error">{pollError}</Alert> : null}
+        {reportNotice ? <Alert severity={reportNotice.severity}>{reportNotice.text}</Alert> : null}
 
         {loading ? (
           <Stack direction="row" spacing={1} alignItems="center">
@@ -213,9 +247,36 @@ export function ThreadComments({ threadId }: { threadId: number }) {
                     {comment.body}
                   </Typography>
                 )}
-                <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.5 }}>
-                  {comment.author.full_name} · {formatDateTime(comment.created_at)}
-                </Typography>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  useFlexGap
+                  sx={{ flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", mt: 0.5 }}
+                >
+                  <Typography variant="caption" color="text.secondary">
+                    {comment.author.full_name} · {formatDateTime(comment.created_at)}
+                  </Typography>
+                  {!comment.is_removed ? (
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      color="error"
+                      disabled={reporting || reportedIds.has(comment.id)}
+                      onClick={() => {
+                        setReportError("");
+                        setReportNotice(null);
+                        setReportTarget(comment);
+                      }}
+                      aria-label={
+                        reportedIds.has(comment.id)
+                          ? `Bildirildi: ${comment.author.full_name} — ${(comment.body ?? "").slice(0, 40)}`
+                          : `Yorumu bildir: ${comment.author.full_name} — ${(comment.body ?? "").slice(0, 40)}`
+                      }
+                    >
+                      {reportedIds.has(comment.id) ? "Bildirildi" : "Bildir"}
+                    </Button>
+                  ) : null}
+                </Stack>
               </Paper>
             ))}
           </Stack>
@@ -244,6 +305,22 @@ export function ThreadComments({ threadId }: { threadId: number }) {
           </Button>
         </Stack>
       </Stack>
+      {reportTarget ? (
+        <ReportContentDialog
+          open
+          kind="comment"
+          targetText={reportTarget.body ?? ""}
+          submitting={reporting}
+          serverError={reportError}
+          onClose={() => {
+            if (!reporting) {
+              setReportTarget(null);
+              setReportError("");
+            }
+          }}
+          onSubmit={submitCommentReport}
+        />
+      ) : null}
     </Paper>
   );
 }
