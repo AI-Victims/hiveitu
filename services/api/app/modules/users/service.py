@@ -140,7 +140,7 @@ def locked_roles(db: Session, user_id: int) -> set[Role]:
 
 
 def grant_role(db: Session, user_id: int, role: Role) -> None:
-    """Rolü ekler; zaten varsa bir şey yapmaz. Flush eder, commit çağıranındır (#218).
+    """Rolü ekler; zaten varsa bir şey yapmaz. Commit çağıranındır (#218).
 
     Oturumda eski görüntüden yüklenmiş bir `UserRole` nesnesi olabilir; ORM yerine doğrudan
     `INSERT` kullanılır. Kullanıcı satırı kilitli olmalı (`locked_roles`).
