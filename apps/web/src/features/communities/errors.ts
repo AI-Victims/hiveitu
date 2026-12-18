@@ -21,6 +21,9 @@ const MESSAGES: Record<string, string> = {
   INVALID_SINCE: "Otomatik yenileme bilgisi geçersizleşti. Sayfayı yenileyin.",
   SINCE_WITH_CURSOR: "Liste bilgisi geçersizleşti. Sayfayı yenileyin.",
   VALIDATION_ERROR: "Girdiğiniz bilgiler geçerli değil. Alanları kontrol edin.",
+  ALREADY_REPORTED: "Bu içeriği zaten bildirdiniz.",
+  CANNOT_REPORT_OWN_ITEM: "Kendi içeriğinizi bildiremezsiniz.",
+  ITEM_REMOVED: "Bu içerik zaten moderatör tarafından kaldırıldı.",
 };
 
 export class CommunitiesApiError extends Error {
@@ -58,6 +61,14 @@ export function errorMessage(error: unknown, fallback = FALLBACK_ERROR_MESSAGE):
   if (typeof serverMessage === "string" && serverMessage.trim() !== "") return serverMessage;
   if (error instanceof Error && error.message) return error.message;
   return fallback;
+}
+
+/** Başlık/yorum bildirimi için kullanıcıya gösterilecek Türkçe mesaj. */
+export function reportErrorMessage(error: unknown): string {
+  if (errorCode(error) === "VALIDATION_ERROR") {
+    return "Bildirim gerekçesi 1–500 karakter olmalı.";
+  }
+  return errorMessage(error, "Bildirim gönderilemedi.");
 }
 
 export function toApiError(

@@ -1,10 +1,12 @@
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { Alert, Button, CircularProgress, Paper, Stack, Typography } from "@mui/material";
+import { useState } from "react";
 import { Link as RouterLink, useParams } from "react-router-dom";
 
-import { useThreadQuery } from "../api";
+import { reportContent, useThreadQuery } from "../api";
+import { ReportContentDialog } from "../components/ReportContentDialog";
 import { ThreadComments } from "../components/ThreadComments";
-import { errorMessage, isNotMember } from "../errors";
+import { errorCode, errorMessage, isNotMember, reportErrorMessage } from "../errors";
 import { formatDateTime } from "../format";
 import { communityPath, parseId, useEmbedPrefix, wrapText } from "../paths";
 
@@ -14,6 +16,37 @@ export function ThreadPage() {
   const communityId = parseId(params.communityId);
   const threadId = parseId(params.threadId);
   const threadQuery = useThreadQuery(threadId);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportError, setReportError] = useState("");
+  const [reporting, setReporting] = useState(false);
+  const [reported, setReported] = useState(false);
+  const [reportNotice, setReportNotice] = useState<{ severity: "success" | "error"; text: string } | null>(null);
+
+  async function submitThreadReport(reason: string): Promise<boolean> {
+    if (threadId === null) return false;
+    setReportError("");
+    setReporting(true);
+    try {
+      await reportContent("thread", threadId, reason);
+      setReportOpen(false);
+      setReported(true);
+      setReportNotice({ severity: "success", text: "Bildirim moderasyon kuyruğuna iletildi." });
+      return true;
+    } catch (error) {
+      const message = reportErrorMessage(error);
+      if (errorCode(error) === "ITEM_REMOVED") {
+        setReportOpen(false);
+        setReportError("");
+        setReportNotice({ severity: "error", text: message });
+        void threadQuery.refetch();
+        return false;
+      }
+      setReportError(message);
+      return false;
+    } finally {
+      setReporting(false);
+    }
+  }
 
   if (communityId === null || threadId === null) {
     return <Alert severity="warning">Tartışma bağlantısı geçersiz.</Alert>;
@@ -29,6 +62,8 @@ export function ThreadPage() {
       >
         Topluluğa dön
       </Button>
+
+      {reportNotice ? <Alert severity={reportNotice.severity}>{reportNotice.text}</Alert> : null}
 
       {threadQuery.isPending ? (
         <Stack direction="row" spacing={1} alignItems="center">
@@ -76,12 +111,48 @@ export function ThreadPage() {
               <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", ...wrapText }}>
                 {threadQuery.data.body}
               </Typography>
-              <Typography variant="caption" color="text.secondary">
-                {threadQuery.data.author.full_name} · {formatDateTime(threadQuery.data.created_at)}
-              </Typography>
+              <Stack
+                direction="row"
+                spacing={1}
+                useFlexGap
+                sx={{ flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}
+              >
+                <Typography variant="caption" color="text.secondary">
+                  {threadQuery.data.author.full_name} · {formatDateTime(threadQuery.data.created_at)}
+                </Typography>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  color="error"
+                  disabled={reported || reporting}
+                  onClick={() => {
+                    setReportError("");
+                    setReportNotice(null);
+                    setReportOpen(true);
+                  }}
+                >
+                  {reported ? "Bildirildi" : "Bildir"}
+                </Button>
+              </Stack>
             </Stack>
           </Paper>
           <ThreadComments threadId={threadQuery.data.id} />
+          {reportOpen ? (
+            <ReportContentDialog
+              open
+              kind="thread"
+              targetText={threadQuery.data.title ?? ""}
+              submitting={reporting}
+              serverError={reportError}
+              onClose={() => {
+                if (!reporting) {
+                  setReportOpen(false);
+                  setReportError("");
+                }
+              }}
+              onSubmit={submitThreadReport}
+            />
+          ) : null}
         </>
       )}
     </Stack>
