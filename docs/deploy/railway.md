@@ -1,7 +1,6 @@
 # Railway Deploy Rehberi (API ve web)
 
-> WBS-13.3 · #43 · ADR-0012 (#80, **henüz Proposed**). ADR kabul edilirken değişen bir karar olursa bu rehber de güncellenir.
-> `TBD`: ekip kararı bekliyor. "Doğrulanacak": Railway'de ilk kurulumda kontrol edilecek.
+> WBS-13.3 · #43 · ADR-0012 (#80; WBS-17.4 tasarım incelemesinde kabul edildi, 2026-12-18). ADR'deki bir karar değişirse bu rehber de güncellenir.
 
 ## 1. Genel bakış
 
@@ -30,9 +29,10 @@ GitHub main ──merge──▶ CI (ci.yml) ──yeşil──▶ deploy.yml �
 | MySQL, API servisi, volume, değişkenler (§3–§5) | Cenk (davetten sonra) | |
 | GitHub variable'ları (§6) | Yusuf (repo yönetici yetkisi gerekir) | |
 | Deploy ayarları: pre-deploy, health check, restart (§3.6) | Yusuf | 2026-12-07 girildi |
-| AI sağlayıcı limitleri ve `AI_MONTHLY_TOKEN_BUDGET` (§4, §9) | Cenk (Anthropic; toplantı 2026-12-14). Gemini ve Claude/Gemini bölüşümü `TBD` | 2026-12-15: `anthropic`, bütçe `4000000` |
+| AI sağlayıcı limitleri ve `AI_MONTHLY_TOKEN_BUDGET` (§4, §9) | Cenk (Anthropic; toplantı 2026-12-14). Prod'da Gemini anahtarı yok (ADR-0012 §5.2, tasarım incelemesi 2026-12-18) | 2026-12-15: `anthropic`, bütçe `4000000` |
 | Web servisi (§3.4) ve API'de `CORS_ORIGINS` / `WEB_BASE_URL` (§4) | Yusuf (#243) | 2026-12-15 kuruldu; CORS doğrulandı |
 | Brevo hesabı, gönderici, `BREVO_API_KEY` ve `EMAIL_FROM` (§3.7, §4) | Yusuf (#249) | 2026-12-16 kuruldu |
+| Kırmızı deploy kontrolünü takip ve geri alma (§10) | Yusuf, yedeği Cenk (ADR-0012 §3.5, tasarım incelemesi 2026-12-18) | |
 
 ## 3. Railway servisleri
 
@@ -142,7 +142,7 @@ Doğrulama e-postaları Brevo'nun HTTP API'siyle gider (`services/api/app/module
 - **Gönderici:** `HiveITU <hiveitu.noreply@gmail.com>`. Proje için açılmış bir Gmail adresi; Brevo'da tek adres olarak, adrese gelen 6 haneli kodla doğrulandı ([Brevo: Create a new sender](https://help.brevo.com/hc/en-us/articles/208836149-Create-a-new-sender-From-name-and-From-email)). Gmail hesabının kurtarma bilgileri de Yusuf'ta.
   - **Neden alan adı değil:** Bizde alan adı yok (koddaki varsayılan `no-reply@hiveitu.app` bize ait değil). `itu.edu.tr` adına gönderim olmaz: DNS'i bizde değil, İTÜ'nün kendi SPF/DKIM/DMARC kontrolünden geçmez.
   - **Bilinen risk:** Brevo ücretsiz adresleri önermiyor ([kaynak](https://help.brevo.com/hc/en-us/articles/4410613910418)); panelde gönderici satırında DKIM "Default" ve DMARC "Freemail domain is not recommended" uyarıları var. İTÜ kutusundaki sonuç (2026-12-16, Furkan'ın yeni kaydı): e-posta teslim edildi ama **Gereksiz (spam) klasörüne düştü**. Brevo logunda 3 gönderim de "Delivered". Token'la `POST /api/v1/auth/verify-email` 200 döndü. Logda linke tıklamalar 1 saniye arayla çift görünüyor; büyük ihtimalle Outlook'un link tarayıcısı. Doğrulama şifre de istediği için linkin önceden açılması hesabı doğrulamaz. Test dönemi için kabul edildi; kullanıcılara "spam klasörüne de bakın" denir.
-  - **Alan adı (ADR-0012 açık soru 9):** demodan önce alınması kararlaştırılırsa alan adı Brevo'da doğrulanır (Settings → Senders, Domains, IPs → Domains: Brevo kodu, DKIM, DMARC kayıtları) ve yalnızca `EMAIL_FROM` değişir.
+  - **Alan adı (ADR-0012 açık soru 9):** **alınmıyor** (tasarım incelemesi, 2026-12-18); doğrulanmış Gmail göndericisi kalır ve spam riski yukarıdaki gibi kabul edilir. İleride alınırsa alan adı Brevo'da doğrulanır (Settings → Senders, Domains, IPs → Domains: Brevo kodu, DKIM, DMARC kayıtları) ve yalnızca `EMAIL_FROM` değişir.
 - **Anahtar:** `hiveitu-prod-api`, **Restricted**: yalnızca *Transactional email: All*, diğer her şey *None*. Süresi 2027-12-15'te ya da **90 gün hiç kullanılmazsa** dolar; dolarsa yeni anahtar oluşturulup Railway'e girilir. Anahtar yalnızca Railway panelinde (api → Variables) durur; komut satırına, repoya ya da gruba yazılmaz.
 - **Yeniden kurulum sırası:** Brevo'da telefon doğrulaması (yoksa gönderim açılmaz) → gönderici doğrulama → anahtar (yukarıdaki izinlerle) → Railway'de `EMAIL_FROM` (`railway variable set EMAIL_FROM=… --service api --skip-deploys`) → panelde `BREVO_API_KEY` ve deploy.
 
@@ -173,7 +173,7 @@ Railway → api → **Variables**. Gerçek değerler yalnızca burada durur.
 | `LLM_PRIMARY_PROVIDER` | `anthropic` (2026-12-15'ten beri) | **Zorunlu (#246):** prod'da `fake` ya da boşsa (varsayılan `fake`) API **ve pre-deploy migration** açılmaz; deploy "Pre-deploy command failed" ile düşer (§7.1). Böylece prod kullanıcıya sahte AI metni dönmez (#84). |
 | `AI_MONTHLY_TOKEN_BUDGET` | `4000000` (2026-12-15; test ve regresyon dönemi) | **Zorunlu (#246):** prod'da boşsa API ve pre-deploy migration açılmaz (§7.1). Bu UTC ayında bütün modüllerin girdi + çıktı token toplamıyla karşılaştırılır; `fake` kayıtları sayılmaz. Dolunca ücretli AI çağrılarının hepsi durur (#244, ADR-0013 §3.4): dilekçe taslağı ve yeni slayt soruları `503 LLM_UNAVAILABLE` döner, moderasyon kontrolleri `unchecked` kalır; saklı cevaplar ve "slaytlarda yok" cevabı dönmeye devam eder. Bugünkü değer, toplantıdaki varsayımla (bütün token'lar ortalama 0,50 USD/MTok) yaklaşık 2 USD, yani konsoldaki 20 USD sınırının yaklaşık %10'u; gerçek harcama Anthropic konsolundan izlenir. Demodan önce 30–40M'ye çıkarılır. Değeri Cenk ayarlar (toplantı 2026-12-14; §9). |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | Claude Haiku 5.5 | ADR-0004. |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | Yedek sağlayıcı | ADR-0004. |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | **Prod'da tanımlı değil** (ADR-0012 §5.2, tasarım incelemesi 2026-12-18) | ADR-0004'teki yedek sağlayıcı. Anahtar boşken yedek ağa çıkmadan hata verir; Claude hata verirse istek `503 LLM_UNAVAILABLE` ile biter, moderasyon kontrolü `unchecked` kalır. Anahtar eklenirse kod değişikliği gerekmez. |
 | `EMBEDDING_MODEL` | Ayarlama (imajdaki varsayılan) | Değiştirmek **yeniden build** gerektirir (§8). |
 | `CHROMA_PATH` | Ayarlama (`/data/chroma`) | Volume'un mount path'iyle aynı olmalı. |
 | `MIGRATE_ON_START` | Boş (kapalı); pre-deploy ayarı kaybolursa `true` | `true` iken container açılırken, uygulamadan önce `alembic upgrade head` çalışır (#114). Pre-deploy ayarına yedektir (§5). Pre-deploy ayarı çalıştığı sürece kapalı kalır (M-01 ile karar, 2026-12-10). Yalnızca tam olarak `true` açar. |
@@ -235,7 +235,7 @@ Prod'da API açılırken ayarları kontrol eder: `JWT_SECRET` (#67), `WEB_BASE_U
 2. Değişkeni düzelt, yeni bir deploy başlatmadan: `railway variable set <AD>=<değer> --service api --skip-deploys`. Gizli değerleri komut satırına değil panele gir.
 3. Düşen `deploy.yml` çalışmasını yeniden çalıştır (GitHub → Actions → çalışma → **Re-run all jobs**) ya da **Run workflow** (`main`). Health'te `commit` yeni SHA olmalı.
 
-**Anahtarlar kontrol edilmez:** Açılış kontrolü `ANTHROPIC_API_KEY`'e (ve `GEMINI_API_KEY`'e) bakmaz. Anahtar boş ya da hatalıysa deploy yeşil biter; sorun ilk AI isteğinde çıkar: logda sağlayıcı hatası ERROR olarak görünür (anahtar yok ya da 401), yedek sağlayıcı da çalışmazsa kullanıcı `503 LLM_UNAVAILABLE` alır. Anahtarı değiştirdikten sonra bir dilekçe taslağıyla dene.
+**Anahtarlar kontrol edilmez:** Açılış kontrolü `ANTHROPIC_API_KEY`'e (ve `GEMINI_API_KEY`'e) bakmaz. Anahtar boş ya da hatalıysa deploy yeşil biter; sorun ilk AI isteğinde çıkar: logda sağlayıcı hatası ERROR olarak görünür (anahtar yok ya da 401). Prod'da yedek sağlayıcı olmadığı için (§4) kullanıcı `503 LLM_UNAVAILABLE` alır. Anahtarı değiştirdikten sonra bir dilekçe taslağıyla dene.
 
 **2026-12-15:** `ce8daef`'in iki deploy'u bu yüzden düştü: #246 merge edildiğinde Railway'de `LLM_PRIMARY_PROVIDER` hâlâ `fake`'ti. Değişken `anthropic` yapılıp çalışma yeniden çalıştırılınca deploy geçti; prod o arada `6709526`'da çalışmaya devam etti.
 
@@ -250,14 +250,15 @@ Prod'da API açılırken ayarları kontrol eder: `JWT_SECRET` (#67), `WEB_BASE_U
 
 - **Railway:** Hobby planı (yaklaşık 5 USD/ay, Project Plan v1.2 §1.1). Usage limit ve uyarı Yusuf'ta.
 - **AI (NFR-12):** İki ayrı sınır var:
-  - **Sağlayıcı konsolu:** toplam **20 USD/ay**, **%80'de uyarı** (Anthropic, Google). Anthropic hesabı Cenk'te (toplantı 2026-12-14). Claude ve Gemini arasında bölüşüm `TBD`. Ayarlandıktan sonra ekran görüntüleri #43'ün PR'ına eklenir. Uyarı yalnızca buradadır; uygulama %80'de uyarmaz.
+  - **Sağlayıcı konsolu:** toplam **20 USD/ay**, **%80'de uyarı**, tamamı **Anthropic** konsolunda: prod'da Gemini anahtarı olmadığı için Google hesabı kullanılmıyor (ADR-0012 §5.2, tasarım incelemesi 2026-12-18). Anthropic hesabı Cenk'te (toplantı 2026-12-14). Ayarlandıktan sonra ekran görüntüleri #43'ün PR'ına eklenir. Uyarı yalnızca buradadır; uygulama %80'de uyarmaz.
   - **Uygulama:** `AI_MONTHLY_TOKEN_BUDGET` (§4), token cinsinden. Konsoldaki sınırın altında tutulur: harcamayı uygulama durdurur, konsol sınırı yedek olarak kalır. 40M toplantıdaki varsayımla 20 USD'ye denk geldiği için demodan önce bu değer seçilirse yedek pay kalmaz (karar Cenk'te).
 - **E-posta:** Brevo ücretsiz planı, günde 300 e-posta (§3.7). Ücret yok.
 - Uygulamanın bütçesi dolunca (R-17'nin uygulaması, #244): dilekçe taslağı ve yeni slayt soruları `503 LLM_UNAVAILABLE` döner, moderasyon kontrolleri `unchecked` kalır ve ay başında yeniden denenir; doküman asistanı saklı yanıtları vermeye devam eder (NFR-09).
 
 ## 10. Geri alma ve secret değişikliği
 
-- **Geri alma:** Railway → api → Deployments → önceki deploy → **Redeploy**. Şema değiştiyse önce eski sürümün beklediği şemaya dön: `railway ssh --service api` → `alembic downgrade -1` (migration'lar geri alınabilir, ADR-0001). Sonra redeploy. Kim yapar: `TBD` (ADR-0012 açık soru 2).
+- **Geri alma:** Railway → api → Deployments → önceki deploy → **Redeploy**. Şema değiştiyse önce eski sürümün beklediği şemaya dön: `railway ssh --service api` → `alembic downgrade -1` (migration'lar geri alınabilir, ADR-0001). Sonra redeploy. Kim yapar: **Yusuf, yedeği Cenk** (ADR-0012 §3.5, tasarım incelemesi 2026-12-18).
+  - **Geri almadan sonra hatalı değişiklik `main`'de revert PR'ıyla geri alınır.** Yoksa bir sonraki merge onu yeniden deploy eder (`deploy.yml` `main`'i deploy eder) ve pre-deploy'daki `alembic upgrade head` geri alınan migration'ı tekrar uygular (ADR-0012 §3.5).
   - `MIGRATE_ON_START=true` iken downgrade'den hemen sonra redeploy et: arada container yeniden başlarsa migration'ı yeniden uygular. Eski sürüm açılmazsa deploy logunda alembic hatasına bak.
 - **`JWT_SECRET` değiştirmek** tüm access token'ları geçersiz kılar: kullanıcılar yeniden giriş yapar ya da refresh eder. Oturum süreleri (web 1 gün, mobil 30 gün) sunucudaki oturumlarla sağlanır (ADR-0007), secret'la değil.
 
