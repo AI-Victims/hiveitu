@@ -160,18 +160,18 @@ def _step_lines(step: str) -> list[str]:
     return lines[start:end]
 
 
-def _settings_env() -> dict[str, str]:
+def _settings_env(step: str = SETTINGS_STEP) -> dict[str, str]:
     """Adımın `env:` bloğundaki `EXPECTED_*` değerleri."""
     found = {}
-    for line in _step_lines(SETTINGS_STEP):
+    for line in _step_lines(step):
         m = re.match(r"\s+(EXPECTED_\w+):\s*(.+?)\s*$", line)
         if m:
             found[m.group(1)] = m.group(2)
     return found
 
 
-def _settings_script() -> str:
-    lines = _step_lines(SETTINGS_STEP)
+def _settings_script(step: str = SETTINGS_STEP) -> str:
+    lines = _step_lines(step)
     run = next(i for i, line in enumerate(lines) if line.strip() == "run: |")
     indent = len(lines[run]) - len(lines[run].lstrip()) + 2
     return "\n".join(line[indent:] for line in lines[run + 1 :]) + "\n"
@@ -185,7 +185,14 @@ def _deployments(pre_deploy: object = (PRE_DEPLOY,), healthcheck: object = HEALT
     return [{"id": "d1", "status": "SUCCESS", "meta": {"serviceManifest": {"deploy": deploy}}}]
 
 
-def _check_settings(tmp_path: Path, output: object, *, cli_fails: bool = False):
+def _check_settings(
+    tmp_path: Path,
+    output: object,
+    *,
+    cli_fails: bool = False,
+    step: str = SETTINGS_STEP,
+    service: str = "api",
+):
     """Adımı sahte `railway` ile çalıştırır; (çıkış kodu, stdout, CLI argümanları) döner."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -203,13 +210,13 @@ def _check_settings(tmp_path: Path, output: object, *, cli_fails: bool = False):
     # yanlışlıkla komut olarak çalışırsa (ör. `alembic`) bulunamasın ve test bunu yakalasın.
     (bin_dir / "jq").symlink_to(shutil.which("jq") or "jq")
     script = tmp_path / "check.sh"
-    script.write_text(_settings_script(), encoding="utf-8")
+    script.write_text(_settings_script(step), encoding="utf-8")
     env = {
         **os.environ,
-        **_settings_env(),
+        **_settings_env(step),
         "PATH": os.pathsep.join([str(bin_dir), "/usr/bin", "/bin"]),
         "FAKE_DIR": str(tmp_path),
-        "SERVICE": "api",
+        "SERVICE": service,
         "GITHUB_STEP_SUMMARY": os.devnull,
     }
     proc = subprocess.run(  # noqa: S603 (repodaki iş akışı betiği, test dizini)
@@ -437,6 +444,101 @@ def test_railway_token_is_only_in_jobs_that_call_railway() -> None:
         assert "RAILWAY_TOKEN" not in _job_text(job), job
     for job in ("deploy", "deploy-web"):
         assert "RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}" in _job_text(job), job
+
+
+# --- Web deploy ayarları (#312) -------------------------------------------------------------------
+# API'deki `settings` job'unun web karşılığı: web'in pre-deploy'u yok, yalnızca healthcheck yolu
+# (§3.4 adım 4) kontrol edilir. Railway bu alanı web'in deploy kaydında da aynı yerde tutuyor
+# (2026-12-18, son web deploy'u: `healthcheckPath` = `/healthz`, `preDeployCommand` = `null`).
+WEB_SETTINGS_STEP = "- name: Web deploy ayarlarını kontrol et (healthcheck)"
+WEB_HEALTHCHECK = "/healthz"
+
+
+def _web_deployments(healthcheck: object = WEB_HEALTHCHECK) -> list:
+    return _deployments(pre_deploy=None, healthcheck=healthcheck)
+
+
+def _check_web_settings(tmp_path: Path, output: object, *, cli_fails: bool = False):
+    return _check_settings(
+        tmp_path, output, cli_fails=cli_fails, step=WEB_SETTINGS_STEP, service="web"
+    )
+
+
+def test_web_settings_step_expects_the_healthcheck_in_section_3_4() -> None:
+    """Adımdaki beklenen yol §3.4'teki panel ayarıyla aynı (biri unutulmasın)."""
+    text = RAILWAY_DOC.read_text(encoding="utf-8")
+    section = text[text.index("### 3.4") : text.index("### 3.5")]
+
+    assert f"**Settings → Deploy → Healthcheck Path:** `{WEB_HEALTHCHECK}`" in section
+    assert _settings_env(WEB_SETTINGS_STEP) == {"EXPECTED_HEALTHCHECK": WEB_HEALTHCHECK}
+
+
+@needs_jq
+def test_web_settings_check_passes_when_the_healthcheck_is_applied(tmp_path: Path) -> None:
+    code, out, args = _check_web_settings(tmp_path, _web_deployments())
+
+    assert code == 0, out
+    assert args == ["deployment", "list", "--service", "web", "--limit", "1", "--json"]
+
+
+@needs_jq
+@pytest.mark.parametrize(
+    "deployments",
+    [
+        _web_deployments(healthcheck=None),
+        _web_deployments(healthcheck="/api/v1/health"),
+        [{"id": "d1", "meta": {}}],
+    ],
+    ids=["health-null", "health-wrong", "no-manifest"],
+)
+def test_web_settings_check_fails_when_the_healthcheck_is_missing_or_wrong(
+    tmp_path: Path, deployments: list
+) -> None:
+    """Healthcheck uygulanmazsa Railway yeni web sürümünü hazır olmadan yayına alabilir."""
+    code, out, _ = _check_web_settings(tmp_path, deployments)
+
+    assert code != 0, out
+    assert "::error::" in out and "healthcheckPath" in out and "§3.4" in out, out
+    assert "not found" not in out, out
+
+
+@needs_jq
+@pytest.mark.parametrize(
+    ("output", "cli_fails"),
+    [
+        ([], False),
+        ("Unauthorized", False),
+        ("", True),
+        ([{"id": "d1", "meta": {"serviceManifest": {"deploy": []}}}], False),
+    ],
+    ids=["empty-list", "not-json", "cli-error", "deploy-not-object"],
+)
+def test_web_settings_check_fails_when_the_deployment_cannot_be_read(
+    tmp_path: Path, output: object, cli_fails: bool
+) -> None:
+    code, out, _ = _check_web_settings(tmp_path, output, cli_fails=cli_fails)
+
+    assert code != 0, out
+    assert "::error::" in out and "§3.4" in out, out
+
+
+def test_web_settings_job_runs_after_the_web_deploy_even_when_api_jobs_were_skipped() -> None:
+    # verify-web gibi: yalnızca web değiştiğinde API job'ları atlanır; örtük success() bu job'u
+    # da atlardı. Yalnızca web deploy'unun kendi sonucuna bağlı.
+    lines = [line.strip() for line in _job_lines("settings-web")]
+
+    assert "needs: [changes, deploy-web]" in lines
+    assert "if: ${{ !cancelled() && needs.deploy-web.result == 'success' }}" in lines
+    assert "container: ghcr.io/railwayapp/cli:5.77.2" in lines
+    assert "SERVICE: ${{ vars.RAILWAY_WEB_SERVICE || 'web' }}" in lines
+
+
+def test_railway_token_is_given_only_to_the_web_settings_check_step() -> None:
+    step = _step_lines(WEB_SETTINGS_STEP)
+    rest = [line for line in _job_lines("settings-web") if line not in step]
+
+    assert any(line.strip() == "RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}" for line in step), step
+    assert not any("RAILWAY_TOKEN" in line for line in rest), rest
 
 
 def _web_step_script() -> str:
