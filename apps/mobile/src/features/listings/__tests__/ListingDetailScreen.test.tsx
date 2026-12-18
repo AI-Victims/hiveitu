@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
+import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import type { ReactNode } from "react";
 import { Alert, type AlertButton } from "react-native";
 
@@ -248,6 +248,10 @@ test("açan kişi katılamaz; onaylarsa ilanı iptal eder", async () => {
 
   await fireEvent.press(screen.getByRole("button", { name: "İlanı iptal et" }));
   expect(alert).toHaveBeenCalledTimes(1);
+  // API'de iptali geri alan bir yol yok ve katılımcılara bildirim gider.
+  expect(alert.mock.calls[0]?.[1]).toBe(
+    "İlan iptal edilince kimse katılamaz ve katılımcılara bildirim gider. Bu işlem geri alınamaz.",
+  );
   const buttons = alert.mock.calls[0]?.[2] as AlertButton[];
   const confirm = buttons.find((button) => button.style === "destructive");
   await confirm?.onPress?.();
@@ -268,6 +272,20 @@ test("iptal onayından vazgeçilirse istek gönderilmez", async () => {
   buttons.find((button) => button.style === "cancel")?.onPress?.();
 
   expect(mockClient.POST).not.toHaveBeenCalled();
+});
+
+test("aşağı çekince detay yenilenir", async () => {
+  serve();
+  await renderScreen();
+  await screen.findByText("Halı saha maçı");
+  current = listing({ participant_count: 5 });
+
+  await act(async () => {
+    await screen.getByTestId("listing-detail").props.refreshControl.props.onRefresh();
+  });
+
+  expect(await screen.findByText("5/9 kişi")).toBeOnTheScreen();
+  expect(detailCalls()).toBe(2);
 });
 
 test("ilan bulunamazsa mesaj gösterir", async () => {

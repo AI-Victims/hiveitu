@@ -95,7 +95,8 @@ test("katılım başarılıysa dönen ilan yazılır, detay yeniden istenmez, li
     await result.current.action.mutateAsync("join");
   });
 
-  expect(result.current.detail.data?.participant_count).toBe(4);
+  // Önbellek güncellemesi gözlemciye bir sonraki tick'te ulaşır.
+  await waitFor(() => expect(result.current.detail.data?.participant_count).toBe(4));
   expect(calls(DETAIL)).toBe(1);
   expect(calls(LIST)).toBe(2);
 });

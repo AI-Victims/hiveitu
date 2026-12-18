@@ -117,6 +117,12 @@ test("formu doldurunca ilanı açar ve yeni ilanın detayına gider", async () =
   await waitFor(() => expect(screen).toHavePathname("/listings/42"));
 });
 
+test("iOS sayı klavyesinde Bitti olmadığı için form kaydırılınca klavye kapanır", async () => {
+  await renderScreen();
+
+  expect(await screen.findByTestId("new-listing-form")).toHaveProp("keyboardDismissMode", "on-drag");
+});
+
 test("kategori varsayılan olarak Spor seçili", async () => {
   await renderScreen();
 
