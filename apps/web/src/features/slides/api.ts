@@ -14,6 +14,7 @@ import { multipart } from "./multipart";
 export type Community = components["schemas"]["CommunityOut"];
 export type SlideDocument = components["schemas"]["DocumentOut"];
 export type Answer = components["schemas"]["AnswerOut"];
+export type Question = components["schemas"]["QuestionOut"];
 export type Course = components["schemas"]["CourseSummaryOut"];
 type AddBody = components["schemas"]["Body_slides_add_course_document"];
 type ReplaceBody = components["schemas"]["Body_slides_replace_document_file"];
@@ -102,8 +103,25 @@ export function useJoinCourseCommunity(courseId: number) {
   });
 }
 
+/** Dokümanda paylaşılan sorular: güncel sürüm en çok sorulan önce, önceki sürümler `is_stale` ile sonda. */
+export function useDocumentQuestions(documentId: number) {
+  return useInfiniteQuery({
+    queryKey: ["slides", "questions", documentId],
+    queryFn: ({ pageParam }) =>
+      call(() =>
+        api.GET("/api/v1/slides/documents/{document_id}/questions", {
+          params: { path: { document_id: documentId }, query: { cursor: pageParam, limit: PAGE_SIZE } },
+        }),
+      ),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: nextCursor,
+    retry: retryOnce,
+  });
+}
+
 /** Cevap üretmek ücretli olabilir: hiçbir durumda otomatik yeniden denenmez. */
 export function useAskQuestion(documentId: number) {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (question: string) =>
       call(() =>
@@ -113,6 +131,32 @@ export function useAskQuestion(documentId: number) {
         }),
       ),
     retry: 0,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["slides", "questions", documentId] }),
+  });
+}
+
+/** Yanlış asistan cevabını moderasyon kuyruğuna bildirir (FR-40). */
+export function useReportAnswerMutation(documentId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ qaId, answerVersion, reason }: { qaId: number; answerVersion: number; reason: string }) =>
+      call(() =>
+        api.POST("/api/v1/reports", {
+          body: {
+            item_type: "answer",
+            item_id: qaId,
+            answer_version: answerVersion,
+            reason: reason.trim(),
+          },
+        }),
+      ),
+    retry: 0,
+    onError: (error) => {
+      const code = error instanceof SlidesApiError ? error.code : null;
+      if (code === "ITEM_REMOVED" || code === "ANSWER_VERSION_OUTDATED") {
+        void queryClient.invalidateQueries({ queryKey: ["slides", "questions", documentId] });
+      }
+    },
   });
 }
 

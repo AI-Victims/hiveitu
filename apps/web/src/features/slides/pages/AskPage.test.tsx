@@ -33,6 +33,7 @@ const PATH = "/slides/courses/42/documents/5";
 
 function withDocs(...docs: ReturnType<typeof doc>[]) {
   routeGet(api.GET, {
+    [ASK]: () => ok({ items: [], next_cursor: null }),
     [COURSE_COMMUNITY]: () => ok(community),
     [DOCS]: () => ok({ items: docs, next_cursor: null }),
   });
@@ -178,6 +179,7 @@ describe("AskPage", () => {
     const refreshed = deferred<unknown>();
     let calls = 0;
     routeGet(api.GET, {
+    [ASK]: () => ok({ items: [], next_cursor: null }),
       [COURSE_COMMUNITY]: () => ok(community),
       [DOCS]: () => (++calls === 1 ? ok({ items: [doc(4)], next_cursor: null }) : refreshed.promise),
     });
@@ -233,6 +235,7 @@ describe("AskPage", () => {
 
   it("does not show the document on a 403 list and does not retry it", async () => {
     routeGet(api.GET, {
+    [ASK]: () => ok({ items: [], next_cursor: null }),
       [COURSE_COMMUNITY]: () => ok({ ...community, is_member: false }),
       [DOCS]: () => fail(403, "NOT_COMMUNITY_MEMBER"),
     });
@@ -244,6 +247,7 @@ describe("AskPage", () => {
 
   it("walks the list pages to find the document title", async () => {
     routeGet(api.GET, {
+    [ASK]: () => ok({ items: [], next_cursor: null }),
       [COURSE_COMMUNITY]: () => ok(community),
       [DOCS]: ({ params }) =>
         params?.query?.cursor === "c2"
@@ -257,6 +261,7 @@ describe("AskPage", () => {
   it("stops walking on a page error, offers retry and does not claim not found", async () => {
     let broken = true;
     routeGet(api.GET, {
+    [ASK]: () => ok({ items: [], next_cursor: null }),
       [COURSE_COMMUNITY]: () => ok(community),
       [DOCS]: ({ params }) => {
         if (params?.query?.cursor !== "c2") return ok({ items: [doc(4)], next_cursor: "c2" });
@@ -277,6 +282,7 @@ describe("AskPage", () => {
 
   it("retries INVALID_CURSOR while walking pages from the first page", async () => {
     routeGet(api.GET, {
+    [ASK]: () => ok({ items: [], next_cursor: null }),
       [COURSE_COMMUNITY]: () => ok(community),
       [DOCS]: ({ params }) =>
         params?.query?.cursor === "c2" ? fail(400, "INVALID_CURSOR") : ok({ items: [doc(4)], next_cursor: "c2" }),
@@ -310,6 +316,7 @@ describe("AskPage", () => {
 
   it("says not found only after every page loaded", async () => {
     routeGet(api.GET, {
+    [ASK]: () => ok({ items: [], next_cursor: null }),
       [COURSE_COMMUNITY]: () => ok(community),
       [DOCS]: ({ params }) =>
         params?.query?.cursor === "c2"

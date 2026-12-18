@@ -13,8 +13,9 @@ import {
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 
-import { type Answer, useAskQuestion, useCourseDocuments } from "../api";
+import { type Answer, useAskQuestion, useCourseDocuments, useDocumentQuestions } from "../api";
 import { JoinPrompt } from "../components/JoinPrompt";
+import { SharedQuestionsSection } from "../components/SharedQuestionsSection";
 import { Markdown } from "../components/Markdown";
 import { BackLink, Loading, RetryAlert, parseId, useSlidesBase, wrapText } from "../components/common";
 import { errorMessage, isNotMember, retryPages } from "../errors";
@@ -44,6 +45,7 @@ type Exchange = { id: number; question: string; answer: Answer };
 function AskScreen({ courseId, documentId }: { courseId: number; documentId: number }) {
   const documents = useCourseDocuments(courseId);
   const ask = useAskQuestion(documentId);
+  const questions = useDocumentQuestions(documentId);
   const [question, setQuestion] = useState("");
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const sending = useRef(false);
@@ -64,7 +66,7 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
     if (!document && hasNextPage && !isFetching && !isError) void fetchNextPage();
   }, [document, hasNextPage, isFetching, isError, fetchNextPage]);
 
-  if (isNotMember(documents.error) || isNotMember(ask.error)) {
+  if (isNotMember(documents.error) || isNotMember(ask.error) || isNotMember(questions.error)) {
     return (
       <JoinPrompt
         courseId={courseId}
@@ -170,6 +172,8 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
           Sor
         </Button>
       </Stack>
+
+      <SharedQuestionsSection documentId={documentId} />
     </>
   );
 }

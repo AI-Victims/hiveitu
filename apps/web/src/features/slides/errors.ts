@@ -35,6 +35,16 @@ export function errorText(error: unknown): string | null {
 }
 
 /** Doküman ekleme, değiştirme ve kaldırma; soruya özel `VALIDATION_ERROR` metnini de ezer. */
+/** Asistan cevabı bildirimi (#42) için özel mesajlar. */
+export const REPORT_MESSAGES: Record<string, string> = {
+  NETWORK_ERROR: MESSAGES.NETWORK_ERROR ?? "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.",
+  VALIDATION_ERROR: "Bildirim gerekçesi 1–500 karakter olmalı.",
+  ALREADY_REPORTED: "Bu cevabı zaten bildirdiniz.",
+  CANNOT_REPORT_OWN_ITEM: "Kendi cevabınızı bildiremezsiniz.",
+  ITEM_REMOVED: "Bu cevap zaten moderatör tarafından kaldırıldı.",
+  ANSWER_VERSION_OUTDATED: "Cevap bu arada güncellendi; sayfayı yenileyip tekrar deneyin.",
+};
+
 export const DOCUMENT_MESSAGES: Record<string, string> = {
   SHARE_CONSENT_REQUIRED: "Dokümanı paylaşmak için paylaşım onayı vermelisiniz.",
   DOCUMENT_NOT_PDF: "Yalnızca PDF dosyası yüklenebilir.",
