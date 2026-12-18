@@ -17,6 +17,7 @@ export function ListingCard({ listing, now, onPress }: { listing: Listing; now: 
     listing.place,
     occupancy,
     cancelled ? "iptal edildi" : null,
+    listing.can_manage ? "senin ilanın" : null,
     listing.is_participant ? "katıldın" : null,
   ]
     .filter(Boolean)
@@ -42,6 +43,7 @@ export function ListingCard({ listing, now, onPress }: { listing: Listing; now: 
       <View style={styles.badges}>
         <Text style={styles.occupancy}>{occupancy}</Text>
         {cancelled ? <Text style={[styles.badge, styles.badgeCancelled]}>İptal edildi</Text> : null}
+        {listing.can_manage ? <Text style={[styles.badge, styles.badgeOwner]}>Senin ilanın</Text> : null}
         {listing.is_participant ? <Text style={[styles.badge, styles.badgeJoined]}>Katıldın</Text> : null}
       </View>
     </Pressable>
@@ -108,6 +110,10 @@ const styles = StyleSheet.create({
   badgeCancelled: {
     backgroundColor: theme.colors.error,
     color: theme.colors.primaryContrast,
+  },
+  badgeOwner: {
+    backgroundColor: theme.colors.secondary,
+    color: theme.colors.secondaryContrast,
   },
   badgeJoined: {
     backgroundColor: theme.colors.success,
