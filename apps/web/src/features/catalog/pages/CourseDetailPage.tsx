@@ -1,4 +1,5 @@
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import GroupsIcon from "@mui/icons-material/Groups";
 import {
   Alert,
   Box,
@@ -23,7 +24,7 @@ import { useCourseDetail, useRemoveDemand, useSetDemand } from "../api";
 import { AuthGate } from "../components/AuthGate";
 import { InstructorPreferenceList } from "../components/InstructorPreferenceList";
 import { errorMessage, isCourseNotFound } from "../errors";
-import { catalogBasePath } from "../filters";
+import { catalogBasePath, courseCommunityPath } from "../filters";
 
 interface FeedbackState {
   severity: "success" | "error";
@@ -186,6 +187,18 @@ function CourseDetailContent() {
                       <Chip color="success" label="Listemde" />
                     ) : null}
                   </Stack>
+
+                  <Box>
+                    <Button
+                      component={RouterLink}
+                      to={courseCommunityPath(location.pathname, course.id)}
+                      variant="outlined"
+                      startIcon={<GroupsIcon />}
+                      sx={{ minHeight: 44 }}
+                    >
+                      Ders topluluğu
+                    </Button>
+                  </Box>
                 </Stack>
               </CardContent>
             </Card>

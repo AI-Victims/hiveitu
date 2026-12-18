@@ -1,0 +1,169 @@
+import { Box, Button, Card, CardActions, CardContent, Chip, Stack, Typography } from "@mui/material";
+
+import type { ReactNode } from "react";
+
+import type { ItemState, QueueItem } from "../api";
+import { TYPE_LABELS, categoryLabel, formatDate, wrapText } from "./common";
+
+const STATE_LABELS: Record<ItemState, string> = {
+  open: "Açık",
+  removed: "Kaldırıldı",
+  dismissed: "Reddedildi",
+};
+
+type Props = {
+  item: QueueItem;
+  busy: boolean;
+  onRemove: (item: QueueItem) => void;
+  onDismiss: (item: QueueItem) => void;
+};
+
+type AiFlag = QueueItem["ai_flags"][number];
+
+function TextBlock({ title, text, flags = [] }: { title: string; text: string; flags?: AiFlag[] }) {
+  return (
+    <Box>
+      <Typography variant="caption" color="text.secondary" component="p">
+        {title}
+      </Typography>
+      <Typography variant="body1" sx={wrapText}>
+        {text}
+      </Typography>
+      {flags.map((flag) => (
+        <AiFlagInfo key={flag.content_version} flag={flag} />
+      ))}
+    </Box>
+  );
+}
+
+function AiFlagInfo({ flag }: { flag: AiFlag }): ReactNode {
+  return (
+    <Typography variant="body2" color="warning.main" sx={wrapText}>
+      AI işaretledi (sürüm {flag.content_version}) · {flag.score.toFixed(2)} · {categoryLabel(flag.category)} ·{" "}
+      {flag.reason}
+    </Typography>
+  );
+}
+
+export function QueueItemCard({ item, busy, onRemove, onDismiss }: Props) {
+  const label = TYPE_LABELS[item.item_type];
+  const removed = item.state === "removed";
+  const shownText = item.current_text ?? item.removed_text;
+  const otherTexts = item.reported_texts.filter((reported) => reported.text !== shownText);
+
+  // AI işaretli sürümün metni zaten bir blokta görünüyorsa bilgi o bloğa eklenir; yoksa ayrı blok olur.
+  const flagsOfCurrent = item.ai_flags.filter((flag) => flag.text === shownText);
+  const flagsOfOther = (version: number, text: string) =>
+    item.ai_flags.filter((flag) => flag.text !== shownText && (flag.content_version === version || flag.text === text));
+  const claimed = new Set(flagsOfCurrent);
+  for (const reported of otherTexts) for (const flag of flagsOfOther(reported.content_version, reported.text)) claimed.add(flag);
+  const standaloneFlags = item.ai_flags.filter((flag) => !claimed.has(flag));
+
+  return (
+    <Card component="article" aria-label={`${label} (kayıt ${item.id})`} variant="outlined">
+      <CardContent>
+        <Stack spacing={1.5}>
+          <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
+            <Chip size="small" color="primary" label={label} />
+            <Chip size="small" variant="outlined" label={STATE_LABELS[item.state]} />
+            {item.community_id !== null && (
+              <Typography variant="caption" color="text.secondary">
+                Topluluk no: {item.community_id}
+              </Typography>
+            )}
+          </Stack>
+
+          {item.current_text !== null ? (
+            <TextBlock title="Şu anki metin" text={item.current_text} flags={flagsOfCurrent} />
+          ) : (
+            !removed && (
+              <Typography variant="body2" color="text.secondary">
+                İçerik silinmiş ya da kaynağı kaldırılmış.
+              </Typography>
+            )
+          )}
+
+          {removed && (
+            <Stack spacing={0.5}>
+              {item.removed_text !== null && <TextBlock title="Kaldırılan metin" text={item.removed_text} />}
+              <Typography variant="body2" color="text.secondary" sx={wrapText}>
+                Kaldıran: {item.removed_by?.full_name ?? "Bilinmiyor"}
+                {item.removed_at ? ` · ${formatDate(item.removed_at)}` : ""}
+              </Typography>
+            </Stack>
+          )}
+
+          {otherTexts.map((reported) => (
+            <TextBlock
+              key={reported.content_version}
+              title={`Bildirilen metin (sürüm ${reported.content_version})`}
+              text={reported.text}
+              flags={flagsOfOther(reported.content_version, reported.text)}
+            />
+          ))}
+
+          {standaloneFlags.map((flag) => (
+            <TextBlock
+              key={`flag-${flag.content_version}`}
+              title={`İşaretlenen metin (sürüm ${flag.content_version})`}
+              text={flag.text}
+              flags={[flag]}
+            />
+          ))}
+
+          <Box>
+            <Typography variant="subtitle2">
+              {item.report_count > 0
+                ? `${item.report_count} bildirim`
+                : "Bildirim yok; AI işaretledi ya da bir moderatör kuyruğa aldı."}
+            </Typography>
+            {item.reports.length > 0 && (
+              <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+                {item.reports.map((report) => (
+                  <Typography
+                    component="li"
+                    variant="body2"
+                    key={`${report.reporter.id}-${report.created_at}`}
+                    sx={wrapText}
+                  >
+                    {report.reporter.full_name}: {report.reason}{" "}
+                    <Typography component="span" variant="caption" color="text.secondary">
+                      ({formatDate(report.created_at)})
+                    </Typography>
+                  </Typography>
+                ))}
+              </Box>
+            )}
+          </Box>
+
+          {item.ai_score !== null && item.ai_score !== undefined && (
+            <Box>
+              <Typography variant="subtitle2">
+                AI puanı: {item.ai_score.toFixed(2)}
+                {item.ai_category ? ` · ${categoryLabel(item.ai_category)}` : ""}
+              </Typography>
+              {item.ai_reason && (
+                <Typography variant="body2" sx={wrapText}>
+                  AI gerekçesi: {item.ai_reason}
+                </Typography>
+              )}
+            </Box>
+          )}
+        </Stack>
+      </CardContent>
+
+      {!removed && (
+        <CardActions sx={{ flexWrap: "wrap", gap: 1 }}>
+          <Button color="error" variant="contained" disabled={busy} onClick={() => onRemove(item)}>
+            Kaldır
+          </Button>
+          {item.state === "open" && (
+            <Button variant="outlined" disabled={busy} onClick={() => onDismiss(item)}>
+              Reddet
+            </Button>
+          )}
+        </CardActions>
+      )}
+    </Card>
+  );
+}

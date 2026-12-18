@@ -91,6 +91,7 @@ Web uygulaması aynı projede ve aynı `production` ortamında **ayrı bir servi
 8. **Otomatik deploy için GitHub değişkeni:** GitHub → Settings → Secrets and variables → Actions → Variables: `RAILWAY_WEB_URL` = web adresi (sonda `/` yok). `deploy.yml` prod'daki web commit'ini ve deploy sonrası kontrolü bu adresten okur; yoksa web her çalışmada deploy edilir ve kontrol kırmızı olur. Servisin adı `web` değilse `RAILWAY_WEB_SERVICE` de ayarlanır.
 9. **Kontrol:**
    - `https://web-production-3dcf5077.up.railway.app/healthz` → `ok`; `/version.json` → deploy edilen commit.
+   - Başlıklar: `curl -I https://web-production-3dcf5077.up.railway.app/embed/courses` yanıtında `Content-Security-Policy: frame-ancestors 'self'` ve `X-Frame-Options: SAMEORIGIN` var (#311; Caddy her yola gönderir, dış site sayfayı iframe'e gömemez; mobil WebView üst düzey açtığı için etkilenmez).
    - `https://web-production-3dcf5077.up.railway.app/auth/login` doğrudan açılıyor (SPA fallback; 404 değil).
    - Giriş yayındaki API ile çalışıyor; tarayıcı konsolunda CORS hatası yok.
    - Doğrulama e-postasındaki link (`WEB_BASE_URL/verify-email?token=…`) web'in doğrulama sayfasını açıyor.
