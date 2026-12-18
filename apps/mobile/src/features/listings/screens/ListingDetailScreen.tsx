@@ -1,5 +1,5 @@
 import { Stack, useLocalSearchParams } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -45,6 +45,8 @@ function ListingDetail({ id }: { id: number }) {
   const action = useListingAction(id);
   const [actionError, setActionError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  // Aynı karedeki iki dokunuş iki istek göndermesin: `isPending` bir sonraki render'a kadar güncellenmez.
+  const running = useRef(false);
   const { refetch } = listing;
 
   const onRefresh = useCallback(async () => {
@@ -85,9 +87,15 @@ function ListingDetail({ id }: { id: number }) {
   }
 
   const run = (kind: "join" | "leave" | "cancel") => {
-    if (action.isPending) return;
+    if (running.current) return;
+    running.current = true;
     setActionError(null);
-    action.mutate(kind, { onError: (error) => setActionError(errorMessage(error)) });
+    action.mutate(kind, {
+      onError: (error) => setActionError(errorMessage(error)),
+      onSettled: () => {
+        running.current = false;
+      },
+    });
   };
 
   const confirmCancel = () => {
