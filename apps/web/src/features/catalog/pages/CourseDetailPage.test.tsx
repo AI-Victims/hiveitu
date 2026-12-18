@@ -109,6 +109,21 @@ describe("CourseDetailPage", () => {
     ).toBeTruthy();
   });
 
+  it.each([
+    ["/courses/1", "/courses/1/community"],
+    ["/embed/courses/1", "/embed/courses/1/community"],
+  ])("links %s to the course community at %s (FR-09)", async (entry, expectedHref) => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: DETAIL_NOT_IN_LIST,
+      response: { status: 200, ok: true },
+    } as never);
+
+    renderDetail(entry);
+
+    const link = await screen.findByRole("link", { name: /ders topluluğu/i });
+    expect(link.getAttribute("href")).toBe(expectedHref);
+  });
+
   it("adds course with selected section CRN (MT-US03-02)", async () => {
     vi.mocked(api.GET)
       .mockResolvedValueOnce({

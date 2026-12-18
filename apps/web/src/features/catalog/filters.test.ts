@@ -4,6 +4,7 @@ import type { CourseSummary } from "./api";
 import {
   INITIAL_FILTER_STATE,
   catalogBasePath,
+  courseCommunityPath,
   courseDetailPath,
   extractDepartmentCode,
   filterCourses,
@@ -93,5 +94,12 @@ describe("catalog filters and route helpers", () => {
 
     expect(courseDetailPath("/courses", 7)).toBe("/courses/7");
     expect(courseDetailPath("/embed/courses", 7)).toBe("/embed/courses/7");
+  });
+
+  it("builds the course community path and preserves the /embed prefix", () => {
+    expect(courseCommunityPath("/courses/7", 7)).toBe("/courses/7/community");
+    expect(courseCommunityPath("/embed/courses/7", 7)).toBe(
+      "/embed/courses/7/community",
+    );
   });
 });
