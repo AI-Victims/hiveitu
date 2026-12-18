@@ -104,6 +104,17 @@ describe("sözleşme", () => {
       "GET /api/v1/slides/courses/{course_id}/documents",
       "GET /api/v1/locations",
       "GET /api/v1/locations/{location_id}",
+      "GET /api/v1/listings",
+      "POST /api/v1/listings",
+      "GET /api/v1/listings/{listing_id}",
+      "PATCH /api/v1/listings/{listing_id}",
+      "POST /api/v1/listings/{listing_id}/cancel",
+      "POST /api/v1/listings/{listing_id}/join",
+      "POST /api/v1/listings/{listing_id}/leave",
+      "GET /api/v1/communities/{community_id}/announcements",
+      "POST /api/v1/communities/{community_id}/announcements",
+      "GET /api/v1/slides/documents/{document_id}/questions",
+      "POST /api/v1/slides/documents/{document_id}/questions",
     ];
     expect(required.filter((key) => !(key in handlers))).toEqual([]);
   });
@@ -188,6 +199,22 @@ describe("seed", () => {
     expect(communities).toBeGreaterThanOrEqual(3);
     expect(threads).toBeGreaterThanOrEqual(2);
     expect(documents).toBeGreaterThanOrEqual(3);
+  });
+
+  it("ilanlar, duyurular ve slayt soruları dolu", async () => {
+    const listings = await call("GET", "/api/v1/listings?limit=100");
+    expect(listings.status).toBe(200);
+    expect(listings.body.items.length).toBeGreaterThanOrEqual(3);
+    expect(listings.body.items.some((l: Body) => l.status === "cancelled")).toBe(true);
+    expect(listings.body.items.every((l: Body) => !l.is_removed && l.participants === null)).toBe(true);
+
+    const announcements = await call("GET", "/api/v1/communities/202/announcements");
+    expect(announcements.status).toBe(200);
+    expect(announcements.body.items.length).toBeGreaterThanOrEqual(2);
+
+    const questions = await call("GET", "/api/v1/slides/documents/603/questions");
+    expect(questions.status).toBe(200);
+    expect(questions.body.items.length).toBeGreaterThanOrEqual(3);
   });
 
   it("demo hesaplar @itu.edu.tr ve demo hesabı işaretli", () => {

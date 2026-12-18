@@ -109,3 +109,39 @@ export const SEED_COMMENTS: readonly SeedComment[] = [
     created_at: "2026-12-09T12:00:00Z",
   },
 ];
+
+export interface SeedAnnouncement {
+  id: number;
+  community_id: number;
+  author_id: number;
+  title: string;
+  body: string;
+  created_at: string;
+}
+
+export const SEED_ANNOUNCEMENTS: readonly SeedAnnouncement[] = [
+  {
+    id: 801,
+    community_id: 202,
+    author_id: 3,
+    title: "Ara sınav tarihi",
+    body: "Ara sınav 20 Aralık'ta 10.00'da, kapsam heap'e kadar.",
+    created_at: "2026-12-11T15:00:00Z",
+  },
+  {
+    id: 802,
+    community_id: 202,
+    author_id: 3,
+    title: "Ödev 2 süresi uzatıldı",
+    body: "Ödev 2 teslimi bir gün uzatıldı.",
+    created_at: "2026-12-12T09:30:00Z",
+  },
+  {
+    id: 803,
+    community_id: 203,
+    author_id: 6,
+    title: "Proje sunumları",
+    body: "Sunum sırası haftaya duyurulacak.",
+    created_at: "2026-12-13T12:00:00Z",
+  },
+];

@@ -15,7 +15,7 @@ import {
   type HandlerMap,
   type Schemas,
 } from "../http.ts";
-import type { SeedCommunity, SeedThread } from "../seed/communities.ts";
+import type { SeedAnnouncement, SeedCommunity, SeedThread } from "../seed/communities.ts";
 import { key, nowIso, type Store, type StoredUser } from "../store.ts";
 
 const communityNotFound = () => notFound("COMMUNITY_NOT_FOUND", "Topluluk bulunamadı.");
@@ -85,7 +85,48 @@ function findThread(ctx: HandlerContext): SeedThread {
   return thread;
 }
 
+function announcementOut(store: Store, a: SeedAnnouncement): Schemas["AnnouncementOut"] {
+  return {
+    id: a.id,
+    community_id: a.community_id,
+    title: a.title,
+    body: a.body,
+    author: author(store, a.author_id),
+    created_at: a.created_at,
+  };
+}
+
 export const communityHandlers: HandlerMap = {
+  "GET /api/v1/communities/{community_id}/announcements": (ctx) => {
+    currentUser(ctx);
+    const community = findCommunity(ctx);
+    const items = [...ctx.store.announcements.values()]
+      .filter((a) => a.community_id === community.id)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id)
+      .map((a) => announcementOut(ctx.store, a));
+    return ok(paginate(ctx, items));
+  },
+
+  "POST /api/v1/communities/{community_id}/announcements": (ctx) => {
+    const user = currentUser(ctx);
+    const community = findCommunity(ctx);
+    if (!user.roles.includes("admin") && !ctx.store.moderators.has(key(user.id, community.id))) {
+      throw forbidden();
+    }
+    const title = requiredString(ctx, "title", { min: 1, max: 200 });
+    const text = requiredString(ctx, "body", { min: 1, max: 5000 });
+    const announcement: SeedAnnouncement = {
+      id: ctx.store.nextId(),
+      community_id: community.id,
+      author_id: user.id,
+      title,
+      body: text,
+      created_at: nowIso(),
+    };
+    ctx.store.announcements.set(announcement.id, announcement);
+    return ok(announcementOut(ctx.store, announcement), 201);
+  },
+
   "GET /api/v1/communities/mine": (ctx) => {
     const user = currentUser(ctx);
     const mine = [...ctx.store.communities.values()]

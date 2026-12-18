@@ -41,11 +41,14 @@ Hepsinin şifresi **`hive-demo`**. Kişiler uydurmadır.
   - Sözleşmede olmayan yol `404`, yanlış metot `405`; korumalı uç token'sız `401 UNAUTHORIZED`.
 - **Mock'lanan alanlar:** oturum (giriş, yenileme, çıkış, mobil→web handoff, `users/me`), health,
   dersler (arama, detay, dönem, talep ekle/kaldır, taleplerim), topluluklar (benimkiler, üyelik,
-  başlık ve yorumlar), dilekçeler (liste, oluştur, imzala/geri çek), slayt dokümanları (liste),
+  başlık, yorum ve duyurular), dilekçeler (liste, oluştur, imzala/geri çek), slayt dokümanları
+  (liste, paylaşılan sorular ve soru sorma), sosyal ilanlar (liste, aç, düzenle, iptal, katıl/ayrıl),
   konumlar.
 - **Durum bellektedir:** imza, talep, üyelik, başlık ve yorumlar sonraki isteklerde görünür.
   Sunucu yeniden başlayınca seed'e döner.
-- **Sosyal ilanlar (listings) yok:** sözleşmede henüz ilan ucu yok (#23). #23 merge olunca eklenir.
+- **İlanlar ve sorular:** ilan zamanları sunucu açılışına göre gelecekte verilir. Slayt sorusu yapay
+  zekâsız yanıtlanır: saklı bir soruyla aynı ya da en az iki anlamlı sözcüğü ortaksa o cevap döner,
+  değilse `is_not_covered: true`.
 
 Hata kodları backend'dekilerle aynıdır (ör. `COURSE_NOT_FOUND`, `PETITION_ALREADY_SIGNED`,
 `COMMUNITY_MEMBERS_ONLY`, `TOKEN_EXPIRED`), ama iş kurallarının tamamı taklit edilmez (dilekçe

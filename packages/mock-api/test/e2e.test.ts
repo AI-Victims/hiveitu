@@ -306,3 +306,133 @@ describe("topluluklar ve dokümanlar", () => {
     expect(total).toBeGreaterThanOrEqual(3);
   });
 });
+
+describe("ilanlar", () => {
+  it("katıl, tekrar katıl, ayrıl; kendi ilanına katılamaz", async () => {
+    const path = { listing_id: 703 };
+    const joined = await api.POST("/api/v1/listings/{listing_id}/join", { params: { path } });
+    expect(joined.response.status).toBe(200);
+    expect(joined.data).toMatchObject({ is_participant: true, participant_count: 3 });
+    expect(joined.data!.participants!.map((p) => p.id)).toContain(1);
+
+    const again = await api.POST("/api/v1/listings/{listing_id}/join", { params: { path } });
+    expect(again.data!.participant_count).toBe(3);
+
+    const left = await api.POST("/api/v1/listings/{listing_id}/leave", { params: { path } });
+    expect(left.data).toMatchObject({ is_participant: false, participant_count: 2, participants: null });
+
+    const own = await api.POST("/api/v1/listings/{listing_id}/join", { params: { path: { listing_id: 702 } } });
+    expect(own.response.status).toBe(409);
+    expect(own.error).toMatchObject({ error: { code: "CANNOT_JOIN_OWN_LISTING" } });
+  });
+
+  it("geçmiş zamanlı ilan 422, geçerli ilan 201; düzenle ve iptal et", async () => {
+    const base = { category: "game", title: "Satranç", place: "Kafe", description: "", capacity: 1 } as const;
+    const past = await api.POST("/api/v1/listings", {
+      body: { ...base, starts_at: "2020-01-01T10:00:00Z" },
+    });
+    expect(past.response.status).toBe(422);
+    expect(past.error).toMatchObject({ error: { code: "LISTING_IN_PAST" } });
+
+    const startsAt = new Date(Date.now() + 86_400_000).toISOString();
+    const created = await api.POST("/api/v1/listings", { body: { ...base, starts_at: startsAt } });
+    expect(created.response.status).toBe(201);
+    expect(created.data).toMatchObject({ can_manage: true, status: "active", participant_count: 0 });
+    const path = { listing_id: created.data!.id };
+
+    const patched = await api.PATCH("/api/v1/listings/{listing_id}", { params: { path }, body: { title: "Satranç turnuvası" } });
+    expect(patched.data!.title).toBe("Satranç turnuvası");
+
+    const cancelled = await api.POST("/api/v1/listings/{listing_id}/cancel", { params: { path } });
+    expect(cancelled.data!.status).toBe("cancelled");
+    const edit = await api.PATCH("/api/v1/listings/{listing_id}", { params: { path }, body: { title: "x" } });
+    expect(edit.response.status).toBe(409);
+    expect(edit.error).toMatchObject({ error: { code: "LISTING_CANCELLED" } });
+  });
+
+  it("başkasının ilanını iptal etmek 403, kategori süzgeci çalışır", async () => {
+    const cancel = await api.POST("/api/v1/listings/{listing_id}/cancel", { params: { path: { listing_id: 701 } } });
+    expect(cancel.response.status).toBe(403);
+    expect(cancel.error).toMatchObject({ error: { code: "NOT_LISTING_OWNER" } });
+
+    const sport = await api.GET("/api/v1/listings", { params: { query: { category: "sport" } } });
+    expect(sport.data!.items.length).toBeGreaterThan(0);
+    expect(sport.data!.items.every((l) => l.category === "sport")).toBe(true);
+  });
+});
+
+describe("duyurular", () => {
+  it("öğrenci listeler ama yayımlayamaz; moderatör yayımlar ve en üstte görünür", async () => {
+    const path = { community_id: 202 };
+    const list = await api.GET("/api/v1/communities/{community_id}/announcements", { params: { path } });
+    expect(list.data!.items.length).toBeGreaterThanOrEqual(2);
+
+    const denied = await api.POST("/api/v1/communities/{community_id}/announcements", {
+      params: { path },
+      body: { title: "Selam", body: "Deneme" },
+    });
+    expect(denied.response.status).toBe(403);
+
+    await login(DEMO_USERS.moderator.email);
+    const created = await api.POST("/api/v1/communities/{community_id}/announcements", {
+      params: { path },
+      body: { title: "Quiz", body: "Cuma günü quiz var." },
+    });
+    expect(created.response.status).toBe(201);
+    const after = await api.GET("/api/v1/communities/{community_id}/announcements", { params: { path } });
+    expect(after.data!.items[0]).toMatchObject({ title: "Quiz", author: { id: 3 } });
+
+    const missing = await api.GET("/api/v1/communities/{community_id}/announcements", {
+      params: { path: { community_id: 9999 } },
+    });
+    expect(missing.response.status).toBe(404);
+  });
+});
+
+describe("slayt soruları", () => {
+  it("güncel sürüm önce, eski sürüm sonda listelenir; üye olmayan 403 alır", async () => {
+    const list = await api.GET("/api/v1/slides/documents/{document_id}/questions", {
+      params: { path: { document_id: 603 } },
+    });
+    const items = list.data!.items;
+    expect(items.map((q) => q.is_stale)).toEqual([false, false, true]);
+    expect(items[0]!.ask_count).toBeGreaterThanOrEqual(items[1]!.ask_count);
+
+    const denied = await api.GET("/api/v1/slides/documents/{document_id}/questions", {
+      params: { path: { document_id: 605 } },
+    });
+    expect(denied.response.status).toBe(403);
+    expect(denied.error).toMatchObject({ error: { code: "NOT_COMMUNITY_MEMBER" } });
+
+    const missing = await api.GET("/api/v1/slides/documents/{document_id}/questions", {
+      params: { path: { document_id: 9999 } },
+    });
+    expect(missing.response.status).toBe(404);
+  });
+
+  it("saklı soru cevaplanır ve sayacı artar; bilinmeyen soru kapsam dışı döner", async () => {
+    const path = { document_id: 603 };
+    const known = await api.POST("/api/v1/slides/documents/{document_id}/questions", {
+      params: { path },
+      body: { question: "AVL ağacında dengesizlik nasıl tespit edilir" },
+    });
+    expect(known.response.status).toBe(200);
+    expect(known.data).toMatchObject({ qa_id: 901, is_not_covered: false, document_version: 2 });
+    expect(known.data!.citations).toHaveLength(known.data!.page_refs.length);
+
+    const list = await api.GET("/api/v1/slides/documents/{document_id}/questions", { params: { path } });
+    expect(list.data!.items.find((q) => q.qa_id === 901)!.ask_count).toBe(8);
+
+    const unknown = await api.POST("/api/v1/slides/documents/{document_id}/questions", {
+      params: { path },
+      body: { question: "Kuantum dolanıklık nedir?" },
+    });
+    expect(unknown.data).toMatchObject({ is_not_covered: true, page_refs: [], citations: [] });
+
+    const invalid = await api.POST("/api/v1/slides/documents/{document_id}/questions", {
+      params: { path },
+      body: { question: "" },
+    });
+    expect(invalid.response.status).toBe(422);
+  });
+});
