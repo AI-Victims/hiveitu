@@ -36,9 +36,13 @@ export function useBadges() {
   return useQuery(badgesQuery);
 }
 
-/** Önbellekteki koleksiyonu döner, yoksa ister. Check-in düğmesi demo modunu buradan öğrenir. */
-export function ensureBadges(queryClient: QueryClient): Promise<BadgeCollection> {
-  return queryClient.ensureQueryData(badgesQuery);
+/**
+ * Koleksiyonu her seferinde sunucudan ister ve önbelleği günceller. Check-in düğmesi demo modunu
+ * buradan öğrenir: admin demo modunu az önce kapattıysa önbellekteki eski değer konumsuz bir
+ * istek gönderip 403 `DEMO_MODE_FORBIDDEN` aldırırdı.
+ */
+export function fetchFreshBadges(queryClient: QueryClient): Promise<BadgeCollection> {
+  return queryClient.fetchQuery({ ...badgesQuery, staleTime: 0 });
 }
 
 export interface CheckInInput {

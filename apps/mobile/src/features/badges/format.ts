@@ -82,6 +82,10 @@ export const LOCATION_ERROR: Record<LocationErrorKind, { title: string; message:
     message:
       "Konum izni kapalı. Check-in için ayarlardan uygulamaya konum izni verin. Konumunuz yalnızca check-in anında bir kez okunur ve saklanmaz.",
   },
+  imprecise: {
+    title: "Kesin konum gerekiyor",
+    message: "Check-in için kesin konum izni gerekiyor. Ayarlardan uygulamaya kesin konum izni verin.",
+  },
   unavailable: {
     title: "Konum alınamadı",
     message: "Konumunuz alınamadı. Açık bir alanda tekrar deneyin.",

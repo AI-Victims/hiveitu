@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text } from "
 
 import { theme } from "@/theme";
 
-import { ensureBadges, useCheckIn } from "../api";
+import { fetchFreshBadges, useCheckIn } from "../api";
 import { errorMessage } from "../errors";
 import { checkInResultText, LOCATION_ERROR } from "../format";
 import { LocationError, readCurrentPosition } from "../location";
@@ -32,7 +32,7 @@ export function CheckInButton({ locationId, locationName }: Props) {
     running.current = true;
     setWorking(true);
     try {
-      const { demo_mode } = await ensureBadges(queryClient);
+      const { demo_mode } = await fetchFreshBadges(queryClient);
       let position = null;
       if (!demo_mode) {
         try {
@@ -75,7 +75,7 @@ export function CheckInButton({ locationId, locationName }: Props) {
 
 function showLocationError(error: LocationError) {
   const { title, message } = LOCATION_ERROR[error.kind];
-  if (error.kind === "blocked") {
+  if (error.kind === "blocked" || error.kind === "imprecise") {
     Alert.alert(title, message, [
       { text: "Vazgeç", style: "cancel" },
       { text: "Ayarları aç", onPress: () => void Linking.openSettings() },
