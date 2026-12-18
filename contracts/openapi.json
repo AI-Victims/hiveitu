@@ -633,6 +633,7 @@
         "type": "string"
       },
       "ClubCreate": {
+        "additionalProperties": false,
         "properties": {
           "name": {
             "examples": [
@@ -2240,6 +2241,7 @@
         "type": "string"
       },
       "LocationCreate": {
+        "additionalProperties": false,
         "properties": {
           "category": {
             "$ref": "#/components/schemas/LocationCategory"
