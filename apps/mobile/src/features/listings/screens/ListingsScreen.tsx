@@ -133,7 +133,7 @@ export default function ListingsScreen() {
             );
           })}
         </View>
-        {listings.isRefetchError && listings.data ? (
+        {(listings.isRefetchError || listings.isFetchNextPageError) && listings.data ? (
           <Text style={shared.errorText} accessibilityRole="alert">
             {`İlanlar güncellenemedi. ${errorMessage(listings.error)}`}
           </Text>

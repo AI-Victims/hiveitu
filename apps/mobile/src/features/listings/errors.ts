@@ -1,7 +1,8 @@
 /**
- * API hata zarfını (ADR-0008) ekranda gösterilecek Türkçe mesaja çevirir. İlanlara özgü kodlar
- * web'deki (`apps/web/src/features/listings/errors.ts`) metinlerle aynıdır; feature'lar arası
- * import yalnızca `index.ts` üzerinden olduğu için `unwrap` kalıbı events'tekinin kopyası.
+ * API hata zarfını (ADR-0008) ekranda gösterilecek Türkçe mesaja çevirir. Metinler web'deki
+ * (`apps/web/src/features/listings/errors.ts`) ile aynı; tek fark `LISTING_IN_PAST`: formun kendi
+ * doğrulama mesajıyla aynı olsun diye "olmalı." (web: "olmalıdır."). Feature'lar arası import
+ * yalnızca `index.ts` üzerinden olduğu için `unwrap` kalıbı events'tekinin kopyası.
  */
 import type { ApiErrorResponse } from "@hiveitu/shared";
 
@@ -16,7 +17,7 @@ const MESSAGES: Record<string, string> = {
   ITEM_REMOVED: "Bu ilan bir moderatör tarafından kaldırıldı.",
   CANNOT_JOIN_OWN_LISTING: "Kendi ilanınıza katılamazsınız.",
   LISTING_FULL: "İlanın kapasitesi doldu.",
-  INVALID_CURSOR: "Liste bilgisi geçersizleşti. Listeyi yenileyin.",
+  INVALID_CURSOR: "Sayfa bilgisi geçersizleşti. Listeyi yenileyin.",
   VALIDATION_ERROR: "Girdiğiniz bilgiler geçerli değil. Alanları kontrol edin.",
 };
 
