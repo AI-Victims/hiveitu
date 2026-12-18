@@ -19,12 +19,28 @@ REQUESTS: dict[tuple[str, str], dict] = {
     ("PUT", "/terms/current"): {"json": {"term_code": TERM_CODE}},
     ("GET", "/petition-threshold"): {},
     ("PUT", "/petition-threshold"): {"json": {"threshold": 5}},
+    ("POST", "/locations"): {
+        "json": {
+            "code": "erisim-testi",
+            "name": "Erişim Testi",
+            "category": "social",
+            "latitude": 41.1,
+            "longitude": 29.02,
+            "checkin_radius_m": 50,
+        }
+    },
+    ("PATCH", "/locations/{location_id}"): {"json": {"name": "Yeni Ad"}},
+    ("DELETE", "/locations/{location_id}"): {},
+    ("POST", "/clubs"): {"json": {"name": "Erişim Kulübü"}},
+    ("GET", "/clubs/{club_id}/representatives"): {},
+    ("PUT", "/clubs/{club_id}/representatives/{user_id}"): {},
+    ("DELETE", "/clubs/{club_id}/representatives/{user_id}"): {},
 }
 
 
 def _call(api, operation: tuple[str, str], user_id: int = 1, **kwargs):
     method, path = operation
-    url = ADMIN_API + path.format(user_id=user_id)
+    url = ADMIN_API + path.format(user_id=user_id, location_id=1, club_id=1)
     return api.request(method, url, **REQUESTS[operation], **kwargs)
 
 

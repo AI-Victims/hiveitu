@@ -134,9 +134,9 @@ def test_role_change_applies_at_the_next_request(api, admin, sign_in) -> None:
 def test_roles_are_replaced_not_added(api, admin, sign_in) -> None:
     student = sign_in()
 
-    changed = _set_roles(api, admin, student.id, "club_representative", "club_representative")
+    changed = _set_roles(api, admin, student.id, "community_moderator", "community_moderator")
 
-    assert changed.json()["roles"] == ["club_representative"]
+    assert changed.json()["roles"] == ["community_moderator"]
 
 
 @pytest.mark.parametrize("roles", [[], ["superhero"], ["student", "superhero"], None, "student"])
