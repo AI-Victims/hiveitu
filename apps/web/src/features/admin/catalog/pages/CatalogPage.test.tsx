@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../../../../app/api";
+import { EXPECTED_COLUMNS } from "../errors";
 import routes from "../routes";
 import {
   IMPORT,
@@ -19,6 +20,7 @@ import {
   routeApi,
   signIn,
   signOut,
+  takeUnexpected,
 } from "../testUtils";
 
 vi.mock("../../../../app/api", () => ({
@@ -28,6 +30,7 @@ vi.mock("../../../../app/api", () => ({
 afterEach(() => {
   cleanup();
   signOut();
+  expect(takeUnexpected()).toEqual([]);
 });
 beforeEach(() => {
   vi.clearAllMocks();
@@ -183,6 +186,63 @@ describe("course import", () => {
     expect(
       within(section).getByText(/Bu dönemde dosyada olmayan dersler ve şubeler pasifleşir\./),
     ).toBeTruthy();
+  });
+
+  const NOTHING_LOADED = "Geçerli satır olmadığı için hiçbir şey yüklenmedi; katalog değişmedi.";
+
+  it.each([false, true])(
+    "says nothing was loaded when no course was loaded (makeCurrent=%s)",
+    async (makeCurrent) => {
+      setup({ post: () => ok(report({ courses_loaded: 0, sections_loaded: 0, courses_deactivated: 0 })) });
+      const section = await fillImport({ makeCurrent });
+      upload(section);
+      expect(await within(section).findByText(NOTHING_LOADED)).toBeTruthy();
+    },
+  );
+
+  it("does not say nothing was loaded when courses were loaded", async () => {
+    setup();
+    const section = await fillImport();
+    upload(section);
+    await within(section).findByRole("heading", { name: "Yükleme raporu" });
+    expect(within(section).queryByText(NOTHING_LOADED)).toBeNull();
+  });
+
+  it("highlights deactivated courses as a warning", async () => {
+    setup({ post: () => ok(report({ courses_deactivated: 3, sections_deactivated: 7 })) });
+    const section = await fillImport();
+    upload(section);
+    const line = await within(section).findByText("Pasifleşen ders: 3");
+    expect(line.closest('[role="alert"]')).not.toBeNull();
+    expect(within(section).getByText("Pasifleşen şube: 7").closest('[role="alert"]')).not.toBeNull();
+  });
+
+  it("does not highlight when no course was deactivated", async () => {
+    setup({ post: () => ok(report({ courses_deactivated: 0, sections_deactivated: 0 })) });
+    const section = await fillImport();
+    upload(section);
+    const line = await within(section).findByText("Pasifleşen ders: 0");
+    expect(line.closest('[role="alert"]')).toBeNull();
+  });
+
+  it("lists the expected columns in the form description", async () => {
+    setup();
+    const section = await importSection();
+    expect(within(section).getByText(new RegExp(`Sütunlar: ${EXPECTED_COLUMNS.join(", ")}\\.`))).toBeTruthy();
+  });
+
+  it("clears the file input on click so the same file can be chosen again", async () => {
+    setup();
+    const section = await fillImport();
+    const input = within(section).getByLabelText("CSV dosyası") as HTMLInputElement;
+    const assigned: string[] = [];
+    Object.defineProperty(input, "value", {
+      configurable: true,
+      get: () => "",
+      set: (value: string) => assigned.push(value),
+    });
+    fireEvent.click(input);
+    expect(assigned).toEqual([""]);
   });
 
   it("warns that the term was not made current when no course was loaded", async () => {
