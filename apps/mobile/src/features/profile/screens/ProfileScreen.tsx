@@ -3,6 +3,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -13,6 +14,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { useSignOut } from "@/features/auth";
 import { theme } from "@/theme";
 
 import { profileKeys, useHideLocationBadges, useMe, useProfile, type Profile } from "../api";
@@ -26,6 +28,37 @@ export default function ProfileScreen() {
   const profile = useProfile(me.data?.id);
   const hideBadges = useHideLocationBadges(me.data?.id);
   const [refreshing, setRefreshing] = useState(false);
+  const signOut = useSignOut();
+  const [signingOut, setSigningOut] = useState(false);
+
+  // Onaydan sonra çıkış yapılır. `useSignOut` bekleme durumu vermez; çift basışı bu durum engeller.
+  const confirmSignOut = useCallback(() => {
+    if (signingOut) return;
+    Alert.alert("Çıkış yap", "Çıkış yapmak istediğinize emin misiniz?", [
+      { text: "Vazgeç", style: "cancel" },
+      {
+        text: "Çıkış yap",
+        style: "destructive",
+        onPress: () => {
+          setSigningOut(true);
+          void signOut().finally(() => setSigningOut(false));
+        },
+      },
+    ]);
+  }, [signOut, signingOut]);
+
+  const signOutButton = (
+    <Pressable
+      style={[styles.button, signingOut && styles.buttonDisabled]}
+      accessibilityRole="button"
+      accessibilityLabel="Çıkış yap"
+      accessibilityState={{ disabled: signingOut, busy: signingOut }}
+      disabled={signingOut}
+      onPress={confirmSignOut}
+    >
+      <Text style={styles.buttonText}>Çıkış yap</Text>
+    </Pressable>
+  );
 
   // Profil, yeni gelen kimlikle yenilenir. `profile.refetch` sorgunun `enabled: false` durumunu
   // dikkate almaz: kimlik yokken çağrılırsa `/profiles/undefined` isteği gider. Profil sorgusu
@@ -78,6 +111,7 @@ export default function ProfileScreen() {
         >
           <Text style={styles.buttonText}>Tekrar dene</Text>
         </Pressable>
+        {signOutButton}
       </SafeAreaView>
     );
   }
@@ -172,6 +206,8 @@ export default function ProfileScreen() {
             />
           ))}
         </Section>
+
+        {signOutButton}
       </ScrollView>
     </SafeAreaView>
   );
@@ -262,6 +298,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.primary,
   },
+  buttonDisabled: { opacity: 0.5 },
   buttonText: {
     color: theme.colors.primary,
     fontSize: theme.fontSize.md,
