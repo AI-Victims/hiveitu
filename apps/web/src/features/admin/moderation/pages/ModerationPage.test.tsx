@@ -21,6 +21,7 @@ import {
   signOut,
   uncheckedItem,
   user,
+  takeUnexpected,
 } from "../testUtils";
 
 vi.mock("../../../../app/api", () => ({
@@ -30,6 +31,7 @@ vi.mock("../../../../app/api", () => ({
 afterEach(() => {
   cleanup();
   signOut();
+  expect(takeUnexpected()).toEqual([]);
 });
 beforeEach(() => {
   vi.clearAllMocks();
