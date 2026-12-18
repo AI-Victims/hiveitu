@@ -128,4 +128,47 @@ describe("ThreadComments", () => {
     });
     expect(vi.mocked(fetchComments).mock.calls.length).toBe(callsWhileHidden + 1);
   });
+  it("shows a polling error without dropping comments and clears it on the next successful poll", async () => {
+    vi.useFakeTimers();
+    vi.mocked(fetchComments)
+      .mockResolvedValueOnce({
+        items: [makeComment(1, "İlk yorum")],
+        next_cursor: null,
+        next_since: "since-1",
+      } as never)
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockResolvedValueOnce({
+        items: [makeComment(2, "Sonraki yorum")],
+        next_cursor: null,
+        next_since: "since-2",
+      } as never);
+
+    render(<ThreadComments threadId={7} />);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.getByText("İlk yorum")).toBeTruthy();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(THREAD_POLL_INTERVAL_MS);
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.getByText(/Sunucuya ulaşılamadı/)).toBeTruthy();
+    expect(screen.getByText("İlk yorum")).toBeTruthy();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(THREAD_POLL_INTERVAL_MS);
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.getByText("Sonraki yorum")).toBeTruthy();
+    expect(screen.queryByText(/Sunucuya ulaşılamadı/)).toBeNull();
+  });
+
 });

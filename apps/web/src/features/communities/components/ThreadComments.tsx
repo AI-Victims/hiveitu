@@ -31,6 +31,7 @@ export function ThreadComments({ threadId }: { threadId: number }) {
   const [comments, setComments] = useState<Comment[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [pollError, setPollError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [body, setBody] = useState("");
   const [postError, setPostError] = useState<string | null>(null);
@@ -46,6 +47,7 @@ export function ThreadComments({ threadId }: { threadId: number }) {
     pollingInFlightRef.current = false;
     setComments([]);
     setLoadError(null);
+    setPollError(null);
     setLoading(true);
 
     void (async () => {
@@ -94,6 +96,7 @@ export function ThreadComments({ threadId }: { threadId: number }) {
           limit: 50,
         });
         if (cancelled) return;
+        setPollError(null);
         if (page.items.length > 0) {
           setComments((prev) => mergeComments(prev, page.items));
         }
@@ -102,7 +105,7 @@ export function ThreadComments({ threadId }: { threadId: number }) {
         }
       } catch (error) {
         if (!cancelled) {
-          setLoadError(errorMessage(error, "Yorumlar yenilenemedi."));
+          setPollError(errorMessage(error, "Yorumlar yenilenemedi."));
         }
       } finally {
         pollingInFlightRef.current = false;
@@ -188,6 +191,7 @@ export function ThreadComments({ threadId }: { threadId: number }) {
             {loadError}
           </Alert>
         ) : null}
+        {pollError ? <Alert severity="error">{pollError}</Alert> : null}
 
         {loading ? (
           <Stack direction="row" spacing={1} alignItems="center">
@@ -210,7 +214,7 @@ export function ThreadComments({ threadId }: { threadId: number }) {
                   </Typography>
                 )}
                 <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.5 }}>
-                  {comment.author.full_name} · {formatDateTime(comment.updated_at)}
+                  {comment.author.full_name} · {formatDateTime(comment.created_at)}
                 </Typography>
               </Paper>
             ))}

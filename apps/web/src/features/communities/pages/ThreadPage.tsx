@@ -35,7 +35,7 @@ export function ThreadPage() {
           <CircularProgress size={22} />
           <Typography color="text.secondary">Başlık yükleniyor…</Typography>
         </Stack>
-      ) : threadQuery.isError || !threadQuery.data ? (
+      ) : !threadQuery.data ? (
         <Alert
           severity={isNotMember(threadQuery.error) ? "info" : "error"}
           action={
@@ -56,6 +56,18 @@ export function ThreadPage() {
         </Paper>
       ) : (
         <>
+          {threadQuery.isError ? (
+            <Alert
+              severity="warning"
+              action={
+                <Button color="inherit" size="small" onClick={() => void threadQuery.refetch()}>
+                  Tekrar dene
+                </Button>
+              }
+            >
+              Başlık yenilenemedi; son başarılı yükleme gösteriliyor.
+            </Alert>
+          ) : null}
           <Paper variant="outlined" sx={{ p: 2, minWidth: 0 }}>
             <Stack spacing={1}>
               <Typography variant="h5" component="h1" fontWeight={700} sx={wrapText}>

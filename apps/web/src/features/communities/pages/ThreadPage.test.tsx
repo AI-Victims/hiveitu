@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,9 +13,9 @@ vi.mock("../../../app/api", () => ({
 
 function renderThreadPage() {
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    defaultOptions: { queries: { retryDelay: 0 }, mutations: { retryDelay: 0 } },
   });
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={["/communities/7/threads/11"]}>
         <Routes>
@@ -27,6 +27,7 @@ function renderThreadPage() {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return { ...view, queryClient };
 }
 
 beforeEach(() => {
@@ -65,4 +66,42 @@ describe("ThreadPage", () => {
     expect(called).toEqual(["/api/v1/communities/threads/{thread_id}"]);
     expect(screen.queryByText("Yorumlar")).toBeNull();
   });
+  it("keeps the thread and comments visible when a background refresh fails", async () => {
+    const thread = {
+      id: 11,
+      community_id: 7,
+      title: "Hafta 5 tartışması",
+      body: "Bu başlık korunmalı.",
+      author: { id: 2, full_name: "Öğrenci" },
+      created_at: "2026-12-10T10:00:00Z",
+      last_activity_at: "2026-12-10T10:00:00Z",
+      comment_count: 0,
+      is_removed: false,
+    };
+    let threadCalls = 0;
+    vi.mocked(api.GET).mockImplementation(async (path: string) => {
+      if (path === "/api/v1/communities/threads/{thread_id}") {
+        threadCalls += 1;
+        if (threadCalls === 1) return { data: thread, response: { status: 200 } as Response };
+        throw new TypeError("offline");
+      }
+      if (path === "/api/v1/communities/threads/{thread_id}/comments") {
+        return { data: { items: [], next_cursor: null, next_since: null }, response: { status: 200 } as Response };
+      }
+      throw new Error(`Beklenmeyen GET ${path}`);
+    });
+
+    const { queryClient } = renderThreadPage();
+    expect(await screen.findByRole("heading", { name: "Hafta 5 tartışması" })).toBeTruthy();
+    expect(await screen.findByText("Yorumlar")).toBeTruthy();
+
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ["communities", "thread", 11] });
+    });
+
+    expect(await screen.findByText(/Başlık yenilenemedi/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Hafta 5 tartışması" })).toBeTruthy();
+    expect(screen.getByText("Yorumlar")).toBeTruthy();
+  });
+
 });

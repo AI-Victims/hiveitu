@@ -338,7 +338,3 @@ export function useCreateCommentMutation(threadId: number) {
     mutationFn: (body: string) => createComment(threadId, body),
   });
 }
-
-export function useCommunityError(error: unknown): CommunitiesApiError | null {
-  return error instanceof CommunitiesApiError ? error : null;
-}
