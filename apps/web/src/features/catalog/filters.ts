@@ -59,10 +59,12 @@ export function catalogBasePath(pathname: string): string {
   return isEmbedPath(pathname) ? "/embed/courses" : "/courses";
 }
 
+/** `pathname` o anki konumdur; yalnızca `/embed` öneki için okunur. */
 export function courseDetailPath(pathname: string, courseId: number): string {
   return `${catalogBasePath(pathname)}/${courseId}`;
 }
 
+/** `pathname` o anki konumdur; yalnızca `/embed` öneki için okunur. */
 export function courseCommunityPath(pathname: string, courseId: number): string {
   return `${courseDetailPath(pathname, courseId)}/community`;
 }
