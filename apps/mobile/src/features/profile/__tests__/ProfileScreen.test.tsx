@@ -320,6 +320,57 @@ describe("çıkış butonu (#319)", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Çıkış yap" })).toBeEnabled());
   });
 
+  test("buton metni ortalanır (ScrollView stretch'inde sola yaslanmaz)", async () => {
+    serve({ profile: profile() });
+    await renderScreen();
+
+    const button = await screen.findByRole("button", { name: "Çıkış yap" });
+    expect(StyleSheet.flatten(button.props.style).alignItems).toBe("center");
+  });
+
+  test("aynı karede iki basış yalnızca bir onay penceresi açar", async () => {
+    serve({ profile: profile() });
+    await renderScreen();
+
+    const button = await screen.findByRole("button", { name: "Çıkış yap" });
+    // İki basış aynı karede: React yeniden çizim yapmadan `onPress` iki kez çağrılır.
+    const { onClick } = button.props;
+    await act(async () => {
+      onClick({});
+      onClick({});
+    });
+
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+  });
+
+  test("onay iki kez tetiklense de çıkış bir kez çağrılır", async () => {
+    serve({ profile: profile() });
+    mockSignOut.mockImplementation(() => new Promise<void>(() => undefined));
+    await renderScreen();
+
+    await pressSignOut();
+    const confirm = alertButtons().find((b) => b.text === "Çıkış yap");
+    await act(async () => {
+      confirm?.onPress?.();
+      confirm?.onPress?.();
+    });
+
+    expect(mockSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  test("çıkış reddedilirse hata fırlatılmaz ve buton yeniden açılır", async () => {
+    serve({ profile: profile() });
+    mockSignOut.mockImplementation(() => Promise.reject(new Error("clearTokens failed")));
+    await renderScreen();
+
+    await pressSignOut();
+    await act(async () => {
+      alertButtons().find((b) => b.text === "Çıkış yap")?.onPress?.();
+    });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Çıkış yap" })).toBeEnabled());
+    expect(mockSignOut).toHaveBeenCalledTimes(1);
+  });
+
   test("profil yüklenemediğinde de çıkış butonu vardır", async () => {
     serve({ profile: profile() });
     mockClient.GET.mockImplementation(async () =>
