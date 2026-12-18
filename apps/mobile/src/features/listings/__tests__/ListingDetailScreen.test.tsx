@@ -67,12 +67,12 @@ function detailCalls(): number {
 
 let queryClient: QueryClient;
 
-async function renderScreen() {
+async function renderScreen(initialUrl = "/listings/1") {
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
-  return renderRouter({ "listings/[id]": ListingDetailScreen }, { initialUrl: "/listings/1", wrapper });
+  return renderRouter({ "listings/[id]": ListingDetailScreen }, { initialUrl, wrapper });
 }
 
 beforeEach(() => {
@@ -286,6 +286,30 @@ test("aşağı çekince detay yenilenir", async () => {
 
   expect(await screen.findByText("5/9 kişi")).toBeOnTheScreen();
   expect(detailCalls()).toBe(2);
+});
+
+test("geçersiz id'de istek atmadan bulunamadı der", async () => {
+  serve();
+  await renderScreen("/listings/abc");
+
+  expect(await screen.findByText("İlan bulunamadı.")).toBeOnTheScreen();
+  expect(mockClient.GET).not.toHaveBeenCalled();
+});
+
+test("aynı karede iki dokunuş tek katılım isteği gönderir", async () => {
+  serve();
+  let resolve: (value: Result) => void = () => undefined;
+  mockClient.POST.mockReturnValue(new Promise<Result>((done) => (resolve = done)));
+  await renderScreen();
+
+  const join = await screen.findByRole("button", { name: "İlana katıl" });
+  await act(async () => {
+    void fireEvent.press(join);
+    void fireEvent.press(join);
+  });
+
+  expect(mockClient.POST).toHaveBeenCalledTimes(1);
+  await act(async () => resolve(ok(listing({ is_participant: true }))));
 });
 
 test("ilan bulunamazsa mesaj gösterir", async () => {

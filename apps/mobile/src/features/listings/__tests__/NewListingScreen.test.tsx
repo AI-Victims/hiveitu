@@ -130,6 +130,16 @@ test("kategori varsayılan olarak Spor seçili", async () => {
   expect(screen.getByRole("radio", { name: "Oyun" })).not.toBeChecked();
 });
 
+test("iOS'ta seçici kaydırılmadan Tamam'a basılırsa önerilen saat seçilir ve seçici kapanır", async () => {
+  await renderScreen();
+
+  await fireEvent.press(await screen.findByRole("button", { name: "Tarih seç" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Seçimi bitir" }));
+
+  expect(await screen.findByText("Bugün 10:00")).toBeOnTheScreen();
+  expect(screen.queryByTestId("picker-date")).toBeNull();
+});
+
 test("tarih seçici geçmiş günü seçtirmez", async () => {
   await renderScreen();
 
