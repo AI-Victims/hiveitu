@@ -105,6 +105,67 @@ describe("moderation queue list", () => {
     expect(within(item).getByText(/Bildirilen metin \(sürüm 1\)/)).toBeTruthy();
   });
 
+  it("shows the AI-flagged version even when the latest version is clean", async () => {
+    setup({
+      queue: () =>
+        page([
+          queueItem({
+            report_count: 0,
+            reports: [],
+            current_text: "Düzenlenmiş temiz metin",
+            reported_texts: [{ content_version: 2, text: "Düzenlenmiş temiz metin" }],
+            ai_score: 0.05,
+            ai_category: "none",
+            ai_reason: "Sorun görünmüyor.",
+            ai_flags: [
+              {
+                content_version: 1,
+                text: "İşaretlenen kötü metin",
+                score: 0.93,
+                category: "harassment",
+                reason: "Doğrudan hakaret var.",
+                flagged_at: "2026-12-09T09:00:00Z",
+              },
+            ],
+          }),
+        ]),
+    });
+    const item = await card("Yorum (kayıt 11)");
+    expect(within(item).getByText("İşaretlenen kötü metin")).toBeTruthy();
+    expect(within(item).getByText(/AI işaretledi \(sürüm 1\)/)).toBeTruthy();
+    expect(within(item).getByText(/0\.93/)).toBeTruthy();
+    expect(within(item).getByText(/Taciz/)).toBeTruthy();
+    expect(within(item).getByText(/Doğrudan hakaret var\./)).toBeTruthy();
+    expect(within(item).getByText("Düzenlenmiş temiz metin")).toBeTruthy();
+    expect(within(item).getByText(/0\.05/)).toBeTruthy();
+  });
+
+  it("shows a flagged text once when it equals the current text", async () => {
+    setup({
+      queue: () =>
+        page([
+          queueItem({
+            report_count: 0,
+            reports: [],
+            ai_flags: [
+              {
+                content_version: 1,
+                text: "Şu anki yorum metni",
+                score: 0.88,
+                category: "spam",
+                reason: "Reklam içeriyor.",
+                flagged_at: "2026-12-09T09:00:00Z",
+              },
+            ],
+          }),
+        ]),
+    });
+    const item = await card("Yorum (kayıt 11)");
+    expect(within(item).getAllByText("Şu anki yorum metni")).toHaveLength(1);
+    expect(within(item).getByText(/AI işaretledi \(sürüm 1\)/)).toBeTruthy();
+    expect(within(item).getByText(/Reklam içeriyor\./)).toBeTruthy();
+  });
+
   it("explains an item that only the AI flagged", async () => {
     setup({ queue: () => page([queueItem({ report_count: 0, reports: [] })]) });
     const item = await card("Yorum (kayıt 11)");
@@ -198,6 +259,28 @@ describe("moderation decisions", () => {
     expect(calls(api.POST, DISMISS)[0]?.body).toBeUndefined();
     expect(await screen.findByText("Bildirim reddedildi.")).toBeTruthy();
     await waitFor(() => expect(calls(api.GET, QUEUE).length).toBeGreaterThan(before));
+  });
+
+  it("clears the feedback message when the state filter changes", async () => {
+    setup();
+    routeApi(api.POST, { [DISMISS]: () => ok(queueItem({ state: "dismissed" })) });
+    const item = await card("Yorum (kayıt 11)");
+    fireEvent.click(within(item).getByRole("button", { name: "Reddet" }));
+    expect(await screen.findByText("Bildirim reddedildi.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Reddedilen" }));
+    await waitFor(() => expect(screen.queryByText("Bildirim reddedildi.")).toBeNull());
+  });
+
+  it("locks only the card being decided while the request is pending", async () => {
+    setup({ queue: () => page([queueItem({ id: 11 }), queueItem({ id: 12 })]) });
+    routeApi(api.POST, { [DISMISS]: () => new Promise(() => {}) });
+    const first = await card("Yorum (kayıt 11)");
+    const second = await card("Yorum (kayıt 12)");
+    fireEvent.click(within(first).getByRole("button", { name: "Reddet" }));
+    await waitFor(() => expect(within(first).getByRole("button", { name: "Reddet" })).toHaveProperty("disabled", true));
+    expect(within(first).getByRole("button", { name: "Kaldır" })).toHaveProperty("disabled", true);
+    expect(within(second).getByRole("button", { name: "Reddet" })).toHaveProperty("disabled", false);
+    expect(within(second).getByRole("button", { name: "Kaldır" })).toHaveProperty("disabled", false);
   });
 
   it("explains that a moderator cannot decide on their own content", async () => {
