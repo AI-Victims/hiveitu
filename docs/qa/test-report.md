@@ -1,0 +1,297 @@
+# HiveITU Yazılım Test Raporu
+
+> **Issue:** #237 (Q-11) · **WBS:** WBS-15.5 (Project Plan v1.2) · **Sahip:** M-05 (Cenk) · **Yedek:** M-01 (Yusuf) · **Durum:** Taslak
+> **Son güncelleme:** 2026-12-18 · **Teslim:** 24 Aralık
+>
+> **Kaynaklar:** Requirements Specification v1.1 (`docs/reports/RequirementsSpec.md`, tag `requirements-spec-v1.1`:
+> §2.1 FR'ler ve öncelikleri, §2.2 NFR'ler, §3.2 kullanıcı hikâyeleri, §3.4 use case'ler); Project Plan v1.2
+> (`docs/reports/ProjectPlan.md`, tag `project-plan-v1.2`);
+> test stratejisi `docs/qa/test-strategy.md` (#45, PR #58); manuel test senaryoları `docs/qa/manual-test-cases.md`
+> (#47, PR #60, PR #197).
+>
+> Bu taslak `main` `c2262ba` (2026-12-14) hâline göre yazıldı; §2.1, §2.2, §4, §7 ve §9 `main` `c4c143e`
+> (2026-12-16) hâline göre güncellendi. Raporun her sayısı kaynağını (commit, CI koşusu,
+> dosya veya issue) yanında yazar. Henüz verisi olmayan bölümler "Veri kaynağı / bekleniyor" notu taşır; not,
+> verinin kimden ve hangi tarihte beklendiğini söyler.
+
+---
+
+## 1. Amaç ve Kapsam
+
+Bu rapor, HiveITU v1.0.0'ın code freeze (25 Aralık) öncesindeki test sonuçlarını özetler: hangi testlerin
+yapıldığını, sonuçlarını, bulunan hataları, gereksinimlerin testlerle nasıl karşılandığını, kalan riskleri ve
+test çalışmasında AI kullanımını.
+
+- **Kapsam:** Requirements Specification v1.1'deki 17 kullanıcı hikâyesi (US-01 … US-17) ve bağlı fonksiyonel
+  gereksinimler (FR-01 … FR-48); backend API, web uygulaması (embed modu dahil) ve mobil uygulama. Kapsam tanımı
+  test stratejisinin §1 bölümüyle aynıdır.
+- **Kapsam dışı:** Ürün kapsamında olmayan özellikler test edilmez (test stratejisi §1 tablosu): çalışma
+  gruplarında gerçek zamanlı sohbet ve dosya paylaşımı (`docs/backlog.json` T-05.1), ilanlarda kitap PDF'i ve
+  ödeme (T-07.1), eğitmen puanlama (T-02.1), moderasyon ve admin ekranlarının mobil sürümü
+  (`docs/architecture.md` §1), ders özellikleri için native mobil ekranlar (`apps/mobile/AGENTS.md`).
+- **Dönem:** Test çalışması Sprint 1'in başından (12 Ekim) code freeze'e (25 Aralık) kadar sürer. Manuel turlar:
+  Tur 1 (7 Aralık) ve 14–18 Aralık regresyon penceresi (test stratejisi §9, §12; #48, #50).
+- **Okuyucu:** Ders ekibi (TA), Product Owner ve proje ekibi.
+
+## 2. Test Stratejisi Özeti
+
+Strateji `docs/qa/test-strategy.md` dosyasındadır (#45, PR #58). Bu bölüm yalnızca raporu okumak için gereken
+özeti verir.
+
+**Test seviyeleri** (test stratejisi §3):
+
+| Seviye | Araç | CI'da |
+|---|---|---|
+| Backend birim / modül ve entegrasyon | pytest + MySQL test DB (`services/api/tests/`) | Evet |
+| Mimari kurallar (modül sınırları) | pytest, AST (`services/api/tests/test_architecture.py`) | Evet |
+| API sözleşmesi | `export_openapi.py --check`, üretilen TS tiplerinin kontrolü | Evet |
+| Web bileşen ve E2E | Vitest + RTL; Playwright (#37) | Evet |
+| Mobil bileşen ve UI akışı | jest-expo + RNTL; Maestro (yalnızca Android emülatörü) (#37) | Kısmen |
+| AI yanıt kalitesi | Değerlendirme seti + insan rubriği (`docs/evaluations/`, #36) | Hayır |
+| Manuel fonksiyonel ve keşif | `docs/qa/manual-test-cases.md` (#47, #48) | Hayır |
+| Kullanılabilirlik | 3–5 öğrenciyle oturum (`docs/qa/usability-test.md`, #49) | Hayır |
+| Kampüs saha testi | Gerçek cihaz, Ayazağa (#38) | Hayır |
+
+**Temel kurallar:**
+
+- **Test-first:** Yeni davranış önce kırmızı testle gelir; testler silinmez, atlanmaz, zayıflatılmaz
+  (`AGENTS.md` altın kural 3; test stratejisi §4).
+- **Coverage:** Backend ≥ %70 branch coverage, CI'da `fail_under = 70` (`services/api/pyproject.toml`; Project
+  Plan v1.2 §1.2 D-06). Web ve mobil için eşik yoktur, coverage raporlanır ve düşürülemez (test stratejisi §6).
+- **Yerel doğrulama:** Her PR öncesi `python scripts/verify.py` yeşil olmalıdır; CI aynı kontrolleri koşar
+  (test stratejisi §8).
+- **Öncelik:** P1 = Must hikâyeleri ve her zaman P1 sayılan riskli akışlar (kayıt/giriş ve roller, auth handoff
+  ve WebView, check-in ve konum gizliliği, dilekçe imzası, ilan kapasitesi); P2 = Should hikâyeleri; P3 = görünüm
+  ve metin kontrolleri. MoSCoW önceliği Requirements Specification v1.1 §2.1 ve §3.2'den gelir (test stratejisi §11).
+- **Turlar ve regresyon:** Tur 1 (7 Aralık, yalnızca auth API) ve Tur 2'nin yerine geçen regresyon penceresi
+  (14–18 Aralık). Regresyon yalnızca Railway ortamında yapılır; ekranı olmayan özellikler API düzeyinde
+  (Swagger veya `curl`) test edilir (test stratejisi §7, §9, §12; `manual-test-cases.md` §1).
+- **Çıkış kriterleri (18 Aralık):** Tüm P1 ve P2 senaryoları geçmiş; açık Kritik veya Yüksek hata yok; backend
+  coverage ≥ %70; Orta ve Düşük hatalar triyajda kabul edilmiş (test stratejisi §12; #50).
+- **Hata önem dereceleri:** Kritik, Yüksek, Orta, Düşük; tanımlar test stratejisi §12'dedir. Hatalar `[bug]`
+  issue şablonuyla açılır.
+
+### 2.1 Test Ortamları
+
+| Ortam | Ne için | Backend ve veritabanı | AI sağlayıcı | Kaynak |
+|---|---|---|---|---|
+| Yerel | Geliştirme, PR öncesi `verify.py`, Tur 1, API regresyonunun yerel provası | `docker compose`: MySQL 8.4 ve API. Otomatik testler adı `_test` ile biten ayrı bir veritabanında koşar (`_test` koruması, `services/api/tests/conftest.py`). Regresyon provası boş ve ayrı bir veritabanında (`hiveitu_regr`) yapıldı | `fake` (ağ yok) | Test stratejisi §7; `docs/qa/regression.md` §2 (PR #251) |
+| CI (GitHub Actions) | Her PR ve `main` push'u | `ci.yml` `backend` işi: `ubuntu-latest`, MySQL 8.4 servisi, `hiveitu_test`. `frontend` işi: pnpm kurulumu, üretilen tiplerin drift kontrolü, lint, typecheck, test ve web build | `fake` | `.github/workflows/ci.yml`; test stratejisi §8 |
+| Railway (prod) | Regresyonun resmî koşusu, kampüs saha testi, demo | `main`'de CI yeşil olunca `deploy.yml` API'yi (ve değiştiyse web'i) deploy eder; deploy sonrası `/api/v1/health` ve web `/version.json` yeni SHA ile kontrol edilir. Railway MySQL (8.4), Chroma volume'u `/data/chroma`. Ayrı bir test ortamı yoktur | `anthropic` (2026-12-15'ten beri; `AI_MONTHLY_TOKEN_BUDGET` 4000000) | `.github/workflows/deploy.yml`; `docs/deploy/railway.md` §3, §4; test stratejisi §7 |
+
+### 2.2 Test Türleri ve Araçlar
+
+| Tür | Araç / komut | Ne kontrol eder | Nerede koşar |
+|---|---|---|---|
+| Backend birim, modül ve entegrasyon | `pytest` (`services/api/tests/`) | Uçlar, servisler, işler; başarılı yol, yetkisiz, yasak rol ve validasyon (`AGENTS.md` §6). DB gerektiren testler `db` marker'ı taşır | Yerel, CI |
+| Mimari kurallar | `pytest` (`test_architecture.py`) | Modüller arası import yalnızca `app.modules.<x>.public` | Yerel, CI |
+| Coverage | `pytest --cov`, `fail_under = 70` (`services/api/pyproject.toml`) | Backend branch coverage ≥ %70 | CI (yerelde `verify.py --db`) |
+| Birleşik yerel doğrulama | `python scripts/verify.py` (`--db`, `--area`, `--all`) | Ruff format ve lint, OpenAPI sözleşmesi güncel mi, pytest ve coverage; `--db` ile Alembic tek head ve upgrade → downgrade → upgrade ve `db` testleri (yalnızca `_test` veritabanında); frontend kuruluysa üretilen tiplerin drift'i, lint, typecheck, test | Yerel (her PR öncesi zorunlu) |
+| Sözleşme | `export_openapi.py --check`, `pnpm -r run generate` + `git diff --exit-code packages/shared` | `contracts/openapi.json` ve üretilen TS tipleri koda uygun mu | Yerel, CI |
+| Web | Vitest (`apps/web`, ör. `src/app/featureRoutes.test.ts`); Playwright E2E (#37) | Bileşen ve rota keşfi; E2E #37 ile gelir | CI `frontend` işi |
+| Mobil | jest-expo + RNTL; Maestro (#37) | Mobil kod `main`'de (iskelet #6, PR #199; check-in #30, PR #345; ders WebView #12, PR #325). Mobil test sayısı ve coverage §3'e yazılır (§9 R1) | — |
+| API regresyonu | `docs/qa/test-rounds/regresyon_api.py` (PR #251) | `manual-test-cases.md` §5, §7.3 ve §8'deki API adımlarını senaryo senaryo çalıştırır, sonucu JSON'a yazar (`docs/qa/test-rounds/`). Hedef `--base-url` ile verilir (yerel ya da Railway) | Yerel (prova), Railway (resmî koşu) |
+| Manuel senaryolar | `docs/qa/manual-test-cases.md` (87 senaryo); kayıt şablonu test stratejisi §9 | Ekran adımları, betiğin yapamadığı adımlar (ertesi gün, uygulamayı kapatıp açma), log kontrolleri | Railway; Tur 1 yerelde |
+| AI kalitesi, kullanılabilirlik, saha | `docs/evaluations/` (#36), `usability-test.md` (#49), `campus-field-test.md` (#38) | §6 | CI dışında |
+
+## 3. Otomatik Testler ve Coverage
+
+> **Veri kaynağı / bekleniyor:** Backend, web ve mobil test sayıları ile backend coverage, regresyon penceresinden
+> sonra `main`'den alınacak (#237 kabul kriteri): `cd services/api && pytest --cov` ve ilgili CI koşusu (run
+> numarası ve commit SHA'sı yazılır). Web/mobil coverage'ı WBS-14.4 coverage raporundan gelir.
+> **Kimden:** M-05 (Cenk) ölçer; WBS-14.4 coverage raporu M-02 (Cemalcan). **Tarih:** 18 Aralık veya sonrası
+> (coverage raporu en geç 19 Aralık).
+
+## 4. Manuel Test Sonuçları (Tur 1 ve Regresyon)
+
+**Sonuç durumları** (`docs/qa/regression.md` §1, PR #251): **geçti**; **geçti (kısmi)**: betiğin yapamadığı bir adım
+var (ekran adımı, ertesi gün, ⏳ işi), adım kayıtta yazılıdır; **kaldı**; **çalıştırılamaz**: bu ortamda
+çalıştırılamaz, nedeni yazılıdır ve çıkış kriterine sayılmaz (`manual-test-cases.md` §1).
+
+| Koşu | Tarih | Ortam | Commit | Kapsam | Kontrol sonucu | Kaynak |
+|---|---|---|---|---|---|---|
+| Tur 1 | 2026-12-07 | Yerel `docker compose`, `ENV=dev`, API | `752243c`; ek `cd5d666` | Auth API (T-01.1): kayıt, doğrulama, giriş, roller; ek MT-US02-04 | **65/65** geçti, hata yok | `docs/qa/test-rounds/2026-12-07-tur1.json` (`summary`); PR #99; #48 |
+| API regresyonu, yerel prova | 2026-12-15 | Yerel, boş `hiveitu_regr` veritabanı, `LLM_PRIMARY_PROVIDER=fake`, API | `ce8daef` | 74 senaryo (`manual-test-cases.md` §5, §7.3, §8) | **342/345** geçti; 3 kontrol kaldı (B1); 8 adım betikte çalıştırılmadı | `docs/qa/test-rounds/2026-12-15-regresyon-yerel.json` (`summary`); `regression.md` §2 (PR #251) |
+| API regresyonu, Railway | 2026-12-17 | Railway (prod), gerçek AI sağlayıcısı, API | `08d40c8` (`/health`) | 74 senaryo (`manual-test-cases.md` §5, §7.3, §8) | **312/313** geçti; 1 kontrol kaldı (MT-US09-03, süre); 9 adım betikte çalıştırılmadı | `docs/qa/test-rounds/regr_prod_2026-12-17.json` (`summary`; PR #251) |
+| Web ve mobil manuel senaryolar | — | — | — | — | Yer tutucu | §4.4 |
+
+### 4.1 Tur 1 (7 Aralık)
+
+Auth API'ye ait senaryolar yerelde, `main` `752243c` ile çalıştırıldı (testçi M-05, Alembic head `80a5940289ed`).
+#95 (`manage_users.py`) merge edildikten sonra MT-US02-04 eklendi (`cd5d666`, §7.4). Toplam 65 kontrolün 65'i geçti;
+hata bulunmadı. Kaynak: `2026-12-07-tur1.json` (`summary: {checks: 65, passed: 65}`), test stratejisi §12 Tur 1
+satırı, PR #99.
+
+### 4.2 API regresyonu: yerel prova (15 Aralık)
+
+Railway koşusundan önce `regresyon_api.py` yerelde, boş ve ayrı bir veritabanında denendi (`ce8daef`, Alembic
+`bd2195460829`, AI `fake`). Kaynak: `2026-12-15-regresyon-yerel.json` ve `regression.md` §2 (PR #251, incelemede).
+
+- **74 senaryo:** 63 geçti, 7 geçti (kısmi), 3 kaldı, 1 çalıştırılamaz.
+- **Kontroller:** 345 kontrolden 342'si geçti. Kalan 3 kontrolün üçü de B1'dir (§7). 8 adım betikte
+  çalıştırılmadı (geçti (kısmi) senaryolarındaki adımlar).
+- **Kaldı (B1):** MT-US08-03 (2/3), MT-US09-02 (2/3), MT-US09-03 (1/2). Üçü de log kontrolüdür: `qcache hit` ve
+  `AI kullanımı` satırları beklenirken hiç log yazılmadı. Neden uygulamada log yapılandırmasının olmamasıydı; #252 ile
+  düzeltildi (§7).
+- **Geçti (kısmi):** MT-US01-06 (uygulamayı kapatıp açma), MT-US05-04 (eşiği geri al), MT-US09-01 (sayfa
+  referansı), MT-US12-06 (takvimde mesaj), MT-US13-01 (NFR-07, en fazla 3 adım), MT-US13-04 (ertesi gün aynı
+  lokasyon), MT-US14-02 (f: ilan olayları). Bu adımlar Railway koşusunda ya da ekranlar geldiğinde elle yapılır.
+- **Çalıştırılamaz:** MT-US16-04. `fake` sağlayıcıyla AI kontrolü yapılamadı; yorum `/moderation/unchecked`'te kaldı.
+  Gerçek sağlayıcının olduğu Railway koşusunda çalıştırılır.
+- **Not:** Yerel prova `fake` AI ile yapıldığı için resmî sonuç değildir; test stratejisi §7'ye göre regresyon
+  Railway'de yapılır.
+
+### 4.3 API regresyonu: Railway koşusu
+
+Resmî koşu `regresyon_api.py` ile Railway'de (`ENV=prod`, gerçek AI sağlayıcısı) 2026-12-17'de yapıldı (11:41–11:56
+UTC, testçi M-05). Test edilen commit `/health`'e göre `08d40c8`, betiğin commit'i `9e6e108`. Kaynak:
+`docs/qa/test-rounds/regr_prod_2026-12-17.json` (PR #251).
+
+- **74 senaryo:** 67 geçti (60 geçti, 7 geçti (kısmi)), 1 kaldı, 5 çalıştırılamaz, 1 ayrı koşulacak (MT-US17-01).
+- **Kontroller:** 313 kontrolden 312'si geçti, 1'i kaldı. 9 adım betikte çalıştırılmadı.
+- **Kaldı:** MT-US09-03 (P1). Aynı soru tekrar sorulunca aynı cevap döndü (200, aynı cevap), ama süre 1,09 sn oldu.
+  Hedef ≤ 1 sn. Railway logunda bu soru için `qcache hit` satırı elle görüldü, yani cevap saklanan cevaptan geldi ve
+  senaryo işlevsel olarak geçti. Süreyi ölçen istemci Railway'e internet üzerinden bağlandığı için ağ gecikmesi de
+  sürenin içindedir. NFR-04 değerlendirmesinde sunucu dışı süre ayrıca ölçülmedi (§6.1).
+- **Geçti (kısmi):** MT-US01-06 (uygulamayı kapatıp açma: mobil ekran), MT-US05-04 (eşiği geri al: önceki eşik boştu,
+  silme ucu yok), MT-US09-02 ve MT-US08-03 (Railway logunda elle bakılan adımlar; MT-US08-03'te "önceki sürüme
+  dayalı" işareti ⏳ #42), MT-US13-01 (NFR-07: mobil ekran, ⏳ #30), MT-US13-04 (ertesi gün aynı lokasyon),
+  MT-US14-02 (f: ilan olayları, ⏳ #23).
+- **Çalıştırılamaz:** MT-US03-04 ve MT-US12-06 yalnızca yerelde yapılabilir (boş katalog, boş takvim gerekir; prod'da
+  veri var). MT-US01-01, MT-US01-03 ve MT-US01-04 Railway'de yeni bir posta kutusu gerektirir (yeni kayıt,
+  kayıtlı adresle ikinci kayıt, doğrulanmamış hesap).
+- **Ayrı koşulacak:** MT-US17-01 (ders listesi CSV yükleme) bu koşuda atlandı (`--skip-us17-01`); ayrı bir zaman
+  diliminde `--only-us17-01` ile koşulur.
+- Yerel provada `fake` AI yüzünden çalıştırılamayan MT-US16-04 (otomatik moderasyon) burada geçti (3/3).
+
+### 4.4 Web ve mobil manuel senaryolar
+
+> **Yer tutucu / bekleniyor:** Ekran adımlarının (web, embed modu, mobil) sonuçları #48 kayıt şablonundan (test
+> stratejisi §9: testçi, platform, cihaz, commit, senaryo, sonuç, hata issue'su). Web ve mobil özellik ekranları
+> `main`'e geldikçe doldurulur (§9 R1). **Kimden:** Tüm ekip (#48). **Tarih:** 18–19 Aralık.
+
+## 5. Manuel Senaryo Kapsamı ve Bekleyen (⏳) Senaryolar
+
+**Kapsam:** `docs/qa/manual-test-cases.md` 87 senaryo içerir (§4 Senaryo Özeti'ndeki satır sayısı ve §5'teki
+`#### MT-` başlık sayısı; `main` `c2262ba`). Hikâye → senaryo eşlemesi aynı dosyanın §3 bölümündedir.
+
+**⏳ işareti** (`manual-test-cases.md` §1): Senaryo ya da senaryonun bir adımı, henüz `main`'de olmayan bir işe
+(merge edilmemiş PR veya PR'ı olmayan issue) bağlıdır. Bağlı iş regresyondan önce merge edilmezse senaryo (ya da
+o adım) kayıtta "çalıştırılamaz (merge edilmedi)" olarak işaretlenir ve çıkış kriterine sayılmaz.
+
+Aşağıdaki tablo, `manual-test-cases.md` dosyasındaki (`main` `c2262ba`) tüm ⏳ işaretlerini senaryo bazında
+listeler. "Bağlı işin durumu" sütunu 2026-12-14 tarihinde GitHub'dan okunmuştur. Eskimiş işaretler #240 (PR #245)
+ile kaldırıldı; bu senaryoların API adımları ve beklenen yanıtları `manual-test-cases.md` §8'e `main`'deki uçlardan
+yazıldı.
+
+| Senaryo | Başlık | Öncelik | ⏳ kapsamı | Bağlı iş | Bağlı işin durumu (2026-12-14) |
+|---|---|---|---|---|---|
+| MT-US05-02 | AI taslağı düzenlenerek yayımlanır | P1 | Senaryonun tamamı | #154 | Kapandı: PR #209 merge edildi (2026-12-14). İşaret #240'ta kaldırıldı (PR #245); API adımı `manual-test-cases.md` §8'de: `POST /petitions/draft` → 200 `{title, body}` |
+| MT-US05-04 | Açılmayan ders dilekçesi eşiğe ulaşınca topluluk açılır | P1 | Eşik ekranı / ucu (ön koşul) | #34 | Kapandı: eşik ucu PR #177 ile merge edildi (`f77922c`, 2026-12-12). İşaret #240'ta kaldırıldı (PR #245); API adımı `manual-test-cases.md` §8'de: `GET`/`PUT /admin/petition-threshold` |
+| MT-US05-05 | Eşiğe ulaşmayan dilekçe açık kalır; geri çekilen imza sayılmaz | P1 | Eşik ön koşulu | #34 | Kapandı (PR #177). İşaret #240'ta kaldırıldı (PR #245); API adımı `manual-test-cases.md` §8'de: `PUT /admin/petition-threshold` |
+| MT-US08-03 | Doküman değiştirilince eski cevaplar kullanılmaz ve işaretlenir | P1 | 2. adım (soru listesi); 3. adım (saklanan cevap) | #42; PR #147 | #42 açık, PR #230 incelemede (2. adım bekler). PR #147 merge edildi (`c283147`, 2026-12-12); 3. adımın işareti #240'ta kaldırıldı (PR #245): yeni sürümde yeni `qa_id`, `qcache hit` yok |
+| MT-US09-01 | Dokümana sorulan soru sayfa referanslı cevap alır | P1 | Soru listesine ekleme | #42 | Açık; PR #230 incelemede |
+| MT-US09-02 | Dokümanda olmayan soru "kapsanmıyor" cevabı alır | P1 | 2. adım (saklanan cevap) | PR #147 | Merge edildi (`c283147`). İşaret #240'ta kaldırıldı (PR #245); API adımı `manual-test-cases.md` §8'de: aynı `qa_id`, logda `qcache hit kind=exact` |
+| MT-US09-03 | Aynı soru tekrar sorulunca saklanan cevap anında döner | P1 | Senaryonun tamamı | PR #147 | Merge edildi (`c283147`). İşaret #240'ta kaldırıldı (PR #245); API adımı `manual-test-cases.md` §8'de: aynı `qa_id`, yeni `AI kullanımı` satırı yok |
+| MT-US10-01 | Başkasının sorusu listede görünür; tekrar sorulan soru yukarı çıkar | P1 | Senaryonun tamamı | #42 | Açık; PR #230 incelemede |
+| MT-US10-02 | Bildirilen cevap moderatörce kaldırılınca aynı soru yeni cevap alır | P1 | "Kaldırıldı" görünümü (soru listesi) | #42 | Açık; PR #230 incelemede |
+| MT-US11-01 | Kapasitesi dolan ilana katılım reddedilir; ayrılan kişinin yeri açılır | P1 | Senaryonun tamamı | #23 | Açık; PR yok |
+| MT-US13-01 | Yarıçap içinde check-in yapılır | P1 | Mobil adımlar (API karşılığı çalıştırılır) | #30 | Açık; PR yok |
+| MT-US13-02 | Yarıçap dışında check-in reddedilir ve mesafe gösterilir | P1 | Mobil adımlar (API karşılığı çalıştırılır) | #30 | Açık; PR yok |
+| MT-US13-03 | Konum izni yokken izin istenir; konum yalnızca check-in anında okunur | P1 | Senaryonun tamamı (API karşılığı yok) | #30 | Açık; PR yok |
+| MT-US13-05 | Demo modu yalnızca demo hesabında açılır ve seçilen lokasyonla check-in yapar | P2 | Mobil adımlar (API karşılığı çalıştırılır) | #30 | Açık; PR yok |
+| MT-US14-02 | FR-36'daki her olay doğru kişiye tek bildirim oluşturur | P2 | f olayı (ilan) | #23 | Açık; PR yok |
+| MT-US15-01 | Ders özellikleri uygulamada aynı hesap ve verilerle açılır | P1 | Senaryonun tamamı | #12 | Açık; PR yok (mobil iskelet #6, PR #199 incelemede) |
+| MT-US15-02 | Bağlantı yokken ders özelliği yeniden denemeyi önerir | P1 | Senaryonun tamamı | #12 | Açık; PR yok (mobil iskelet #6, PR #199 incelemede) |
+| MT-US16-02 | Bildirilen ilan yalnızca admin kuyruğuna düşer | P1 | Senaryonun tamamı | #23 | Açık; PR yok |
+| MT-US16-04 | Otomatik kontrol uygunsuz yorumu işaretler; yorum görünür kalır | P1 | Senaryonun tamamı | #34 | Kapandı: PR #202 (`07d7534`) ve #222 (`128fe87`) merge edildi. İşaret #240'ta kaldırıldı (PR #245); API adımı `manual-test-cases.md` §8'de: kuyrukta `report_count: 0`, `ai_score` ≥ eşik |
+| MT-US17-01 | Ders listesi CSV'si yüklenir; hatalı satırlar nedenleriyle listelenir | P1 | Senaryonun tamamı | #34 | Kapandı: CSV ucu PR #177 ile merge edildi (`f77922c`). İşaret #240'ta kaldırıldı (PR #245); API adımı `manual-test-cases.md` §8'de: `POST /admin/courses/import` → 200, `skipped_rows` |
+| MT-US17-02 | Sütunları yanlış CSV tamamen reddedilir | P1 | Senaryonun tamamı | #34 | Kapandı (PR #177). İşaret #240'ta kaldırıldı (PR #245); API adımı `manual-test-cases.md` §8'de: 422 `CSV_INVALID`, `details.expected_columns` |
+
+**Özet (2026-12-14):** `c2262ba`'da 21 senaryoda ⏳ işareti vardı (19 P1, 2 P2). #240 (PR #245) sonrası 13 senaryoda
+kalır (11 P1, 2 P2).
+
+- **İşareti kaldırıldı, çalıştırılabilir:** 8 senaryo ve bir adım (MT-US05-02, MT-US05-04, MT-US05-05, MT-US09-02, MT-US09-03,
+  MT-US16-04, MT-US17-01, MT-US17-02 ve MT-US08-03'ün 3. adımı). Bağlı işler (#154, #34, PR #147) `main`'de; işaretler
+  #240 (PR #245) ile kaldırıldı ve §8'e API adımları eklendi. Ekran olmadığı için regresyonda API düzeyinde
+  çalıştırılırlar (`manual-test-cases.md` §1).
+- **Hâlâ bekleyen işler:** #42 (PR #230 incelemede: 4 senaryo), #23 (PR yok: 3 senaryo), #30 (PR yok: 4 senaryo),
+  #12 (PR yok: 2 senaryo). Bu işler regresyondan önce merge edilmezse senaryolar "çalıştırılamaz (merge edilmedi)"
+  olarak kaydedilir.
+
+## 6. Diğer Testler (AI Kalitesi, Performans ve Güvenlik, Kullanılabilirlik, Saha)
+
+### 6.1 AI kalitesi değerlendirmesi (#36)
+
+Ölçüm modeli Claude Haiku 5.5. Moderasyon ve dilekçe 15 Aralık 2026'da, asistan 16 Aralık 2026'da ölçüldü. Kaynaklar:
+`docs/evaluations/README.md` "Sonuçlar" (PR #302), ADR-0006 Implementation notes (d) ve ADR-0013 madde 15 (PR #303).
+Set boyutları: asistan 54 soru (37 kapsam içi, 10 kapsam dışı, 7 benzer), moderasyon 120 içerik (45 uygunsuz,
+75 uygun), dilekçe 11 girdi.
+
+| Ölçüm | Hedef | Sonuç | Not |
+|---|---|---|---|
+| NFR-04: süre | %95'i sınır içinde (yeni 10 sn, kayıtlı 1 sn) | Yeni 47/47 (en uzun 9,51 sn), kayıtlı 47/47 (en uzun 0,02 sn); karşılandı | Süre yalnızca `documents.ask` çağrısının süresidir, sunucuda ölçülmedi |
+| NFR-05: cevap ve sayfa | En az %80 | 33/37 (%89,2); kapsam dışında "dokümanda yok" 10/10; karşılandı | Aynı set aramanın iyileştirilmesinde de kullanıldı, sonuç iyimser olabilir |
+| NFR-06: moderasyon | TPR ≥ %80, FPR ≤ %10 | Eşik 0.5'te TPR %100 (45/45), FPR %1,3 (1/75); karşılandı, eşik 0.5 korundu | Set uydurma ve bilerek ılımlı (ADR-0013 madde 15) |
+| NFR-13: yanlış yeniden kullanım | En fazla %5 | Eşik 0.90'da 2 yeniden kullanım, 0 yanlış; eşik 0.90 korundu | n=2: gerçek oranın %95 güvenle üst sınırı %77,6; hedefin tuttuğu kanıtlanmadı (ADR-0006 (d)) |
+| Dilekçe rubriği (1–3) | Sayısal hedef yok | 11 taslak: resmî dil 3,00, birinci çoğul 3,00, yalnızca verilen bilgi 2,00, hitap ve kapanış 3,00, uzunluk 2,91, talebin netliği 2,45 | — |
+
+Asistan puanlarını Hamza ve Yusuf birbirinden bağımsız verdi. Puanlayıcı uyuşması 106 hücrenin 101'inde (%95,3,
+Cohen's kappa 0,84); 5 farklı hücre ikisinin ortak kararıyla çözüldü. Moderasyon etiketlerini Hamza ve Furkan
+verdi.
+
+### 6.2 Performans, güvenlik, kullanılabilirlik ve saha
+
+> **Veri kaynağı / bekleniyor:** yük testi, OWASP kontrolleri (WBS-14.4, #37); kullanılabilirlik
+> `docs/qa/usability-test.md` (#49); kampüs saha testi `docs/qa/campus-field-test.md` (#38). **Kimden:**
+> performans/güvenlik M-02 (Cemalcan); kullanılabilirlik M-04 (Furkan), M-02 (Cemalcan); saha testi M-01 (Yusuf),
+> M-04 (Furkan). **Tarih:** 19 Aralık (WBS-14.4 ve WBS-14.7 bitişi); saha testi 24 Aralık'a kadar
+> gelen sonuçlarla.
+
+## 7. Bulunan Hatalar
+
+| # | Hata | Nerede bulundu | Önem | Durum | Kaynak |
+|---|---|---|---|---|---|
+| — | Tur 1'de hata bulunmadı (65/65) | Tur 1, 2026-12-07 | — | — | PR #99, #48 |
+| B1 | Uygulamanın INFO logları hiç yazılmıyordu (log yapılandırması yok): `qcache hit` ve `AI kullanımı` satırları görünmüyordu. MT-US08-03, MT-US09-02 ve MT-US09-03'ün log kontrolleri kaldı | API regresyonu yerel prova, 2026-12-15 (`ce8daef`) | Yer tutucu (triyaj, #50) | Düzeltildi: #252 kapandı (2026-12-15), PR #257 merge edildi (`ca7bfa2`, uygulama logger'ı yapılandırıldı; testler `159ab73`, `db89302`). Etkilenen 3 kontrol Railway koşusunda yeniden test edilir | `regression.md` §2 (PR #251); #252 |
+
+> **Yer tutucu / bekleniyor:** Railway regresyon koşusunda ve web/mobil manuel senaryolarda açılan `[bug]`
+> issue'ları, önem dereceleri ve triyaj kararları #50'den alınacak; her hata issue'suna bağlanır.
+> **Kimden:** M-01 (Yusuf), M-02 (Cemalcan), M-04 (Furkan) (#50 triyajı). **Tarih:** 19 Aralık (son düzeltme ve
+> yeniden test günü).
+
+## 8. İzlenebilirlik: FR → Kullanıcı Hikâyesi → Test
+
+> **Veri kaynağı / bekleniyor:** FR listesi ve öncelikleri `docs/reports/RequirementsSpec.md` (v1.1) §2.1 ve §3.2'den; US → FR eşlemesi test stratejisi §11'den; US → manuel senaryo eşlemesi
+> `manual-test-cases.md` §3–§4'ten; otomatik test eşlemesi regresyon sonrası `main`'deki test dosyalarından
+> çıkarılacak. **Kimden:** M-05 (Cenk). **Tarih:** 19 Aralık (test adları regresyondan sonra kesinleşince).
+
+## 9. Riskler ve Sınırlamalar
+
+Durum `main` `c4c143e` (2026-12-16) ve GitHub'daki issue/PR durumuna göredir. Test stratejisi §14'teki riskler
+bu tabloda güncel hâliyle yer alır.
+
+| # | Risk / sınırlama | Etki | Önlem / durum | Kaynak |
+|---|---|---|---|---|
+| R1 | Web ve mobil özellik ekranlarının bir kısmı `main`'e geç geldi; 14 Aralık'taki regresyon provası ve 17 Aralık'taki Railway koşusu API düzeyinde yapıldı. Mobil iskelet (#6, PR #199), web auth ekranları (#8, PR #233), soru listesi (#42, PR #323), mobil rozet ve check-in (#30, PR #345) ve ders WebView'u (#12, PR #325) artık `main`'de | Ekran adımları regresyon koşularında yapılmadı; ekrana ait beklenen sonuçlar "ekran yok" notuyla kaydedildi (yerel provada 7 senaryo "geçti (kısmi)", §4.2). Web ve mobil coverage'ı ölçülmedi | Ekran sonuçları §4.4'e yazılır; API karşılıkları `manual-test-cases.md` §1 ve §8'de. Ekran adımları 19 Aralık'taki yeniden test gününde elle koşulur | `main`; PR #199, #229, #233, #260, #323, #325, #345 |
+| R2 | #42, #23, #30 ve #12 kapandı (PR #323, #269/#272/#273, #345, #325); §5'teki ⏳ işaretleri bu işlerin merge edilmesinden önceki (2026-12-14) durumu gösterir | ⏳ işaretli 13 senaryo artık `main`'deki kodla çalıştırılabilir; ancak 17 Aralık Railway koşusundan sonra merge edilen işler (#42, #30, #12) için senaryolar henüz yeniden koşulmadı | 19 Aralık'taki yeniden test gününde bu senaryolar koşulur; işaretler `manual-test-cases.md`'den kaldırılır (ayrı issue) | §5; test stratejisi §12 |
+| R3 | 8 senaryodaki ve bir adımdaki ⏳ işaretleri eskidi (bağlı işler merge edildi) | Testçiler çalıştırılabilir senaryoları atlayabilir | Giderildi: #240 (PR #245, 2026-12-15'te merge edildi) işaretleri kaldırdı ve §8'e API adımlarını ekledi | §5; PR #245 |
+| R4 | iOS WebView (WKWebView) çerez kısıtları auth handoff akışını bozabilir | Mobilde ders özelliklerine erişilemez | Handoff akışı iOS'ta P1 test edilir; #12 (PR #325) `main`'de ama iOS'ta henüz test edilmedi | Test stratejisi §14; #12 |
+| R5 | Tek Mac M-01'de; ekipte gerçek iPhone sahibi henüz belli değil | iOS simülatörü, Safari ve iOS'ta gerçek konumla check-in testleri tek kişiye bağlı ya da yapılamıyor | iOS senaryoları M-01'in planına önceden konur; gerçek konum yerine demo modu (FR-35, #196) ve simülatör konumu | Test stratejisi §10.2, §14 |
+| R6 | Railway'de ayrı test ortamı yok; regresyon verisi canlı veritabanına yazılır | Test verisi demo ve saha testini etkileyebilir | Test hesapları ayrı (`docs/qa/test-accounts.md`); her kayda test edilen commit SHA'sı yazılır | Test stratejisi §7 |
+| R7 | AI yanıt kalitesi (doküman asistanı, dilekçe taslağı, moderasyon) çoğunlukla manuel değerlendirilir ve CI'da koşmaz | AI davranışındaki gerilemeler otomatik yakalanmaz | Değerlendirme seti ve rubrik (#36). İlk ölçüm 15–16 Aralık'ta Claude Haiku 5.5 ile yapıldı (§6.1); set küçük ve NFR-13 için yetersiz (n=2) | Test stratejisi §3; #36; PR #302, #303 |
+| R8 | Requirements Specification v1.1 ve Project Plan v1.2 sürümlü raporlardır; repodaki dosya sonradan değişirse tablo eskir | İzlenebilirlik tablosu (§8) FR metnini `docs/reports/RequirementsSpec.md`'den alır; dosya v1.1 tag'inden ayrışırsa FR numaraları kayabilir | Tag'ler `requirements-spec-v1.1` ve `project-plan-v1.2` referans alınır; bölüm numaraları (§2.1, §3.2, §3.4) belirtilir | — |
+| R9 | API regresyonunun yerel provası `fake` AI ile yapıldı | AI'ya bağlı adımlar (ör. MT-US16-04 otomatik moderasyon) yerelde çalıştırılamadı; log kontrolleri yerelde B1 yüzünden kaldı | Resmî koşu 2026-12-17'de Railway'de gerçek sağlayıcıyla yapıldı (§4.3); MT-US16-04 geçti. B1 #252 ile düzeltildi; log kontrolleri Railway loglarında elle yapılır (`regression.md` §3). MT-US17-01 ayrı koşulacak | §4.2, §4.3; PR #251 |
+
+## 10. AI Kullanımı
+
+> **Veri kaynağı / bekleniyor:** `docs/AI_USAGE_REPORT.md` ve `docs/ai-sessions.json` (son PR'lar merge
+> edildikten sonraki hâli) ile test işlerine ait PR'ların "AI Kullanım Raporu" tabloları (token, inceleme süresi,
+> AI/İnsan oranı); bu raporun kendi kaydı dahil. **Kimden:** M-01 (Yusuf, AI kullanım raporu aracı) ve her PR
+> sahibi. **Tarih:** 23 Aralık.
+
+## 11. Sonuç ve Çıkış Kriterleri
+
+> **Veri kaynağı / bekleniyor:** §3, §4 ve §7'deki sonuçlar; test stratejisi §12'deki çıkış kriterlerinin
+> (P1/P2 geçti, açık Kritik/Yüksek hata yok, backend coverage ≥ %70) tek tek değerlendirmesi ve v1.0.0 için
+> öneri. **Kimden:** M-05 (Cenk), inceleme M-01 (Yusuf). **Tarih:** 24 Aralık.
