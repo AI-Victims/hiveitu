@@ -109,6 +109,22 @@ describe("CourseDetailPage", () => {
     ).toBeTruthy();
   });
 
+  it("links to the course community, keeping the /embed prefix in embed mode (FR-09)", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: DETAIL_NOT_IN_LIST,
+      response: { status: 200, ok: true },
+    } as never);
+
+    renderDetail("/courses/1");
+    const link = await screen.findByRole("link", { name: /ders topluluğu/i });
+    expect(link.getAttribute("href")).toBe("/courses/1/community");
+
+    cleanup();
+    renderDetail("/embed/courses/1");
+    const embedLink = await screen.findByRole("link", { name: /ders topluluğu/i });
+    expect(embedLink.getAttribute("href")).toBe("/embed/courses/1/community");
+  });
+
   it("adds course with selected section CRN (MT-US03-02)", async () => {
     vi.mocked(api.GET)
       .mockResolvedValueOnce({
