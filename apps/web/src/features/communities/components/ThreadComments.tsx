@@ -267,6 +267,11 @@ export function ThreadComments({ threadId }: { threadId: number }) {
                         setReportNotice(null);
                         setReportTarget(comment);
                       }}
+                      aria-label={
+                        reportedIds.has(comment.id)
+                          ? `Bildirildi: ${comment.author.full_name} — ${(comment.body ?? "").slice(0, 40)}`
+                          : `Yorumu bildir: ${comment.author.full_name} — ${(comment.body ?? "").slice(0, 40)}`
+                      }
                     >
                       {reportedIds.has(comment.id) ? "Bildirildi" : "Bildir"}
                     </Button>
