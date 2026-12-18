@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-
 import { router, Stack } from "expo-router";
 import { renderRouter } from "expo-router/testing-library";
 import type { ReactNode } from "react";
+import { Alert, StyleSheet, type AlertButton } from "react-native";
 
 import type { Profile } from "../api";
 import ProfileScreen from "../screens/ProfileScreen";
@@ -11,6 +12,9 @@ type Result = { data?: unknown; error?: unknown; response: { status: number } };
 
 const mockClient = { GET: jest.fn(), PUT: jest.fn() };
 jest.mock("@/lib/api", () => ({ getApi: () => mockClient }));
+
+const mockSignOut = jest.fn();
+jest.mock("@/features/auth", () => ({ useSignOut: () => mockSignOut }));
 
 function ok(data: unknown): Result {
   return { data, response: { status: 200 } };
@@ -98,6 +102,7 @@ async function renderScreen() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockSignOut.mockResolvedValue(undefined);
 });
 
 test("rozetler, topluluklar ve aktif ilanlar profilde görünür (kabul kriteri)", async () => {
@@ -242,4 +247,100 @@ test("sekmeye dönünce profil yenilenir (#293 inceleme 4)", async () => {
   await act(async () => router.back());
 
   expect(await screen.findByText("YZK · Yapay Zekâ Kulübü")).toBeOnTheScreen();
+});
+
+// --- Çıkış butonu (#319) ---
+
+function alertButtons(): AlertButton[] {
+  const spy = Alert.alert as jest.Mock;
+  return spy.mock.calls[spy.mock.calls.length - 1][2] as AlertButton[];
+}
+
+async function pressSignOut() {
+  await fireEvent.press(await screen.findByRole("button", { name: "Çıkış yap" }));
+}
+
+describe("çıkış butonu (#319)", () => {
+  beforeEach(() => {
+    jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+  });
+
+  test("onaylanırsa çıkış yapılır", async () => {
+    serve({ profile: profile() });
+    await renderScreen();
+
+    await pressSignOut();
+
+    expect(Alert.alert).toHaveBeenCalledWith(
+      "Çıkış yap",
+      "Çıkış yapmak istediğinize emin misiniz?",
+      expect.any(Array),
+    );
+    expect(mockSignOut).not.toHaveBeenCalled();
+    await act(async () => {
+      alertButtons().find((b) => b.text === "Çıkış yap")?.onPress?.();
+    });
+    expect(mockSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  test("vazgeçilirse çıkış yapılmaz", async () => {
+    serve({ profile: profile() });
+    await renderScreen();
+
+    await pressSignOut();
+    const cancel = alertButtons().find((b) => b.text === "Vazgeç");
+    expect(cancel?.style).toBe("cancel");
+    await act(async () => {
+      cancel?.onPress?.();
+    });
+
+    expect(mockSignOut).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Çıkış yap" })).toBeEnabled();
+  });
+
+  test("çıkış sürerken buton devre dışıdır ve ikinci basış ikinci çağrı yapmaz", async () => {
+    serve({ profile: profile() });
+    let finish: () => void = () => undefined;
+    mockSignOut.mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)));
+    await renderScreen();
+
+    await pressSignOut();
+    await act(async () => {
+      alertButtons().find((b) => b.text === "Çıkış yap")?.onPress?.();
+    });
+
+    const button = screen.getByRole("button", { name: "Çıkış yap" });
+    expect(button).toBeDisabled();
+    expect(button.props.accessibilityState).toMatchObject({ disabled: true, busy: true });
+    await fireEvent.press(button);
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    expect(mockSignOut).toHaveBeenCalledTimes(1);
+
+    await act(async () => finish());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Çıkış yap" })).toBeEnabled());
+  });
+
+  test("profil yüklenemediğinde de çıkış butonu vardır", async () => {
+    serve({ profile: profile() });
+    mockClient.GET.mockImplementation(async () =>
+      fail(500, "INTERNAL_ERROR", "Beklenmeyen bir hata oluştu."),
+    );
+    await renderScreen();
+
+    expect(await screen.findByText("Beklenmeyen bir hata oluştu.")).toBeOnTheScreen();
+    await pressSignOut();
+    await act(async () => {
+      alertButtons().find((b) => b.text === "Çıkış yap")?.onPress?.();
+    });
+    expect(mockSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  test("buton Türkçedir, rolü button ve dokunma hedefi en az 44pt", async () => {
+    serve({ profile: profile() });
+    await renderScreen();
+
+    const button = await screen.findByRole("button", { name: "Çıkış yap" });
+    expect(button.props.accessibilityLabel).toBe("Çıkış yap");
+    expect(StyleSheet.flatten(button.props.style).minHeight).toBeGreaterThanOrEqual(44);
+  });
 });
