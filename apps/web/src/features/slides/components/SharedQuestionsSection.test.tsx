@@ -117,6 +117,10 @@ describe("SharedQuestionsSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Bildirimi gönder" }));
 
     expect(await screen.findByText("Bildirim moderasyon kuyruğuna iletildi.")).toBeTruthy();
+    const reportedButton = screen.getByRole("button", {
+      name: /Bildirildi: TCP nasıl kurulur/,
+    }) as HTMLButtonElement;
+    expect(reportedButton.disabled).toBe(true);
     expect(vi.mocked(api.POST)).toHaveBeenCalledWith("/api/v1/reports", {
       body: {
         item_type: "answer",
@@ -143,4 +147,27 @@ describe("SharedQuestionsSection", () => {
     expect(await screen.findByText("Bu cevabı zaten bildirdiniz.")).toBeTruthy();
     await waitFor(() => expect(screen.getByRole("dialog")).toBeTruthy());
   });
+  it.each([
+    ["ITEM_REMOVED", "Bu cevap zaten moderatör tarafından kaldırıldı."],
+    ["ANSWER_VERSION_OUTDATED", "Cevap yenilendi; güncel cevabı bildirebilirsiniz."],
+  ])("closes the dialog, shows the message and refreshes questions on %s", async (code, message) => {
+    vi.mocked(api.GET)
+      .mockResolvedValueOnce(ok({ items: [makeQuestion()], next_cursor: null }))
+      .mockResolvedValueOnce(ok({ items: [], next_cursor: null }));
+    vi.mocked(api.POST).mockResolvedValueOnce(fail(409, code));
+
+    renderSection();
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Yanlış cevabı bildir: TCP nasıl kurulur/ }),
+    );
+    fireEvent.change(screen.getByLabelText(/Bildirim gerekçesi/), {
+      target: { value: "Yanlış bilgi" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Bildirimi gönder" }));
+
+    expect(await screen.findByText(message)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(vi.mocked(api.GET)).toHaveBeenCalledTimes(2));
+  });
+
 });

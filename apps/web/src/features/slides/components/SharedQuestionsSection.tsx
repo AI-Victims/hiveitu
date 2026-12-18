@@ -16,7 +16,7 @@ import {
 import { useState } from "react";
 
 import { type Question, useDocumentQuestions, useReportAnswerMutation } from "../api";
-import { REPORT_MESSAGES, errorMessage, retryPages } from "../errors";
+import { REPORT_MESSAGES, SlidesApiError, errorCode, errorMessage, retryPages } from "../errors";
 import { Markdown } from "./Markdown";
 import { ReportAnswerDialog } from "./ReportAnswerDialog";
 import { LoadMore, RetryAlert, wrapText } from "./common";
@@ -63,10 +63,12 @@ function questionAnswer(question: Question) {
 function QuestionCard({
   question,
   reporting,
+  reported,
   onReport,
 }: {
   question: Question;
   reporting: boolean;
+  reported: boolean;
   onReport: (question: Question) => void;
 }) {
   return (
@@ -89,11 +91,15 @@ function QuestionCard({
             color="error"
             variant="outlined"
             onClick={() => onReport(question)}
-            disabled={reporting}
-            aria-label={`Yanlış cevabı bildir: ${question.question_text}`}
+            disabled={reporting || reported}
+            aria-label={
+              reported
+                ? `Bildirildi: ${question.question_text}`
+                : `Yanlış cevabı bildir: ${question.question_text}`
+            }
             sx={{ alignSelf: "flex-start" }}
           >
-            Yanlış cevabı bildir
+            {reported ? "Bildirildi" : "Yanlış cevabı bildir"}
           </Button>
         ) : null}
       </Stack>
@@ -106,7 +112,8 @@ export function SharedQuestionsSection({ documentId }: { documentId: number }) {
   const reportMutation = useReportAnswerMutation(documentId);
   const [reportTarget, setReportTarget] = useState<Question | null>(null);
   const [reportError, setReportError] = useState("");
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ severity: "success" | "error"; text: string } | null>(null);
+  const [reportedIds, setReportedIds] = useState<Set<number>>(() => new Set());
 
   const items = questionsQuery.data?.pages.flatMap((page) => page.items) ?? [];
   const currentQuestions = items.filter((question) => !question.is_stale);
@@ -126,18 +133,28 @@ export function SharedQuestionsSection({ documentId }: { documentId: number }) {
 
   async function submitReport(reason: string): Promise<boolean> {
     if (!reportTarget) return false;
+    const target = reportTarget;
     setReportError("");
     try {
       await reportMutation.mutateAsync({
-        qaId: reportTarget.qa_id,
-        answerVersion: reportTarget.answer_version,
+        qaId: target.qa_id,
+        answerVersion: target.answer_version,
         reason,
       });
       setReportTarget(null);
-      setNotice("Bildirim moderasyon kuyruğuna iletildi.");
+      setReportedIds((current) => new Set(current).add(target.qa_id));
+      setNotice({ severity: "success", text: "Bildirim moderasyon kuyruğuna iletildi." });
       return true;
     } catch (error) {
-      setReportError(errorMessage(error, REPORT_MESSAGES));
+      const message = errorMessage(error, REPORT_MESSAGES);
+      const code = error instanceof SlidesApiError ? error.code : errorCode(error);
+      if (code === "ITEM_REMOVED" || code === "ANSWER_VERSION_OUTDATED") {
+        setReportTarget(null);
+        setReportError("");
+        setNotice({ severity: "error", text: message });
+        return false;
+      }
+      setReportError(message);
       return false;
     }
   }
@@ -154,7 +171,7 @@ export function SharedQuestionsSection({ documentId }: { documentId: number }) {
           </Typography>
         </Stack>
 
-        {notice ? <Alert severity="success">{notice}</Alert> : null}
+        {notice ? <Alert severity={notice.severity}>{notice.text}</Alert> : null}
 
         {questionsQuery.isPending ? (
           <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
@@ -180,6 +197,7 @@ export function SharedQuestionsSection({ documentId }: { documentId: number }) {
                     <QuestionCard
                       question={question}
                       reporting={reportMutation.isPending && reportTarget?.qa_id === question.qa_id}
+                      reported={reportedIds.has(question.qa_id)}
                       onReport={openReport}
                     />
                   </Box>
@@ -214,6 +232,7 @@ export function SharedQuestionsSection({ documentId }: { documentId: number }) {
                         key={question.qa_id}
                         question={question}
                         reporting={reportMutation.isPending && reportTarget?.qa_id === question.qa_id}
+                        reported={reportedIds.has(question.qa_id)}
                         onReport={openReport}
                       />
                     ))}
