@@ -1,8 +1,8 @@
 import { Navigate, createBrowserRouter } from "react-router-dom";
 
 import { EmbedHome } from "../embed/EmbedHome";
-import { HandoffPage } from "../embed/HandoffPage";
 import { EmbedLayout } from "../embed/EmbedLayout";
+import { HandoffPage } from "../embed/HandoffPage";
 import { AppShell } from "./AppShell";
 import { embedRoutes, featureRoutes } from "./featureRoutes";
 import { NotFound } from "./NotFound";
