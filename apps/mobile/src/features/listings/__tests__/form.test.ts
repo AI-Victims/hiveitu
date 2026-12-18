@@ -85,6 +85,13 @@ describe("toListingCreate", () => {
       starts_at: startsAt.toISOString(),
     });
   });
+
+  test.each([
+    ["kapasite geçersiz", { capacity: "abc" }],
+    ["zaman seçilmemiş", { startsAt: null }],
+  ])("doğrulanmamış formda (%s) varsayılan değer uydurmaz, hata fırlatır", (_name, overrides) => {
+    expect(() => toListingCreate(values(overrides))).toThrow();
+  });
 });
 
 describe("biçimlendirme", () => {
@@ -100,6 +107,14 @@ describe("biçimlendirme", () => {
     expect(formatListingTime(new Date(2026, 11, 20, 14, 0).toISOString(), NOW)).toBe(
       "20 Aralık Pazar 14:00",
     );
+  });
+
+  test("başka yıldaki tarihte yıl da yazılır; yıl dönümünde yarın yine yarın", () => {
+    expect(formatListingTime(new Date(2027, 0, 5, 14, 0).toISOString(), NOW)).toBe(
+      "5 Ocak 2027 Salı 14:00",
+    );
+    const newYearsEve = new Date(2026, 11, 31, 20, 0);
+    expect(formatListingTime(new Date(2027, 0, 1, 0, 30).toISOString(), newYearsEve)).toBe("Yarın 00:30");
   });
 
   test("doluluk açan kişi hariç katılımcı sayısıyla yazılır", () => {
