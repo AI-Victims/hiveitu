@@ -6,6 +6,10 @@ sonra kilitte bekler. Kilit bırakılınca istek en güncel durumu görmeli. Gö
 
 - İki kulüpten aynı anda çıkarma: ikisi de öbür kulübü "hâlâ var" görür, rol hiç kalkmaz.
 - Son kulüpten çıkarma + yeni kulübe atama: atama rolü "zaten var" görür, kişi rolsüz kalır.
+- Aynı kulüpten çıkarma + yeniden atama: atama silinen satırı "zaten var" görüp eklemez, kişi
+  kulüpsüz ama rollü kalır (#317 incelemesi).
+- Roller ucu + atama/geri alma: roller ucu eski rol listesinden fark hesaplar, var olan rolü
+  ekleyip 500 alır (#317 incelemesi; ADR-0014 §3: yarışı kaybeden asla 500 almaz).
 
 Gerçek MySQL; testler kendi satırlarını sonda siler.
 """
@@ -105,6 +109,26 @@ def _drop_membership(w: World, club_id: int, *, last: bool) -> Callable[[Session
     return step
 
 
+def _add_membership(w: World, club_id: int) -> Callable[[Session], None]:
+    """Öbür yöneticinin henüz commit etmediği atama: temsilcilik satırı ve rol."""
+
+    def step(first: Session) -> None:
+        first.add(ClubRepresentative(club_id=club_id, user_id=w.person_id))
+        first.add(UserRole(user_id=w.person_id, role=Role.CLUB_REPRESENTATIVE.value))
+        first.flush()
+
+    return step
+
+
+def _set_roles(w: World, *roles: Role) -> Callable[[Session], None]:
+    def request(s: Session) -> None:
+        from app.modules.admin import service
+
+        service.set_user_roles(s, w.admin_id, w.person_id, list(roles))
+
+    return request
+
+
 def _race(
     db_engine: Engine,
     w: World,
@@ -188,3 +212,61 @@ def test_assigned_while_removed_from_the_last_club_keeps_the_role(
         )
     assert clubs == {world.second_club}
     assert Role.CLUB_REPRESENTATIVE in _roles(db_engine, world.person_id)
+
+
+def _clubs(db_engine: Engine, user_id: int) -> set[int]:
+    with Session(db_engine) as s:
+        return set(
+            s.scalars(
+                select(ClubRepresentative.club_id).where(ClubRepresentative.user_id == user_id)
+            )
+        )
+
+
+def test_reassigned_to_the_same_club_while_removed_keeps_both(
+    db_engine: Engine, world: World
+) -> None:
+    _seed(db_engine, world, world.first_club)
+
+    _race(
+        db_engine,
+        world,
+        _drop_membership(world, world.first_club, last=True),
+        lambda own: _assign(own, world, world.first_club),
+    )
+
+    assert _clubs(db_engine, world.person_id) == {world.first_club}
+    assert Role.CLUB_REPRESENTATIVE in _roles(db_engine, world.person_id)
+
+
+def test_roles_set_while_assigned_keeps_the_new_role(db_engine: Engine, world: World) -> None:
+    """İstek başında rolü yoktu; atama commit edilince istenen küme onu içeriyor: 500 değil."""
+    _race(
+        db_engine,
+        world,
+        _add_membership(world, world.first_club),
+        _set_roles(world, Role.STUDENT, Role.CLUB_REPRESENTATIVE, Role.COMMUNITY_MODERATOR),
+    )
+
+    assert _roles(db_engine, world.person_id) == {
+        Role.STUDENT,
+        Role.CLUB_REPRESENTATIVE,
+        Role.COMMUNITY_MODERATOR,
+    }
+
+
+# Eski görüntüden silinmeye çalışılan rol satırı SQLAlchemy'de yalnızca uyarı verir; sonuç doğru
+# görünse de karar eski veriyle verilmiştir. Uyarı hata sayılır.
+@pytest.mark.filterwarnings("error::sqlalchemy.exc.SAWarning")
+def test_roles_set_while_removed_drops_the_role(db_engine: Engine, world: World) -> None:
+    """İstek başında rolü vardı; geri alma commit edilince istenen küme onu içermiyor."""
+    _seed(db_engine, world, world.first_club)
+
+    _race(
+        db_engine,
+        world,
+        _drop_membership(world, world.first_club, last=True),
+        _set_roles(world, Role.STUDENT, Role.COMMUNITY_MODERATOR),
+    )
+
+    assert _roles(db_engine, world.person_id) == {Role.STUDENT, Role.COMMUNITY_MODERATOR}

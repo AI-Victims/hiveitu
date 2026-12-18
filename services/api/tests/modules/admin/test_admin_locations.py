@@ -68,6 +68,7 @@ def test_location_code_must_be_unique(api, admin) -> None:
         {"checkin_radius_m": 9},
         {"checkin_radius_m": 501},
         {"code": None},
+        {"id": 7},
     ],
 )
 def test_invalid_location_is_rejected(api, admin, changes) -> None:

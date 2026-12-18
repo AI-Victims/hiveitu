@@ -70,7 +70,9 @@ def test_club_name_must_be_unique(api, admin) -> None:
     assert error(response) == (409, "CLUB_NAME_TAKEN")
 
 
-@pytest.mark.parametrize("body", [{}, {"name": ""}, {"name": "   "}, {"name": "a" * 121}])
+@pytest.mark.parametrize(
+    "body", [{}, {"name": ""}, {"name": "   "}, {"name": "a" * 121}, {"name": "Kulüp", "id": 3}]
+)
 def test_invalid_club_name_is_rejected(api, admin, body) -> None:
     assert error(api.post(CLUBS, json=body, headers=admin.headers)) == (422, "VALIDATION_ERROR")
 
