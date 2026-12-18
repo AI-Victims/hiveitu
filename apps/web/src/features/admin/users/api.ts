@@ -94,20 +94,33 @@ function syncUser(queryClient: QueryClient, updated: AdminUser): void {
   );
 }
 
-function useUserMutation<V>(call: (userId: number, value: V) => Promise<ApiResult<AdminUser>>) {
+function useUserMutation<V>(
+  call: (userId: number, value: V) => Promise<ApiResult<AdminUser>>,
+  afterSync?: (queryClient: QueryClient, updated: AdminUser) => void,
+) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ userId, value }: { userId: number; value: V }) => unwrap(() => call(userId, value)),
-    onSuccess: (updated) => syncUser(queryClient, updated),
+    onSuccess: (updated) => {
+      syncUser(queryClient, updated);
+      afterSync?.(queryClient, updated);
+    },
   });
 }
 
 export function useSetRoles() {
-  return useUserMutation<Role[]>((userId, roles) =>
-    api.PUT("/api/v1/admin/users/{user_id}/roles", {
-      params: { path: { user_id: userId } },
-      body: { roles },
-    }),
+  return useUserMutation<Role[]>(
+    (userId, roles) =>
+      api.PUT("/api/v1/admin/users/{user_id}/roles", {
+        params: { path: { user_id: userId } },
+        body: { roles },
+      }),
+    // Kendi rolleri değiştiyse `users/me` da eskidi (görünürlük kararları ondan okunur).
+    (queryClient, updated) => {
+      if (queryClient.getQueryData<User>(usersKeys.me)?.id === updated.id) {
+        void queryClient.invalidateQueries({ queryKey: usersKeys.me, exact: true });
+      }
+    },
   );
 }
 

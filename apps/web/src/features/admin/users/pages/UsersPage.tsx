@@ -33,7 +33,11 @@ export function UsersPage() {
   const dialogUser = dialog ? items.find((item) => item.id === dialog.userId) : undefined;
 
   if (me.isPending) {
-    return <CircularProgress aria-label="Yükleniyor" />;
+    return (
+      <Stack sx={{ maxWidth: "md", mx: "auto", py: 2 }}>
+        <CircularProgress aria-label="Yükleniyor" />
+      </Stack>
+    );
   }
   if (me.isError) {
     return <Alert severity="error">{errorMessage(me.error)}</Alert>;

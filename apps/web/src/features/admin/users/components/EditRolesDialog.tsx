@@ -30,6 +30,8 @@ export function EditRolesDialog({ user, isSelf, onClose }: Props) {
   const [roles, setRoles] = useState<Set<Role>>(() => new Set(user.roles.filter(isRole)));
   const mutation = useSetRoles();
   const empty = roles.size === 0;
+  // Rol kaldırılınca topluluk atamaları silinmez; rol geri gelince yeniden etkin olur.
+  const moderatorAdded = roles.has("community_moderator") && !user.roles.includes("community_moderator");
 
   const toggle = (role: Role) =>
     setRoles((current) => {
@@ -73,6 +75,11 @@ export function EditRolesDialog({ user, isSelf, onClose }: Props) {
           />
           <FormHelperText sx={{ mt: 0 }}>Kulüp temsilciliği kulüp ekranından yönetilir.</FormHelperText>
         </FormGroup>
+        {moderatorAdded && (
+          <Alert severity="info" sx={{ mt: 2 }}>
+            Kullanıcının önceki topluluk atamaları varsa bunlar yeniden etkin olur.
+          </Alert>
+        )}
         {empty && (
           <Alert severity="warning" sx={{ mt: 2 }}>
             En az bir rol seçilmeli.
