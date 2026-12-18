@@ -187,14 +187,14 @@ flowchart LR
 | [0003](decisions/0003-hybrid-mobile-webview-auth-handoff.md) | Hibrit mobil, gömülü WebView ve tek kullanımlık auth handoff | Kabul edildi; handoff uçları yazıldı (#149) | — |
 | [0004](decisions/0004-llm-abstraction-claude-gemini-fallback.md) | LLM katmanı: Claude Haiku 5.5 birincil, Gemini yedek, fake sağlayıcı | Kabul edildi | — |
 | [0005](decisions/0005-slide-rag-chroma-isolation.md) | Slayt asistanı: ders bazlı Chroma koleksiyonu, yalnızca slayttan yanıt | Kabul edildi | — |
-| [0006](decisions/0006-question-cache.md) | Doküman sohbeti kaynağı ve soru önbelleği | Önerildi; kodu yazıldı (ayarlar #145, önbellek #147 ve #148); değerlendirme sonucu #36 | 17 Aralık 2026 (WBS-17.4) |
+| [0006](decisions/0006-question-cache.md) | Doküman sohbeti kaynağı ve soru önbelleği | Önerildi; kodu yazıldı (ayarlar #145, önbellek #147 ve #148); değerlendirme sonucu #36 | WBS-17.4 (yazılı inceleme, 17 Aralık 2026'dan itibaren) |
 | [0007](decisions/0007-authentication-and-sessions.md) | Kimlik doğrulama ve oturumlar | Önerildi; kodu yazıldı (PR #65, #79) | 1 |
 | [0008](decisions/0008-api-conventions.md) | API kuralları: `/api/v1`, hata zarfı, cursor sayfalama | Önerildi; kodu yazıldı (PR #55, #82) | 1 |
 | [0009](decisions/0009-polling-and-in-app-notifications.md) | Polling ile canlı güncellemeler, yalnızca uygulama içi bildirimler | Önerildi; bildirimler ile topluluk yorumlarının ve çalışma grubu mesajlarının `since` polling'i yazıldı | 2 |
 | [0010](decisions/0010-location-privacy-and-check-in.md) | Konum gizliliği ve check-in | Önerildi; kodu yazıldı (#191); demo modu #190'da | 2 |
 | [0011](decisions/0011-course-data-csv-import.md) | Ders verisinin yönetici CSV'siyle yüklenmesi | Önerildi; kodu yazıldı (CSV işleme `courses`'ta, yönetici ucu #177) | 2 |
-| [0012](decisions/0012-deployment-and-environments.md) | Dağıtım ve ortamlar | Önerildi; API Railway'de çalışıyor (PR #87, #100, #158) | 17 Aralık 2026 (WBS-17.4) |
+| [0012](decisions/0012-deployment-and-environments.md) | Dağıtım ve ortamlar | Önerildi; API Railway'de çalışıyor (PR #87, #100, #158) | WBS-17.4 (yazılı inceleme, 17 Aralık 2026'dan itibaren) |
 | [0013](decisions/0013-ai-moderation-and-reporting.md) | AI moderasyon ve içerik bildirme | Önerildi; bildirme ve kuyruk (#186) ile ayarlar (#189) yazıldı; AI kontrolü #34'te | 2 |
-| [0014](decisions/0014-concurrency-control-and-race-tests.md) | MySQL'de eşzamanlılık kontrolü ve yarış testleri | Önerildi (PR #168); yazılmış koddan çıkarıldı | 17 Aralık 2026 (WBS-17.4) |
+| [0014](decisions/0014-concurrency-control-and-race-tests.md) | MySQL'de eşzamanlılık kontrolü ve yarış testleri | Önerildi (PR #168); yazılmış koddan çıkarıldı | WBS-17.4 (yazılı inceleme, 17 Aralık 2026'dan itibaren) |
 
-Önerilen ADR'ler tasarım inceleme oturumlarında (WBS-17.4) karara bağlanır; "İnceleme" sütunu ADR dosyalarındaki oturum planıdır, oturumların tarihini asistan belirler. Kabul edilen ADR'lerin durumu hem dosyasında hem bu tabloda güncellenir.
+Önerilen ADR'ler tasarım incelemesinde (WBS-17.4) karara bağlanır; "İnceleme" sütunundaki "1" ve "2" 14 Aralık öncesi planlanan inceleme oturumlarını, "WBS-17.4 (yazılı inceleme, 17 Aralık 2026'dan itibaren)" ise 14 Aralık toplantısında 17 Aralık'ta başlatılması kararlaştırılan yazılı incelemeyi gösterir. Oturumların tarihini asistan belirler. Kabul edilen ADR'lerin durumu hem dosyasında hem bu tabloda güncellenir.

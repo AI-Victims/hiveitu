@@ -1,6 +1,6 @@
 # ADR-0006: Document Chat Source and Question Cache — Opened Document Only, Stored Answers Before Any AI Call
 
-- **Status:** Proposed (initial threshold and page check confirmed by Cenk in the PR #54 review; shared question list after a document is replaced decided by Furkan (WBS-6.7, #42) in PR #70; to be reviewed in the WBS-17.4 design review; implementation notes added in #143; evaluation results added in #36)
+- **Status:** Proposed (initial threshold and page check confirmed by Cenk in the PR #54 review; shared question list after a document is replaced decided by Furkan (WBS-6.7, #42) in PR #70; under written WBS-17.4 design review since 17 December 2026; implementation notes added in #143; evaluation results added in #36)
 - **Related:** WBS-17.3 (#40), WBS-6.6 (#41), WBS-6.7 (#42), WBS-6.5 (#36); amends ADR-0005; ADR-0013 (moderation record)
 - **Requirements:** FR-22–FR-27, NFR-04, NFR-05, NFR-09, NFR-12, NFR-13 (Requirements Specification v1.1); data model of Requirements Analysis v1.0, Section 5.1
 
