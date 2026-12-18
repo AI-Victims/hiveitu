@@ -170,6 +170,49 @@ describe("roles", () => {
     expect(within(await row("Ayşe Yılmaz")).getByText("Topluluk moderatörü")).toBeTruthy();
   });
 
+  const REACTIVATION_TEXT = "Kullanıcının önceki topluluk atamaları varsa bunlar yeniden etkin olur.";
+
+  it("warns that earlier community assignments come back when the moderator role is added", async () => {
+    setup({ users: () => page([adminUser({ roles: ["student"] })]) });
+    const dialog = await openRoles();
+    expect(within(dialog).queryByText(REACTIVATION_TEXT)).toBeNull();
+    const moderator = within(dialog).getByRole("checkbox", { name: "Topluluk moderatörü" });
+    fireEvent.click(moderator);
+    expect(within(dialog).getByText(REACTIVATION_TEXT)).toBeTruthy();
+    fireEvent.click(moderator);
+    expect(within(dialog).queryByText(REACTIVATION_TEXT)).toBeNull();
+  });
+
+  it("shows no reactivation warning when the user already is a moderator or loses the role", async () => {
+    setup({ users: () => page([adminUser({ roles: ["student", "community_moderator"] })]) });
+    const dialog = await openRoles();
+    expect(within(dialog).queryByText(REACTIVATION_TEXT)).toBeNull();
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Topluluk moderatörü" }));
+    expect(within(dialog).queryByText(REACTIVATION_TEXT)).toBeNull();
+  });
+
+  it("refetches the signed-in user after saving their own roles", async () => {
+    const self = adminUser({ id: 1, full_name: "Yönetici Kişi", roles: ["student", "admin"] });
+    setup({
+      users: () => page([self]),
+      put: { [ROLES]: () => ok({ ...self, roles: ["student", "community_moderator", "admin"] }) },
+    });
+    const dialog = await openRoles("Yönetici Kişi");
+    expect(calls(api.GET, ME)).toHaveLength(1);
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Topluluk moderatörü" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(calls(api.GET, ME)).toHaveLength(2));
+  });
+
+  it("does not refetch the signed-in user after saving someone else's roles", async () => {
+    setup({ put: { [ROLES]: () => ok(adminUser({ roles: ["student", "community_moderator"] })) } });
+    const dialog = await openRoles();
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Topluluk moderatörü" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(calls(api.GET, ME)).toHaveLength(1);
+  });
+
   it("shows club_representative read-only with a note", async () => {
     setup({ users: () => page([adminUser({ roles: ["student", "club_representative"] })]) });
     const dialog = await openRoles();
