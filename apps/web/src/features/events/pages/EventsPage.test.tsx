@@ -234,7 +234,7 @@ describe("EventsPage", () => {
 
     renderEventsPage();
 
-    expect(await screen.findByText("Bu hafta etkinlik yok.")).toBeTruthy();
+    expect(await screen.findByText("Seçili haftada etkinlik yok.")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Sonraki hafta" }));
     expect(await screen.findByText("28 Aralık 2026 – 3 Ocak 2027")).toBeTruthy();
@@ -245,6 +245,7 @@ describe("EventsPage", () => {
         to: new Date(2027, 0, 4).toISOString(),
       });
     });
+    expect(await screen.findByText("Seçili haftada etkinlik yok.")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Önceki hafta" }));
     fireEvent.click(screen.getByRole("button", { name: "Önceki hafta" }));
@@ -259,7 +260,7 @@ describe("EventsPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Bu hafta" }));
     expect(await screen.findByText("21 Aralık – 27 Aralık 2026")).toBeTruthy();
-    expect(await screen.findByText("Bu hafta etkinlik yok.")).toBeTruthy();
+    expect(await screen.findByText("Seçili haftada etkinlik yok.")).toBeTruthy();
   });
 
   it("switches to happening-now events without a week range", async () => {
@@ -277,7 +278,7 @@ describe("EventsPage", () => {
     });
 
     renderEventsPage();
-    expect(await screen.findByText("Bu hafta etkinlik yok.")).toBeTruthy();
+    expect(await screen.findByText("Seçili haftada etkinlik yok.")).toBeTruthy();
 
     fireEvent.click(screen.getByLabelText("Şu an gerçekleşenler"));
 
@@ -294,7 +295,7 @@ describe("EventsPage", () => {
     const weekCalls = () => eventCalls().filter((query) => query.from !== undefined).length;
 
     renderEventsPage();
-    expect(await screen.findByText("Bu hafta etkinlik yok.")).toBeTruthy();
+    expect(await screen.findByText("Seçili haftada etkinlik yok.")).toBeTruthy();
     await act(async () => {
       vi.advanceTimersByTime(HAPPENING_NOW_REFRESH_MS);
     });
@@ -334,7 +335,7 @@ describe("EventsPage", () => {
     setupApi({ clubs: [FOREIGN_CLUB] });
     renderEventsPage();
 
-    expect(await screen.findByText("Bu hafta etkinlik yok.")).toBeTruthy();
+    expect(await screen.findByText("Seçili haftada etkinlik yok.")).toBeTruthy();
     await waitFor(() => {
       expect(getCalls().some(([path]) => path === "/api/v1/clubs")).toBe(true);
     });
@@ -405,7 +406,7 @@ describe("EventsPage", () => {
     ).toBe(true);
 
     const tile = screen.getByTestId("tile-layer");
-    expect(tile.getAttribute("data-url")).toBe("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png");
+    expect(tile.getAttribute("data-url")).toBe("https://tile.openstreetmap.org/{z}/{x}/{y}.png");
     expect(tile.getAttribute("data-attribution")).toContain("OpenStreetMap");
 
     const libraryPin = await screen.findByRole("button", { name: LIBRARY.name });

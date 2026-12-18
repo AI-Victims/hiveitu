@@ -136,6 +136,27 @@ describe("EventDetailPage", () => {
     ).toBeTruthy();
   });
 
+  it("reloads the event when it was already cancelled elsewhere", async () => {
+    mockDetail({ ...BASE, can_manage: true });
+    vi.mocked(api.POST).mockImplementationOnce((() => {
+      mockDetail({ ...BASE, can_manage: true, status: "cancelled" });
+      return Promise.resolve({
+        error: { error: { code: "EVENT_CANCELLED", message: "Cancelled" } },
+        response: { status: 409 },
+      });
+    }) as never);
+    renderDetail();
+
+    fireEvent.click(await screen.findByRole("button", { name: "İptal et" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Evet, iptal et" }));
+
+    expect(await screen.findByText("Bu etkinlik iptal edildi.")).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "İptal et" })).toBeNull();
+    });
+    expect(screen.queryByRole("link", { name: "Düzenle" })).toBeNull();
+  });
+
   it("shows the cancelled state without manage actions", async () => {
     mockDetail({ ...BASE, can_manage: true, status: "cancelled" });
     renderDetail();

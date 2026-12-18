@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   DESCRIPTION_MAX,
+  MAX_YEAR,
   TITLE_MAX,
   emptyEventFormValues,
   eventToFormValues,
@@ -79,6 +80,25 @@ describe("events form helpers", () => {
     expect(validateEventForm(validValues({ startsAt: "2026-13-01T10:00" })).startsAt).toBe(
       "Geçerli bir tarih ve saat girin.",
     );
+  });
+
+  it("rejects dates after 2100 in UTC, like the API (#270)", () => {
+    expect(MAX_YEAR).toBe(2100);
+    const late = validateEventForm(
+      validValues({ startsAt: "2101-01-01T10:00", endsAt: "2101-01-01T12:00" }),
+    );
+    expect(late.startsAt).toBe("Etkinlik tarihi 2100 yılından sonra olamaz.");
+    expect(late.endsAt).toBe("Etkinlik tarihi 2100 yılından sonra olamaz.");
+
+    const lateEnd = validateEventForm(
+      validValues({ startsAt: "2100-12-30T10:00", endsAt: "2101-01-02T12:00" }),
+    );
+    expect(lateEnd.startsAt).toBeUndefined();
+    expect(lateEnd.endsAt).toBe("Etkinlik tarihi 2100 yılından sonra olamaz.");
+
+    expect(
+      validateEventForm(validValues({ startsAt: "2100-12-30T10:00", endsAt: "2100-12-30T12:00" })),
+    ).toEqual({});
   });
 
   it("builds a trimmed create payload with ISO dates", () => {

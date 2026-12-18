@@ -87,6 +87,15 @@ beforeEach(() => {
 });
 
 describe("NewEventPage", () => {
+  it("caps the date pickers at the end of 2100", async () => {
+    setupApi({ clubs: [MANAGED_CLUB] });
+    renderAt("/events/new");
+
+    await screen.findByLabelText(/Başlık/);
+    expect(field(/Başlangıç/).max).toBe("2100-12-31T23:59");
+    expect(field(/Bitiş/).max).toBe("2100-12-31T23:59");
+  });
+
   it("offers only manageable clubs and all campus locations", async () => {
     setupApi({ clubs: [MANAGED_CLUB, FOREIGN_CLUB, OTHER_MANAGED_CLUB] });
     renderAt("/events/new");
@@ -239,6 +248,26 @@ describe("EditEventPage", () => {
       });
     });
     expect(await screen.findByText("Detay sayfası 77")).toBeTruthy();
+  });
+
+  it("reloads the event when saving fails because it was cancelled meanwhile", async () => {
+    setupApi({ clubs: [MANAGED_CLUB], event: original });
+    vi.mocked(api.PATCH).mockImplementationOnce((() => {
+      setupApi({ clubs: [MANAGED_CLUB], event: { ...original, status: "cancelled" } });
+      return Promise.resolve({
+        error: { error: { code: "EVENT_CANCELLED", message: "Cancelled" } },
+        response: { status: 409 },
+      });
+    }) as never);
+    renderAt("/events/77/edit");
+
+    fireEvent.change(await screen.findByLabelText(/Başlık/), {
+      target: { value: "Yeni başlık" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Değişiklikleri kaydet" }));
+
+    expect(await screen.findByText("İptal edilmiş etkinlikler düzenlenemez.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Değişiklikleri kaydet" })).toBeNull();
   });
 
   it("shows an error when the new end is not after the start", async () => {
