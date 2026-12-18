@@ -23,6 +23,8 @@ export const PAGE_SIZE = 100;
 const MAX_PAGES = 50;
 const LOCATIONS_STALE_MS = 60 * 60 * 1000;
 const CLUBS_STALE_MS = 5 * 60 * 1000;
+/** "Şu an gerçekleşenler" açıkken liste bu aralıkla yenilenir; biten etkinlik listeden düşer (FR-32). */
+export const HAPPENING_NOW_REFRESH_MS = 60_000;
 
 /** Takvim/harita listesinin hangi filtreyle istendiği. */
 export type EventListFilter =
@@ -106,6 +108,9 @@ export function useEventListQuery(filter: EventListFilter, enabled = true) {
   return useQuery({
     queryKey: eventKeys.list(filter),
     enabled,
+    // Sekme arka plandayken yenilenmez (web AGENTS.md, polling kuralı).
+    refetchInterval: filter.kind === "happening_now" ? HAPPENING_NOW_REFRESH_MS : false,
+    refetchIntervalInBackground: false,
     queryFn: () =>
       fetchAllPages<EventOut>((cursor) => fetchEventPage(filter, cursor), "Etkinlikler yüklenemedi."),
   });
