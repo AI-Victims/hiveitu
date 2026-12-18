@@ -2,6 +2,7 @@ import { Navigate, createBrowserRouter } from "react-router-dom";
 
 import { EmbedHome } from "../embed/EmbedHome";
 import { EmbedLayout } from "../embed/EmbedLayout";
+import { HandoffPage } from "../embed/HandoffPage";
 import { AppShell } from "./AppShell";
 import { embedRoutes, featureRoutes } from "./featureRoutes";
 import { NotFound } from "./NotFound";
@@ -12,6 +13,7 @@ export const router = createBrowserRouter([
     element: <EmbedLayout />,
     children: [
       { index: true, element: <EmbedHome /> },
+      { path: "handoff", element: <HandoffPage /> },
       ...embedRoutes(featureRoutes).map((route) => ({
         path: route.path,
         element: route.element,
