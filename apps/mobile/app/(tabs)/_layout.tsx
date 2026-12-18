@@ -1,21 +1,22 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { Tabs } from "expo-router";
 
 import { useUnreadCount } from "@/features/notifications";
 import { theme } from "@/theme";
 
-/** Sekme sırası ve Türkçe başlıklar. `name` = `app/(tabs)/` altındaki route dosyası. */
+/** Sekme sırası, Türkçe başlıklar ve ikonlar. `name` = `app/(tabs)/` altındaki route dosyası. */
 const TABS = [
-  { name: "index", title: "Keşfet" },
-  { name: "listings", title: "İlanlar" },
-  { name: "courses", title: "Dersler" },
-  { name: "notifications", title: "Bildirimler" },
-  { name: "profile", title: "Profil" },
+  { name: "index", title: "Keşfet", icon: "explore" },
+  { name: "listings", title: "İlanlar", icon: "campaign" },
+  { name: "courses", title: "Dersler", icon: "school" },
+  { name: "notifications", title: "Bildirimler", icon: "notifications" },
+  { name: "profile", title: "Profil", icon: "person" },
 ] as const;
 
 const BADGE_MAX = 99;
 
 /**
- * Sekme yapısı (HOT). İkonlar ve başlık stilleri ayrı PR'da (M-02) eklenecek.
+ * Sekme yapısı (HOT). İkonlar ekran okuyucudan gizlenir; sekme yalnızca başlığıyla okunur.
  * Erişilebilirlik etiketi açıkça başlığa eşitlenir; yoksa iOS'ta İngilizce
  * "Keşfet, tab, 1 of 5" okunur.
  *
@@ -39,7 +40,7 @@ export default function TabsLayout() {
         },
       }}
     >
-      {TABS.map(({ name, title }) => {
+      {TABS.map(({ name, title, icon }) => {
         const badged = name === "notifications" && unreadCount > 0;
         return (
           <Tabs.Screen
@@ -47,6 +48,15 @@ export default function TabsLayout() {
             name={name}
             options={{
               title,
+              tabBarIcon: ({ color, size }) => (
+                <MaterialIcons
+                  name={icon}
+                  style={{ color }}
+                  size={size}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                />
+              ),
               tabBarAccessibilityLabel: badged ? `${title}, ${unreadCount} okunmamış` : title,
               tabBarBadge: badged
                 ? unreadCount > BADGE_MAX

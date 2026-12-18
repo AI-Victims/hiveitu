@@ -1,8 +1,11 @@
 import type { UnauthorizedReason } from "@hiveitu/shared";
-import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import { act, fireEvent, renderRouter, screen, waitFor, within } from "expo-router/testing-library";
+import { StyleSheet } from "react-native";
 
 import { createQueryClient } from "../src/lib/queryClient";
 import { tokenStore } from "../src/lib/secureStore";
+import { theme } from "../src/theme";
 
 // Sahte SecureStore: native modül yerine bellekte bir Map.
 const mockItems = new Map<string, string>();
@@ -41,6 +44,13 @@ jest.mock("../src/lib/queryClient", () => {
 // Jest paket klasöründen (apps/mobile) çalışır; renderRouter yolu oraya göre çözer.
 const APP_DIR = "./app";
 const TABS = ["Keşfet", "İlanlar", "Dersler", "Bildirimler", "Profil"];
+const TAB_ICONS = {
+  Keşfet: "explore",
+  İlanlar: "campaign",
+  Dersler: "school",
+  Bildirimler: "notifications",
+  Profil: "person",
+} as const;
 
 // tokenStore modül düzeyinde tekil (bellek önbelleği); her test onu kendisi ayarlar.
 beforeEach(async () => {
@@ -76,6 +86,26 @@ async function signedInBefore() {
   await tokenStore.setTokens({ accessToken: "access-1", refreshToken: "refresh-1" });
 }
 
+/** İkonun fonttaki karakteri; ikonlar ekranda bu metinle çizilir. */
+function glyphOf(icon: keyof typeof MaterialIcons.glyphMap) {
+  return String.fromCodePoint(Number(MaterialIcons.glyphMap[icon]));
+}
+
+/**
+ * Sekmenin görünen ikonunun rengi. Sekme çubuğu aktif ve pasif ikonu üst üste çizer, seçili
+ * olmayanı `opacity: 0` ile gizler. İkonlar ekran okuyucudan gizli olduğu için açıkça aranır.
+ */
+async function visibleIconColor(title: keyof typeof TAB_ICONS) {
+  const glyph = glyphOf(TAB_ICONS[title]);
+  const tab = within(screen.getByRole("button", { name: title }));
+  const icons = await tab.findAllByText(glyph, { includeHiddenElements: true });
+  const visible = icons.filter(
+    (icon) => StyleSheet.flatten(icon.parent?.props.style)?.opacity !== 0,
+  );
+  expect(visible).toHaveLength(1);
+  return StyleSheet.flatten(visible[0].props.style).color;
+}
+
 test("girişliyken 5 sekme Türkçe etiketleriyle görünür ve Keşfet açılır", async () => {
   await signedInBefore();
   await renderRouter(APP_DIR);
@@ -86,6 +116,35 @@ test("girişliyken 5 sekme Türkçe etiketleriyle görünür ve Keşfet açılı
   expect(screen.getByRole("header", { name: "Keşfet" })).toBeOnTheScreen();
   expect(screen.queryByRole("header", { name: "Giriş yap" })).toBeNull();
   expect(screen).toHavePathname("/");
+});
+
+test("her sekmenin kendi ikonu var; seçili sekme aktif, diğerleri pasif renkte", async () => {
+  await signedInBefore();
+  await renderRouter(APP_DIR);
+  await screen.findByRole("button", { name: "Keşfet" });
+
+  expect(await visibleIconColor("Keşfet")).toBe(theme.colors.primary);
+  for (const title of ["İlanlar", "Dersler", "Bildirimler", "Profil"] as const) {
+    expect(await visibleIconColor(title)).toBe(theme.colors.textSecondary);
+  }
+
+  await fireEvent.press(screen.getByRole("button", { name: "Profil" }));
+
+  await waitFor(() => expect(screen).toHavePathname("/profile"));
+  expect(await visibleIconColor("Profil")).toBe(theme.colors.primary);
+  expect(await visibleIconColor("Keşfet")).toBe(theme.colors.textSecondary);
+});
+
+test("sekme ikonları ekran okuyucudan gizlidir", async () => {
+  await signedInBefore();
+  await renderRouter(APP_DIR);
+  await screen.findByRole("button", { name: "Keşfet" });
+
+  for (const icon of Object.values(TAB_ICONS)) {
+    const glyph = glyphOf(icon);
+    expect(await screen.findAllByText(glyph, { includeHiddenElements: true })).not.toHaveLength(0);
+    expect(screen.queryAllByText(glyph, { includeHiddenElements: false })).toHaveLength(0);
+  }
 });
 
 test("oturum yokken giriş ekranına yönlendirir, sekmeler görünmez", async () => {
