@@ -12,6 +12,7 @@
     "test": "jest"
   },
   "dependencies": {
+    "@expo/vector-icons": "^15.1.1",
     "@hiveitu/shared": "workspace:*",
     "@hiveitu/tokens": "workspace:*",
     "@react-native-community/datetimepicker": "9.2.1",
