@@ -4,7 +4,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { theme } from "@/theme";
 
-import { formatDateTime } from "../form";
+import { formatDateTime, MAX_YEAR } from "../form";
 import { shared } from "./styles";
 
 type Mode = "date" | "time";
@@ -16,6 +16,9 @@ function nextFullHour(now: Date): Date {
   next.setHours(next.getHours() + 1);
   return next;
 }
+
+/** Seçilebilen son gün; ötesini sunucu reddeder (`MAX_YEAR`). */
+const LAST_DAY = new Date(MAX_YEAR, 11, 31);
 
 function startOfToday(now: Date): Date {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -84,6 +87,7 @@ export function DateTimeField({
             mode={mode}
             display={Platform.OS === "ios" ? "spinner" : "default"}
             minimumDate={mode === "date" ? startOfToday(now) : undefined}
+            maximumDate={mode === "date" ? LAST_DAY : undefined}
             locale="tr-TR"
             is24Hour
             onValueChange={onValueChange}
