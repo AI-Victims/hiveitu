@@ -173,6 +173,39 @@ test("izin kalıcı reddedildiyse ayarları açma seçeneği sunulur", async () 
   expect(openSettings).toHaveBeenCalledTimes(1);
 });
 
+test("yaklaşık konum izninde kesin konum istenir ve ayarları açma seçeneği sunulur", async () => {
+  const openSettings = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
+  mockRead.mockRejectedValue(new LocationError("imprecise"));
+  await renderButton();
+
+  await fireEvent.press(button());
+
+  await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
+  expect(lastAlert().title).toBe("Kesin konum gerekiyor");
+  expect(lastAlert().message).toBe(
+    "Check-in için kesin konum izni gerekiyor. Ayarlardan uygulamaya kesin konum izni verin.",
+  );
+  expect(mockClient.POST).not.toHaveBeenCalled();
+  const buttons = lastAlert().buttons ?? [];
+  expect(buttons.map((b) => b.text)).toEqual(["Vazgeç", "Ayarları aç"]);
+  buttons[1].onPress?.();
+  expect(openSettings).toHaveBeenCalledTimes(1);
+});
+
+test("demo modu önbellekte eski kalsa da check-in güncel durumu kullanır", async () => {
+  queryClient.setQueryData(["badges", "collection"], collection({ demo_mode: true }));
+  demoMode = false;
+  await renderButton();
+
+  await fireEvent.press(button());
+
+  await waitFor(() => expect(mockClient.POST).toHaveBeenCalled());
+  expect(mockRead).toHaveBeenCalledTimes(1);
+  expect(mockClient.POST).toHaveBeenCalledWith(CHECKINS, {
+    body: { location_id: 2, latitude: 41.1, longitude: 29.03, accuracy_m: 15 },
+  });
+});
+
 test("konum servisleri kapalıysa açılması istenir", async () => {
   mockRead.mockRejectedValue(new LocationError("services_off"));
   await renderButton();

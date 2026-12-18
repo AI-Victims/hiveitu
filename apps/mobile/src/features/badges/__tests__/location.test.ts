@@ -1,6 +1,6 @@
 import * as Location from "expo-location";
 
-import { LocationError, readCurrentPosition } from "../location";
+import { LocationError, POSITION_TIMEOUT_MS, readCurrentPosition } from "../location";
 
 jest.mock("expo-location", () => ({
   Accuracy: { Balanced: 3 },
@@ -11,8 +11,8 @@ jest.mock("expo-location", () => ({
 
 const mocked = Location as jest.Mocked<typeof Location>;
 
-function permission(granted: boolean, canAskAgain = true) {
-  return { granted, canAskAgain, status: granted ? "granted" : "denied", expires: "never" } as never;
+function permission(granted: boolean, canAskAgain = true, extra: object = {}) {
+  return { granted, canAskAgain, status: granted ? "granted" : "denied", expires: "never", ...extra } as never;
 }
 
 beforeEach(() => {
@@ -85,4 +85,48 @@ test("konum alınamazsa 'unavailable'", async () => {
   mocked.getCurrentPositionAsync.mockRejectedValue(new Error("timeout"));
 
   expect((await failure()).kind).toBe("unavailable");
+});
+
+test.each([
+  ["Android'de yaklaşık konum", { android: { accuracy: "coarse" } }],
+  ["iOS'ta kesin konum kapalı", { ios: { scope: "whenInUse", accuracy: "reduced" } }],
+])("%s izniyle konum okunmaz; 'imprecise' (kesin konum gerekir)", async (_name, extra) => {
+  mocked.requestForegroundPermissionsAsync.mockResolvedValue(permission(true, true, extra));
+
+  expect((await failure()).kind).toBe("imprecise");
+  expect(mocked.getCurrentPositionAsync).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["Android'de kesin konum", { android: { accuracy: "fine" } }],
+  ["iOS'ta kesin konum açık", { ios: { scope: "whenInUse", accuracy: "full" } }],
+])("%s izniyle konum okunur", async (_name, extra) => {
+  mocked.requestForegroundPermissionsAsync.mockResolvedValue(permission(true, true, extra));
+
+  await expect(readCurrentPosition()).resolves.toMatchObject({ latitude: 41.1036 });
+});
+
+describe("zaman sınırı", () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  test("konum 20 sn içinde gelmezse 'unavailable' ve düğme takılı kalmaz", async () => {
+    expect(POSITION_TIMEOUT_MS).toBe(20_000);
+    mocked.getCurrentPositionAsync.mockReturnValue(new Promise(() => undefined));
+
+    const result = failure();
+    await jest.advanceTimersByTimeAsync(POSITION_TIMEOUT_MS - 1);
+    let settled = false;
+    void result.then(() => (settled = true));
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    await jest.advanceTimersByTimeAsync(1);
+    expect((await result).kind).toBe("unavailable");
+  });
+
+  test("konum zamanında gelirse sayaç temizlenir", async () => {
+    await expect(readCurrentPosition()).resolves.toMatchObject({ latitude: 41.1036 });
+    expect(jest.getTimerCount()).toBe(0);
+  });
 });
