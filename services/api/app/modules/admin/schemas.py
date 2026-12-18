@@ -1,9 +1,11 @@
-"""T-12.1 istek/yanıt şemaları (#34; FR-43, FR-44, FR-46)."""
+"""Admin istek/yanıt şemaları: T-12.1 (#34; FR-43, FR-44, FR-46), T-12.3 (#218; FR-45, FR-47)."""
 
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from app.modules.events.public import CLUB_NAME_MAX
+from app.modules.locations.public import CODE_MAX, NAME_MAX, LocationCategory
 from app.modules.petitions.public import ThresholdSource
 from app.modules.users.public import Role, UserStatus
 
@@ -74,3 +76,55 @@ class PetitionThresholdUpdateOut(PetitionThresholdOut):
     opened_communities: int = Field(
         description="Yeni eşiği zaten geçmiş olduğu için topluluğu şimdi açılan dilekçe sayısı."
     )
+
+
+# ---------------------------------------------------------------------------
+# Kampüs noktaları (FR-45) ve kulüpler (FR-47), #218
+# ---------------------------------------------------------------------------
+# Seed'deki yarıçaplar 50–120 m. Alt sınır GPS hatasının altında check-in'i imkânsız
+# kılmasın, üst sınır yanlış girilmiş bir değerle tüm kampüsü kapsamasın diye (ADR-0010).
+RADIUS_MIN = 10
+RADIUS_MAX = 500
+
+LocationCode = Annotated[
+    str,
+    StringConstraints(min_length=1, max_length=CODE_MAX, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$"),
+]
+LocationName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=NAME_MAX)
+]
+Latitude = Annotated[float, Field(ge=-90, le=90)]
+Longitude = Annotated[float, Field(ge=-180, le=180)]
+Radius = Annotated[
+    int, Field(ge=RADIUS_MIN, le=RADIUS_MAX, description="Check-in yarıçapı (metre).")
+]
+
+
+class LocationCreate(BaseModel):
+    code: LocationCode = Field(
+        description="Kalıcı kısa ad: küçük harf, rakam ve tire. Sonradan değiştirilemez.",
+        examples=["mustafa-inan-kutuphanesi"],
+    )
+    name: LocationName
+    category: LocationCategory
+    latitude: Latitude
+    longitude: Longitude
+    checkin_radius_m: Radius
+
+
+class LocationUpdate(BaseModel):
+    """Yalnızca gönderilen alanlar değişir. `code` kalıcıdır, gönderilirse 422."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: LocationName | None = None
+    category: LocationCategory | None = None
+    latitude: Latitude | None = None
+    longitude: Longitude | None = None
+    checkin_radius_m: Radius | None = None
+
+
+class ClubCreate(BaseModel):
+    name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=CLUB_NAME_MAX)
+    ] = Field(examples=["Satranç Kulübü"])

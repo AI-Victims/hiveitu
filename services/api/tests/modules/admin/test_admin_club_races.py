@@ -85,13 +85,34 @@ def _unassign(s: Session, w: World, club_id: int) -> None:
     service.remove_club_representative(s, w.admin_id, club_id, w.person_id)
 
 
+def _drop_membership(w: World, club_id: int, *, last: bool) -> Callable[[Session], None]:
+    """Öbür yöneticinin henüz commit etmediği geri alma: temsilcilik satırı, son kulüpse rol."""
+
+    def step(first: Session) -> None:
+        first.execute(
+            delete(ClubRepresentative).where(
+                ClubRepresentative.club_id == club_id, ClubRepresentative.user_id == w.person_id
+            )
+        )
+        if last:
+            first.execute(
+                delete(UserRole).where(
+                    UserRole.user_id == w.person_id,
+                    UserRole.role == Role.CLUB_REPRESENTATIVE.value,
+                )
+            )
+
+    return step
+
+
 def _race(
     db_engine: Engine,
     w: World,
     first_step: Callable[[Session], None],
     request: Callable[[Session], None],
 ) -> dict[str, object]:
-    """`first_step` kişinin satırını kilitleyip yazar; `request` beklerken başlar."""
+    """İlk bağlantı kişinin satırını kilitler ve `first_step`'i commit etmeden tutar; `request`
+    kendi bağlantısında eski görüntüyü okuyup kilitte bekler."""
     outcome: dict[str, object] = {}
     ready = threading.Event()
 
@@ -138,7 +159,7 @@ def test_removed_from_both_clubs_at_once_loses_the_role(db_engine: Engine, world
     _race(
         db_engine,
         world,
-        lambda first: _unassign(first, world, world.first_club),
+        _drop_membership(world, world.first_club, last=False),
         lambda own: _unassign(own, world, world.second_club),
     )
 
@@ -153,7 +174,7 @@ def test_assigned_while_removed_from_the_last_club_keeps_the_role(
     _race(
         db_engine,
         world,
-        lambda first: _unassign(first, world, world.first_club),
+        _drop_membership(world, world.first_club, last=True),
         lambda own: _assign(own, world, world.second_club),
     )
 
