@@ -3,6 +3,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -13,6 +14,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { useSignOut } from "@/features/auth";
 import { theme } from "@/theme";
 
 import { profileKeys, useHideLocationBadges, useMe, useProfile, type Profile } from "../api";
@@ -26,6 +28,56 @@ export default function ProfileScreen() {
   const profile = useProfile(me.data?.id);
   const hideBadges = useHideLocationBadges(me.data?.id);
   const [refreshing, setRefreshing] = useState(false);
+  const signOut = useSignOut();
+  const [signingOut, setSigningOut] = useState(false);
+  const signingOutRef = useRef(false);
+
+  // Onaydan sonra çıkış yapılır. `useSignOut` bekleme durumu vermez; çift basışı bu durum engeller.
+  // Durum güncellemesi bir sonraki karede görünür; aynı karedeki ikinci basışı ref kilidi keser.
+  const busyRef = useRef(false);
+  const confirmSignOut = useCallback(() => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    Alert.alert("Çıkış yap", "Çıkış yapmak istediğinize emin misiniz?", [
+      {
+        text: "Vazgeç",
+        style: "cancel",
+        onPress: () => {
+          busyRef.current = false;
+        },
+      },
+      {
+        text: "Çıkış yap",
+        style: "destructive",
+        onPress: () => {
+          if (signingOutRef.current) return;
+          signingOutRef.current = true;
+          setSigningOut(true);
+          // Yerel oturum `useSignOut` içinde kapanır; reddedilen Promise yakalanmadan kalmasın.
+          void signOut()
+            .catch(() => undefined)
+            .finally(() => {
+              signingOutRef.current = false;
+              busyRef.current = false;
+              setSigningOut(false);
+            });
+        },
+      },
+    ]);
+  }, [signOut]);
+
+  const signOutButton = (
+    <Pressable
+      style={[styles.button, signingOut && styles.buttonDisabled]}
+      accessibilityRole="button"
+      accessibilityLabel="Çıkış yap"
+      accessibilityState={{ disabled: signingOut, busy: signingOut }}
+      disabled={signingOut}
+      onPress={confirmSignOut}
+    >
+      <Text style={styles.buttonText}>Çıkış yap</Text>
+    </Pressable>
+  );
 
   // Profil, yeni gelen kimlikle yenilenir. `profile.refetch` sorgunun `enabled: false` durumunu
   // dikkate almaz: kimlik yokken çağrılırsa `/profiles/undefined` isteği gider. Profil sorgusu
@@ -78,6 +130,7 @@ export default function ProfileScreen() {
         >
           <Text style={styles.buttonText}>Tekrar dene</Text>
         </Pressable>
+        {signOutButton}
       </SafeAreaView>
     );
   }
@@ -172,6 +225,8 @@ export default function ProfileScreen() {
             />
           ))}
         </Section>
+
+        {signOutButton}
       </ScrollView>
     </SafeAreaView>
   );
@@ -256,12 +311,14 @@ const styles = StyleSheet.create({
   errorText: { color: theme.colors.error, fontSize: theme.fontSize.md, textAlign: "center" },
   button: {
     minHeight: theme.minTouchTarget,
+    alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: theme.spacing[4],
     borderRadius: theme.spacing[2],
     borderWidth: 1,
     borderColor: theme.colors.primary,
   },
+  buttonDisabled: { opacity: 0.5 },
   buttonText: {
     color: theme.colors.primary,
     fontSize: theme.fontSize.md,
