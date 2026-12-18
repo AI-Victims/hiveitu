@@ -22,6 +22,7 @@ export type ThreadCreate = components["schemas"]["ThreadCreate"];
 export type Comment = components["schemas"]["CommentOut"];
 export type CommentPage = components["schemas"]["CommentPage"];
 export type AnnouncementCreate = components["schemas"]["AnnouncementCreate"];
+export type Report = components["schemas"]["ReportOut"];
 
 export type CommunitiesApi = Pick<typeof api, "GET" | "POST" | "PUT" | "DELETE">;
 
@@ -242,6 +243,22 @@ export function createComment(
         body: { body },
       }) as Promise<Result<Comment>>,
     "Yorum gönderilemedi.",
+  );
+}
+
+/** Başlık veya yorumu gerekçesiyle moderasyon kuyruğuna bildirir (FR-40). */
+export function reportContent(
+  itemType: "thread" | "comment",
+  itemId: number,
+  reason: string,
+  client: CommunitiesApi = api,
+): Promise<Report> {
+  return unwrap(
+    () =>
+      client.POST("/api/v1/reports", {
+        body: { item_type: itemType, item_id: itemId, reason: reason.trim() },
+      }) as Promise<Result<Report>>,
+    "Bildirim gönderilemedi.",
   );
 }
 

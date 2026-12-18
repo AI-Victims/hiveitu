@@ -2,12 +2,14 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createComment, fetchComments, type Comment } from "../api";
+import { createComment, fetchComments, reportContent, type Comment } from "../api";
+import { CommunitiesApiError } from "../errors";
 import { THREAD_POLL_INTERVAL_MS, ThreadComments } from "./ThreadComments";
 
 vi.mock("../api", () => ({
   fetchComments: vi.fn(),
   createComment: vi.fn(),
+  reportContent: vi.fn(),
 }));
 
 const AUTHOR = { id: 1, full_name: "Ayşe Yılmaz" };
@@ -169,6 +171,66 @@ describe("ThreadComments", () => {
     });
     expect(screen.getByText("Sonraki yorum")).toBeTruthy();
     expect(screen.queryByText(/Sunucuya ulaşılamadı/)).toBeNull();
+  });
+
+  it("reports a comment, disables its button after success and hides the button on removed comments", async () => {
+    vi.mocked(fetchComments).mockResolvedValueOnce({
+      items: [makeComment(1, "Bildirilecek yorum"), makeComment(2, null, { is_removed: true })],
+      next_cursor: null,
+      next_since: "since-1",
+    } as never);
+    vi.mocked(reportContent).mockResolvedValueOnce({
+      id: 1,
+      item_type: "comment",
+      item_id: 1,
+      answer_version: null,
+      reason: "Uygunsuz",
+      created_at: "2026-12-10T11:00:00Z",
+    } as never);
+
+    render(<ThreadComments threadId={7} />);
+
+    expect(await screen.findByText("Bildirilecek yorum")).toBeTruthy();
+    const buttons = screen.getAllByRole("button", { name: "Bildir" });
+    expect(buttons).toHaveLength(1);
+
+    fireEvent.click(buttons[0]!);
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Bildirim gerekçesi/), {
+      target: { value: "  Uygunsuz  " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Bildirimi gönder" }));
+
+    expect(await screen.findByText("Bildirim moderasyon kuyruğuna iletildi.")).toBeTruthy();
+    expect(vi.mocked(reportContent)).toHaveBeenCalledWith("comment", 1, "Uygunsuz");
+    const reportedButton = screen.getByRole("button", { name: "Bildirildi" }) as HTMLButtonElement;
+    expect(reportedButton.disabled).toBe(true);
+  });
+
+  it("keeps the comment report dialog open on ALREADY_REPORTED and validates an empty reason", async () => {
+    vi.mocked(fetchComments).mockResolvedValueOnce({
+      items: [makeComment(1, "Bildirilecek yorum")],
+      next_cursor: null,
+      next_since: "since-1",
+    } as never);
+    vi.mocked(reportContent).mockRejectedValueOnce(
+      new CommunitiesApiError("Bu içeriği zaten bildirdiniz.", 409, "ALREADY_REPORTED"),
+    );
+
+    render(<ThreadComments threadId={7} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Bildir" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Bildirimi gönder" }));
+    expect(await screen.findByText("Bildirim gerekçesi boş olamaz.")).toBeTruthy();
+    expect(vi.mocked(reportContent)).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(/Bildirim gerekçesi/), {
+      target: { value: "Uygunsuz" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Bildirimi gönder" }));
+
+    expect(await screen.findByText("Bu içeriği zaten bildirdiniz.")).toBeTruthy();
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
 });
