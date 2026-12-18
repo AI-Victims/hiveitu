@@ -72,7 +72,7 @@ describe("moderation queue list", () => {
     expect(within(item).getByText(/0\.91/)).toBeTruthy();
     expect(within(item).getByText(/Taciz/)).toBeTruthy();
     expect(within(item).getByText(/Kişiye yönelik aşağılayıcı ifade\./)).toBeTruthy();
-    expect(calls(api.GET, QUEUE)[0].params?.query?.state).toBe("open");
+    expect(calls(api.GET, QUEUE)[0]?.params?.query?.state).toBe("open");
   });
 
   it("shows each type label", async () => {
@@ -171,6 +171,7 @@ describe("moderation decisions", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Kaldır" }));
     await waitFor(() => expect(calls(api.POST, REMOVE)).toHaveLength(1));
     const sent = calls(api.POST, REMOVE)[0];
+    if (!sent) throw new Error("istek yok");
     expect(sent.params?.path).toEqual({ moderation_item_id: 11 });
     expect(sent.body).toBeUndefined();
     expect(await screen.findByText("İçerik kaldırıldı.")).toBeTruthy();
@@ -193,8 +194,8 @@ describe("moderation decisions", () => {
     const before = calls(api.GET, QUEUE).length;
     fireEvent.click(within(item).getByRole("button", { name: "Reddet" }));
     await waitFor(() => expect(calls(api.POST, DISMISS)).toHaveLength(1));
-    expect(calls(api.POST, DISMISS)[0].params?.path).toEqual({ moderation_item_id: 11 });
-    expect(calls(api.POST, DISMISS)[0].body).toBeUndefined();
+    expect(calls(api.POST, DISMISS)[0]?.params?.path).toEqual({ moderation_item_id: 11 });
+    expect(calls(api.POST, DISMISS)[0]?.body).toBeUndefined();
     expect(await screen.findByText("Bildirim reddedildi.")).toBeTruthy();
     await waitFor(() => expect(calls(api.GET, QUEUE).length).toBeGreaterThan(before));
   });
@@ -274,7 +275,7 @@ describe("unchecked items", () => {
     const before = calls(api.GET, UNCHECKED).length;
     fireEvent.click(within(item).getByRole("button", { name: "Kuyruğa al" }));
     await waitFor(() => expect(calls(api.POST, QUEUE_UNCHECKED)).toHaveLength(1));
-    expect(calls(api.POST, QUEUE_UNCHECKED)[0].params?.path).toEqual({ check_id: 77 });
+    expect(calls(api.POST, QUEUE_UNCHECKED)[0]?.params?.path).toEqual({ check_id: 77 });
     expect(await screen.findByText("İçerik kuyruğa alındı.")).toBeTruthy();
     await waitFor(() => expect(calls(api.GET, UNCHECKED).length).toBeGreaterThan(before));
   });
