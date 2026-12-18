@@ -58,8 +58,8 @@ function Report({ report, makeCurrent }: { report: ImportReport; makeCurrent: bo
       <Stack component="ul" spacing={0.5} sx={{ m: 0, pl: 2 }}>
         {lines(loaded)}
       </Stack>
-      {/* Kısmen geçerli bir dosya, dosyada olmayan dersleri pasifleştirir: bunu gözden kaçırmasın. */}
-      {report.courses_deactivated > 0 ? (
+      {/* Kısmen geçerli bir dosya, dosyada olmayan ders ve şubeleri pasifleştirir: bunu gözden kaçırmasın. */}
+      {report.courses_deactivated > 0 || report.sections_deactivated > 0 ? (
         <Alert severity="warning">
           <Stack component="ul" spacing={0.5} sx={{ m: 0, pl: 2 }}>
             {lines(deactivated)}
