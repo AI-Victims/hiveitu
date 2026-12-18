@@ -217,7 +217,16 @@ describe("course import", () => {
     expect(within(section).getByText("Pasifleşen şube: 7").closest('[role="alert"]')).not.toBeNull();
   });
 
-  it("does not highlight when no course was deactivated", async () => {
+  it("highlights deactivated sections as a warning even when no course was deactivated", async () => {
+    setup({ post: () => ok(report({ courses_deactivated: 0, sections_deactivated: 4 })) });
+    const section = await fillImport();
+    upload(section);
+    const line = await within(section).findByText("Pasifleşen şube: 4");
+    expect(line.closest('[role="alert"]')).not.toBeNull();
+    expect(within(section).getByText("Pasifleşen ders: 0").closest('[role="alert"]')).not.toBeNull();
+  });
+
+  it("does not highlight when nothing was deactivated", async () => {
     setup({ post: () => ok(report({ courses_deactivated: 0, sections_deactivated: 0 })) });
     const section = await fillImport();
     upload(section);
