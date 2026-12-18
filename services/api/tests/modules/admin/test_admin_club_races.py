@@ -270,3 +270,22 @@ def test_roles_set_while_removed_drops_the_role(db_engine: Engine, world: World)
     )
 
     assert _roles(db_engine, world.person_id) == {Role.STUDENT, Role.COMMUNITY_MODERATOR}
+
+
+def test_roles_already_matching_after_assignment_are_returned_fresh(
+    db_engine: Engine, world: World
+) -> None:
+    """Atama commit edilince istenen küme zaten mevcut: yazılacak bir şey yok, ama yanıt istek
+    başındaki rol listesini değil güncelini göstermeli (#317 yeniden incelemesi)."""
+    returned: dict[str, object] = {}
+
+    def request(s: Session) -> None:
+        from app.modules.admin import service
+
+        returned["out"] = service.set_user_roles(
+            s, world.admin_id, world.person_id, [Role.STUDENT, Role.CLUB_REPRESENTATIVE]
+        )
+
+    _race(db_engine, world, _add_membership(world, world.first_club), request)
+
+    assert returned["out"].roles == ["club_representative", "student"]
