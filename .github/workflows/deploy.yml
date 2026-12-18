@@ -283,3 +283,44 @@ jobs:
           done
           echo "::error::10 dakika içinde yeni web sürümü görülmedi. Beklenen $SHA, görülen $seen. Railway → web → Deployments (build logu, /healthz; docs/deploy/railway.md §3.4)."
           exit 1
+
+  # Web'in deploy ayarı da yalnızca panelde (docs/deploy/railway.md §3.4 adım 4). API'deki
+  # `settings` job'unun web karşılığı (#312): web'in pre-deploy'u yok, yalnızca healthcheck yolu
+  # kontrol edilir. Healthcheck kalkarsa Railway yeni sürümü hazır olmadan yayına alabilir ve
+  # `verify-web` bunu görmez (yeni SHA yine gelir). `verify-web`'den ayrı: biri kırmızı olsa da
+  # diğeri çalışır. `verify-web` gibi yalnızca web deploy'unun kendi sonucuna bağlı.
+  settings-web:
+    name: "Web deploy ayarları kontrolü (healthcheck)"
+    needs: [changes, deploy-web]
+    if: ${{ !cancelled() && needs.deploy-web.result == 'success' }}
+    runs-on: ubuntu-latest
+    container: ghcr.io/railwayapp/cli:5.77.2
+    steps:
+      # CLI imajı Alpine; `jq` içinde yok.
+      - name: jq kur (deploy ayarları kontrolü için)
+        run: apk add --no-cache jq
+
+      # Beklenen değer §3.4 adım 4'le aynı (testi: services/api/tests/test_deploy_workflow.py).
+      - name: Web deploy ayarlarını kontrol et (healthcheck)
+        env:
+          # Token yalnızca Railway'i çağıran bu adımda.
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          SERVICE: ${{ vars.RAILWAY_WEB_SERVICE || 'web' }}
+          EXPECTED_HEALTHCHECK: /healthz
+        run: |
+          out=$(mktemp)
+          if ! railway deployment list --service "$SERVICE" --limit 1 --json > "$out" \
+            || ! jq -e 'type == "array" and length > 0' "$out" > /dev/null 2>&1; then
+            echo "::error::Son web deploy'u Railway'den okunamadı; healthcheck ayarı kontrol edilemedi. Elle kontrol et: docs/deploy/railway.md §3.4."
+            exit 1
+          fi
+          if ! health=$(jq -r '.[0].meta.serviceManifest.deploy.healthcheckPath // "null" | tostring' "$out"); then
+            echo "::error::Son web deploy kaydı beklenen biçimde değil (meta.serviceManifest.deploy okunamadı); healthcheck ayarı kontrol edilemedi. Elle kontrol et: docs/deploy/railway.md §3.4."
+            exit 1
+          fi
+          echo "healthcheckPath: $health"
+          echo "Web deploy ayarları: healthcheckPath=\`$health\`" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$health" != "$EXPECTED_HEALTHCHECK" ]; then
+            echo "::error::healthcheckPath '$health', beklenen '$EXPECTED_HEALTHCHECK'. Railway yeni web sürümünü hazır olmadan yayına alabilir. Railway → web → Settings → Deploy: docs/deploy/railway.md §3.4."
+            exit 1
+          fi
