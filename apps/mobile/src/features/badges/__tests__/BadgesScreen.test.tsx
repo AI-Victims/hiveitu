@@ -78,7 +78,7 @@ describe("Rozetlerim", () => {
     });
     await renderScreens();
 
-    expect(await screen.findByText("3 lokasyonda check-in yaptın.")).toBeOnTheScreen();
+    expect(await screen.findByText("3 lokasyonda check-in yaptınız.")).toBeOnTheScreen();
 
     const activity = within(screen.getByTestId("badges-activity"));
     expect(activity.getByText("Aktivite rozetleri (1/4)")).toBeOnTheScreen();
@@ -105,14 +105,14 @@ describe("Rozetlerim", () => {
 
     expect(await screen.findByText("Kütüphane · Kazanıldı · 07.12.2026 · Demo")).toBeOnTheScreen();
     expect(
-      screen.getByText("Demo modu açık: check-in, konumun okunmadan seçtiğin lokasyonda yapılır."),
+      screen.getByText("Demo modu açık: check-in, konumunuz okunmadan seçtiğiniz lokasyonda yapılır."),
     ).toBeOnTheScreen();
   });
 
   test("demo hesabı değilse demo bandı görünmez", async () => {
     await renderScreens();
 
-    await screen.findByText("1 lokasyonda check-in yaptın.");
+    await screen.findByText("1 lokasyonda check-in yaptınız.");
     expect(screen.queryByText(/Demo modu açık/)).toBeNull();
   });
 
@@ -125,7 +125,7 @@ describe("Rozetlerim", () => {
     await renderScreens();
 
     expect(
-      await screen.findByText("Henüz check-in yapmadın. İlk rozetin için bir kampüs noktasında check-in yap."),
+      await screen.findByText("Henüz check-in yapmadınız. İlk rozetiniz için bir kampüs noktasında check-in yapın."),
     ).toBeOnTheScreen();
   });
 
@@ -138,7 +138,7 @@ describe("Rozetlerim", () => {
     failing = false;
     await fireEvent.press(screen.getByRole("button", { name: "Tekrar dene" }));
 
-    expect(await screen.findByText("1 lokasyonda check-in yaptın.")).toBeOnTheScreen();
+    expect(await screen.findByText("1 lokasyonda check-in yaptınız.")).toBeOnTheScreen();
   });
 });
 
@@ -150,7 +150,7 @@ describe("Check-in", () => {
     expect(screen.getByRole("button", { name: "Mustafa İnan Kütüphanesi için check-in yap" })).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Merkezi Yemekhane için check-in yap" })).toBeOnTheScreen();
     expect(
-      screen.getByText("Konumun yalnızca check-in düğmesine bastığında bir kez okunur ve saklanmaz."),
+      screen.getByText("Konumunuz yalnızca check-in düğmesine bastığınızda bir kez okunur ve saklanmaz."),
     ).toBeOnTheScreen();
     expect(mockRead).not.toHaveBeenCalled();
   });
@@ -193,7 +193,7 @@ describe("Check-in", () => {
     await renderScreens("/profile/check-in");
 
     expect(
-      await screen.findByText("Demo modu açık: check-in, konumun okunmadan seçtiğin lokasyonda yapılır."),
+      await screen.findByText("Demo modu açık: check-in, konumunuz okunmadan seçtiğiniz lokasyonda yapılır."),
     ).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: "İTÜ Stadyumu için check-in yap" }));
 

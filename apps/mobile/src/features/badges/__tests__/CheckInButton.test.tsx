@@ -25,7 +25,7 @@ function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 }
 
-function renderButton() {
+async function renderButton() {
   return render(<CheckInButton locationId={2} locationName="İTÜ Stadyumu" />, { wrapper });
 }
 
@@ -60,7 +60,7 @@ afterEach(() => {
 });
 
 test("düğme görünür, basılmadan konum okunmaz ve istek gitmez (NFR-10)", async () => {
-  renderButton();
+  await renderButton();
 
   expect(button()).toBeOnTheScreen();
   expect(screen.getByText("Check-in yap")).toBeOnTheScreen();
@@ -80,7 +80,7 @@ test("basınca konum bir kez okunur, check-in yapılır ve kazanılan rozet gös
       201,
     ),
   );
-  renderButton();
+  await renderButton();
 
   await fireEvent.press(button());
 
@@ -90,18 +90,18 @@ test("basınca konum bir kez okunur, check-in yapılır ve kazanılan rozet gös
     body: { location_id: 2, latitude: 41.1, longitude: 29.03, accuracy_m: 15 },
   });
   expect(lastAlert().title).toBe("Check-in yapıldı");
-  expect(lastAlert().message).toBe("Kazandığın rozetler: İTÜ Stadyumu, Kampüs Gezgini");
+  expect(lastAlert().message).toBe("Kazandığınız rozetler: İTÜ Stadyumu, Kampüs Gezgini");
 });
 
 test("bugün aynı yerde ikinci check-in tekrar olarak bildirilir", async () => {
   mockClient.POST.mockResolvedValue(ok(checkIn({ is_repeat: true, new_badges: [] })));
-  renderButton();
+  await renderButton();
 
   await fireEvent.press(button());
 
   await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
-  expect(lastAlert().title).toBe("Bugün zaten check-in yaptın");
-  expect(lastAlert().message).toBe("İTÜ Stadyumu için bugünkü check-in'in kayıtlı. Yarın tekrar gelebilirsin.");
+  expect(lastAlert().title).toBe("Bugün zaten check-in yaptınız");
+  expect(lastAlert().message).toBe("İTÜ Stadyumu için bugünkü check-in'iniz kayıtlı. Yarın tekrar gelebilirsiniz.");
 });
 
 test("yarıçap dışındaysa sunucunun mesafe mesajı gösterilir", async () => {
@@ -111,7 +111,7 @@ test("yarıçap dışındaysa sunucunun mesafe mesajı gösterilir", async () =>
       checkin_radius_m: 120,
     }),
   );
-  renderButton();
+  await renderButton();
 
   await fireEvent.press(button());
 
@@ -124,7 +124,7 @@ test("yarıçap dışındaysa sunucunun mesafe mesajı gösterilir", async () =>
 
 test("kaldırılmış lokasyonda Türkçe mesaj gösterilir", async () => {
   mockClient.POST.mockResolvedValue(fail(404, "LOCATION_NOT_FOUND", "Location not found"));
-  renderButton();
+  await renderButton();
 
   await fireEvent.press(button());
 
@@ -135,7 +135,7 @@ test("kaldırılmış lokasyonda Türkçe mesaj gösterilir", async () => {
 test("demo hesabında konum okunmadan, konumsuz check-in yapılır (FR-35)", async () => {
   demoMode = true;
   mockClient.POST.mockResolvedValue(ok(checkIn({ is_demo: true }), 201));
-  renderButton();
+  await renderButton();
 
   await fireEvent.press(button());
 
@@ -147,7 +147,7 @@ test("demo hesabında konum okunmadan, konumsuz check-in yapılır (FR-35)", asy
 
 test("konum izni reddedilirse istek gitmez ve neden gerektiği söylenir", async () => {
   mockRead.mockRejectedValue(new LocationError("denied"));
-  renderButton();
+  await renderButton();
 
   await fireEvent.press(button());
 
@@ -155,14 +155,14 @@ test("konum izni reddedilirse istek gitmez ve neden gerektiği söylenir", async
   expect(mockClient.POST).not.toHaveBeenCalled();
   expect(lastAlert().title).toBe("Konum izni gerekiyor");
   expect(lastAlert().message).toBe(
-    "Check-in için konum izni gerekiyor. Konumun yalnızca check-in anında bir kez okunur ve saklanmaz.",
+    "Check-in için konum izni gerekiyor. Konumunuz yalnızca check-in anında bir kez okunur ve saklanmaz.",
   );
 });
 
 test("izin kalıcı reddedildiyse ayarları açma seçeneği sunulur", async () => {
   const openSettings = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
   mockRead.mockRejectedValue(new LocationError("blocked"));
-  renderButton();
+  await renderButton();
 
   await fireEvent.press(button());
 
@@ -175,7 +175,7 @@ test("izin kalıcı reddedildiyse ayarları açma seçeneği sunulur", async () 
 
 test("konum servisleri kapalıysa açılması istenir", async () => {
   mockRead.mockRejectedValue(new LocationError("services_off"));
-  renderButton();
+  await renderButton();
 
   await fireEvent.press(button());
 
@@ -185,17 +185,17 @@ test("konum servisleri kapalıysa açılması istenir", async () => {
 
 test("konum alınamazsa tekrar denemesi söylenir", async () => {
   mockRead.mockRejectedValue(new LocationError("unavailable"));
-  renderButton();
+  await renderButton();
 
   await fireEvent.press(button());
 
   await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
-  expect(lastAlert().message).toBe("Konumun alınamadı. Açık bir alanda tekrar dene.");
+  expect(lastAlert().message).toBe("Konumunuz alınamadı. Açık bir alanda tekrar deneyin.");
 });
 
 test("rozet bilgisi alınamazsa (ağ) check-in yapılmaz, bağlantı mesajı gösterilir", async () => {
   mockClient.GET.mockRejectedValue(new TypeError("Network request failed"));
-  renderButton();
+  await renderButton();
 
   await fireEvent.press(button());
 
@@ -209,7 +209,7 @@ test("aynı karedeki çift dokunuş tek check-in yapar; sürerken düğme kapal�
   mockClient.POST.mockImplementation(
     () => new Promise((resolve) => (release = () => resolve(ok(checkIn(), 201)))),
   );
-  renderButton();
+  await renderButton();
 
   await act(async () => {
     void fireEvent.press(button());
@@ -226,4 +226,23 @@ test("aynı karedeki çift dokunuş tek check-in yapar; sürerken düğme kapal�
 
   await fireEvent.press(button());
   await waitFor(() => expect(mockClient.POST).toHaveBeenCalledTimes(2));
+});
+
+test("konum okunurken de düğme kapalıdır ve ikinci basış yeni okuma başlatmaz", async () => {
+  let release!: () => void;
+  mockRead.mockImplementation(
+    () => new Promise((resolve) => (release = () => resolve(POSITION))),
+  );
+  await renderButton();
+
+  await fireEvent.press(button());
+
+  await waitFor(() => expect(button()).toBeDisabled());
+  expect(mockClient.POST).not.toHaveBeenCalled();
+  await fireEvent.press(button());
+  expect(mockRead).toHaveBeenCalledTimes(1);
+
+  await act(async () => release());
+  await waitFor(() => expect(mockClient.POST).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(button()).toBeEnabled());
 });

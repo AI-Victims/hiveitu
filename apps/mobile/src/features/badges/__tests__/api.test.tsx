@@ -29,7 +29,7 @@ beforeEach(() => {
 afterEach(() => queryClient.clear());
 
 test("rozet koleksiyonunu GET /badges ile ister", async () => {
-  const { result } = renderHook(() => useBadges(), { wrapper });
+  const { result } = await renderHook(() => useBadges(), { wrapper });
 
   await waitFor(() => expect(result.current.data).toEqual(collection()));
   expect(mockClient.GET).toHaveBeenCalledWith(BADGES);
@@ -37,7 +37,7 @@ test("rozet koleksiyonunu GET /badges ile ister", async () => {
 
 test("konumla check-in konumu, doğruluğu ve lokasyonu gönderir", async () => {
   mockClient.POST.mockResolvedValue(ok(checkIn(), 201));
-  const { result } = renderHook(() => useCheckIn(), { wrapper });
+  const { result } = await renderHook(() => useCheckIn(), { wrapper });
 
   let response: unknown;
   await act(async () => {
@@ -55,7 +55,7 @@ test("konumla check-in konumu, doğruluğu ve lokasyonu gönderir", async () => 
 
 test("cihaz doğruluk bildirmezse istekte doğruluk alanı olmaz", async () => {
   mockClient.POST.mockResolvedValue(ok(checkIn(), 201));
-  const { result } = renderHook(() => useCheckIn(), { wrapper });
+  const { result } = await renderHook(() => useCheckIn(), { wrapper });
 
   await act(async () => {
     await result.current.mutateAsync({
@@ -71,7 +71,7 @@ test("cihaz doğruluk bildirmezse istekte doğruluk alanı olmaz", async () => {
 
 test("demo check-in konum göndermez (FR-35)", async () => {
   mockClient.POST.mockResolvedValue(ok(checkIn({ is_demo: true }), 201));
-  const { result } = renderHook(() => useCheckIn(), { wrapper });
+  const { result } = await renderHook(() => useCheckIn(), { wrapper });
 
   await act(async () => {
     await result.current.mutateAsync({ locationId: 2, position: null });
@@ -84,7 +84,7 @@ test("check-in'den sonra rozet koleksiyonu ve profil yenilenir", async () => {
   mockClient.POST.mockResolvedValue(ok(checkIn(), 201));
   queryClient.setQueryData(badgeKeys.collection(), collection());
   queryClient.setQueryData(["profile", 42], { id: 42 });
-  const { result } = renderHook(() => useCheckIn(), { wrapper });
+  const { result } = await renderHook(() => useCheckIn(), { wrapper });
 
   await act(async () => {
     await result.current.mutateAsync({ locationId: 2, position: null });
@@ -103,7 +103,7 @@ test("hata zarfı kodlu ApiError'a çevrilir; yarıçap dışında sunucu mesaj�
       checkin_radius_m: 60,
     }),
   );
-  const { result } = renderHook(() => useCheckIn(), { wrapper });
+  const { result } = await renderHook(() => useCheckIn(), { wrapper });
 
   let error: unknown;
   await act(async () => {
