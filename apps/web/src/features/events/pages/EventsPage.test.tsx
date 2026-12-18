@@ -1,12 +1,13 @@
 /* @vitest-environment jsdom */
 import { createTheme } from "@mui/material/styles";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../../../app/api";
+import { HAPPENING_NOW_REFRESH_MS } from "../api";
 import { hasSession } from "../../auth";
 import {
   FOREIGN_CLUB,
@@ -268,6 +269,33 @@ describe("EventsPage", () => {
     expect(await screen.findByRole("link", { name: /Canlı Konser/ })).toBeTruthy();
     expect(eventCalls()).toContainEqual({ limit: 100, happening_now: true });
     expect(screen.queryByRole("button", { name: "Sonraki hafta" })).toBeNull();
+  });
+
+  it("refreshes happening-now events every minute, but not the weekly calendar", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    vi.setSystemTime(new Date(2026, 11, 23, 12, 0));
+    setupApi({ events: () => ({ items: [], next_cursor: null }) });
+    const liveCalls = () => eventCalls().filter((query) => query.happening_now === true).length;
+    const weekCalls = () => eventCalls().filter((query) => query.from !== undefined).length;
+
+    renderEventsPage();
+    expect(await screen.findByText("Bu hafta etkinlik yok.")).toBeTruthy();
+    await act(async () => {
+      vi.advanceTimersByTime(HAPPENING_NOW_REFRESH_MS);
+    });
+    expect(weekCalls()).toBe(1);
+
+    fireEvent.click(screen.getByLabelText("Şu an gerçekleşenler"));
+    await waitFor(() => expect(liveCalls()).toBe(1));
+
+    await act(async () => {
+      vi.advanceTimersByTime(HAPPENING_NOW_REFRESH_MS - 1);
+    });
+    expect(liveCalls()).toBe(1);
+    await act(async () => {
+      vi.advanceTimersByTime(1);
+    });
+    await waitFor(() => expect(liveCalls()).toBe(2));
   });
 
   it("shows the happening-now empty message", async () => {
