@@ -1,4 +1,11 @@
-import { Button, Card, CardContent, Chip, Stack, Typography } from "@mui/material";
+import {
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  Stack,
+  Typography,
+} from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 
 import type { MyDemand } from "../api";
@@ -78,11 +85,7 @@ export function MyDemandCard({
             flexWrap="wrap"
           >
             {item.is_active ? (
-              <Button
-                component={RouterLink}
-                to={detailPath}
-                variant="outlined"
-              >
+              <Button component={RouterLink} to={detailPath} variant="outlined">
                 Detay ve eğitmenler
               </Button>
             ) : null}

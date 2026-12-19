@@ -38,7 +38,10 @@ export function filterCourses(
   myDemandIds?: ReadonlySet<number>,
 ): components["schemas"]["CourseSummaryOut"][] {
   return courses.filter((course) => {
-    if (state.department !== null && extractDepartmentCode(course.code) !== state.department) {
+    if (
+      state.department !== null &&
+      extractDepartmentCode(course.code) !== state.department
+    ) {
       return false;
     }
     if (state.onlyWithDemand && course.demand_count <= 0) {
@@ -65,6 +68,9 @@ export function courseDetailPath(pathname: string, courseId: number): string {
 }
 
 /** `pathname` o anki konumdur; yalnızca `/embed` öneki için okunur. */
-export function courseCommunityPath(pathname: string, courseId: number): string {
+export function courseCommunityPath(
+  pathname: string,
+  courseId: number,
+): string {
   return `${courseDetailPath(pathname, courseId)}/community`;
 }

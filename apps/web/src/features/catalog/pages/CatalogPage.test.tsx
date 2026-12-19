@@ -1,6 +1,13 @@
 /* @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -84,7 +91,10 @@ function renderCatalog(initialEntry = "/courses") {
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[initialEntry]}>
         <Routes>
-          <Route path="/courses" element={<CatalogPage searchDebounceMs={0} />} />
+          <Route
+            path="/courses"
+            element={<CatalogPage searchDebounceMs={0} />}
+          />
           <Route
             path="/embed/courses"
             element={<CatalogPage searchDebounceMs={0} />}
@@ -211,7 +221,9 @@ describe("CatalogPage", () => {
     expect(screen.queryByText("BLG 411E")).toBeNull();
     expect(screen.getByText("MAT 103")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Yalnızca talebi olanlar" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Yalnızca talebi olanlar" }),
+    );
     expect(
       screen.getByText("Seçilen hızlı filtrelere uyan ders bulunamadı."),
     ).toBeTruthy();
@@ -240,7 +252,9 @@ describe("CatalogPage", () => {
       });
     });
     expect(await screen.findByText("FIZ 101E")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Daha fazla yükle" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Daha fazla yükle" }),
+    ).toBeNull();
   });
 
   it("supports quick add (crn: null) and quick remove while locking the clicked card button", async () => {
@@ -292,7 +306,9 @@ describe("CatalogPage", () => {
       expect(addButton.disabled).toBe(false);
     });
 
-    const removeButton = screen.getByRole("button", { name: "Listemden çıkar" });
+    const removeButton = screen.getByRole("button", {
+      name: "Listemden çıkar",
+    });
     fireEvent.click(removeButton);
 
     await waitFor(() => {
@@ -395,7 +411,9 @@ describe("CatalogPage", () => {
     renderCatalog("/courses");
 
     expect(await screen.findByText("BLG 411E")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Almak istiyorum" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Almak istiyorum" }),
+    ).toBeNull();
     expect(
       screen.queryByRole("button", { name: "Yalnızca listemdekiler" }),
     ).toBeNull();
@@ -412,10 +430,35 @@ describe("CatalogPage", () => {
     mockDefaultGet();
     renderCatalog("/embed/courses");
 
-    const detailLinks = await screen.findAllByRole("link", {
-      name: "Detay ve eğitmenler",
-    });
+    // Embed modunda (mobil WebView) kartlar yerine ince satırlar var (#372).
+    const detailLinks = await screen.findAllByRole("link", { name: /talep/ });
     expect(detailLinks[0]?.getAttribute("href")).toBe("/embed/courses/1");
     expect(detailLinks[1]?.getAttribute("href")).toBe("/embed/courses/2");
+  });
+
+  it("shows compact rows without instructor text in embed mode (#372)", async () => {
+    mockDefaultGet();
+    renderCatalog("/embed/courses");
+
+    const list = await screen.findByRole("list", { name: "Dersler" });
+    expect(
+      within(list).getByRole("link", {
+        name: "BLG 411E Yazılım Mühendisliği, 14 talep, listemde",
+      }),
+    ).toBeTruthy();
+    expect(
+      within(list).getByRole("link", { name: "MAT 103 Matematik I, 0 talep" }),
+    ).toBeTruthy();
+    expect(within(list).queryByText(/Eğitmenler:/)).toBeNull();
+    expect(
+      within(list).queryByRole("link", { name: "Detay ve eğitmenler" }),
+    ).toBeNull();
+    // Listeye ekle / çıkar ikon düğmeleri aynı adlarla.
+    expect(
+      within(list).getAllByRole("button", { name: "Listemden çıkar" }),
+    ).toHaveLength(1);
+    expect(
+      within(list).getAllByRole("button", { name: "Almak istiyorum" }).length,
+    ).toBeGreaterThan(0);
   });
 });

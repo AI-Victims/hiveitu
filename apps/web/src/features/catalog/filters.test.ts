@@ -56,7 +56,9 @@ describe("catalog filters and route helpers", () => {
   it("filters courses by department, demand count, and my-list membership", () => {
     const myIds = new Set([1, 2]);
 
-    expect(filterCourses(sampleCourses, INITIAL_FILTER_STATE, myIds)).toHaveLength(4);
+    expect(
+      filterCourses(sampleCourses, INITIAL_FILTER_STATE, myIds),
+    ).toHaveLength(4);
 
     expect(
       filterCourses(

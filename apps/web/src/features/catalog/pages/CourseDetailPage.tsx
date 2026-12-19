@@ -36,8 +36,10 @@ function CourseDetailContent() {
   const { courseId } = useParams();
   const backPath = catalogBasePath(location.pathname);
 
-  const parsedCourseId = courseId && /^\d+$/.test(courseId) ? Number(courseId) : NaN;
-  const isValidCourseId = Number.isInteger(parsedCourseId) && parsedCourseId > 0;
+  const parsedCourseId =
+    courseId && /^\d+$/.test(courseId) ? Number(courseId) : NaN;
+  const isValidCourseId =
+    Number.isInteger(parsedCourseId) && parsedCourseId > 0;
 
   const detailQuery = useCourseDetail(parsedCourseId, isValidCourseId);
   const setDemand = useSetDemand();
@@ -124,7 +126,9 @@ function CourseDetailContent() {
         ) : detailQuery.isPending ? (
           <Stack direction="row" spacing={1} alignItems="center" sx={{ py: 2 }}>
             <CircularProgress size={20} />
-            <Typography color="text.secondary">Ders bilgileri yükleniyor…</Typography>
+            <Typography color="text.secondary">
+              Ders bilgileri yükleniyor…
+            </Typography>
           </Stack>
         ) : isCourseNotFound(detailQuery.error) ? (
           <Paper variant="outlined" sx={{ p: 3 }}>
@@ -158,7 +162,11 @@ function CourseDetailContent() {
                     alignItems="center"
                     justifyContent="space-between"
                   >
-                    <Typography variant="subtitle1" color="primary" fontWeight={700}>
+                    <Typography
+                      variant="subtitle1"
+                      color="primary"
+                      fontWeight={700}
+                    >
                       {course.code}
                     </Typography>
                     <Chip
@@ -211,14 +219,18 @@ function CourseDetailContent() {
                       Bu ders &apos;almak istiyorum&apos; listenizde.{" "}
                       {course.my_demand.instructor
                         ? `Seçili eğitmen: ${course.my_demand.instructor}${
-                            course.my_demand.crn ? ` (CRN: ${course.my_demand.crn})` : ""
+                            course.my_demand.crn
+                              ? ` (CRN: ${course.my_demand.crn})`
+                              : ""
                           }.`
                         : "Eğitmen tercihi yapılmadı."}
                     </Alert>
                   ) : null}
 
                   <FormControl component="fieldset">
-                    <FormLabel component="legend">Eğitmen / Şube Tercihi</FormLabel>
+                    <FormLabel component="legend">
+                      Eğitmen / Şube Tercihi
+                    </FormLabel>
                     <RadioGroup
                       aria-label="Eğitmen / Şube Tercihi"
                       value={selectedCrn}
@@ -244,8 +256,8 @@ function CourseDetailContent() {
 
                   {course.sections.length === 0 ? (
                     <Typography variant="caption" color="text.secondary">
-                      Bu ders için aktif şube bulunmuyor; eğitmen seçmeden listenize
-                      ekleyebilirsiniz.
+                      Bu ders için aktif şube bulunmuyor; eğitmen seçmeden
+                      listenize ekleyebilirsiniz.
                     </Typography>
                   ) : null}
 
@@ -270,7 +282,9 @@ function CourseDetailContent() {
                       disabled={isMutating}
                       onClick={() => void handleSaveDemand()}
                     >
-                      {course.my_demand ? "Tercihi güncelle" : "Almak istiyorum"}
+                      {course.my_demand
+                        ? "Tercihi güncelle"
+                        : "Almak istiyorum"}
                     </Button>
 
                     {course.my_demand ? (

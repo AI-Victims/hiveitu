@@ -39,7 +39,10 @@ export function InstructorPreferenceList({
               {preferences.map((item) => {
                 const percentage =
                   totalDemand > 0
-                    ? Math.min(100, Math.round((item.count / totalDemand) * 100))
+                    ? Math.min(
+                        100,
+                        Math.round((item.count / totalDemand) * 100),
+                      )
                     : 0;
                 return (
                   <Stack key={item.instructor} spacing={0.5}>

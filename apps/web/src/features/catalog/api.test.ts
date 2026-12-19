@@ -122,22 +122,31 @@ describe("catalog api client functions", () => {
     } as never);
 
     await putCourseDemand({ courseId: 1, crn: " 21345 " });
-    expect(api.PUT).toHaveBeenLastCalledWith("/api/v1/courses/{course_id}/demand", {
-      params: { path: { course_id: 1 } },
-      body: { crn: "21345" },
-    });
+    expect(api.PUT).toHaveBeenLastCalledWith(
+      "/api/v1/courses/{course_id}/demand",
+      {
+        params: { path: { course_id: 1 } },
+        body: { crn: "21345" },
+      },
+    );
 
     await putCourseDemand({ courseId: 1, crn: null });
-    expect(api.PUT).toHaveBeenLastCalledWith("/api/v1/courses/{course_id}/demand", {
-      params: { path: { course_id: 1 } },
-      body: { crn: null },
-    });
+    expect(api.PUT).toHaveBeenLastCalledWith(
+      "/api/v1/courses/{course_id}/demand",
+      {
+        params: { path: { course_id: 1 } },
+        body: { crn: null },
+      },
+    );
 
     await putCourseDemand({ courseId: 1, crn: "   " });
-    expect(api.PUT).toHaveBeenLastCalledWith("/api/v1/courses/{course_id}/demand", {
-      params: { path: { course_id: 1 } },
-      body: { crn: null },
-    });
+    expect(api.PUT).toHaveBeenLastCalledWith(
+      "/api/v1/courses/{course_id}/demand",
+      {
+        params: { path: { course_id: 1 } },
+        body: { crn: null },
+      },
+    );
   });
 
   it("handles 204 No Content and 403/network errors on deleteCourseDemand", async () => {
@@ -148,9 +157,12 @@ describe("catalog api client functions", () => {
     } as never);
 
     await expect(deleteCourseDemand(9)).resolves.toBeUndefined();
-    expect(api.DELETE).toHaveBeenCalledWith("/api/v1/courses/{course_id}/demand", {
-      params: { path: { course_id: 9 } },
-    });
+    expect(api.DELETE).toHaveBeenCalledWith(
+      "/api/v1/courses/{course_id}/demand",
+      {
+        params: { path: { course_id: 9 } },
+      },
+    );
 
     vi.mocked(api.DELETE).mockResolvedValueOnce({
       error: { error: { code: "FORBIDDEN", message: "Yetkisiz" } },
@@ -162,7 +174,9 @@ describe("catalog api client functions", () => {
       code: "FORBIDDEN",
     });
 
-    vi.mocked(api.DELETE).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    vi.mocked(api.DELETE).mockRejectedValueOnce(
+      new TypeError("Failed to fetch"),
+    );
     await expect(deleteCourseDemand(9)).rejects.toMatchObject({
       status: 0,
       code: "NETWORK_ERROR",
@@ -171,17 +185,17 @@ describe("catalog api client functions", () => {
   });
 
   it("does not retry 4xx CatalogApiError but retries once for network/5xx errors", () => {
-    expect(shouldRetry(0, new CatalogApiError(404, "COURSE_NOT_FOUND", "Yok"))).toBe(
-      false,
-    );
+    expect(
+      shouldRetry(0, new CatalogApiError(404, "COURSE_NOT_FOUND", "Yok")),
+    ).toBe(false);
     expect(shouldRetry(0, new CatalogApiError(403, "FORBIDDEN", "Yasak"))).toBe(
       false,
     );
-    expect(shouldRetry(0, new CatalogApiError(500, "INTERNAL_ERROR", "Hata"))).toBe(
-      true,
-    );
-    expect(shouldRetry(1, new CatalogApiError(500, "INTERNAL_ERROR", "Hata"))).toBe(
-      false,
-    );
+    expect(
+      shouldRetry(0, new CatalogApiError(500, "INTERNAL_ERROR", "Hata")),
+    ).toBe(true);
+    expect(
+      shouldRetry(1, new CatalogApiError(500, "INTERNAL_ERROR", "Hata")),
+    ).toBe(false);
   });
 });

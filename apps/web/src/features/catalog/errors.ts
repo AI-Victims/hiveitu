@@ -12,8 +12,10 @@ const MESSAGES: Record<string, string> = {
   COURSE_LIST_NOT_AVAILABLE: "Bu dönemin ders listesi henüz yüklenmedi.",
   COURSE_NOT_FOUND: "Ders bulunamadı.",
   FORBIDDEN: "Bu işlem yalnızca öğrenci hesapları için kullanılabilir.",
-  VALIDATION_ERROR: "Gönderilen bilgiler geçerli değil. Lütfen seçiminizi kontrol edin.",
-  INVALID_CURSOR: "Liste yenilenirken sayfa bilgisi geçersiz oldu. Lütfen tekrar deneyin.",
+  VALIDATION_ERROR:
+    "Gönderilen bilgiler geçerli değil. Lütfen seçiminizi kontrol edin.",
+  INVALID_CURSOR:
+    "Liste yenilenirken sayfa bilgisi geçersiz oldu. Lütfen tekrar deneyin.",
 };
 
 export class CatalogApiError extends Error {
@@ -43,14 +45,18 @@ export function errorMessage(error: unknown, fallback: string): string {
   const envelope = (error && typeof error === "object" ? error : undefined) as
     | ErrorEnvelope
     | undefined;
-  const code = typeof envelope?.error?.code === "string" ? envelope.error.code : null;
+  const code =
+    typeof envelope?.error?.code === "string" ? envelope.error.code : null;
   const serverMessage =
-    typeof envelope?.error?.message === "string" && envelope.error.message.trim() !== ""
+    typeof envelope?.error?.message === "string" &&
+    envelope.error.message.trim() !== ""
       ? envelope.error.message
       : null;
 
   if (code === "SECTION_INVALID") {
-    return serverMessage ?? "Seçilen şube bu dersin aktif şubeleri arasında yok.";
+    return (
+      serverMessage ?? "Seçilen şube bu dersin aktif şubeleri arasında yok."
+    );
   }
   if (code && MESSAGES[code]) {
     return MESSAGES[code];
@@ -59,7 +65,10 @@ export function errorMessage(error: unknown, fallback: string): string {
 }
 
 export function isCatalogUnavailable(error: unknown): boolean {
-  return error instanceof CatalogApiError && error.code === "COURSE_LIST_NOT_AVAILABLE";
+  return (
+    error instanceof CatalogApiError &&
+    error.code === "COURSE_LIST_NOT_AVAILABLE"
+  );
 }
 
 export function isCourseNotFound(error: unknown): boolean {

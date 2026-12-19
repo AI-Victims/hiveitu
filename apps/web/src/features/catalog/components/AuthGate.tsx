@@ -22,7 +22,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
               Ders kataloğunu görüntülemek için giriş yapmanız gerekiyor.
             </Alert>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
-              Lütfen mobil uygulamada oturum açtıktan sonra bu ekranı yeniden açın.
+              Lütfen mobil uygulamada oturum açtıktan sonra bu ekranı yeniden
+              açın.
             </Typography>
           </Paper>
         </Box>
