@@ -19,12 +19,15 @@ type WebViewProps = {
   onNavigationStateChange: (navigation: { url: string; canGoBack: boolean }) => void;
   onError: () => void;
   onHttpError: (event: { nativeEvent: { statusCode: number } }) => void;
+  onLoadEnd?: () => void;
 };
 let mockWebViewProps: WebViewProps | null = null;
+const mockInjectJavaScript = jest.fn();
 jest.mock("react-native-webview", () => {
   const React = jest.requireActual<typeof import("react")>("react");
   const { View } = jest.requireActual<typeof import("react-native")>("react-native");
-  const WebView = React.forwardRef(function MockWebView(props: WebViewProps & { testID?: string }, _ref) {
+  const WebView = React.forwardRef(function MockWebView(props: WebViewProps & { testID?: string }, ref) {
+    React.useImperativeHandle(ref, () => ({ injectJavaScript: mockInjectJavaScript, goBack: jest.fn() }));
     mockWebViewProps = props;
     return React.createElement(View, { testID: props.testID });
   });
@@ -81,6 +84,15 @@ test("web sayfası uygulamanın temasıyla açılır (#366)", async () => {
   await renderScreen();
   // Sağlayıcı olmadan açık tema etkindir; betik sayfa yüklenmeden önce şemayı yazar.
   expect(webView().injectedJavaScriptBeforeContentLoaded).toBe(embedSchemeScript("light"));
+});
+
+test("sayfa yüklenince tema betiği yeniden gönderilir (Android)", async () => {
+  mockClient.POST.mockResolvedValueOnce(handoffOk("kod-1"));
+  await renderScreen();
+  mockInjectJavaScript.mockClear();
+
+  await act(async () => webView().onLoadEnd?.());
+  expect(mockInjectJavaScript).toHaveBeenCalledWith(embedSchemeScript("light"));
 });
 
 test("oturum açılana kadar bölümler kilitli; sonra bölüm değişimi yeni handoff istemez", async () => {

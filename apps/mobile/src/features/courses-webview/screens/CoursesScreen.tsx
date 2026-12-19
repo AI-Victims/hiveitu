@@ -166,6 +166,8 @@ export default function CoursesScreen() {
           source={{ uri }}
           style={styles.webView}
           injectedJavaScriptBeforeContentLoaded={schemeScript}
+          // Android'de yükleme öncesi betik bazen yeni sayfaya ulaşmıyor; yüklenince yeniden gönder.
+          onLoadEnd={() => webViewRef.current?.injectJavaScript(schemeScript)}
           incognito
           setSupportMultipleWindows={false}
           startInLoadingState
