@@ -478,11 +478,18 @@ describe("EventsPage", () => {
     renderEventsPage();
     fireEvent.click(screen.getByRole("tab", { name: "Harita" }));
 
-    const select = (await screen.findByLabelText("Lokasyon seçin")) as HTMLSelectElement;
+    // MUI seçici (#367): klavyeyle açılır, seçenekler listbox'ta; sayı rozet olarak gösterilir.
+    const select = await screen.findByRole("combobox", { name: "Lokasyon seçin" });
+    fireEvent.keyDown(select, { key: "ArrowDown" });
+    const listbox = await screen.findByRole("listbox");
     await waitFor(() => {
-      expect(select.querySelectorAll("option").length).toBeGreaterThanOrEqual(LOCATIONS.length);
+      expect(within(listbox).getAllByRole("option").length).toBeGreaterThanOrEqual(LOCATIONS.length);
     });
-    fireEvent.change(select, { target: { value: String(MED.id) } });
+    const option = within(listbox).getByRole("option", { name: `${MED.name}, 1 etkinlik` });
+    // Etkinliği olmayan lokasyonda sayı yazmaz.
+    expect(within(listbox).getByRole("option", { name: STADIUM.name })).toBeTruthy();
+    fireEvent.click(option);
+    expect(select.textContent).toBe(MED.name);
 
     const panel = screen.getByRole("region", { name: "Seçili nokta" });
     expect(await within(panel).findByRole("link", { name: /Yemek Şenliği/ })).toBeTruthy();

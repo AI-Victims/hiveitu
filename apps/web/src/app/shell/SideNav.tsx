@@ -50,7 +50,7 @@ export function SideNav({ items, signedIn, user, onAppearance, onSignOut }: Side
         top: 0,
         height: "100dvh",
         flexShrink: 0,
-        width: { md: 88, lg: 275 },
+        width: { md: 88, lg: 275, xl: 300 },
         px: { md: 1, lg: 2 },
         py: 1,
         alignItems: { md: "center", lg: "stretch" },

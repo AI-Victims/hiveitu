@@ -3,7 +3,8 @@ import { Box, Stack } from "@mui/material";
 import { TodayEventsCard } from "../../features/events";
 import { RecentNotificationsCard } from "../../features/notifications";
 
-export const RIGHT_RAIL_WIDTH = 350;
+/** Sağ sütun genişliği; çok geniş ekranda (≥ xl) sayfayı doldurmak için büyür. */
+export const RIGHT_RAIL_WIDTH = { lg: 350, xl: 400 } as const;
 
 /**
  * Geniş ekranda (≥ lg) sağ sütun, X web düzenindeki gibi (#367): menü + içerik + sağ sütun

@@ -54,7 +54,7 @@ export function AppShell() {
         sx={{
           flexGrow: 1,
           minWidth: 0,
-          maxWidth: { md: 920, lg: 760 },
+          maxWidth: { md: 920, lg: 760, xl: 1000 },
           borderLeft: { md: 1 },
           borderRight: { md: 1 },
           borderColor: { md: "divider" },

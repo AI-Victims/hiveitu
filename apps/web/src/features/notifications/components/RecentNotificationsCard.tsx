@@ -1,4 +1,4 @@
-import { Box, Link, List, ListItemButton, Paper, Stack, Typography } from "@mui/material";
+import { Box, Divider, Link, List, ListItemButton, Paper, Stack, Typography } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 
 import { useNotificationsQuery } from "../api";
@@ -35,26 +35,33 @@ export function RecentNotificationsCard() {
         id="recent-notifications-title"
         variant="h6"
         component="h2"
-        sx={{ px: 2, pt: 1.5, pb: 1 }}
+        sx={{ px: 3, py: 1.5 }}
       >
         Son bildirimler
       </Typography>
+      <Divider />
       {query.isPending ? (
-        <Typography color="text.secondary" variant="body2" sx={{ px: 2, pb: 2 }}>
+        <Typography color="text.secondary" variant="body2" sx={{ px: 3, py: 2 }}>
           Yükleniyor…
         </Typography>
       ) : query.isError ? (
-        <Typography color="text.secondary" variant="body2" sx={{ px: 2, pb: 2 }}>
+        <Typography color="text.secondary" variant="body2" sx={{ px: 3, py: 2 }}>
           Bildirimler yüklenemedi.
         </Typography>
       ) : items.length === 0 ? (
-        <Typography color="text.secondary" variant="body2" sx={{ px: 2, pb: 2 }}>
+        <Typography color="text.secondary" variant="body2" sx={{ px: 3, py: 2 }}>
           Henüz bildirimin yok.
         </Typography>
       ) : (
         <List disablePadding>
           {items.slice(0, MAX_ITEMS).map((n) => (
-            <ListItemButton key={n.id} component={RouterLink} to="/notifications" sx={{ px: 2, py: 1 }}>
+            <ListItemButton
+              key={n.id}
+              component={RouterLink}
+              to="/notifications"
+              divider
+              sx={{ px: 3, py: 1.25 }}
+            >
               <Stack direction="row" spacing={1} alignItems="flex-start" sx={{ minWidth: 0 }}>
                 <Box
                   aria-hidden
@@ -85,7 +92,9 @@ export function RecentNotificationsCard() {
           ))}
         </List>
       )}
-      <Box sx={{ px: 2, py: 1.5 }}>
+      {/* Son öğenin çizgisi zaten var; liste yoksa (boş/hata) altbilgiyi ayrıca ayır. */}
+      {items.length === 0 ? <Divider /> : null}
+      <Box sx={{ px: 3, py: 1.5 }}>
         <Link component={RouterLink} to="/notifications" variant="body2" underline="hover">
           Tümünü gör
         </Link>

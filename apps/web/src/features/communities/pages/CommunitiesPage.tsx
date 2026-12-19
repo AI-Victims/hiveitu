@@ -20,7 +20,7 @@ export function CommunitiesPage() {
   const items = communities.data?.items ?? [];
 
   return (
-    <Stack spacing={2} sx={{ maxWidth: 900, mx: "auto", width: "100%", minWidth: 0, py: 2 }}>
+    <Stack spacing={2} sx={{ width: "100%", minWidth: 0, py: 2 }}>
       <Typography variant="h5" component="h1">
         Ders Toplulukları
       </Typography>

@@ -57,7 +57,7 @@ export function PetitionsPage() {
   const actionError = sign.error ?? withdraw.error;
 
   return (
-    <Stack spacing={2} sx={{ maxWidth: 720, mx: "auto", width: "100%" }}>
+    <Stack spacing={2} sx={{ width: "100%" }}>
       <Box
         sx={{
           display: "flex",

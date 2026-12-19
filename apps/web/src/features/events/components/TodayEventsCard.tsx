@@ -1,4 +1,4 @@
-import { Box, Link, List, ListItemButton, Paper, Stack, Typography } from "@mui/material";
+import { Box, Divider, Link, List, ListItemButton, Paper, Stack, Typography } from "@mui/material";
 import { useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 
@@ -23,19 +23,20 @@ export function TodayEventsCard() {
       aria-labelledby="today-events-title"
       sx={{ borderRadius: 2, overflow: "hidden" }}
     >
-      <Typography id="today-events-title" variant="h6" component="h2" sx={{ px: 2, pt: 1.5, pb: 1 }}>
+      <Typography id="today-events-title" variant="h6" component="h2" sx={{ px: 3, py: 1.5 }}>
         Bugün
       </Typography>
+      <Divider />
       {query.isPending ? (
-        <Typography color="text.secondary" variant="body2" sx={{ px: 2, pb: 2 }}>
+        <Typography color="text.secondary" variant="body2" sx={{ px: 3, py: 2 }}>
           Yükleniyor…
         </Typography>
       ) : query.isError ? (
-        <Typography color="text.secondary" variant="body2" sx={{ px: 2, pb: 2 }}>
+        <Typography color="text.secondary" variant="body2" sx={{ px: 3, py: 2 }}>
           Etkinlikler yüklenemedi.
         </Typography>
       ) : events.length === 0 ? (
-        <Typography color="text.secondary" variant="body2" sx={{ px: 2, pb: 2 }}>
+        <Typography color="text.secondary" variant="body2" sx={{ px: 3, py: 2 }}>
           Bugün etkinlik yok.
         </Typography>
       ) : (
@@ -45,7 +46,8 @@ export function TodayEventsCard() {
               key={event.id}
               component={RouterLink}
               to={`/events/${event.id}`}
-              sx={{ px: 2, py: 1 }}
+              divider
+              sx={{ px: 3, py: 1.25 }}
             >
               <Stack spacing={0.25} sx={{ minWidth: 0 }}>
                 <Typography variant="caption" color="text.secondary">
@@ -59,7 +61,9 @@ export function TodayEventsCard() {
           ))}
         </List>
       )}
-      <Box sx={{ px: 2, py: 1.5 }}>
+      {/* Son öğenin çizgisi zaten var; liste yoksa (boş/hata) altbilgiyi ayrıca ayır. */}
+      {events.length === 0 ? <Divider /> : null}
+      <Box sx={{ px: 3, py: 1.5 }}>
         <Link component={RouterLink} to="/events" variant="body2" underline="hover">
           Tüm etkinlikler
         </Link>

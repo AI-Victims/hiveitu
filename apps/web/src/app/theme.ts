@@ -97,8 +97,13 @@ export function createAppTheme(scheme: ColorSchemeName): Theme {
         ],
       },
       // Kabuk içeriğe zaten kenar boşluğu verir; sayfadaki Container ikinci kez eklemesin (#367).
+      // Liste/detay sayfaları içerik sütununu doldurur; yalnızca formlar (sm) dar kalır (#367).
       MuiContainer: {
         defaultProps: { disableGutters: true },
+        styleOverrides: {
+          maxWidthMd: ({ theme }) => ({ [theme.breakpoints.up("md")]: { maxWidth: "none" } }),
+          maxWidthLg: ({ theme }) => ({ [theme.breakpoints.up("lg")]: { maxWidth: "none" } }),
+        },
       },
       // Koyu modda MUI kâğıtlara açık bir katman ekler; X tarzında düz yüzey isteniyor.
       MuiPaper: {

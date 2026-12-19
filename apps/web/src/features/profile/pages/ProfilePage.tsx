@@ -84,7 +84,7 @@ function ProfileView({ profile, isOwn }: { profile: Profile; isOwn: boolean }) {
   const hideBadges = useHideLocationBadgesMutation(profile.id);
 
   return (
-    <Box sx={{ maxWidth: 840, mx: "auto", width: "100%" }}>
+    <Box sx={{ width: "100%" }}>
       <Stack spacing={0.5} sx={{ mb: 3 }}>
         <Typography variant="h4" component="h1" sx={{ overflowWrap: "anywhere" }}>
           {profile.full_name}
