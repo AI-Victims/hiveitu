@@ -16,6 +16,20 @@ const scrimAlpha = Math.round(scrimOpacity * 255)
   .toString(16)
   .padStart(2, "0");
 
+const PAGE_TITLE = {
+  fontSize: "1.75rem",
+  fontWeight: typographyTokens.fontWeight.bold,
+  lineHeight: 1.25,
+  letterSpacing: "-0.01em",
+  "@media (max-width:599.95px)": { fontSize: "1.5rem" },
+} as const;
+
+const SECTION_TITLE = {
+  fontSize: "1.25rem",
+  fontWeight: typographyTokens.fontWeight.bold,
+  lineHeight: 1.3,
+} as const;
+
 export function createAppTheme(scheme: ColorSchemeName): Theme {
   const c = colorSchemes[scheme];
   return createTheme({
@@ -62,6 +76,29 @@ export function createAppTheme(scheme: ColorSchemeName): Theme {
             fontSize: typographyTokens.fontSize.md,
           },
         },
+      },
+      // Seçici düğmeler de ("TÜMÜ / OKUNMAMIŞ") büyük harfsiz (#367).
+      MuiToggleButton: {
+        styleOverrides: {
+          root: {
+            textTransform: "none",
+            fontWeight: typographyTokens.fontWeight.semibold,
+          },
+        },
+      },
+      /**
+       * Sayfa ve bölüm başlıkları her sayfada aynı görünsün (#367). Sayfalar farklı varyantlar
+       * (h4, h5 …) kullansa da `h1` olarak çizilen başlık sayfa başlığı, `h2` bölüm başlığıdır.
+       */
+      MuiTypography: {
+        variants: [
+          { props: { component: "h1" }, style: PAGE_TITLE },
+          { props: { component: "h2" }, style: SECTION_TITLE },
+        ],
+      },
+      // Kabuk içeriğe zaten kenar boşluğu verir; sayfadaki Container ikinci kez eklemesin (#367).
+      MuiContainer: {
+        defaultProps: { disableGutters: true },
       },
       // Koyu modda MUI kâğıtlara açık bir katman ekler; X tarzında düz yüzey isteniyor.
       MuiPaper: {

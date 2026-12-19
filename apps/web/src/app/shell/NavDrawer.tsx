@@ -95,7 +95,10 @@ export function NavDrawer({
             Görünüm
           </ListItemButton>
           {signedIn ? (
-            <ListItemButton onClick={onSignOut} sx={{ minHeight: 44, gap: 1.5, borderRadius: 2 }}>
+            <ListItemButton
+              onClick={onSignOut}
+              sx={{ minHeight: 44, gap: 1.5, borderRadius: 2, color: "error.main", fontWeight: 600 }}
+            >
               <Logout aria-hidden />
               Çıkış yap
             </ListItemButton>

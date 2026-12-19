@@ -1,7 +1,18 @@
 import AddIcon from "@mui/icons-material/Add";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import ContrastOutlined from "@mui/icons-material/ContrastOutlined";
-import { Box, Button, ButtonBase, List, Menu, MenuItem, Typography } from "@mui/material";
+import Logout from "@mui/icons-material/Logout";
+import {
+  Box,
+  Button,
+  ButtonBase,
+  Divider,
+  List,
+  ListItemIcon,
+  Menu,
+  MenuItem,
+  Typography,
+} from "@mui/material";
 import { useState } from "react";
 import { Link as RouterLink, useLocation } from "react-router-dom";
 
@@ -120,6 +131,7 @@ export function SideNav({ items, signedIn, user, onAppearance, onSignOut }: Side
             <MoreHorizIcon aria-hidden sx={{ display: { md: "none", lg: "inline-block" } }} />
           </ButtonBase>
           <Menu
+            slotProps={{ paper: { sx: { minWidth: 220 } } }}
             anchorEl={accountAnchor}
             open={accountAnchor !== null}
             onClose={() => setAccountAnchor(null)}
@@ -133,16 +145,24 @@ export function SideNav({ items, signedIn, user, onAppearance, onSignOut }: Side
                 onAppearance();
               }}
             >
+              <ListItemIcon>
+                <ContrastOutlined fontSize="small" aria-hidden />
+              </ListItemIcon>
               Görünüm
             </MenuItem>
+            <Divider />
+            {/* Çıkış (#367): solda ikon, ikisi de kırmızı; tehlikeli eylem olduğu belli olsun. */}
             <MenuItem
-              sx={{ minHeight: 44 }}
+              sx={{ minHeight: 44, color: "error.main", fontWeight: 600 }}
               onClick={() => {
                 setAccountAnchor(null);
                 onSignOut();
               }}
             >
-              Çıkış yap {handleOf(user?.email)}
+              <ListItemIcon sx={{ color: "inherit" }}>
+                <Logout fontSize="small" aria-hidden />
+              </ListItemIcon>
+              Çıkış yap
             </MenuItem>
           </Menu>
         </>

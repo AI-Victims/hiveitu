@@ -194,10 +194,29 @@ describe("AppShell sol menü (masaüstü)", () => {
     renderShell();
 
     fireEvent.click(mainNav().getByRole("button", { name: "Hesap menüsü", hidden: true }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: /Çıkış yap/ }));
+    // #367: kullanıcı adı menüde yazmaz; ayırıcıdan sonra kırmızı "Çıkış yap".
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Çıkış yap" }));
 
     await waitFor(() => expect(mockApi.logout).toHaveBeenCalled());
     expect(await mainNav().findByRole("link", { name: "Giriş", hidden: true })).toBeTruthy();
+  });
+
+  it("oturum açıkken sağ sütunda Bugün ve Son bildirimler kutuları var (#367)", async () => {
+    signIn();
+    renderShell();
+
+    const rail = screen.getByLabelText("Özet");
+    expect(rail.tagName).toBe("ASIDE");
+    expect(within(rail).getByRole("heading", { name: "Bugün", hidden: true })).toBeTruthy();
+    expect(
+      within(rail).getByRole("heading", { name: "Son bildirimler", hidden: true }),
+    ).toBeTruthy();
+    expect(within(rail).getByRole("link", { name: "Tüm etkinlikler", hidden: true })).toBeTruthy();
+  });
+
+  it("oturum yokken sağ sütun çizilmez (#367)", () => {
+    renderShell();
+    expect(screen.queryByLabelText("Özet")).toBeNull();
   });
 });
 

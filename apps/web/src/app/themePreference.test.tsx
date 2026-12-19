@@ -1,5 +1,5 @@
 /* @vitest-environment jsdom */
-import { useTheme } from "@mui/material";
+import { ThemeProvider, Typography, useTheme } from "@mui/material";
 import { colorSchemes } from "@hiveitu/tokens";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -24,6 +24,33 @@ describe("createAppTheme (#363)", () => {
     expect(t.palette.background.default).toBe(c.background);
     expect(t.palette.text.primary).toBe(c.textPrimary);
     expect(t.palette.divider).toBe(c.border);
+  });
+});
+
+describe("tutarlı başlıklar (#367)", () => {
+  afterEach(() => cleanup());
+
+  it("farklı varyantlı sayfa başlıkları aynı boyut ve kalınlıkta çizilir", () => {
+    render(
+      <ThemeProvider theme={createAppTheme("dim")}>
+        <Typography variant="h4" component="h1">
+          Etkinlikler
+        </Typography>
+        <Typography variant="h5" component="h1">
+          Çalışma Grupları
+        </Typography>
+        <Typography variant="h5" component="h2">
+          Bekleyen Davetlerim
+        </Typography>
+      </ThemeProvider>,
+    );
+    const a = getComputedStyle(screen.getByText("Etkinlikler"));
+    const b = getComputedStyle(screen.getByText("Çalışma Grupları"));
+    expect(a.fontSize).toBe("28px");
+    expect(b.fontSize).toBe(a.fontSize);
+    expect(b.fontWeight).toBe(a.fontWeight);
+    expect(a.fontWeight).toBe("700");
+    expect(getComputedStyle(screen.getByText("Bekleyen Davetlerim")).fontSize).toBe("20px");
   });
 });
 
