@@ -11,7 +11,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { CheckInButton } from "@/features/badges";
-import { ComposeButton } from "@/components/ComposeButton";
+import { COMPOSE_BUTTON_CLEARANCE, ComposeButton } from "@/components/ComposeButton";
 import { createStyles, useTheme } from "@/theme";
 
 import { useEvents, useLocations } from "../api";
@@ -153,7 +153,7 @@ export default function ExploreScreen() {
         onRefresh={onRefresh}
         onEndReached={onEndReached}
         onEndReachedThreshold={0.5}
-        contentContainerStyle={items.length === 0 ? styles.emptyContainer : undefined}
+        contentContainerStyle={items.length === 0 ? styles.emptyContainer : styles.listContent}
         ListEmptyComponent={
           <Text style={styles.emptyText}>
             {happeningNow ? "Şu an süren etkinlik yok." : "Yaklaşan etkinlik yok."}
@@ -317,7 +317,7 @@ const useStyles = createStyles((theme) =>
     panel: {
       maxHeight: "40%",
       paddingTop: theme.spacing[3],
-      paddingBottom: theme.spacing[2],
+      paddingBottom: COMPOSE_BUTTON_CLEARANCE,
       gap: theme.spacing[2],
       backgroundColor: theme.colors.surface,
       borderTopWidth: StyleSheet.hairlineWidth,
@@ -357,6 +357,9 @@ const useStyles = createStyles((theme) =>
     emptyContainer: {
       flexGrow: 1,
       justifyContent: "center",
+    },
+    listContent: {
+      paddingBottom: COMPOSE_BUTTON_CLEARANCE,
     },
     emptyText: {
       paddingHorizontal: theme.spacing[4],

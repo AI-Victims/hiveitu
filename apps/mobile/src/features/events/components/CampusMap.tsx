@@ -59,8 +59,8 @@ export function CampusMap({
             testID={`marker-${location.id}`}
             identifier={String(location.id)}
             coordinate={{ latitude: location.latitude, longitude: location.longitude }}
-            title={location.name}
-            description={count > 0 ? `${count} etkinlik` : undefined}
+            // Yerel bilgi balonu (title/description) bilerek yok: balon arkadaki
+            // iğnelere dokunmayı engelliyordu. Seçili konum alt panelde gösterilir.
             pinColor={
               selected
                 ? theme.colors.secondary

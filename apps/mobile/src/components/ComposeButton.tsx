@@ -3,7 +3,7 @@ import { router, type Href } from "expo-router";
 import { useState, type ComponentProps } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { createStyles, useTheme } from "@/theme";
+import { createStyles, theme as baseTheme, useTheme } from "@/theme";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
@@ -92,6 +92,13 @@ export function ComposeButton({ actions = COMPOSE_ACTIONS }: { actions?: readonl
 }
 
 const FAB_SIZE = 56;
+
+/**
+ * "+" butonunun kapladığı alt alan (buton + kenar boşluğu + nefes payı).
+ * Butonun bulunduğu ekranlar listelerinin altına bu kadar boşluk bırakır,
+ * böylece son satırdaki metin butonun altında kalmaz.
+ */
+export const COMPOSE_BUTTON_CLEARANCE = FAB_SIZE + baseTheme.spacing[4] + baseTheme.spacing[2];
 
 const useStyles = createStyles((theme) =>
   StyleSheet.create({

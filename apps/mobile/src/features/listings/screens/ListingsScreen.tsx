@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { ComposeButton } from "@/components/ComposeButton";
+import { COMPOSE_BUTTON_CLEARANCE, ComposeButton } from "@/components/ComposeButton";
 import { createStyles, useTheme } from "@/theme";
 
 import { useListings } from "../api";
@@ -87,7 +87,7 @@ export default function ListingsScreen() {
         onRefresh={onRefresh}
         onEndReached={onEndReached}
         onEndReachedThreshold={0.5}
-        contentContainerStyle={items.length === 0 ? styles.emptyContainer : undefined}
+        contentContainerStyle={items.length === 0 ? styles.emptyContainer : styles.listContent}
         ListEmptyComponent={
           <Text style={shared.emptyText}>
             {category ? "Bu kategoride ilan yok." : "Henüz ilan yok. İlk ilanı sen aç."}
@@ -199,6 +199,9 @@ const useStyles = createStyles((theme) =>
     filterTextActive: {
       color: theme.colors.primaryContrast,
       fontWeight: theme.fontWeight.bold,
+    },
+    listContent: {
+      paddingBottom: COMPOSE_BUTTON_CLEARANCE,
     },
     emptyContainer: {
       flexGrow: 1,
