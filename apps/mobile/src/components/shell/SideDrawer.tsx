@@ -157,19 +157,13 @@ export function SideDrawer({
   const closePan = useMemo(
     () =>
       PanResponder.create({
-        onMoveShouldSetPanResponder: (_e, g) =>
-          g.dx < -10 && Math.abs(g.dx) > Math.abs(g.dy),
-        onPanResponderMove: (_e, g) =>
-          progress.setValue(Math.max(0, Math.min(1, 1 + g.dx / width))),
+        onMoveShouldSetPanResponder: (_e, g) => g.dx < -10 && Math.abs(g.dx) > Math.abs(g.dy),
+        onPanResponderMove: (_e, g) => progress.setValue(Math.max(0, Math.min(1, 1 + g.dx / width))),
         onPanResponderRelease: (_e, g) => {
           if (g.dx < -width / 2 || g.vx < -0.5) {
             onClose();
           } else {
-            Animated.timing(progress, {
-              toValue: 1,
-              duration: DURATION,
-              useNativeDriver: true,
-            }).start();
+            Animated.timing(progress, { toValue: 1, duration: DURATION, useNativeDriver: true }).start();
           }
         },
       }),
@@ -179,20 +173,16 @@ export function SideDrawer({
   const openPan = useMemo(
     () =>
       PanResponder.create({
-        onMoveShouldSetPanResponder: (_e, g) =>
-          g.dx > 10 && Math.abs(g.dx) > Math.abs(g.dy),
+        onMoveShouldSetPanResponder: (_e, g) => g.dx > 10 && Math.abs(g.dx) > Math.abs(g.dy),
         onPanResponderGrant: () => setMounted(true),
-        onPanResponderMove: (_e, g) =>
-          progress.setValue(Math.max(0, Math.min(1, g.dx / width))),
+        onPanResponderMove: (_e, g) => progress.setValue(Math.max(0, Math.min(1, g.dx / width))),
         onPanResponderRelease: (_e, g) => {
           if (g.dx > width / 3 || g.vx > 0.5) {
             onOpen();
           } else {
-            Animated.timing(progress, {
-              toValue: 0,
-              duration: DURATION,
-              useNativeDriver: true,
-            }).start(() => setMounted(false));
+            Animated.timing(progress, { toValue: 0, duration: DURATION, useNativeDriver: true }).start(
+              () => setMounted(false),
+            );
           }
         },
       }),
@@ -200,18 +190,10 @@ export function SideDrawer({
   );
 
   if (!mounted) {
-    return (
-      <View
-        style={[styles.edge, { width: EDGE_WIDTH }]}
-        {...openPan.panHandlers}
-      />
-    );
+    return <View style={[styles.edge, { width: EDGE_WIDTH }]} {...openPan.panHandlers} />;
   }
 
-  const translateX = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-width, 0],
-  });
+  const translateX = progress.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] });
   const scrimOpacity = progress.interpolate({
     inputRange: [0, 1],
     outputRange: [0, theme.scrimOpacity],
@@ -219,13 +201,7 @@ export function SideDrawer({
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      <Animated.View
-        style={[
-          StyleSheet.absoluteFill,
-          styles.scrim,
-          { opacity: scrimOpacity },
-        ]}
-      >
+      <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, { opacity: scrimOpacity }]}>
         <Pressable
           style={StyleSheet.absoluteFill}
           accessibilityRole="button"
@@ -237,12 +213,7 @@ export function SideDrawer({
         testID="side-drawer"
         style={[
           styles.panel,
-          {
-            width,
-            paddingTop: insets.top,
-            paddingBottom: insets.bottom,
-            transform: [{ translateX }],
-          },
+          { width, paddingTop: insets.top, paddingBottom: insets.bottom, transform: [{ translateX }] },
         ]}
         accessibilityViewIsModal
         // VoiceOver'da iki parmakla "Z" hareketi menüyü kapatır.

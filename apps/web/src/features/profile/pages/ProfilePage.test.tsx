@@ -1,13 +1,6 @@
 /* @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -89,9 +82,7 @@ function mockApi() {
       const profile = profiles[init?.params?.path?.user_id ?? -1];
       if (!profile || profile === "missing") {
         return Promise.resolve({
-          error: {
-            error: { code: "USER_NOT_FOUND", message: "Kullanıcı bulunamadı." },
-          },
+          error: { error: { code: "USER_NOT_FOUND", message: "Kullanıcı bulunamadı." } },
           response: { status: 404 },
         });
       }
@@ -102,10 +93,7 @@ function mockApi() {
   vi.mocked(api.PUT).mockImplementation(((
     _path: string,
     init: { body: { hide_location_badges: boolean } },
-  ) =>
-    Promise.resolve({
-      data: { hide_location_badges: init.body.hide_location_badges },
-    })) as never);
+  ) => Promise.resolve({ data: { hide_location_badges: init.body.hide_location_badges } })) as never);
 }
 
 function renderAt(path: string) {
@@ -146,17 +134,13 @@ describe("ProfilePage", () => {
   it("/profile kendi profilini rozetler, topluluklar ve aktif ilanlarla gösterir", async () => {
     renderAt("/profile");
 
-    expect(
-      await screen.findByRole("heading", { name: "Cemal Can" }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Cemal Can" })).toBeTruthy();
     expect(screen.getByText("Profilim")).toBeTruthy();
 
     const badges = screen.getByRole("list", { name: "Rozetler" });
     expect(within(badges).getByText("Merkez Kütüphane")).toBeTruthy();
     expect(within(badges).getByText("Konum rozeti · 12.12.2026")).toBeTruthy();
-    expect(
-      within(badges).getByText("Aktivite rozeti · 14.12.2026 · Demo"),
-    ).toBeTruthy();
+    expect(within(badges).getByText("Aktivite rozeti · 14.12.2026 · Demo")).toBeTruthy();
 
     const community = screen.getByRole("link", { name: /Veri Yapıları/ });
     expect(community.getAttribute("href")).toBe("/communities/8");
@@ -204,17 +188,11 @@ describe("ProfilePage", () => {
   it("başkasının profilinde anahtar yoktur, gizleme notu ve boş durumlar görünür", async () => {
     renderAt("/profile/2");
 
-    expect(
-      await screen.findByRole("heading", { name: "Ayşe Demir" }),
-    ).toBeTruthy();
-    await waitFor(() =>
-      expect(api.GET).toHaveBeenCalledWith("/api/v1/users/me"),
-    );
+    expect(await screen.findByRole("heading", { name: "Ayşe Demir" })).toBeTruthy();
+    await waitFor(() => expect(api.GET).toHaveBeenCalledWith("/api/v1/users/me"));
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.queryByText("Profilim")).toBeNull();
-    expect(
-      screen.getByText("Bu kullanıcı lokasyon rozetlerini gizliyor."),
-    ).toBeTruthy();
+    expect(screen.getByText("Bu kullanıcı lokasyon rozetlerini gizliyor.")).toBeTruthy();
     expect(screen.getByText("Henüz rozet yok.")).toBeTruthy();
     expect(screen.getByText("Henüz bir topluluğa üye değil.")).toBeTruthy();
     expect(screen.getByText("Aktif ilan yok.")).toBeTruthy();
@@ -232,10 +210,7 @@ describe("ProfilePage", () => {
     renderAt("/profile/abc");
 
     expect(screen.getByText("Kullanıcı bulunamadı.")).toBeTruthy();
-    expect(api.GET).not.toHaveBeenCalledWith(
-      "/api/v1/profiles/{user_id}",
-      expect.anything(),
-    );
+    expect(api.GET).not.toHaveBeenCalledWith("/api/v1/profiles/{user_id}", expect.anything());
   });
 
   it("oturum yoksa giriş ister ve istek atmaz", () => {

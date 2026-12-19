@@ -21,8 +21,7 @@ export type Term = components["schemas"]["TermOut"];
 export type CourseSummary = components["schemas"]["CourseSummaryOut"];
 export type CourseDetail = components["schemas"]["CourseDetailOut"];
 export type Section = components["schemas"]["SectionOut"];
-export type InstructorPreference =
-  components["schemas"]["InstructorPreferenceOut"];
+export type InstructorPreference = components["schemas"]["InstructorPreferenceOut"];
 export type DemandChoice = components["schemas"]["DemandChoiceOut"];
 export type MyDemand = components["schemas"]["MyDemandOut"];
 export type CoursePage = components["schemas"]["Page_CourseSummaryOut_"];
@@ -36,20 +35,11 @@ export const catalogKeys = {
   myDemands: () => ["catalog", "my-demands"] as const,
 };
 
-function toApiError(
-  error: unknown,
-  status: number,
-  fallback: string,
-): CatalogApiError {
+function toApiError(error: unknown, status: number, fallback: string): CatalogApiError {
   const code = extractErrorCode(error);
   const resolvedCode = code ?? (status === 403 ? "FORBIDDEN" : null);
-  const source =
-    resolvedCode && !code ? { error: { code: resolvedCode } } : error;
-  return new CatalogApiError(
-    status,
-    resolvedCode,
-    errorMessage(source, fallback),
-  );
+  const source = resolvedCode && !code ? { error: { code: resolvedCode } } : error;
+  return new CatalogApiError(status, resolvedCode, errorMessage(source, fallback));
 }
 
 async function wrapNetworkError<T>(fn: () => Promise<T>): Promise<T> {
@@ -62,11 +52,7 @@ async function wrapNetworkError<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 export function shouldRetry(failureCount: number, error: unknown): boolean {
-  if (
-    error instanceof CatalogApiError &&
-    error.status >= 400 &&
-    error.status < 500
-  ) {
+  if (error instanceof CatalogApiError && error.status >= 400 && error.status < 500) {
     return false;
   }
   return failureCount < 1;
@@ -115,9 +101,7 @@ export async function fetchCoursesPage({
   return unwrapData(result, "Ders kataloğu yüklenemedi.");
 }
 
-export async function fetchCourseDetail(
-  courseId: number,
-): Promise<CourseDetail> {
+export async function fetchCourseDetail(courseId: number): Promise<CourseDetail> {
   const result = await wrapNetworkError(() =>
     catalogApi.GET("/api/v1/courses/{course_id}", {
       params: { path: { course_id: courseId } },
@@ -177,11 +161,7 @@ export async function deleteCourseDemand(courseId: number): Promise<void> {
     );
   }
   if (result.response && !result.response.ok) {
-    throw toApiError(
-      undefined,
-      result.response.status,
-      "Ders listenizden çıkarılamadı.",
-    );
+    throw toApiError(undefined, result.response.status, "Ders listenizden çıkarılamadı.");
   }
 }
 
@@ -198,8 +178,7 @@ export function useCourses(q: string, enabled = true) {
   const normalizedQ = q.trim();
   return useInfiniteQuery({
     queryKey: catalogKeys.courses(normalizedQ),
-    queryFn: ({ pageParam }) =>
-      fetchCoursesPage({ q: normalizedQ, cursor: pageParam }),
+    queryFn: ({ pageParam }) => fetchCoursesPage({ q: normalizedQ, cursor: pageParam }),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
     enabled,

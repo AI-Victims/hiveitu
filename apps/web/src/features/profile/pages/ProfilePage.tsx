@@ -46,8 +46,7 @@ export function ProfilePage() {
   const requested = parseUserId(params.userId);
   const me = useMeQuery(true);
 
-  const userId =
-    requested === "invalid" ? null : (requested ?? me.data?.id ?? null);
+  const userId = requested === "invalid" ? null : (requested ?? me.data?.id ?? null);
   const profile = useProfileQuery(userId);
   const isOwn = me.data !== undefined && userId === me.data.id;
 
@@ -62,11 +61,7 @@ export function ProfilePage() {
       <Alert
         severity="error"
         action={
-          <Button
-            color="inherit"
-            size="small"
-            onClick={() => void profile.refetch()}
-          >
+          <Button color="inherit" size="small" onClick={() => void profile.refetch()}>
             Tekrar dene
           </Button>
         }
@@ -92,16 +87,10 @@ function ProfileView({ profile, isOwn }: { profile: Profile; isOwn: boolean }) {
   return (
     <Box sx={{ width: "100%" }}>
       <Stack spacing={0.5} sx={{ mb: 3 }}>
-        <Typography
-          variant="h4"
-          component="h1"
-          sx={{ overflowWrap: "anywhere" }}
-        >
+        <Typography variant="h4" component="h1" sx={{ overflowWrap: "anywhere" }}>
           {profile.full_name}
         </Typography>
-        {isOwn ? (
-          <Typography color="text.secondary">Profilim</Typography>
-        ) : null}
+        {isOwn ? <Typography color="text.secondary">Profilim</Typography> : null}
       </Stack>
 
       <Stack spacing={3}>
@@ -137,10 +126,7 @@ function ProfileView({ profile, isOwn }: { profile: Profile; isOwn: boolean }) {
             <List aria-label="Rozetler">
               {profile.badges.map((badge) => (
                 <ListItem key={badgeKey(badge)}>
-                  <ListItemText
-                    primary={badge.name}
-                    secondary={badgeDetail(badge)}
-                  />
+                  <ListItemText primary={badge.name} secondary={badgeDetail(badge)} />
                 </ListItem>
               ))}
             </List>
@@ -159,10 +145,7 @@ function ProfileView({ profile, isOwn }: { profile: Profile; isOwn: boolean }) {
                     to={`/communities/${community.id}`}
                     sx={{ minHeight: 44 }}
                   >
-                    <ListItemText
-                      primary={community.name}
-                      secondary={community.code}
-                    />
+                    <ListItemText primary={community.name} secondary={community.code} />
                   </ListItemButton>
                 </ListItem>
               ))}
@@ -186,15 +169,10 @@ function ProfileView({ profile, isOwn }: { profile: Profile; isOwn: boolean }) {
                       primary={listing.title}
                       secondary={`${listing.place} · ${formatListingDateTime(listing.starts_at)}`}
                       sx={{ minWidth: 0 }}
-                      slotProps={{
-                        primary: { sx: { overflowWrap: "anywhere" } },
-                      }}
+                      slotProps={{ primary: { sx: { overflowWrap: "anywhere" } } }}
                     />
                     <Stack direction="row" spacing={1}>
-                      <Chip
-                        size="small"
-                        label={categoryLabel(listing.category)}
-                      />
+                      <Chip size="small" label={categoryLabel(listing.category)} />
                       <Chip
                         size="small"
                         variant="outlined"

@@ -137,7 +137,6 @@ export default function CoursesScreen() {
     [webBaseUrl],
   );
 
-
   const onNavigationStateChange = useCallback(
     (navigation: WebViewNavigation) => {
       if (!webBaseUrl) return;

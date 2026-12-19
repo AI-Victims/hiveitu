@@ -1,11 +1,4 @@
-import {
-  Button,
-  Card,
-  CardContent,
-  Chip,
-  Stack,
-  Typography,
-} from "@mui/material";
+import { Button, Card, CardContent, Chip, Stack, Typography } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 
 import type { CourseSummary, MyDemand } from "../api";
@@ -99,7 +92,11 @@ export function CourseCard({
             useFlexGap
             flexWrap="wrap"
           >
-            <Button component={RouterLink} to={detailPath} variant="outlined">
+            <Button
+              component={RouterLink}
+              to={detailPath}
+              variant="outlined"
+            >
               Detay ve eğitmenler
             </Button>
 

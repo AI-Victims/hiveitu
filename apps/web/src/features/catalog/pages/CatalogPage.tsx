@@ -32,11 +32,7 @@ import { AuthGate } from "../components/AuthGate";
 import { CourseCard } from "../components/CourseCard";
 import { CourseRow } from "../components/CourseRow";
 import { MyDemandCard } from "../components/MyDemandCard";
-import {
-  errorMessage,
-  isCatalogUnavailable,
-  isForbiddenError,
-} from "../errors";
+import { errorMessage, isCatalogUnavailable, isForbiddenError } from "../errors";
 import {
   type CourseFilterState,
   INITIAL_FILTER_STATE,
@@ -59,17 +55,13 @@ function CatalogContent({ searchDebounceMs = 250 }: CatalogPageProps) {
   const narrow = useMediaQuery(theme.breakpoints.down("sm"), { noSsr: true });
   const compact = narrow || isEmbedPath(location.pathname);
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab: "all" | "mine" =
-    searchParams.get("tab") === "mine" ? "mine" : "all";
+  const activeTab: "all" | "mine" = searchParams.get("tab") === "mine" ? "mine" : "all";
 
   const [searchInput, setSearchInput] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
-  const [filterState, setFilterState] =
-    useState<CourseFilterState>(INITIAL_FILTER_STATE);
+  const [filterState, setFilterState] = useState<CourseFilterState>(INITIAL_FILTER_STATE);
   const [mutationError, setMutationError] = useState<string | null>(null);
-  const [pendingCourseIds, setPendingCourseIds] = useState<Set<number>>(
-    () => new Set(),
-  );
+  const [pendingCourseIds, setPendingCourseIds] = useState<Set<number>>(() => new Set());
   const pendingRef = useRef<Set<number>>(new Set());
 
   useEffect(() => {
@@ -118,9 +110,7 @@ function CatalogContent({ searchDebounceMs = 250 }: CatalogPageProps) {
   const departmentCodes = useMemo(() => {
     const codes = listDepartmentCodes(allCourses);
     if (filterState.department && !codes.includes(filterState.department)) {
-      return [...codes, filterState.department].sort((a, b) =>
-        a.localeCompare(b, "tr"),
-      );
+      return [...codes, filterState.department].sort((a, b) => a.localeCompare(b, "tr"));
     }
     return codes;
   }, [allCourses, filterState.department]);
@@ -246,8 +236,8 @@ function CatalogContent({ searchDebounceMs = 250 }: CatalogPageProps) {
                 Bu dönemin ders listesi henüz yüklenmedi.
               </Alert>
               <Typography variant="body2" color="text.secondary">
-                Yönetici güncel dönemin ders listesini yüklediğinde dersler
-                burada görünecektir.
+                Yönetici güncel dönemin ders listesini yüklediğinde dersler burada
+                görünecektir.
               </Typography>
             </Stack>
           </Paper>
@@ -331,12 +321,8 @@ function CatalogContent({ searchDebounceMs = 250 }: CatalogPageProps) {
                   <Chip
                     label="Tümü"
                     clickable
-                    color={
-                      filterState.department === null ? "primary" : "default"
-                    }
-                    variant={
-                      filterState.department === null ? "filled" : "outlined"
-                    }
+                    color={filterState.department === null ? "primary" : "default"}
+                    variant={filterState.department === null ? "filled" : "outlined"}
                     aria-pressed={filterState.department === null}
                     sx={{ minHeight: 44 }}
                     onClick={() =>
@@ -375,16 +361,9 @@ function CatalogContent({ searchDebounceMs = 250 }: CatalogPageProps) {
             </Stack>
 
             {coursesQuery.isPending ? (
-              <Stack
-                direction="row"
-                spacing={1}
-                alignItems="center"
-                sx={{ py: 2 }}
-              >
+              <Stack direction="row" spacing={1} alignItems="center" sx={{ py: 2 }}>
                 <CircularProgress size={20} />
-                <Typography color="text.secondary">
-                  Dersler yükleniyor…
-                </Typography>
+                <Typography color="text.secondary">Dersler yükleniyor…</Typography>
               </Stack>
             ) : coursesQuery.isError ? (
               <Alert
@@ -413,11 +392,7 @@ function CatalogContent({ searchDebounceMs = 250 }: CatalogPageProps) {
                   <Typography color="text.secondary">
                     Seçilen hızlı filtrelere uyan ders bulunamadı.
                   </Typography>
-                  <Button
-                    type="button"
-                    variant="outlined"
-                    onClick={clearQuickFilters}
-                  >
+                  <Button type="button" variant="outlined" onClick={clearQuickFilters}>
                     Filtreleri temizle
                   </Button>
                 </Stack>
