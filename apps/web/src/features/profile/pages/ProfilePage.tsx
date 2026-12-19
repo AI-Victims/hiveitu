@@ -1,10 +1,11 @@
+import VisibilityOffOutlined from "@mui/icons-material/VisibilityOffOutlined";
+import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
 import {
   Alert,
   Box,
   Button,
   Chip,
   CircularProgress,
-  FormControlLabel,
   Link,
   List,
   ListItem,
@@ -12,7 +13,7 @@ import {
   ListItemText,
   Paper,
   Stack,
-  Switch,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import type { ReactNode } from "react";
@@ -45,7 +46,8 @@ export function ProfilePage() {
   const requested = parseUserId(params.userId);
   const me = useMeQuery(true);
 
-  const userId = requested === "invalid" ? null : (requested ?? me.data?.id ?? null);
+  const userId =
+    requested === "invalid" ? null : (requested ?? me.data?.id ?? null);
   const profile = useProfileQuery(userId);
   const isOwn = me.data !== undefined && userId === me.data.id;
 
@@ -60,7 +62,11 @@ export function ProfilePage() {
       <Alert
         severity="error"
         action={
-          <Button color="inherit" size="small" onClick={() => void profile.refetch()}>
+          <Button
+            color="inherit"
+            size="small"
+            onClick={() => void profile.refetch()}
+          >
             Tekrar dene
           </Button>
         }
@@ -86,39 +92,42 @@ function ProfileView({ profile, isOwn }: { profile: Profile; isOwn: boolean }) {
   return (
     <Box sx={{ width: "100%" }}>
       <Stack spacing={0.5} sx={{ mb: 3 }}>
-        <Typography variant="h4" component="h1" sx={{ overflowWrap: "anywhere" }}>
+        <Typography
+          variant="h4"
+          component="h1"
+          sx={{ overflowWrap: "anywhere" }}
+        >
           {profile.full_name}
         </Typography>
-        {isOwn ? <Typography color="text.secondary">Profilim</Typography> : null}
+        {isOwn ? (
+          <Typography color="text.secondary">Profilim</Typography>
+        ) : null}
       </Stack>
 
       <Stack spacing={3}>
-        <Section title={`Rozetler (${profile.badges.length})`}>
-          {isOwn ? (
-            <Box sx={{ px: 2, pt: 1 }}>
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={profile.hide_location_badges}
-                    disabled={hideBadges.isPending}
-                    onChange={(event) => hideBadges.mutate(event.target.checked)}
-                  />
-                }
-                label="Lokasyon rozetlerimi başkalarından gizle"
+        <Section
+          title={`Rozetler (${profile.badges.length})`}
+          action={
+            isOwn ? (
+              <VisibilityChip
+                hidden={profile.hide_location_badges}
+                disabled={hideBadges.isPending}
+                onToggle={(value) => hideBadges.mutate(value)}
               />
-              <Typography variant="body2" color="text.secondary">
-                {profile.hide_location_badges
-                  ? "Lokasyon rozetlerinizi yalnızca siz görüyorsunuz."
-                  : "Profilinize bakan herkes lokasyon rozetlerinizi görebilir."}
-              </Typography>
-              {hideBadges.error ? (
-                <Alert severity="error" sx={{ mt: 1 }}>
-                  {errorMessage(hideBadges.error)}
-                </Alert>
-              ) : null}
-            </Box>
-          ) : profile.hide_location_badges ? (
-            <Typography variant="body2" color="text.secondary" sx={{ px: 2, pt: 1 }}>
+            ) : null
+          }
+        >
+          {isOwn && hideBadges.error ? (
+            <Alert severity="error" sx={{ mx: 2, mt: 1 }}>
+              {errorMessage(hideBadges.error)}
+            </Alert>
+          ) : null}
+          {!isOwn && profile.hide_location_badges ? (
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              sx={{ px: 2, pt: 1 }}
+            >
               Bu kullanıcı lokasyon rozetlerini gizliyor.
             </Typography>
           ) : null}
@@ -128,7 +137,10 @@ function ProfileView({ profile, isOwn }: { profile: Profile; isOwn: boolean }) {
             <List aria-label="Rozetler">
               {profile.badges.map((badge) => (
                 <ListItem key={badgeKey(badge)}>
-                  <ListItemText primary={badge.name} secondary={badgeDetail(badge)} />
+                  <ListItemText
+                    primary={badge.name}
+                    secondary={badgeDetail(badge)}
+                  />
                 </ListItem>
               ))}
             </List>
@@ -147,7 +159,10 @@ function ProfileView({ profile, isOwn }: { profile: Profile; isOwn: boolean }) {
                     to={`/communities/${community.id}`}
                     sx={{ minHeight: 44 }}
                   >
-                    <ListItemText primary={community.name} secondary={community.code} />
+                    <ListItemText
+                      primary={community.name}
+                      secondary={community.code}
+                    />
                   </ListItemButton>
                 </ListItem>
               ))}
@@ -171,10 +186,15 @@ function ProfileView({ profile, isOwn }: { profile: Profile; isOwn: boolean }) {
                       primary={listing.title}
                       secondary={`${listing.place} · ${formatListingDateTime(listing.starts_at)}`}
                       sx={{ minWidth: 0 }}
-                      slotProps={{ primary: { sx: { overflowWrap: "anywhere" } } }}
+                      slotProps={{
+                        primary: { sx: { overflowWrap: "anywhere" } },
+                      }}
                     />
                     <Stack direction="row" spacing={1}>
-                      <Chip size="small" label={categoryLabel(listing.category)} />
+                      <Chip
+                        size="small"
+                        label={categoryLabel(listing.category)}
+                      />
                       <Chip
                         size="small"
                         variant="outlined"
@@ -197,14 +217,77 @@ function ProfileView({ profile, isOwn }: { profile: Profile; isOwn: boolean }) {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  /** Başlığın sağında küçük bir düğme (ör. rozet görünürlüğü). */
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <Paper variant="outlined" component="section" aria-label={title}>
-      <Typography variant="h6" component="h2" sx={{ px: 2, pt: 1.5 }}>
-        {title}
-      </Typography>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{
+          px: 2,
+          pt: 1.5,
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
+        <Typography variant="h6" component="h2">
+          {title}
+        </Typography>
+        {action}
+      </Stack>
       {children}
     </Paper>
+  );
+}
+
+/**
+ * Lokasyon rozetlerinin görünürlüğü (#373): göz ikonlu küçük düğme. "Herkese açık" ↔ "Yalnızca
+ * sen". Ekran okuyucu için anahtar (switch); açıkken lokasyon rozetleri başkalarından gizlidir.
+ */
+function VisibilityChip({
+  hidden,
+  disabled,
+  onToggle,
+}: {
+  hidden: boolean;
+  disabled: boolean;
+  onToggle: (hidden: boolean) => void;
+}) {
+  return (
+    <Tooltip
+      title={
+        hidden
+          ? "Lokasyon rozetlerinizi yalnızca siz görüyorsunuz."
+          : "Profilinize bakan herkes lokasyon rozetlerinizi görebilir."
+      }
+    >
+      <Chip
+        role="switch"
+        aria-checked={hidden}
+        aria-label="Lokasyon rozetlerimi başkalarından gizle"
+        icon={
+          hidden ? (
+            <VisibilityOffOutlined aria-hidden />
+          ) : (
+            <VisibilityOutlined aria-hidden />
+          )
+        }
+        label={hidden ? "Yalnızca sen" : "Herkese açık"}
+        size="small"
+        variant="outlined"
+        disabled={disabled}
+        onClick={() => onToggle(!hidden)}
+      />
+    </Tooltip>
   );
 }
 
