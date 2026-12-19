@@ -38,7 +38,8 @@ const COMMAND_PATTERNS: Record<FormatCommand, RegExp> = {
   [AI]: /\[\s*a[iıİI]\s*\]/i,
 };
 const FRESH = /\[\s*yen[iıİI]\s*\]/i;
-const SLIDE = /\[\s*slayt\b[^\]]*\]/gi;
+// Sunucudaki gibi: ad "slayt"tan sonra harf gelmemeli (`[slayt3]`, `[slayt abc]` evet; `[slaytlar]` hayır).
+const SLIDE = /\[\s*slayt(?!\p{L})[^\]]*\]/giu;
 const NEW_ANSWER_INFO =
   "Kayıtlı cevaplar bu dokümanı kullanan herkesle paylaşılır. Yeni cevap yalnızca size gösterilir, " +
   "kaydedilmez ve ek yapay zekâ kullanımı demektir. Kayıtlı cevap yanlış ya da yetersizse kullanın. " +
@@ -265,13 +266,13 @@ function CommandBar({
   return (
     <Box>
       <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }} role="group" aria-label="Soru komutları">
-        <Button variant="outlined" size="small" disabled={disabled} onClick={() => setOpen(true)}>
+        <Button variant="outlined" size="small" sx={{ minHeight: 44 }} disabled={disabled} onClick={() => setOpen(true)}>
           [slayt N]
         </Button>
-        <Button variant="outlined" size="small" disabled={disabled} onClick={() => onCommand(SIMPLE)}>
+        <Button variant="outlined" size="small" sx={{ minHeight: 44 }} disabled={disabled} onClick={() => onCommand(SIMPLE)}>
           {SIMPLE}
         </Button>
-        <Button variant="outlined" size="small" disabled={disabled} onClick={() => onCommand(AI)}>
+        <Button variant="outlined" size="small" sx={{ minHeight: 44 }} disabled={disabled} onClick={() => onCommand(AI)}>
           {AI}
         </Button>
       </Stack>

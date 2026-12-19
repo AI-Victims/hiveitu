@@ -493,6 +493,33 @@ describe("AskPage commands (#358)", () => {
     await waitFor(() => expect(input.value).toBe("[slayt 7] [basit] Garantör nedir?"));
   });
 
+  it.each([
+    ["[slayt3] soru", "[slayt 5] soru"],
+    ["[Slayt] soru", "[slayt 5] soru"],
+    ["[slayt abc] soru", "[slayt 5] soru"],
+    ["[slaytlar] soru", "[slayt 5] [slaytlar] soru"],
+  ])("replaces slide commands like the server parses them: %s", async (before, after) => {
+    withDocs(doc(5));
+    renderSlides(PATH);
+    const input = await type(before);
+
+    fireEvent.click(screen.getByRole("button", { name: "[slayt N]" }));
+    fireEvent.change(await screen.findByLabelText("Slayt numarası"), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tamam" }));
+
+    await waitFor(() => expect(input.value).toBe(after));
+  });
+
+  it("gives the command buttons a 44px touch target", async () => {
+    withDocs(doc(5));
+    renderSlides(PATH);
+    await box();
+
+    for (const name of ["[slayt N]", "[basit]", "[ai]"]) {
+      expect(getComputedStyle(screen.getByRole("button", { name })).minHeight).toBe("44px");
+    }
+  });
+
   it("shows the server message of ANSWER_TOO_LONG and the command errors", async () => {
     withDocs(doc(5));
     const message = "Cevap çok uzun olduğu için tamamlanamadı. Sorunuzu daraltın ya da [ai] olmadan tekrar deneyin.";
