@@ -7,6 +7,7 @@ import { AppearanceDialog } from "./shell/AppearanceDialog";
 import { BOTTOM_TABS_HEIGHT, BottomTabs, ComposeFab, MobileTopBar } from "./shell/MobileBars";
 import { NavDrawer } from "./shell/NavDrawer";
 import { navItemsOf, visibleFor } from "./shell/navItems";
+import { RightRail } from "./shell/RightRail";
 import { useCurrentUser, useSignedIn, useSignOut } from "./shell/session";
 import { SideNav } from "./shell/SideNav";
 
@@ -14,7 +15,8 @@ const allNavItems = navItemsOf(featureRoutes);
 
 /**
  * Uygulama kabuğu (HOT), X web düzeni (#363):
- * - Masaüstü (≥ md): solda ikonlu dikey menü, ortada içerik sütunu.
+ * - Masaüstü (≥ md): solda ikonlu dikey menü, ortada içerik sütunu; geniş ekranda (≥ lg, oturum
+ *   açıkken) sağda "Bugün" ve "Son bildirimler" sütunu (#367).
  * - Dar ekran: üstte avatar + logo, altta ikonlu sekmeler, sağ altta "+" ve soldan açılan menü.
  * Menü öğeleri feature'ların `routes.tsx` dosyalarından gelir (`navLabel`, `navIcon`, `navOrder`).
  */
@@ -52,7 +54,7 @@ export function AppShell() {
         sx={{
           flexGrow: 1,
           minWidth: 0,
-          maxWidth: { md: 920 },
+          maxWidth: { md: 920, lg: 760 },
           borderLeft: { md: 1 },
           borderRight: { md: 1 },
           borderColor: { md: "divider" },
@@ -73,6 +75,8 @@ export function AppShell() {
           <Outlet />
         </Box>
       </Box>
+
+      {signedIn ? <RightRail /> : null}
 
       <BottomTabs items={tabs} />
       {signedIn ? <ComposeFab /> : null}
