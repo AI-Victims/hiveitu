@@ -1,5 +1,5 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { router, type Href } from "expo-router";
+import { router, usePathname, type Href } from "expo-router";
 import { useEffect, useMemo, useState, type ComponentProps } from "react";
 import {
   Alert,
@@ -35,6 +35,12 @@ const WIDTH_RATIO = 0.82;
 /** Sol kenarda menüyü kaydırarak açmaya yarayan şeridin genişliği. */
 const EDGE_WIDTH = 16;
 const DURATION = 220;
+/**
+ * Kenar şeridi yalnızca sekmelerin kök ekranlarında var. İç sayfalarda (ilan detayı, yeni ilan,
+ * profil sayfaları) geri düğmesinin ve satırların sol kenarına dokunmayı yutmasın, iOS'ta soldan
+ * kaydırarak geri dönme hareketiyle çakışmasın.
+ */
+const EDGE_ROOTS = new Set(["/", "/courses", "/listings", "/notifications"]);
 
 /** "ayse@itu.edu.tr" → "@ayse" */
 export function handleOf(email: string | undefined): string {
@@ -45,7 +51,7 @@ export function handleOf(email: string | undefined): string {
  * X tarzı soldan açılan menü (#362). Üstte profil (baş harfli avatar, ad, @kullanıcı, rozet ve
  * topluluk sayısı), ortada bağlantılar, altta Görünüm ve Çıkış; en altta tema düğmesi.
  * Arka plana dokunmak, sola kaydırmak ya da Android geri tuşu menüyü kapatır. Kapalıyken sol
- * kenardan sağa kaydırmak menüyü açar.
+ * kenardan sağa kaydırmak menüyü açar (yalnızca sekmelerin kök ekranlarında).
  */
 export function SideDrawer({
   open,
@@ -58,6 +64,7 @@ export function SideDrawer({
 }) {
   const styles = useStyles();
   const theme = useTheme();
+  const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
   const width = Math.min(MAX_WIDTH, screenWidth * WIDTH_RATIO);
@@ -124,7 +131,14 @@ export function SideDrawer({
   );
 
   if (!mounted) {
-    return <View style={[styles.edge, { width: EDGE_WIDTH }]} {...openPan.panHandlers} />;
+    if (!EDGE_ROOTS.has(pathname)) return null;
+    return (
+      <View
+        testID="drawer-edge"
+        style={[styles.edge, { width: EDGE_WIDTH }]}
+        {...openPan.panHandlers}
+      />
+    );
   }
 
   const translateX = progress.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] });
