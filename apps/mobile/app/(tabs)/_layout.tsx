@@ -4,6 +4,7 @@ import type { ComponentProps } from "react";
 
 import { AppHeader } from "@/components/AppHeader";
 import { ShellProvider } from "@/components/shell";
+import { TabBarButton } from "@/components/TabBarButton";
 import { useUnreadCount } from "@/features/notifications";
 import { useTheme } from "@/theme";
 
@@ -46,6 +47,9 @@ export default function TabsLayout() {
           headerShown: !STACK_TABS.has(route.name),
           header: ({ options }) => <AppHeader title={options.title ?? ""} />,
           tabBarShowLabel: false,
+          // Sekmeler arası yumuşak geçiş ve dalga efekti olmayan düğme (#366).
+          animation: "shift",
+          tabBarButton: (props) => <TabBarButton {...props} />,
           tabBarActiveTintColor: theme.colors.textPrimary,
           tabBarInactiveTintColor: theme.colors.textSecondary,
           tabBarStyle: {
