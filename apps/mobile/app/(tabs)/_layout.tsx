@@ -1,17 +1,28 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Tabs } from "expo-router";
+import type { ComponentProps } from "react";
 
+import { AppHeader } from "@/components/AppHeader";
+import { ShellProvider } from "@/components/shell";
 import { useUnreadCount } from "@/features/notifications";
-import { theme } from "@/theme";
+import { useTheme } from "@/theme";
 
-/** Sekme sırası, Türkçe başlıklar ve ikonlar. `name` = `app/(tabs)/` altındaki route dosyası. */
-const TABS = [
-  { name: "index", title: "Keşfet", icon: "explore" },
-  { name: "listings", title: "İlanlar", icon: "campaign" },
-  { name: "courses", title: "Dersler", icon: "school" },
-  { name: "notifications", title: "Bildirimler", icon: "notifications" },
-  { name: "profile", title: "Profil", icon: "person" },
-] as const;
+type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
+
+/**
+ * Sekme sırası, Türkçe başlıklar ve ikonlar (#362, X tarzı). `name` = `app/(tabs)/` altındaki
+ * route dosyası. Seçili sekmede dolu, diğerlerinde çizgi ikon kullanılır; sekme çubuğunda yazı
+ * yoktur. Profil sekme çubuğunda değil, üst çubuktaki avatarla açılan yan menüdedir.
+ */
+const TABS: { name: string; title: string; icon: IconName; activeIcon: IconName }[] = [
+  { name: "index", title: "Keşfet", icon: "compass-outline", activeIcon: "compass" },
+  { name: "courses", title: "Dersler", icon: "school-outline", activeIcon: "school" },
+  { name: "listings", title: "İlanlar", icon: "bullhorn-outline", activeIcon: "bullhorn" },
+  { name: "notifications", title: "Bildirimler", icon: "bell-outline", activeIcon: "bell" },
+];
+
+/** Üst çubuğu kendi yığınında çizen sekmeler (iç sayfaların geri başlığı ile çakışmasın). */
+const STACK_TABS = new Set(["listings", "profile"]);
 
 const BADGE_MAX = 99;
 
@@ -24,49 +35,61 @@ const BADGE_MAX = 99;
  * gösterir). Bildirimler ekranıyla aynı sorgudur; ek istek yoktur, okundu işaretleyince güncellenir.
  */
 export default function TabsLayout() {
+  const theme = useTheme();
   const unread = useUnreadCount();
   const unreadCount = unread.data ?? 0;
 
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: theme.colors.primary,
-        tabBarInactiveTintColor: theme.colors.textSecondary,
-        tabBarStyle: { minHeight: theme.minTouchTarget, backgroundColor: theme.colors.surface },
-        tabBarBadgeStyle: {
-          backgroundColor: theme.colors.error,
-          color: theme.colors.primaryContrast,
-        },
-      }}
-    >
-      {TABS.map(({ name, title, icon }) => {
-        const badged = name === "notifications" && unreadCount > 0;
-        return (
-          <Tabs.Screen
-            key={name}
-            name={name}
-            options={{
-              title,
-              tabBarIcon: ({ color, size }) => (
-                <MaterialIcons
-                  name={icon}
-                  style={{ color }}
-                  size={size}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no"
-                />
-              ),
-              tabBarAccessibilityLabel: badged ? `${title}, ${unreadCount} okunmamış` : title,
-              tabBarBadge: badged
-                ? unreadCount > BADGE_MAX
-                  ? `${BADGE_MAX}+`
-                  : unreadCount
-                : undefined,
-            }}
-          />
-        );
-      })}
-    </Tabs>
+    <ShellProvider>
+      <Tabs
+        screenOptions={({ route }) => ({
+          headerShown: !STACK_TABS.has(route.name),
+          header: ({ options }) => <AppHeader title={options.title ?? ""} />,
+          tabBarShowLabel: false,
+          tabBarActiveTintColor: theme.colors.textPrimary,
+          tabBarInactiveTintColor: theme.colors.textSecondary,
+          tabBarStyle: {
+            minHeight: theme.minTouchTarget,
+            backgroundColor: theme.colors.background,
+            borderTopColor: theme.colors.border,
+          },
+          tabBarBadgeStyle: {
+            backgroundColor: theme.colors.primary,
+            color: theme.colors.primaryContrast,
+          },
+          sceneStyle: { backgroundColor: theme.colors.background },
+        })}
+      >
+        {TABS.map(({ name, title, icon, activeIcon }) => {
+          const badged = name === "notifications" && unreadCount > 0;
+          return (
+            <Tabs.Screen
+              key={name}
+              name={name}
+              options={{
+                title,
+                tabBarIcon: ({ color, size, focused }) => (
+                  <MaterialCommunityIcons
+                    name={focused ? activeIcon : icon}
+                    style={{ color }}
+                    size={size + 2}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no"
+                  />
+                ),
+                tabBarAccessibilityLabel: badged ? `${title}, ${unreadCount} okunmamış` : title,
+                tabBarBadge: badged
+                  ? unreadCount > BADGE_MAX
+                    ? `${BADGE_MAX}+`
+                    : unreadCount
+                  : undefined,
+              }}
+            />
+          );
+        })}
+        {/* Profil yığını sekme çubuğunda görünmez; yan menüden açılır. */}
+        <Tabs.Screen name="profile" options={{ title: "Profil", href: null }} />
+      </Tabs>
+    </ShellProvider>
   );
 }

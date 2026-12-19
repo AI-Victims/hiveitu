@@ -13,11 +13,11 @@ import {
   type TextInputProps,
 } from "react-native";
 
-import { theme } from "@/theme";
+import { createStyles, useTheme } from "@/theme";
 
 import { useCreateListing } from "../api";
 import { DateTimeField } from "../components/DateTimeField";
-import { shared } from "../components/styles";
+import { useSharedStyles } from "../components/styles";
 import { errorMessage } from "../errors";
 import {
   CATEGORY_OPTIONS,
@@ -33,6 +33,9 @@ import {
 
 /** Yeni ilan (T-07.3, FR-36). Açan kişi kapasiteye dahil değil; zaman gelecekte olmalı. */
 export default function NewListingScreen() {
+  const shared = useSharedStyles();
+  const theme = useTheme();
+  const styles = useStyles();
   const [values, setValues] = useState<ListingFormValues>(emptyListingForm);
   const [errors, setErrors] = useState<ListingFormErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
@@ -160,6 +163,9 @@ function Field({
   error,
   ...input
 }: { label: string; hint?: string; error?: string } & Omit<TextInputProps, "accessibilityLabel">) {
+  const shared = useSharedStyles();
+  const theme = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
@@ -179,62 +185,64 @@ function Field({
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    padding: theme.spacing[4],
-    gap: theme.spacing[4],
-  },
-  field: {
-    gap: theme.spacing[2],
-  },
-  label: {
-    color: theme.colors.textPrimary,
-    fontSize: theme.fontSize.sm,
-    fontWeight: theme.fontWeight.semibold,
-  },
-  input: {
-    minHeight: theme.minTouchTarget,
-    paddingHorizontal: theme.spacing[3],
-    borderRadius: theme.spacing[2],
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-    color: theme.colors.textPrimary,
-    fontSize: theme.fontSize.md,
-  },
-  multiline: {
-    minHeight: theme.minTouchTarget * 2,
-    paddingTop: theme.spacing[2],
-    textAlignVertical: "top",
-  },
-  inputError: {
-    borderColor: theme.colors.error,
-  },
-  categories: {
-    flexDirection: "row",
-    gap: theme.spacing[2],
-  },
-  category: {
-    flex: 1,
-    minHeight: theme.minTouchTarget,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: theme.spacing[2],
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-  },
-  categoryActive: {
-    borderColor: theme.colors.primary,
-    backgroundColor: theme.colors.primary,
-  },
-  categoryText: {
-    color: theme.colors.textPrimary,
-    fontSize: theme.fontSize.md,
-    fontWeight: theme.fontWeight.medium,
-  },
-  categoryTextActive: {
-    color: theme.colors.primaryContrast,
-    fontWeight: theme.fontWeight.bold,
-  },
-});
+const useStyles = createStyles((theme) =>
+  StyleSheet.create({
+    content: {
+      padding: theme.spacing[4],
+      gap: theme.spacing[4],
+    },
+    field: {
+      gap: theme.spacing[2],
+    },
+    label: {
+      color: theme.colors.textPrimary,
+      fontSize: theme.fontSize.sm,
+      fontWeight: theme.fontWeight.semibold,
+    },
+    input: {
+      minHeight: theme.minTouchTarget,
+      paddingHorizontal: theme.spacing[3],
+      borderRadius: theme.spacing[2],
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surface,
+      color: theme.colors.textPrimary,
+      fontSize: theme.fontSize.md,
+    },
+    multiline: {
+      minHeight: theme.minTouchTarget * 2,
+      paddingTop: theme.spacing[2],
+      textAlignVertical: "top",
+    },
+    inputError: {
+      borderColor: theme.colors.error,
+    },
+    categories: {
+      flexDirection: "row",
+      gap: theme.spacing[2],
+    },
+    category: {
+      flex: 1,
+      minHeight: theme.minTouchTarget,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: theme.spacing[2],
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surface,
+    },
+    categoryActive: {
+      borderColor: theme.colors.primary,
+      backgroundColor: theme.colors.primary,
+    },
+    categoryText: {
+      color: theme.colors.textPrimary,
+      fontSize: theme.fontSize.md,
+      fontWeight: theme.fontWeight.medium,
+    },
+    categoryTextActive: {
+      color: theme.colors.primaryContrast,
+      fontWeight: theme.fontWeight.bold,
+    },
+  }),
+);

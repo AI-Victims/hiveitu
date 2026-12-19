@@ -98,3 +98,25 @@ export function createTokenStore(): TokenStore {
 
 /** Uygulamanın tek token deposu. */
 export const tokenStore = createTokenStore();
+
+/**
+ * Gizli olmayan küçük kullanıcı tercihleri (ör. görünüm, #362). Uygulamada başka bir kalıcı
+ * depo yok; SecureStore erişimi tek dosyada kalsın diye buradan verilir. Token anahtarlarına
+ * yazılamaz.
+ */
+export const preferenceStore = {
+  get(key: string): Promise<string | null> {
+    assertPreferenceKey(key);
+    return SecureStore.getItemAsync(key);
+  },
+  set(key: string, value: string): Promise<void> {
+    assertPreferenceKey(key);
+    return SecureStore.setItemAsync(key, value);
+  },
+};
+
+function assertPreferenceKey(key: string) {
+  if (key === ACCESS_TOKEN_KEY || key === REFRESH_TOKEN_KEY) {
+    throw new Error("Token anahtarları tercih olarak okunamaz/yazılamaz.");
+  }
+}

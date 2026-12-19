@@ -3,7 +3,7 @@ import { FlatList, Text, View } from "react-native";
 import { type Badge, useBadges } from "../api";
 import { CheckInButton } from "../components/CheckInButton";
 import { LoadState } from "../components/LoadState";
-import { shared } from "../components/styles";
+import { useSharedStyles } from "../components/styles";
 import { DEMO_BANNER, LOCATION_NOTE, locationBadgeDetail } from "../format";
 
 /**
@@ -11,6 +11,7 @@ import { DEMO_BANNER, LOCATION_NOTE, locationBadgeDetail } from "../format";
  * satırın kendi düğmesi var. Konum yalnızca düğmeye basınca okunur (NFR-10).
  */
 export default function CheckInScreen() {
+  const shared = useSharedStyles();
   const badges = useBadges();
 
   if (!badges.data) {
@@ -41,6 +42,7 @@ export default function CheckInScreen() {
 }
 
 function LocationRow({ badge }: { badge: Badge }) {
+  const shared = useSharedStyles();
   if (badge.location_id === null) return null;
   return (
     <View style={shared.row}>

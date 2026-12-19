@@ -1,0 +1,197 @@
+/**
+ * `@hiveitu/tokens` değerlerinin React Native'e tek eşleme noktası. Ekranlar renk, boşluk ve
+ * yazı değerlerini buradan alır; sabit değer yazılmaz.
+ *
+ * Renkler kullanıcının seçtiği şemaya göre değişir (#362): açık, lacivert (`dim`) ya da tam
+ * siyah (`dark`). Bu yüzden renkler `theme` sabitinde değil, `useTheme()` ile okunur. Stil
+ * tabloları `createStyles(t => StyleSheet.create(...))` ile tanımlanır; her şema için bir kez
+ * oluşturulur ve önbellekte tutulur.
+ */
+import {
+  colorSchemes,
+  scrimOpacity,
+  spacing,
+  typography,
+  type ColorSchemeName,
+  type SchemeColors,
+} from "@hiveitu/tokens";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { StyleSheet, useColorScheme, type TextStyle } from "react-native";
+
+import {
+  DEFAULT_THEME_PREFERENCE,
+  themePreferenceStore,
+  type ThemePreference,
+  type ThemePreferenceStore,
+} from "@/lib/themePreference";
+
+type FontWeightName = keyof typeof typography.fontWeight;
+
+// React Native kalınlığı metin olarak ister ("700"); token'lar sayı tutar.
+const fontWeight = Object.fromEntries(
+  Object.entries(typography.fontWeight).map(([name, value]) => [name, String(value)]),
+) as Record<FontWeightName, NonNullable<TextStyle["fontWeight"]>>;
+
+/** Şemadan bağımsız değerler: boşluk, yazı ve dokunma hedefi. */
+export const theme = {
+  spacing,
+  fontSize: typography.fontSize,
+  fontWeight,
+  fontFamily: typography.fontFamily.native,
+  /** Dokunma hedefi alt sınırı (apps/mobile/AGENTS.md). */
+  minTouchTarget: 44,
+  scrimOpacity,
+} as const;
+
+export interface AppTheme {
+  scheme: ColorSchemeName;
+  isDark: boolean;
+  colors: SchemeColors;
+  spacing: typeof theme.spacing;
+  fontSize: typeof theme.fontSize;
+  fontWeight: typeof theme.fontWeight;
+  fontFamily: typeof theme.fontFamily;
+  minTouchTarget: typeof theme.minTouchTarget;
+  scrimOpacity: typeof theme.scrimOpacity;
+}
+
+const themes = Object.fromEntries(
+  (Object.keys(colorSchemes) as ColorSchemeName[]).map((scheme) => [
+    scheme,
+    { ...theme, scheme, isDark: scheme !== "light", colors: colorSchemes[scheme] },
+  ]),
+) as Record<ColorSchemeName, AppTheme>;
+
+/** Verilen şemanın teması (testler ve sağlayıcı dışı kullanım için). */
+export function themeFor(scheme: ColorSchemeName): AppTheme {
+  return themes[scheme];
+}
+
+/** Tercih ve cihaz ayarından etkin şemayı seçer. */
+export function resolveScheme(
+  preference: ThemePreference,
+  system: string | null | undefined,
+): ColorSchemeName {
+  const dark = preference.mode === "dark" || (preference.mode === "system" && system === "dark");
+  return dark ? preference.darkVariant : "light";
+}
+
+// Sağlayıcı yoksa (tek ekran testleri) açık tema kullanılır.
+const ThemeContext = createContext<AppTheme>(themes.light);
+
+interface PreferenceContextValue {
+  preference: ThemePreference;
+  setPreference: (preference: ThemePreference) => void;
+}
+
+const PreferenceContext = createContext<PreferenceContextValue>({
+  preference: DEFAULT_THEME_PREFERENCE,
+  setPreference: () => undefined,
+});
+
+export function useTheme(): AppTheme {
+  return useContext(ThemeContext);
+}
+
+export function useThemePreference(): PreferenceContextValue {
+  return useContext(PreferenceContext);
+}
+
+export interface ThemeProviderProps {
+  children: ReactNode;
+  /** Testler için; varsayılan cihazdaki tercih deposu. */
+  store?: ThemePreferenceStore;
+}
+
+/** Kök sağlayıcı: tercihi cihazdan okur, değişince saklar ve etkin temayı dağıtır. */
+export function ThemeProvider({ children, store = themePreferenceStore }: ThemeProviderProps) {
+  const system = useColorScheme();
+  const [preference, setPreferenceState] = useState<ThemePreference>(DEFAULT_THEME_PREFERENCE);
+  // Okuma sürerken kullanıcı seçim yaptıysa okunan eski değer onu ezmesin.
+  const changedRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    void store.load().then((saved) => {
+      if (active && !changedRef.current) setPreferenceState(saved);
+    });
+    return () => {
+      active = false;
+    };
+  }, [store]);
+
+  const setPreference = useCallback(
+    (next: ThemePreference) => {
+      changedRef.current = true;
+      setPreferenceState(next);
+      void store.save(next);
+    },
+    [store],
+  );
+
+  const scheme = resolveScheme(preference, system);
+  const preferenceValue = useMemo(
+    () => ({ preference, setPreference }),
+    [preference, setPreference],
+  );
+
+  return (
+    <PreferenceContext.Provider value={preferenceValue}>
+      <ThemeContext.Provider value={themes[scheme]}>{children}</ThemeContext.Provider>
+    </PreferenceContext.Provider>
+  );
+}
+
+/**
+ * Temaya bağlı stil tablosu kancası üretir. Tablo her şema için bir kez oluşturulur.
+ *
+ * ```ts
+ * const useStyles = createStyles((t) => StyleSheet.create({ title: { color: t.colors.textPrimary } }));
+ * function Screen() { const styles = useStyles(); ... }
+ * ```
+ */
+export function createStyles<T>(factory: (t: AppTheme) => T): () => T {
+  const cache = new Map<ColorSchemeName, T>();
+  return function useStyles() {
+    const t = useTheme();
+    let styles = cache.get(t.scheme);
+    if (!styles) {
+      styles = factory(t);
+      cache.set(t.scheme, styles);
+    }
+    return styles;
+  };
+}
+
+/** Henüz içeriği olmayan sekme ve giriş ekranlarının ortak düzeni. */
+export const usePlaceholderStyles = createStyles((t) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: t.spacing[4],
+      gap: t.spacing[2],
+      backgroundColor: t.colors.background,
+    },
+    title: {
+      color: t.colors.primary,
+      fontSize: t.fontSize.xl,
+      fontWeight: t.fontWeight.bold,
+    },
+    body: {
+      color: t.colors.textSecondary,
+      fontSize: t.fontSize.md,
+      textAlign: "center",
+    },
+  }),
+);

@@ -1,7 +1,7 @@
 import MapView, { Marker } from "react-native-maps";
 import { StyleSheet } from "react-native";
 
-import { theme } from "@/theme";
+import { createStyles, useTheme } from "@/theme";
 
 import type { CampusEvent, CampusLocation } from "../api";
 
@@ -42,6 +42,8 @@ export function CampusMap({
   selectedId: number | null;
   onSelect: (locationId: number) => void;
 }) {
+  const theme = useTheme();
+  const styles = useStyles();
   return (
     <MapView
       style={styles.map}
@@ -77,8 +79,10 @@ export function CampusMap({
   );
 }
 
-const styles = StyleSheet.create({
-  map: {
-    flex: 1,
-  },
-});
+const useStyles = createStyles((theme) =>
+  StyleSheet.create({
+    map: {
+      flex: 1,
+    },
+  }),
+);

@@ -1,6 +1,15 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { router } from "expo-router";
+import type { ReactNode } from "react";
 import { act, renderRouter, screen } from "expo-router/testing-library";
 import { Text } from "react-native";
+
+// Yığının ilk ekranındaki üst çubuk (#362) kullanıcı adını sorgular; sorgu istemcisi gerekir.
+const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+function wrapper({ children }: { children: ReactNode }) {
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
 
 // `app/` route dosyaları; authFlow.test.tsx'teki gibi feature import kuralının dışından yüklenir.
 const ProfileLayout = jest.requireActual("../../../../app/(tabs)/profile/_layout");
@@ -37,7 +46,7 @@ test("check-in'e doğrudan açılınca geri tuşu profile döner", async () => {
       "profile/badges": Badges,
       "profile/check-in": CheckIn,
     },
-    { initialUrl: "/profile/check-in" },
+    { initialUrl: "/profile/check-in", wrapper },
   );
 
   expect(await screen.findByText("check-in")).toBeOnTheScreen();

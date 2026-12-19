@@ -84,7 +84,6 @@ test("bildirimleri metinleriyle listeler, okunmamışları ve sayısını göste
 
   expect(await screen.findByText('Ayşe Yılmaz "İlan 2" ilanınıza katıldı.')).toBeOnTheScreen();
   expect(screen.getByText('Ayşe Yılmaz "İlan 1" ilanınızdan ayrıldı.')).toBeOnTheScreen();
-  expect(screen.getByRole("header", { name: "Bildirimler" })).toBeOnTheScreen();
   expect(
     await screen.findByRole("button", { name: "Tümünü okundu işaretle, 1 okunmamış" }),
   ).toBeOnTheScreen();

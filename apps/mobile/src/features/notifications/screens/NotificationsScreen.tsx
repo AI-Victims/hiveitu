@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { theme } from "@/theme";
+import { createStyles, useTheme } from "@/theme";
 
 import {
   useMarkAllRead,
@@ -17,6 +17,8 @@ import { formatDateTime, notificationText } from "../eventText";
 
 /** Bildirim merkezi (FR-37): en yeni önce, okunmamışlar vurgulu. */
 export default function NotificationsScreen() {
+  const theme = useTheme();
+  const styles = useStyles();
   const list = useNotifications();
   const unread = useUnreadCount();
   const markRead = useMarkRead();
@@ -61,7 +63,7 @@ export default function NotificationsScreen() {
 
   if (list.isPending) {
     return (
-      <SafeAreaView style={styles.center} edges={["top"]}>
+      <SafeAreaView style={styles.center} edges={[]}>
         <ActivityIndicator
           color={theme.colors.primary}
           accessibilityLabel="Bildirimler yükleniyor"
@@ -72,7 +74,7 @@ export default function NotificationsScreen() {
 
   if (list.isError && !list.data) {
     return (
-      <SafeAreaView style={styles.center} edges={["top"]}>
+      <SafeAreaView style={styles.center} edges={[]}>
         <Text style={styles.errorText} accessibilityRole="alert">
           {errorMessage(list.error)}
         </Text>
@@ -91,11 +93,8 @@ export default function NotificationsScreen() {
   const markAllDisabled = unreadCount === 0 || markAllRead.isPending;
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <View style={styles.header}>
-        <Text style={styles.title} accessibilityRole="header">
-          Bildirimler
-        </Text>
         <Pressable
           style={[styles.secondaryButton, markAllDisabled && styles.disabled]}
           accessibilityRole="button"
@@ -165,6 +164,7 @@ function NotificationRow({
   pending: boolean;
   onPress: () => void;
 }) {
+  const styles = useStyles();
   const text = notificationText(notification);
   const time = formatDateTime(notification.created_at);
 
@@ -207,6 +207,8 @@ function ListFooter({
   failed: boolean;
   onRetry: () => void;
 }) {
+  const theme = useTheme();
+  const styles = useStyles();
   if (loading) {
     return (
       <ActivityIndicator
@@ -231,71 +233,68 @@ function ListFooter({
   return null;
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.background },
-  center: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: theme.spacing[3],
-    padding: theme.spacing[4],
-    backgroundColor: theme.colors.background,
-  },
-  header: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: theme.spacing[2],
-    paddingHorizontal: theme.spacing[4],
-    paddingVertical: theme.spacing[3],
-  },
-  title: {
-    color: theme.colors.primary,
-    fontSize: theme.fontSize.xl,
-    fontWeight: theme.fontWeight.bold,
-  },
-  secondaryButton: {
-    minHeight: theme.minTouchTarget,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: theme.spacing[3],
-    borderRadius: theme.spacing[2],
-    borderWidth: 1,
-    borderColor: theme.colors.primary,
-  },
-  secondaryButtonText: {
-    color: theme.colors.primary,
-    fontSize: theme.fontSize.sm,
-    fontWeight: theme.fontWeight.medium,
-  },
-  disabled: { opacity: 0.5 },
-  listContent: { paddingBottom: theme.spacing[4] },
-  emptyContainer: { flexGrow: 1, alignItems: "center", justifyContent: "center" },
-  emptyText: { color: theme.colors.textSecondary, fontSize: theme.fontSize.md },
-  row: {
-    minHeight: theme.minTouchTarget,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: theme.spacing[2],
-    paddingHorizontal: theme.spacing[4],
-    paddingVertical: theme.spacing[3],
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-    backgroundColor: theme.colors.background,
-  },
-  unreadRow: { backgroundColor: theme.colors.surface },
-  rowBody: { flex: 1, gap: theme.spacing[1] },
-  rowText: { color: theme.colors.textPrimary, fontSize: theme.fontSize.md },
-  unreadText: { fontWeight: theme.fontWeight.bold },
-  rowTime: { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm },
-  unreadDot: {
-    width: theme.spacing[2],
-    height: theme.spacing[2],
-    borderRadius: theme.spacing[1],
-    backgroundColor: theme.colors.primary,
-  },
-  errorText: { color: theme.colors.error, fontSize: theme.fontSize.md, textAlign: "center" },
-  inlineError: { paddingHorizontal: theme.spacing[4], paddingBottom: theme.spacing[2] },
-  footer: { marginVertical: theme.spacing[3], alignSelf: "center" },
-});
+const useStyles = createStyles((theme) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: theme.colors.background },
+    center: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      gap: theme.spacing[3],
+      padding: theme.spacing[4],
+      backgroundColor: theme.colors.background,
+    },
+    header: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: theme.spacing[2],
+      paddingHorizontal: theme.spacing[4],
+      paddingVertical: theme.spacing[3],
+    },
+    secondaryButton: {
+      minHeight: theme.minTouchTarget,
+      justifyContent: "center",
+      alignItems: "center",
+      paddingHorizontal: theme.spacing[3],
+      borderRadius: theme.spacing[2],
+      borderWidth: 1,
+      borderColor: theme.colors.primary,
+    },
+    secondaryButtonText: {
+      color: theme.colors.primary,
+      fontSize: theme.fontSize.sm,
+      fontWeight: theme.fontWeight.medium,
+    },
+    disabled: { opacity: 0.5 },
+    listContent: { paddingBottom: theme.spacing[4] },
+    emptyContainer: { flexGrow: 1, alignItems: "center", justifyContent: "center" },
+    emptyText: { color: theme.colors.textSecondary, fontSize: theme.fontSize.md },
+    row: {
+      minHeight: theme.minTouchTarget,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing[2],
+      paddingHorizontal: theme.spacing[4],
+      paddingVertical: theme.spacing[3],
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.border,
+      backgroundColor: theme.colors.background,
+    },
+    unreadRow: { backgroundColor: theme.colors.surface },
+    rowBody: { flex: 1, gap: theme.spacing[1] },
+    rowText: { color: theme.colors.textPrimary, fontSize: theme.fontSize.md },
+    unreadText: { fontWeight: theme.fontWeight.bold },
+    rowTime: { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm },
+    unreadDot: {
+      width: theme.spacing[2],
+      height: theme.spacing[2],
+      borderRadius: theme.spacing[1],
+      backgroundColor: theme.colors.primary,
+    },
+    errorText: { color: theme.colors.error, fontSize: theme.fontSize.md, textAlign: "center" },
+    inlineError: { paddingHorizontal: theme.spacing[4], paddingBottom: theme.spacing[2] },
+    footer: { marginVertical: theme.spacing[3], alignSelf: "center" },
+  }),
+);

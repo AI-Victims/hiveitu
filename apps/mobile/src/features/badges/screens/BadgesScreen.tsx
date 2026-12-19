@@ -4,7 +4,7 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native"
 
 import { type Badge, useBadges } from "../api";
 import { LoadState } from "../components/LoadState";
-import { shared } from "../components/styles";
+import { useSharedStyles } from "../components/styles";
 import { activityBadgeDetail, DEMO_BANNER, locationBadgeDetail } from "../format";
 
 function earnedCount(badges: Badge[]): number {
@@ -16,6 +16,7 @@ function earnedCount(badges: Badge[]): number {
  * kazanılmadığıyla. Check-in buradan iki dokunuşta yapılır (NFR-07).
  */
 export default function BadgesScreen() {
+  const shared = useSharedStyles();
   const badges = useBadges();
   const [refreshing, setRefreshing] = useState(false);
 

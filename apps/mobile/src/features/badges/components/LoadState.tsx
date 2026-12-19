@@ -1,12 +1,14 @@
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 
-import { theme } from "@/theme";
+import { useTheme } from "@/theme";
 
 import { errorMessage } from "../errors";
-import { shared } from "./styles";
+import { useSharedStyles } from "./styles";
 
 /** Koleksiyon gelmeden önceki yükleniyor ve hata görünümü (ikisi de iki ekranda aynı). */
 export function LoadState({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const shared = useSharedStyles();
+  const theme = useTheme();
   if (!error) {
     return (
       <View style={shared.center}>

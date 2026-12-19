@@ -15,7 +15,7 @@ import type {
   WebViewHttpErrorEvent,
 } from "react-native-webview/lib/WebViewTypes";
 
-import { theme } from "@/theme";
+import { createStyles, useTheme } from "@/theme";
 
 import { SectionTabs } from "../components/SectionTabs";
 import {
@@ -52,6 +52,7 @@ function readWebBaseUrl(): string | null {
  * - Yalnızca web uygulamasının adresi WebView'da açılır; diğer bağlantılar sistem tarayıcısında.
  */
 export default function CoursesScreen() {
+  const styles = useStyles();
   const webBaseUrl = useMemo(() => readWebBaseUrl(), []);
   const sections = useMemo(() => visibleSections(), []);
   const [selected, setSelected] = useState<CourseSection>(sections[0]);
@@ -177,6 +178,8 @@ export default function CoursesScreen() {
 }
 
 function Loading() {
+  const theme = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.center}>
       <ActivityIndicator color={theme.colors.primary} accessibilityLabel="Dersler yükleniyor" />
@@ -186,6 +189,7 @@ function Loading() {
 }
 
 function Message({ text, onRetry }: { text: string; onRetry?: () => void }) {
+  const styles = useStyles();
   return (
     <View style={styles.center}>
       <Text style={styles.body} accessibilityRole="alert">
@@ -205,39 +209,41 @@ function Message({ text, onRetry }: { text: string; onRetry?: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  webView: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  center: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: theme.spacing[4],
-    gap: theme.spacing[3],
-    backgroundColor: theme.colors.background,
-  },
-  body: {
-    color: theme.colors.textSecondary,
-    fontSize: theme.fontSize.md,
-    textAlign: "center",
-  },
-  button: {
-    minHeight: theme.minTouchTarget,
-    minWidth: theme.minTouchTarget,
-    paddingHorizontal: theme.spacing[4],
-    justifyContent: "center",
-    borderRadius: theme.spacing[2],
-    backgroundColor: theme.colors.primary,
-  },
-  buttonLabel: {
-    color: theme.colors.primaryContrast,
-    fontSize: theme.fontSize.md,
-    fontWeight: theme.fontWeight.semibold,
-  },
-});
+const useStyles = createStyles((theme) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: theme.colors.background,
+    },
+    webView: {
+      flex: 1,
+      backgroundColor: theme.colors.background,
+    },
+    center: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: theme.spacing[4],
+      gap: theme.spacing[3],
+      backgroundColor: theme.colors.background,
+    },
+    body: {
+      color: theme.colors.textSecondary,
+      fontSize: theme.fontSize.md,
+      textAlign: "center",
+    },
+    button: {
+      minHeight: theme.minTouchTarget,
+      minWidth: theme.minTouchTarget,
+      paddingHorizontal: theme.spacing[4],
+      justifyContent: "center",
+      borderRadius: theme.spacing[2],
+      backgroundColor: theme.colors.primary,
+    },
+    buttonLabel: {
+      color: theme.colors.primaryContrast,
+      fontSize: theme.fontSize.md,
+      fontWeight: theme.fontWeight.semibold,
+    },
+  }),
+);
