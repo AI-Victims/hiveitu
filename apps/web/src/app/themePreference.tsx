@@ -54,7 +54,8 @@ export function resolveScheme(preference: ThemePreference, systemDark: boolean):
 
 /**
  * Mobil uygulamanın WebView'u (Dersler sekmesi, #366) kendi etkin temasını sayfa yüklenmeden
- * önce bu global değişkene yazar ve değiştiğinde olayı tetikler. Değer varsa sayfa, kullanıcının
+ * önce ve yüklendikten sonra bu global değişkene yazar, değiştiğinde olayı tetikler. Değeri
+ * yalnızca o WebView yazar; normal tarayıcıda tanımsızdır. Değer varsa sayfa, kullanıcının
  * web tercihini değil uygulamanın temasını kullanır; böylece koyu uygulama içinde açık sayfa
  * açılmaz. Adlar mobildeki `features/courses-webview/embedTheme.ts` ile aynı olmalıdır.
  */
