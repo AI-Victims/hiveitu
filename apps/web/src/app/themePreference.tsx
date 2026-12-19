@@ -1,5 +1,5 @@
 import { CssBaseline, ThemeProvider, useMediaQuery } from "@mui/material";
-import type { ColorSchemeName } from "@hiveitu/tokens";
+import { colorSchemeNames, type ColorSchemeName } from "@hiveitu/tokens";
 import {
   createContext,
   useCallback,
@@ -52,6 +52,22 @@ export function resolveScheme(preference: ThemePreference, systemDark: boolean):
   return dark ? preference.darkVariant : "light";
 }
 
+/**
+ * Mobil uygulamanın WebView'u (Dersler sekmesi, #366) kendi etkin temasını sayfa yüklenmeden
+ * önce bu global değişkene yazar ve değiştiğinde olayı tetikler. Değer varsa sayfa, kullanıcının
+ * web tercihini değil uygulamanın temasını kullanır; böylece koyu uygulama içinde açık sayfa
+ * açılmaz. Adlar mobildeki `features/courses-webview/embedTheme.ts` ile aynı olmalıdır.
+ */
+export const EMBED_SCHEME_GLOBAL = "__HIVEITU_EMBED_SCHEME__";
+export const EMBED_SCHEME_EVENT = "hiveitu:embed-scheme";
+
+export function readEmbedScheme(): ColorSchemeName | null {
+  const value = (window as unknown as Record<string, unknown>)[EMBED_SCHEME_GLOBAL];
+  return (colorSchemeNames as readonly unknown[]).includes(value)
+    ? (value as ColorSchemeName)
+    : null;
+}
+
 function loadPreference(): ThemePreference {
   try {
     return parseThemePreference(window.localStorage.getItem(THEME_PREFERENCE_KEY));
@@ -88,6 +104,7 @@ export function useThemePreference(): PreferenceContextValue {
 export function AppThemeProvider({ children }: { children: ReactNode }) {
   const systemDark = useMediaQuery("(prefers-color-scheme: dark)", { noSsr: true });
   const [preference, setPreferenceState] = useState<ThemePreference>(loadPreference);
+  const [embedScheme, setEmbedScheme] = useState<ColorSchemeName | null>(readEmbedScheme);
 
   const setPreference = useCallback((next: ThemePreference) => {
     setPreferenceState(next);
@@ -103,7 +120,14 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  const scheme = resolveScheme(preference, systemDark);
+  // Mobil uygulama temayı değiştirince WebView'daki sayfa da hemen uysun.
+  useEffect(() => {
+    const onEmbedScheme = () => setEmbedScheme(readEmbedScheme());
+    window.addEventListener(EMBED_SCHEME_EVENT, onEmbedScheme);
+    return () => window.removeEventListener(EMBED_SCHEME_EVENT, onEmbedScheme);
+  }, []);
+
+  const scheme = embedScheme ?? resolveScheme(preference, systemDark);
   const theme = useMemo(() => createAppTheme(scheme), [scheme]);
   const value = useMemo(
     () => ({ preference, setPreference, scheme }),

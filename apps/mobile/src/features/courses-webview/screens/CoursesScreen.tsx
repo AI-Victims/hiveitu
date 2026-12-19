@@ -1,5 +1,5 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   BackHandler,
@@ -18,6 +18,7 @@ import type {
 import { createStyles, useTheme } from "@/theme";
 
 import { SectionTabs } from "../components/SectionTabs";
+import { embedSchemeScript } from "../embedTheme";
 import {
   buildEmbedUrl,
   getWebBaseUrl,
@@ -64,6 +65,12 @@ export default function CoursesScreen() {
   const [loadError, setLoadError] = useState(false);
 
   const webViewRef = useRef<WebView<object>>(null);
+  // Web sayfası uygulamanın temasıyla açılsın; tema değişince açık sayfa da güncellensin (#366).
+  const { scheme } = useTheme();
+  const schemeScript = embedSchemeScript(scheme);
+  useEffect(() => {
+    webViewRef.current?.injectJavaScript(schemeScript);
+  }, [schemeScript]);
   const canGoBackRef = useRef(false);
   const lastRenewRef = useRef(0);
 
@@ -158,6 +165,7 @@ export default function CoursesScreen() {
           accessibilityLabel={`${selected.label} sayfası`}
           source={{ uri }}
           style={styles.webView}
+          injectedJavaScriptBeforeContentLoaded={schemeScript}
           incognito
           setSupportMultipleWindows={false}
           startInLoadingState

@@ -1,13 +1,15 @@
 /* @vitest-environment jsdom */
 import { useTheme } from "@mui/material";
 import { colorSchemes } from "@hiveitu/tokens";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createAppTheme } from "./theme";
 import {
   AppThemeProvider,
   DEFAULT_THEME_PREFERENCE,
+  EMBED_SCHEME_EVENT,
+  EMBED_SCHEME_GLOBAL,
   parseThemePreference,
   resolveScheme,
   THEME_PREFERENCE_KEY,
@@ -63,6 +65,53 @@ describe("AppThemeProvider", () => {
 
   it("saklanan tercihi açılışta uygular", () => {
     window.localStorage.setItem(THEME_PREFERENCE_KEY, JSON.stringify({ mode: "dark", darkVariant: "dim" }));
+    render(
+      <AppThemeProvider>
+        <Probe />
+      </AppThemeProvider>,
+    );
+    expect(screen.getByTestId("bg").textContent).toBe(colorSchemes.dim.background);
+  });
+});
+
+describe("mobil WebView teması (#366)", () => {
+  const win = window as unknown as Record<string, unknown>;
+  beforeEach(() => window.localStorage.clear());
+  afterEach(() => {
+    delete win[EMBED_SCHEME_GLOBAL];
+    cleanup();
+  });
+
+  it("uygulamanın yazdığı şema web tercihinin önüne geçer", () => {
+    window.localStorage.setItem(THEME_PREFERENCE_KEY, JSON.stringify({ mode: "light", darkVariant: "dim" }));
+    win[EMBED_SCHEME_GLOBAL] = "dark";
+    render(
+      <AppThemeProvider>
+        <Probe />
+      </AppThemeProvider>,
+    );
+    expect(screen.getByTestId("bg").textContent).toBe(colorSchemes.dark.background);
+  });
+
+  it("uygulama temayı değiştirince sayfa hemen uyar", () => {
+    win[EMBED_SCHEME_GLOBAL] = "light";
+    render(
+      <AppThemeProvider>
+        <Probe />
+      </AppThemeProvider>,
+    );
+    expect(screen.getByTestId("bg").textContent).toBe(colorSchemes.light.background);
+
+    act(() => {
+      win[EMBED_SCHEME_GLOBAL] = "dim";
+      window.dispatchEvent(new Event(EMBED_SCHEME_EVENT));
+    });
+    expect(screen.getByTestId("bg").textContent).toBe(colorSchemes.dim.background);
+  });
+
+  it("geçersiz değer yok sayılır, web tercihi kullanılır", () => {
+    window.localStorage.setItem(THEME_PREFERENCE_KEY, JSON.stringify({ mode: "dark", darkVariant: "dim" }));
+    win[EMBED_SCHEME_GLOBAL] = "<script>";
     render(
       <AppThemeProvider>
         <Probe />

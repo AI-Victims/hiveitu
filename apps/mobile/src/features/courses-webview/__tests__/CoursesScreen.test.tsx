@@ -1,6 +1,7 @@
 import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import { Linking } from "react-native";
 
+import { embedSchemeScript } from "../embedTheme";
 import { NETWORK_ERROR_MESSAGE } from "../api";
 import CoursesScreen, { CONFIG_ERROR_MESSAGE, LOAD_ERROR_MESSAGE } from "../screens/CoursesScreen";
 
@@ -13,6 +14,7 @@ jest.mock("@/lib/api", () => ({ getApi: () => mockClient }));
 type WebViewProps = {
   source: { uri: string };
   incognito?: boolean;
+  injectedJavaScriptBeforeContentLoaded?: string;
   onShouldStartLoadWithRequest: (request: { url: string }) => boolean;
   onNavigationStateChange: (navigation: { url: string; canGoBack: boolean }) => void;
   onError: () => void;
@@ -72,6 +74,13 @@ test("handoff koduyla katalogu açar; ikinci giriş istemez ve depolamaz", async
   expect(url.searchParams.get("next")).toBe("/embed/courses");
   expect(webView().incognito).toBe(true);
   expect(mockClient.POST).toHaveBeenCalledWith("/api/v1/auth/handoff");
+});
+
+test("web sayfası uygulamanın temasıyla açılır (#366)", async () => {
+  mockClient.POST.mockResolvedValueOnce(handoffOk("kod-1"));
+  await renderScreen();
+  // Sağlayıcı olmadan açık tema etkindir; betik sayfa yüklenmeden önce şemayı yazar.
+  expect(webView().injectedJavaScriptBeforeContentLoaded).toBe(embedSchemeScript("light"));
 });
 
 test("oturum açılana kadar bölümler kilitli; sonra bölüm değişimi yeni handoff istemez", async () => {
