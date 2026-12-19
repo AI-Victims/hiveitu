@@ -11,7 +11,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { createQueryClient } from "@/lib/queryClient";
 import { SessionProvider, useSession } from "@/lib/session";
-import { fontFaces, ThemeProvider, useTheme } from "@/theme";
+import { fontFaces, ThemeProvider, useTheme, useThemePreference } from "@/theme";
 
 const queryClient = createQueryClient();
 
@@ -56,6 +56,7 @@ export default function RootLayout() {
  */
 function ThemedNavigation({ children }: { children: ReactNode }) {
   const theme = useTheme();
+  const { ready } = useThemePreference();
   const navigationTheme = useMemo(() => {
     const base = theme.isDark ? DarkTheme : DefaultTheme;
     return {
@@ -78,6 +79,10 @@ function ThemedNavigation({ children }: { children: ReactNode }) {
       },
     };
   }, [theme]);
+
+  // Saklanan tema okunana kadar açılış ekranı görünür kalır; yoksa cihaz teması kısa bir an
+  // görünüp kullanıcının seçtiği temaya geçer.
+  if (!ready) return null;
 
   return (
     <NavigationThemeProvider value={navigationTheme}>

@@ -1,6 +1,7 @@
 import type { UnauthorizedReason } from "@hiveitu/shared";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { act, fireEvent, renderRouter, screen, waitFor, within } from "expo-router/testing-library";
+import { router } from "expo-router";
 import { StyleSheet } from "react-native";
 
 import { createQueryClient } from "../src/lib/queryClient";
@@ -383,4 +384,23 @@ test("saklanan görünüm tercihi açılışta uygulanır", async () => {
   await waitFor(() =>
     expect(visibleIconNow("Keşfet").color).toBe(themeFor("dark").colors.textPrimary),
   );
+});
+
+test("menüyü açan sol kenar şeridi yalnızca sekmelerin kök ekranlarında var", async () => {
+  await signedInBefore();
+  await renderRouter(APP_DIR);
+  await screen.findByRole("button", { name: "Keşfet" });
+  expect(screen.getByTestId("drawer-edge")).toBeOnTheScreen();
+
+  await act(async () => {
+    router.push("/profile/badges");
+  });
+  await waitFor(() => expect(screen).toHavePathname("/profile/badges"));
+  expect(screen.queryByTestId("drawer-edge")).toBeNull();
+
+  await act(async () => {
+    router.navigate("/listings");
+  });
+  await waitFor(() => expect(screen).toHavePathname("/listings"));
+  expect(screen.getByTestId("drawer-edge")).toBeOnTheScreen();
 });

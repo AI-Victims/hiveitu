@@ -62,3 +62,25 @@ it("bugün etkinlik yoksa bunu söyler", async () => {
   renderCard();
   expect(await screen.findByText("Bugün etkinlik yok.")).toBeTruthy();
 });
+
+it("gece yarısı geçince ertesi günün aralığını ister", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  vi.setSystemTime(new Date(2026, 11, 23, 23, 59));
+  vi.mocked(api.GET).mockResolvedValue({ data: { items: [], next_cursor: null } } as never);
+
+  renderCard();
+  await vi.waitFor(() => expect(vi.mocked(api.GET)).toHaveBeenCalledTimes(1));
+
+  await vi.advanceTimersByTimeAsync(60_000);
+
+  await vi.waitFor(() =>
+    expect(vi.mocked(api.GET)).toHaveBeenLastCalledWith("/api/v1/events", {
+      params: {
+        query: expect.objectContaining({
+          from: new Date(2026, 11, 24).toISOString(),
+          to: new Date(2026, 11, 25).toISOString(),
+        }),
+      },
+    }),
+  );
+});

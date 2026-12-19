@@ -1,5 +1,5 @@
 import { colorSchemes, spacing, typography } from "@hiveitu/tokens";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { Pressable, StyleSheet, Text, useColorScheme } from "react-native";
 
 import {
@@ -194,6 +194,35 @@ describe("ThemeProvider", () => {
     );
     await waitFor(() => expect(store.load).toHaveBeenCalled());
     expect(screen.getByTestId("scheme")).toHaveTextContent("dim");
+  });
+
+  test("saklanan tercih okunana kadar hazır değil; okununca hazır ve tercih uygulanmış", async () => {
+    let resolveLoad: (value: ThemePreference) => void = () => undefined;
+    const store: ThemePreferenceStore = {
+      load: jest.fn(
+        () =>
+          new Promise<ThemePreference>((resolve) => {
+            resolveLoad = resolve;
+          }),
+      ),
+      save: jest.fn(async () => undefined),
+    };
+    function ReadyProbe() {
+      const { ready } = useThemePreference();
+      return <Text testID="ready">{`${ready}:${useTheme().scheme}`}</Text>;
+    }
+    await render(
+      <ThemeProvider store={store}>
+        <ReadyProbe />
+      </ThemeProvider>,
+    );
+    expect(screen.getByTestId("ready")).toHaveTextContent("false:light");
+
+    await act(async () => {
+      resolveLoad({ mode: "dark", darkVariant: "dark" });
+    });
+
+    expect(screen.getByTestId("ready")).toHaveTextContent("true:dark");
   });
 
   test("seçim hemen uygulanır ve saklanır", async () => {
