@@ -467,7 +467,9 @@ def test_chroma_question_vector_upsert_writes_the_signature_only_when_given(fake
     vectors = ChromaStore(path="p").question_vectors()
     collection = vectors._collection(5)
 
-    vectors.upsert(5, 11, [1.0, 0.0], document_id=10, document_version=1, command_signature="biçim=ai")
+    vectors.upsert(
+        5, 11, [1.0, 0.0], document_id=10, document_version=1, command_signature="biçim=ai"
+    )
     vectors.upsert(5, 12, [1.0, 0.0], document_id=10, document_version=1, command_signature="")
 
     (_, first), (_, second) = collection.calls
@@ -512,7 +514,9 @@ def test_chroma_plain_question_query_overfetches_and_keeps_unsigned(fake_chromad
         ],
     }
 
-    hits = vectors.query(5, [0.1, 0.2], document_id=10, document_version=2, k=2, command_signature="")
+    hits = vectors.query(
+        5, [0.1, 0.2], document_id=10, document_version=2, k=2, command_signature=""
+    )
 
     assert _ids(hits) == [4, 5]
     _, kwargs = collection.calls[-1]
@@ -529,12 +533,16 @@ def test_real_chroma_signature_filter_skips_vectors_without_the_field(tmp_path) 
     pytest.importorskip("chromadb")
     vectors = ChromaStore(path=str(tmp_path)).question_vectors()
     vectors.upsert(5, 1, [1.0, 0.0], document_id=10, document_version=1)  # eski biçim
-    vectors.upsert(5, 2, [1.0, 0.0], document_id=10, document_version=1, command_signature="biçim=basit")
+    vectors.upsert(
+        5, 2, [1.0, 0.0], document_id=10, document_version=1, command_signature="biçim=basit"
+    )
 
     commanded = vectors.query(
         5, [1.0, 0.0], document_id=10, document_version=1, k=3, command_signature="biçim=basit"
     )
-    plain = vectors.query(5, [1.0, 0.0], document_id=10, document_version=1, k=3, command_signature="")
+    plain = vectors.query(
+        5, [1.0, 0.0], document_id=10, document_version=1, k=3, command_signature=""
+    )
 
     assert _ids(commanded) == [2]
     assert _ids(plain) == [1]

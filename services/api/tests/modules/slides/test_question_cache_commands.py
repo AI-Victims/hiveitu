@@ -85,7 +85,9 @@ def _rows(db: Session, document_id: int) -> list[DocumentQA]:
     db.expire_all()
     return list(
         db.scalars(
-            select(DocumentQA).where(DocumentQA.document_id == document_id).order_by(DocumentQA.qa_id)
+            select(DocumentQA)
+            .where(DocumentQA.document_id == document_id)
+            .order_by(DocumentQA.qa_id)
         )
     )
 
@@ -95,7 +97,7 @@ def _row(db: Session, document_id: int, question_text: str) -> DocumentQA:
     return row
 
 
-# --- Anahtar ve saklama -----------------------------------------------------------------------------
+# --- Anahtar ve saklama ---------------------------------------------------------------------------
 def test_commanded_key_has_the_signature_prefix(db, as_member, document) -> None:
     _ask(as_member, document["id"], f"[ai] [basit] {Q}?")
 
@@ -113,9 +115,11 @@ def test_plain_key_is_unchanged(db, as_member, document) -> None:
     assert row.question_hash == hashlib.sha256(row.question_norm.encode("utf-8")).hexdigest()
 
 
-# --- Birebir eşleşme --------------------------------------------------------------------------------
+# --- Birebir eşleşme ------------------------------------------------------------------------------
 @pytest.mark.parametrize("question", [f"[basit] {Q}", f"[slayt 2] {Q}", "[slayt 2]", f"[ai] {Q}"])
-def test_repeated_commanded_request_does_not_call_the_ai(as_member, document, fake_llm, question) -> None:
+def test_repeated_commanded_request_does_not_call_the_ai(
+    as_member, document, fake_llm, question
+) -> None:
     first = _ask(as_member, document["id"], question)
     second = _ask(as_member, document["id"], question)
 
@@ -131,7 +135,9 @@ def test_command_order_returns_the_same_row(as_member, document, fake_llm) -> No
     assert second["qa_id"] == first["qa_id"]
 
 
-def test_plain_and_commanded_exact_questions_do_not_share_answers(as_member, document, fake_llm) -> None:
+def test_plain_and_commanded_exact_questions_do_not_share_answers(
+    as_member, document, fake_llm
+) -> None:
     plain = _ask(as_member, document["id"], Q)
     simple = _ask(as_member, document["id"], f"[basit] {Q}")
     plain_again = _ask(as_member, document["id"], Q)
@@ -153,7 +159,7 @@ def test_old_unprefixed_row_matches_plain_but_not_commanded_exact(
     assert fake_llm.calls == 2
 
 
-# --- Benzer eşleşme ---------------------------------------------------------------------------------
+# --- Benzer eşleşme -------------------------------------------------------------------------------
 def test_same_signature_similar_question_reuses_the_answer(as_member, document, fake_llm) -> None:
     first = _ask(as_member, document["id"], f"[basit] {Q}")
     second = _ask(as_member, document["id"], f"{Q_SIMILAR} [basit]")
@@ -196,7 +202,9 @@ def test_plain_vector_is_written_without_a_signature_field(as_member, document, 
     assert spy.queries[-1]["command_signature"] == ""
 
 
-def test_wrong_signature_vector_is_rejected_by_mysql(db, as_member, document, fake_llm, spy) -> None:
+def test_wrong_signature_vector_is_rejected_by_mysql(
+    db, as_member, document, fake_llm, spy
+) -> None:
     """Depo süzgecini atlayan aday (yanlış imzalı vektör) MySQL'de imzasıyla elenir."""
     ai = _ask(as_member, document["id"], f"[ai] {Q}")
     spy.forced = [(ai["qa_id"], 0.99)]
@@ -265,30 +273,42 @@ def test_fresh_neither_reads_nor_writes_the_cache(db, as_member, document, fake_
     assert len(_rows(db, document["id"])) == 1
 
 
-# --- Depo süzgeci (bellek içi; Chroma ile aynı kural) ----------------------------------------------
+# --- Depo süzgeci (bellek içi; Chroma ile aynı kural) ---------------------------------------------
 def test_in_memory_signature_filter_treats_a_missing_field_as_empty() -> None:
     vectors = InMemoryQuestionVectors()
     vectors.upsert(5, 1, [1.0, 0.0], document_id=10, document_version=1)  # alan yok (eski)
-    vectors.upsert(5, 2, [1.0, 0.0], document_id=10, document_version=1, command_signature="biçim=basit")
-    vectors.upsert(5, 3, [0.9, 0.1], document_id=10, document_version=1, command_signature="biçim=ai")
+    vectors.upsert(
+        5, 2, [1.0, 0.0], document_id=10, document_version=1, command_signature="biçim=basit"
+    )
+    vectors.upsert(
+        5, 3, [0.9, 0.1], document_id=10, document_version=1, command_signature="biçim=ai"
+    )
 
     def ids(signature: str) -> list[int]:
-        hits = vectors.query(5, [1.0, 0.0], document_id=10, document_version=1, k=3, command_signature=signature)
+        hits = vectors.query(
+            5, [1.0, 0.0], document_id=10, document_version=1, k=3, command_signature=signature
+        )
         return [qa_id for qa_id, _ in hits]
 
     assert ids("") == [1]
     assert ids("biçim=basit") == [2]
     assert ids("biçim=ai") == [3]
     # İmza verilmezse süzgeç yok (eski davranış).
-    assert {i for i, _ in vectors.query(5, [1.0, 0.0], document_id=10, document_version=1, k=3)} == {1, 2, 3}
+    assert {
+        i for i, _ in vectors.query(5, [1.0, 0.0], document_id=10, document_version=1, k=3)
+    } == {1, 2, 3}
 
 
 def test_in_memory_plain_query_skips_commanded_vectors_before_taking_k() -> None:
     vectors = InMemoryQuestionVectors()
     for qa_id in (1, 2, 3):
-        vectors.upsert(5, qa_id, [1.0, 0.0], document_id=10, document_version=1, command_signature="biçim=ai")
+        vectors.upsert(
+            5, qa_id, [1.0, 0.0], document_id=10, document_version=1, command_signature="biçim=ai"
+        )
     vectors.upsert(5, 4, [0.8, 0.6], document_id=10, document_version=1)
 
-    hits = vectors.query(5, [1.0, 0.0], document_id=10, document_version=1, k=3, command_signature="")
+    hits = vectors.query(
+        5, [1.0, 0.0], document_id=10, document_version=1, k=3, command_signature=""
+    )
 
     assert [qa_id for qa_id, _ in hits] == [4]

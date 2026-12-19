@@ -88,7 +88,9 @@ def test_slide_chunk_limit_is_twenty() -> None:
 def test_slide_without_question_sends_a_fixed_task_instead_of_a_question() -> None:
     llm = FakeLLM("Slayt garantörü anlatır [Slayt #3].")
 
-    service.answer("", _retrieval(_hit(3, "Garantör")), llm=llm, commands=parse_commands("[slayt 3]"))
+    service.answer(
+        "", _retrieval(_hit(3, "Garantör")), llm=llm, commands=parse_commands("[slayt 3]")
+    )
 
     (call,) = llm.calls
     prompt = call["prompt"]
@@ -125,7 +127,9 @@ def test_question_text_never_enters_the_task_tag() -> None:
 def test_task_reply_is_not_turned_into_not_covered_sentence_by_the_prompt() -> None:
     llm = FakeLLM()
 
-    service.answer("", _retrieval(_hit(3, "Garantör")), llm=llm, commands=parse_commands("[slayt 3]"))
+    service.answer(
+        "", _retrieval(_hit(3, "Garantör")), llm=llm, commands=parse_commands("[slayt 3]")
+    )
 
     system = llm.calls[0]["system"]
     assert NOT_COVERED in system  # soru için kural duruyor
@@ -147,7 +151,12 @@ def test_plain_question_has_no_format_lines_and_no_ai_section_rule() -> None:
 def test_simple_adds_a_system_format_line_outside_the_question() -> None:
     llm = FakeLLM()
 
-    service.answer("TCP nedir?", _retrieval(_hit(3, "TCP")), llm=llm, commands=parse_commands("[basit] TCP nedir?"))
+    service.answer(
+        "TCP nedir?",
+        _retrieval(_hit(3, "TCP")),
+        llm=llm,
+        commands=parse_commands("[basit] TCP nedir?"),
+    )
 
     prompt = llm.calls[0]["prompt"]
     before_question = prompt.split("<soru>", 1)[0]
@@ -160,7 +169,12 @@ def test_simple_adds_a_system_format_line_outside_the_question() -> None:
 def test_ai_asks_for_a_labelled_section_and_raises_max_tokens() -> None:
     llm = FakeLLM()
 
-    service.answer("TCP nedir?", _retrieval(_hit(3, "TCP")), llm=llm, commands=parse_commands("[ai] TCP nedir?"))
+    service.answer(
+        "TCP nedir?",
+        _retrieval(_hit(3, "TCP")),
+        llm=llm,
+        commands=parse_commands("[ai] TCP nedir?"),
+    )
 
     (call,) = llm.calls
     before_question = call["prompt"].split("<soru>", 1)[0]
@@ -177,7 +191,10 @@ def test_ai_section_is_kept_labelled_and_its_slide_refs_are_removed() -> None:
     )
 
     result = service.answer(
-        "Garantör nedir?", _retrieval(_hit(3, "Garantör")), llm=llm, commands=parse_commands("[ai] Garantör nedir?")
+        "Garantör nedir?",
+        _retrieval(_hit(3, "Garantör")),
+        llm=llm,
+        commands=parse_commands("[ai] Garantör nedir?"),
     )
 
     main, extra = result.answer_text.split(HEADING)
@@ -190,10 +207,15 @@ def test_ai_section_is_kept_labelled_and_its_slide_refs_are_removed() -> None:
 
 
 def test_refs_only_in_ai_section_do_not_become_page_refs() -> None:
-    llm = FakeLLM("Slayt bunu kısaca söyler.\n\n### AI açıklaması (slaytta yok)\n\nÖrnek [Slayt #3].")
+    llm = FakeLLM(
+        "Slayt bunu kısaca söyler.\n\n### AI açıklaması (slaytta yok)\n\nÖrnek [Slayt #3]."
+    )
 
     result = service.answer(
-        "Garantör nedir?", _retrieval(_hit(3, "Garantör")), llm=llm, commands=parse_commands("[ai] Garantör nedir?")
+        "Garantör nedir?",
+        _retrieval(_hit(3, "Garantör")),
+        llm=llm,
+        commands=parse_commands("[ai] Garantör nedir?"),
     )
 
     assert result.page_refs == []
@@ -202,13 +224,20 @@ def test_refs_only_in_ai_section_do_not_become_page_refs() -> None:
 
 @pytest.mark.parametrize(
     "heading",
-    ["### AI açıklaması (slaytta yok)", "## ai açıklaması (slaytta yok)", "AI açıklaması (slaytta yok):"],
+    [
+        "### AI açıklaması (slaytta yok)",
+        "## ai açıklaması (slaytta yok)",
+        "AI açıklaması (slaytta yok):",
+    ],
 )
 def test_ai_heading_variants_are_recognised(heading: str) -> None:
     llm = FakeLLM(f"Asıl [Slayt #3].\n\n{heading}\n\nEk açıklama [Slayt #3].")
 
     result = service.answer(
-        "Garantör nedir?", _retrieval(_hit(3, "Garantör")), llm=llm, commands=parse_commands("[ai] Garantör nedir?")
+        "Garantör nedir?",
+        _retrieval(_hit(3, "Garantör")),
+        llm=llm,
+        commands=parse_commands("[ai] Garantör nedir?"),
     )
 
     assert result.answer_text.endswith("Ek açıklama.")
@@ -227,7 +256,10 @@ def test_not_covered_main_part_drops_the_ai_section() -> None:
     llm = FakeLLM(f"{NOT_COVERED}\n\n### AI açıklaması (slaytta yok)\n\nGenel bilgi.")
 
     result = service.answer(
-        "Fotosentez?", _retrieval(_hit(3, "TCP")), llm=llm, commands=parse_commands("[ai] Fotosentez?")
+        "Fotosentez?",
+        _retrieval(_hit(3, "TCP")),
+        llm=llm,
+        commands=parse_commands("[ai] Fotosentez?"),
     )
 
     assert result.is_not_covered
@@ -235,14 +267,19 @@ def test_not_covered_main_part_drops_the_ai_section() -> None:
 
 
 # --- [slayt N] + soru: slayta özel "bulunamadı" ---------------------------------------------------
-SLIDE_NOT_COVERED = "Bu soru 3. slaytta bulunamadı. Bütün dokümanda aramak için [slayt 3] olmadan sorun."
+SLIDE_NOT_COVERED = (
+    "Bu soru 3. slaytta bulunamadı. Bütün dokümanda aramak için [slayt 3] olmadan sorun."
+)
 
 
 def test_question_on_one_slide_below_threshold_has_slide_message_without_llm() -> None:
     llm = FakeLLM()
 
     result = service.answer(
-        "Garantör nedir?", _retrieval(), llm=llm, commands=parse_commands("[slayt 3] Garantör nedir?")
+        "Garantör nedir?",
+        _retrieval(),
+        llm=llm,
+        commands=parse_commands("[slayt 3] Garantör nedir?"),
     )
 
     assert llm.calls == []

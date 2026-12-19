@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.llm import StopReason
 from app.modules.ai_usage.models import AIUsageRecord
 from app.modules.slides import service
+from app.modules.slides.chunking import chunk_pages
 from app.modules.slides.models import DocumentQA
 
 API = "/api/v1/slides"
@@ -25,7 +26,9 @@ QUESTION = "TCP el sıkışması nasıl yapılır?"
 REPLY = "TCP üç yollu el sıkışma kullanır [Slayt #2]."
 NOT_COVERED = "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı."
 TOO_LONG = "Cevap çok uzun olduğu için tamamlanamadı. Sorunuzu daraltın."
-TOO_LONG_AI = "Cevap çok uzun olduğu için tamamlanamadı. Sorunuzu daraltın ya da [ai] olmadan tekrar deneyin."
+TOO_LONG_AI = (
+    "Cevap çok uzun olduğu için tamamlanamadı. Sorunuzu daraltın ya da [ai] olmadan tekrar deneyin."
+)
 HEADING = "### AI açıklaması (slaytta yok)"
 
 
@@ -34,10 +37,15 @@ def _long_page(length: int) -> str:
     return " ".join(f"kelime{i}" for i in range(length))[:length].strip()
 
 
-# 500 karakter + 420'şer: 7900 karakter 20 parça, 8300 karakter 21 parça. Uzun sayfanın her
-# parçası aynı kelimeleri taşır: sahte embedder'da soruyla benzerliği eşiğin üstündedir.
-PAGE_20_CHUNKS = _long_page(7900)
-PAGE_21_CHUNKS = ("TCP el sıkışması " * 600)[:8300].strip()
+# Parça sayısı = 1 + ⌈(uzunluk − 500) / 420⌉: 8400 karakter 20 parça, 8800 karakter 21 parça.
+# Uzun sayfanın her parçası aynı kelimeleri taşır: sahte embedder'da soruyla benzerliği eşiğin
+# üstündedir.
+PAGE_20_CHUNKS = _long_page(8400)
+PAGE_21_CHUNKS = ("TCP el sıkışması " * 600)[:8800].strip()
+
+
+def _chunk_count(text: str) -> int:
+    return len(chunk_pages([(1, text)], course_id=1, deck_id=1, document_id=1, document_version=1))
 
 
 @pytest.fixture
@@ -74,7 +82,9 @@ def _rows(db: Session, document_id: int) -> list[DocumentQA]:
     db.expire_all()
     return list(
         db.scalars(
-            select(DocumentQA).where(DocumentQA.document_id == document_id).order_by(DocumentQA.qa_id)
+            select(DocumentQA)
+            .where(DocumentQA.document_id == document_id)
+            .order_by(DocumentQA.qa_id)
         )
     )
 
@@ -107,7 +117,9 @@ def test_invalid_command_is_422_without_ai(
 ) -> None:
     embedded: list[str] = []
     real_embed = embedder.embed
-    monkeypatch.setattr(embedder, "embed", lambda texts: embedded.extend(texts) or real_embed(texts))
+    monkeypatch.setattr(
+        embedder, "embed", lambda texts: embedded.extend(texts) or real_embed(texts)
+    )
 
     response = _ask(as_member, document["id"], question)
 
@@ -129,8 +141,12 @@ def test_unknown_document_is_checked_before_commands(as_member) -> None:
 
 
 # --- Kenar durumlar: slayt yok / metin yok / çok uzun (AI yok) -----------------------------------
-@pytest.mark.parametrize(("slide", "question"), [(50, "[slayt 50]"), (4, "[slayt 4] TCP?"), (0, "[slayt 0]")])
-def test_missing_slide_is_422_without_ai(db, as_member, document, fake_llm, slide, question) -> None:
+@pytest.mark.parametrize(
+    ("slide", "question"), [(50, "[slayt 50]"), (4, "[slayt 4] TCP?"), (0, "[slayt 0]")]
+)
+def test_missing_slide_is_422_without_ai(
+    db, as_member, document, fake_llm, slide, question
+) -> None:
     response = _ask(as_member, document["id"], question)
 
     assert _error(response) == (422, "SLIDE_COMMAND_INVALID", f"Bu dokümanda {slide}. slayt yok.")
@@ -154,6 +170,7 @@ def test_slide_without_text_is_422_without_ai(
 def test_too_long_slide_without_question_is_422_without_ai(
     db, as_moderator, as_member, course_id, upload, make_pdf, fake_llm
 ) -> None:
+    assert _chunk_count(PAGE_21_CHUNKS) == service.SLIDE_CHUNK_LIMIT + 1
     doc = _upload_pages(as_moderator, course_id, upload, make_pdf, PAGE_INTRO, PAGE_21_CHUNKS)
 
     response = _ask(as_member, doc["id"], "[slayt 2]")
@@ -171,6 +188,7 @@ def test_too_long_slide_without_question_is_422_without_ai(
 def test_slide_with_twenty_chunks_is_sent_whole_without_overlap(
     as_moderator, as_member, course_id, upload, make_pdf, fake_llm, prompts
 ) -> None:
+    assert _chunk_count(PAGE_20_CHUNKS) == service.SLIDE_CHUNK_LIMIT
     doc = _upload_pages(as_moderator, course_id, upload, make_pdf, PAGE_INTRO, PAGE_20_CHUNKS)
     fake_llm.reply = "Slayt kelimeleri sıralar [Slayt #2]."
 
@@ -187,7 +205,9 @@ def test_slide_with_twenty_chunks_is_sent_whole_without_overlap(
 def test_too_long_slide_with_question_searches_inside_the_slide(
     as_moderator, as_member, course_id, upload, make_pdf, fake_llm, prompts
 ) -> None:
-    doc = _upload_pages(as_moderator, course_id, upload, make_pdf, "TCP el sıkışması giriş", PAGE_21_CHUNKS)
+    doc = _upload_pages(
+        as_moderator, course_id, upload, make_pdf, "TCP el sıkışması giriş", PAGE_21_CHUNKS
+    )
     fake_llm.reply = "TCP el sıkışması [Slayt #2]."
 
     response = _ask(as_member, doc["id"], "[slayt 2] TCP el sıkışması")
@@ -199,7 +219,9 @@ def test_too_long_slide_with_question_searches_inside_the_slide(
 
 
 # --- [slayt N] ------------------------------------------------------------------------------------
-def test_slide_alone_explains_that_slide_with_a_task(as_member, document, fake_llm, prompts) -> None:
+def test_slide_alone_explains_that_slide_with_a_task(
+    as_member, document, fake_llm, prompts
+) -> None:
     response = _ask(as_member, document["id"], "[slayt 2]")
 
     assert response.status_code == 200, response.text
@@ -245,7 +267,9 @@ def test_plain_not_covered_text_is_unchanged(as_member, document) -> None:
 
 
 # --- [basit] --------------------------------------------------------------------------------------
-def test_simple_uses_normal_search_and_a_format_line(as_member, document, fake_llm, prompts) -> None:
+def test_simple_uses_normal_search_and_a_format_line(
+    as_member, document, fake_llm, prompts
+) -> None:
     response = _ask(as_member, document["id"], f"[basit] {QUESTION}")
 
     assert response.status_code == 200, response.text
@@ -283,7 +307,7 @@ def test_without_ai_no_section_is_asked_for(as_member, document, prompts) -> Non
     assert prompts[0]["max_tokens"] == 4096
 
 
-# --- ANSWER_TOO_LONG ve diğer stop_reason'lar ------------------------------------------------------
+# --- ANSWER_TOO_LONG ve diğer stop_reason'lar -----------------------------------------------------
 @pytest.mark.parametrize(
     ("question", "message"),
     [
@@ -331,7 +355,7 @@ def test_llm_down_on_command_path_is_llm_unavailable(as_member, document, fake_l
     assert response.json()["error"]["code"] == "LLM_UNAVAILABLE"
 
 
-# --- Eşzamanlılık sınırı ve kullanım kaydı komutlu yolda --------------------------------------------
+# --- Eşzamanlılık sınırı ve kullanım kaydı komutlu yolda ------------------------------------------
 @contextmanager
 def _full_slots() -> Iterator[None]:
     with ExitStack() as held:
@@ -340,8 +364,12 @@ def _full_slots() -> Iterator[None]:
         yield
 
 
-@pytest.mark.parametrize("question", ["[slayt 2]", f"[ai] [basit] {QUESTION}", f"[yeni] {QUESTION}"])
-def test_command_path_respects_the_concurrency_limit(db, as_member, document, fake_llm, question) -> None:
+@pytest.mark.parametrize(
+    "question", ["[slayt 2]", f"[ai] [basit] {QUESTION}", f"[yeni] {QUESTION}"]
+)
+def test_command_path_respects_the_concurrency_limit(
+    db, as_member, document, fake_llm, question
+) -> None:
     with _full_slots():
         response = _ask(as_member, document["id"], question)
 
@@ -384,7 +412,9 @@ def test_fresh_calls_the_ai_even_when_an_answer_is_stored(
     assert store.question_vectors()._items.get(course_id, {}) == vectors_before
 
 
-def test_fresh_answer_is_never_stored_or_reused(db, as_member, document, fake_llm, store, course_id) -> None:
+def test_fresh_answer_is_never_stored_or_reused(
+    db, as_member, document, fake_llm, store, course_id
+) -> None:
     _ask(as_member, document["id"], f"[yeni] [basit] {QUESTION}")
     _ask(as_member, document["id"], f"[basit] {QUESTION}")
 

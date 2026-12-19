@@ -15,6 +15,9 @@ Soru önbelleği (#41, ADR-0006): soru önce saklanan cevaplarda aranır (`qcach
 benzer (soru vektörleri `store.question_vectors()`'ta). Değiştirme eski sürüm satırlarını eskimiş
 işaretler, kaldırma dokümanın satırlarını siler; ikisi de doküman satırıyla aynı transaction'dadır.
 Soru vektörleri parçalar gibi MySQL commit'inden sonra yazılır ve silinir; hata loglanır (#144).
+
+Soru komutları (#358, `commands.py`): `[slayt N]`, `[basit]`, `[ai]`, `[yeni]`. Komutlu soru
+önbellekte komut imzasıyla saklanır (`qcache.keyed_norm`); `[yeni]` önbelleği hiç kullanmaz.
 """
 
 import logging
@@ -40,17 +43,21 @@ from app.modules.courses.public import get_course
 
 from . import qcache
 from .chunking import Chunk, chunk_pages
+from .commands import parse_commands
 from .embedding import Embedder
 from .models import FILENAME_MAX, CourseDocument, DocumentQA, utcnow
 from .normalize import normalize_question, question_hash
 from .pdf import PdfUnreadableError, ReaderFactory, pages
 from .service import (
     LLM,
+    SLIDE_CHUNK_LIMIT,
     AnswerResult,
     Citation,
+    Retrieval,
     answer,
     index_chunks,
     retrieve,
+    slide_retrieval,
     stored_citations,
 )
 from .vector_store import QuestionCacheVectors, VectorStore
@@ -80,6 +87,47 @@ class SlidesIndexUnavailableError(AppError):
     status_code = 503
     default_code = "SLIDES_INDEX_UNAVAILABLE"
     default_message = "Slayt asistanı şu anda kullanılamıyor. Lütfen daha sonra tekrar deneyin."
+
+
+class SlideCommandInvalidError(AppError):
+    """`[slayt N]` kullanılamıyor: slayt yok, metni yok ya da açıklanamayacak kadar uzun (#358).
+
+    AI çağrılmaz, önbelleğe yazılmaz.
+    """
+
+    status_code = 422
+    default_code = "SLIDE_COMMAND_INVALID"
+
+
+class AnswerTooLongError(AppError):
+    """AI cevabı `max_tokens`'a takıldı (#358, `stop_reason = MAX_TOKENS`). Cevap gösterilmez."""
+
+    status_code = 422
+    default_code = "ANSWER_TOO_LONG"
+    default_message = "Cevap çok uzun olduğu için tamamlanamadı. Sorunuzu daraltın."
+
+    def __init__(self, *, used_ai: bool) -> None:
+        message = self.default_message
+        if used_ai:
+            message = message.removesuffix(".") + " ya da [ai] olmadan tekrar deneyin."
+        super().__init__(message=message)
+
+
+def _slide_missing(slide: int) -> SlideCommandInvalidError:
+    return SlideCommandInvalidError(message=f"Bu dokümanda {slide}. slayt yok.")
+
+
+def _slide_without_text() -> SlideCommandInvalidError:
+    return SlideCommandInvalidError(message="Bu slaytta okunabilir metin yok.")
+
+
+def _slide_too_long(slide: int) -> SlideCommandInvalidError:
+    return SlideCommandInvalidError(
+        message=(
+            f"{slide}. slayt bu şekilde açıklanamayacak kadar uzun. Slayttaki belli bir konuyu "
+            f"sorun, örneğin: [slayt {slide}] Garantörün sorumluluğu nedir?"
+        )
+    )
 
 
 def _course_not_found() -> NotFoundError:
@@ -479,17 +527,33 @@ def ask(
     LLM gerektiren soru AI çalışmıyormuş gibi 503 alır.
 
     AI yanıtı tamamlanmadıysa (`stop_reason` END değil, #247) kullanım kaydı yazılır, cevap ve
-    soru vektörü saklanmaz, 503 döner.
+    soru vektörü saklanmaz. Token sınırına takılan cevap 422 `ANSWER_TOO_LONG`, reddedilen ya da
+    bilinmeyen sebeple biten cevap 503 `LLM_UNAVAILABLE` alır (#358).
+
+    Komutlar (#358) üyelik kontrolünden sonra ayrıştırılır; geçersizse 422 ve AI çağrılmaz.
+    - `[slayt N]`: slayt yoksa, metni yoksa ya da soru olmadan çok uzunsa 422
+      `SLIDE_COMMAND_INVALID`. Soru yoksa slaytın bütün parçaları gönderilir (arama ve benzer
+      eşleşme yok); soru varsa arama yalnızca o slaytta yapılır.
+    - Önbellek anahtarı komut imzasını taşır; benzer eşleşme yalnızca aynı imzalılar arasındadır.
+    - `[yeni]`: önbellekten okunmaz ve yazılmaz; `qa_id` boş döner. Kullanım kaydı yazılır.
     """
     document = _active_document(db, document_id)
     course_id = document.course_id
     version = document.document_version
     if not _can_read(db, user_id, course_id):
         raise _not_member()
-    norm = normalize_question(question)
-    key = question_hash(norm)
-    # Yalnızca noktalama: hepsi aynı hash'e iner, önbelleğe alınmaz.
-    use_cache = norm != ""
+    commands = parse_commands(question)  # InvalidQuestionCommandError → 422
+    slide = commands.slide
+    if slide is not None and not 1 <= slide <= document.page_count:
+        raise _slide_missing(slide)
+    signature = commands.signature
+    query = commands.question  # komutları çıkarılmış soru; arama, embedding ve prompt bunu alır
+    norm = normalize_question(query)
+    key_norm = qcache.keyed_norm(signature, norm)
+    key = question_hash(key_norm)
+    # Yalnızca noktalama: hepsi aynı hash'e iner, önbelleğe alınmaz. Soru olmadan `[slayt N]`
+    # boş normla da saklanır (anahtarı imzadır). `[yeni]` önbelleği hiç kullanmaz.
+    use_cache = not commands.fresh and (norm != "" or commands.is_slide_task)
 
     if use_cache:
         cached = qcache.reuse_exact(
@@ -506,30 +570,46 @@ def ask(
     settings = get_settings()
     question_vectors = store.question_vectors()
     candidates: list[tuple[int, float]] = []
+    vector: list[float] | None = None
+    # Soru olmadan `[slayt N]` benzer aramaya girmez: soru metni ve vektörü yok.
+    use_similar = use_cache and not commands.is_slide_task
     try:
-        (vector,) = embedder.embed([question])
-        if use_cache:
-            candidates = _similar_candidates(
-                question_vectors,
-                vector,
+        if slide is not None:
+            parts = store.slide_texts(
+                course_id, document_id=document_id, document_version=version, slide_numbers=[slide]
+            ).get(slide, [])
+        if commands.is_slide_task:
+            retrieval = _whole_slide(parts, slide, document_id=document_id, version=version)
+        else:
+            if slide is not None and not parts:
+                raise _slide_without_text()
+            (vector,) = embedder.embed([query])
+            if use_similar:
+                candidates = _similar_candidates(
+                    question_vectors,
+                    vector,
+                    course_id=course_id,
+                    document_id=document_id,
+                    document_version=version,
+                    k=settings.qcache_top_k,
+                    command_signature=signature,
+                )
+            retrieval = retrieve(
+                query,
                 course_id=course_id,
                 document_id=document_id,
                 document_version=version,
-                k=settings.qcache_top_k,
+                store=store,
+                vector=vector,
+                slide_number=slide,
             )
-        retrieval = retrieve(
-            question,
-            course_id=course_id,
-            document_id=document_id,
-            document_version=version,
-            store=store,
-            vector=vector,
-        )
+    except SlideCommandInvalidError:
+        raise
     except Exception as exc:
         logger.error("Slayt araması yapılamadı: document_id=%s", document_id, exc_info=exc)
         raise SlidesIndexUnavailableError() from None
 
-    if use_cache:
+    if use_similar:
         similar = qcache.reuse_similar(
             db,
             document_id=document_id,
@@ -538,6 +618,7 @@ def ask(
             threshold=settings.qcache_similarity_threshold,
             slide_numbers=retrieval.slide_numbers,
             min_overlap=settings.qcache_min_page_overlap,
+            command_signature=signature,
         )
         if similar is not None:
             db.commit()
@@ -558,7 +639,8 @@ def ask(
                 document_id,
             )
             raise LLMUnavailableError()
-    result = answer(question, retrieval, llm=llm)  # LLMUnavailableError → 503 (NFR-09)
+    # LLMUnavailableError → 503 (NFR-09)
+    result = answer(query, retrieval, llm=llm, commands=commands)
     if result.provider is not None:
         # NFR-12: her AI isteğinin kullanımı. Soru ve cevap metni loglanmaz.
         logger.info(
@@ -598,6 +680,8 @@ def ask(
             result.document_id,
             result.document_version,
         )
+        if result.stop_reason == StopReason.MAX_TOKENS:
+            raise AnswerTooLongError(used_ai=commands.ai)  # #358
         raise LLMUnavailableError()
     if not use_cache:
         return result  # cevap ve soru vektörü saklanmaz
@@ -606,7 +690,7 @@ def ask(
         document_id=document_id,
         document_version=version,
         question_text=question,
-        question_norm=norm,
+        question_norm=key_norm,
         question_hash=key,
         answer_text=result.answer_text,
         page_refs=result.page_refs,
@@ -616,23 +700,36 @@ def ask(
         db.rollback()
         raise _document_not_found()  # cevap üretilirken doküman kaldırıldı
     db.commit()
-    try:
-        question_vectors.upsert(
-            course_id,
-            stored.qa_id,
-            vector,
-            document_id=document_id,
-            document_version=stored.document_version,
-        )
-    except Exception as exc:
-        # Cevap saklandı; yalnızca benzer eşleşmede bulunamaz (#144).
-        logger.warning(
-            "Sorunun qcache vektörü yazılamadı: document_id=%s qa_id=%s",
-            document_id,
-            stored.qa_id,
-            exc_info=exc,
-        )
+    if vector is not None:
+        try:
+            question_vectors.upsert(
+                course_id,
+                stored.qa_id,
+                vector,
+                document_id=document_id,
+                document_version=stored.document_version,
+                **({"command_signature": signature} if signature else {}),
+            )
+        except Exception as exc:
+            # Cevap saklandı; yalnızca benzer eşleşmede bulunamaz (#144).
+            logger.warning(
+                "Sorunun qcache vektörü yazılamadı: document_id=%s qa_id=%s",
+                document_id,
+                stored.qa_id,
+                exc_info=exc,
+            )
     return _answer_result(stored, result.citations)
+
+
+def _whole_slide(parts: list[str], slide: int, *, document_id: int, version: int) -> Retrieval:
+    """Soru olmadan `[slayt N]`: metni yoksa ya da çok uzunsa 422, değilse slaytın tamamı."""
+    if not parts:
+        raise _slide_without_text()
+    if len(parts) > SLIDE_CHUNK_LIMIT:
+        raise _slide_too_long(slide)
+    return slide_retrieval(
+        parts, slide_number=slide, document_id=document_id, document_version=version
+    )
 
 
 def _similar_candidates(
@@ -643,11 +740,18 @@ def _similar_candidates(
     document_id: int,
     document_version: int,
     k: int,
+    command_signature: str,
 ) -> list[tuple[int, float]]:
-    """qcache adayları; depo hata verirse benzer adım atlanır (miss'e devam)."""
+    """qcache adayları, yalnızca bu komut imzasıyla (#358); depo hata verirse benzer adım atlanır
+    (miss'e devam)."""
     try:
         return question_vectors.query(
-            course_id, vector, document_id=document_id, document_version=document_version, k=k
+            course_id,
+            vector,
+            document_id=document_id,
+            document_version=document_version,
+            k=k,
+            command_signature=command_signature,
         )
     except Exception as exc:
         logger.warning(
