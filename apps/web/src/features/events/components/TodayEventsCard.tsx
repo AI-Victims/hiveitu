@@ -1,5 +1,5 @@
 import { Box, Divider, Link, List, ListItemButton, Paper, Stack, Typography } from "@mui/material";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 
 import { useEventListQuery } from "../api";
@@ -12,7 +12,15 @@ const MAX_ITEMS = 5;
  * Kabuk yalnızca oturum açıkken ve geniş ekranda çizer.
  */
 export function TodayEventsCard() {
-  const [range] = useState(() => todayRange(new Date()));
+  const [range, setRange] = useState(() => todayRange(new Date()));
+  // Sekme gece yarısını geçerek açık kalırsa kutu yeni güne geçer.
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setRange(todayRange(new Date())),
+      Math.max(0, Date.parse(range.to) - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [range.to]);
   const query = useEventListQuery({ kind: "day", ...range });
   const events = query.data ?? [];
 
