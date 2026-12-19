@@ -18,9 +18,18 @@ export const PAGE_SIZE = 100;
 /** Lokasyon listesi oturum boyunca neredeyse hiç değişmez. */
 const LOCATIONS_STALE_MS = 60 * 60 * 1000;
 
+/**
+ * Liste filtresi (#371): `range` bir haftanın ya da günün etkinlikleri (`from`/`to`, ISO),
+ * `upcoming` henüz bitmemişler, `happening_now` şu an sürenler (FR-32).
+ */
+export type EventListFilter =
+  | { kind: "range"; from: string; to: string }
+  | { kind: "upcoming" }
+  | { kind: "happening_now" };
+
 export const eventKeys = {
   locations: () => ["events", "locations"] as const,
-  list: (happeningNow: boolean) => ["events", "list", { happeningNow }] as const,
+  list: (filter: EventListFilter) => ["events", "list", filter] as const,
 };
 
 async function fetchAllLocations(): Promise<CampusLocation[]> {
@@ -37,10 +46,20 @@ async function fetchAllLocations(): Promise<CampusLocation[]> {
   return items;
 }
 
-async function fetchEvents(happeningNow: boolean, cursor: string | null): Promise<EventPage> {
+async function fetchEvents(filter: EventListFilter, cursor: string | null): Promise<EventPage> {
   // Filtre yoksa API henüz bitmemiş etkinlikleri başlangıç sırasıyla döner.
-  const query: { limit: number; cursor?: string; happening_now?: boolean } = { limit: PAGE_SIZE };
-  if (happeningNow) query.happening_now = true;
+  const query: {
+    limit: number;
+    cursor?: string;
+    from?: string;
+    to?: string;
+    happening_now?: boolean;
+  } = { limit: PAGE_SIZE };
+  if (filter.kind === "happening_now") query.happening_now = true;
+  if (filter.kind === "range") {
+    query.from = filter.from;
+    query.to = filter.to;
+  }
   if (cursor) query.cursor = cursor;
   const result = await getApi().GET("/api/v1/events", { params: { query } });
   return unwrap(result, "Etkinlikler yüklenemedi.");
@@ -55,13 +74,13 @@ export function useLocations() {
 }
 
 /**
- * `happeningNow`: yalnızca şu an süren etkinlikler (FR-32). Filtre değişirken yeni liste gelene
- * kadar öncekisi görünür (harita yükleme göstergesine dönüp sıfırlanmasın).
+ * Filtreye göre etkinlikler. Filtre değişirken yeni liste gelene kadar öncekisi görünür (harita
+ * yükleme göstergesine dönüp sıfırlanmasın).
  */
-export function useEvents(happeningNow: boolean) {
+export function useEvents(filter: EventListFilter) {
   return useInfiniteQuery({
-    queryKey: eventKeys.list(happeningNow),
-    queryFn: ({ pageParam }) => fetchEvents(happeningNow, pageParam),
+    queryKey: eventKeys.list(filter),
+    queryFn: ({ pageParam }) => fetchEvents(filter, pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
     placeholderData: keepPreviousData,

@@ -31,6 +31,49 @@ function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
+function addDays(date: Date, days: number): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+}
+
+/** Haftanın pazartesisi 00:00 (yerel saat). */
+export function startOfWeek(date: Date): Date {
+  const mondayOffset = (date.getDay() + 6) % 7;
+  return addDays(startOfDay(date), -mondayOffset);
+}
+
+export function shiftWeek(weekStart: Date, weeks: number): Date {
+  return addDays(weekStart, weeks * 7);
+}
+
+/** `GET /events?from&to` için pazartesi 00:00 – sonraki pazartesi 00:00. */
+export function weekRange(weekStart: Date): { from: string; to: string } {
+  return { from: weekStart.toISOString(), to: addDays(weekStart, 7).toISOString() };
+}
+
+/** `GET /events?from&to` için bugünün 00:00'ı – yarının 00:00'ı. */
+export function todayRange(now: Date): { from: string; to: string } {
+  const today = startOfDay(now);
+  return { from: today.toISOString(), to: addDays(today, 1).toISOString() };
+}
+
+function dayMonth(date: Date): string {
+  return `${date.getDate()} ${MONTHS[date.getMonth()]}`;
+}
+
+/**
+ * Kısa hafta etiketi (web ile aynı, #367/#371): aynı ay "14 – 20 Aralık 2026", farklı ay
+ * "30 Kasım – 6 Aralık 2026"; yıl değişiyorsa iki tarafta da yıl yazılır.
+ */
+export function formatWeekLabel(weekStart: Date): string {
+  const weekEnd = addDays(weekStart, 6);
+  const end = `${dayMonth(weekEnd)} ${weekEnd.getFullYear()}`;
+  if (weekStart.getFullYear() !== weekEnd.getFullYear()) {
+    return `${dayMonth(weekStart)} ${weekStart.getFullYear()} – ${end}`;
+  }
+  if (weekStart.getMonth() !== weekEnd.getMonth()) return `${dayMonth(weekStart)} – ${end}`;
+  return `${weekStart.getDate()} – ${end}`;
+}
+
 function dayKey(date: Date): string {
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
 }
@@ -48,11 +91,12 @@ export function dayTitle(date: Date, now: Date): string {
 }
 
 /**
- * Etkinlikleri başlangıç gününe göre gruplar; gelen sıra (başlangıç sırası) korunur. Dün başlayıp
- * hâlâ süren bir etkinlik "Bugün" altına girer: takvim geçmiş günle açılmasın.
+ * Etkinlikleri başlangıç gününe göre gruplar; gelen sıra (başlangıç sırası) korunur. `floor`'dan
+ * (varsayılan bugün) önce başlayıp hâlâ süren bir etkinlik `floor` gününe girer: takvim aralığın
+ * dışındaki bir günle açılmasın. Hafta görünümünde `floor` haftanın pazartesisidir.
  */
-export function groupByDay(events: CampusEvent[], now: Date): DaySection[] {
-  const today = startOfDay(now);
+export function groupByDay(events: CampusEvent[], now: Date, floor: Date = now): DaySection[] {
+  const today = startOfDay(floor);
   const sections: DaySection[] = [];
   const byKey = new Map<string, DaySection>();
   for (const event of events) {

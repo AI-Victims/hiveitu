@@ -1,5 +1,15 @@
 import type { CampusEvent } from "../api";
-import { dayTitle, eventsByLocation, groupByDay, timeRange } from "../schedule";
+import {
+  dayTitle,
+  eventsByLocation,
+  formatWeekLabel,
+  groupByDay,
+  shiftWeek,
+  startOfWeek,
+  timeRange,
+  todayRange,
+  weekRange,
+} from "../schedule";
 
 /** Cihazın saat diliminde verilen an (testler hangi dilimde koşarsa koşsun aynı sonucu verir). */
 function at(day: number, hour: number, minute = 0): string {
@@ -68,4 +78,37 @@ test("etkinlikler lokasyona göre toplanır", () => {
   expect(byLocation.get(5)?.map((e) => e.id)).toEqual([1, 3]);
   expect(byLocation.get(9)?.map((e) => e.id)).toEqual([2]);
   expect(byLocation.get(1)).toBeUndefined();
+});
+
+describe("hafta yardımcıları (#371)", () => {
+  test("hafta pazartesi başlar; pazar günü önceki pazartesiye döner", () => {
+    expect(startOfWeek(new Date(2026, 11, 18, 9, 30))).toEqual(new Date(2026, 11, 14));
+    expect(startOfWeek(new Date(2026, 11, 20, 23, 0))).toEqual(new Date(2026, 11, 14));
+    expect(startOfWeek(new Date(2026, 11, 21, 0, 0))).toEqual(new Date(2026, 11, 21));
+  });
+
+  test("hafta ve gün aralığı yerel gece yarısından başlar", () => {
+    const week = new Date(2026, 11, 14);
+    expect(weekRange(week)).toEqual({
+      from: week.toISOString(),
+      to: new Date(2026, 11, 21).toISOString(),
+    });
+    expect(todayRange(new Date(2026, 11, 18, 9, 30))).toEqual({
+      from: new Date(2026, 11, 18).toISOString(),
+      to: new Date(2026, 11, 19).toISOString(),
+    });
+    expect(shiftWeek(week, -1)).toEqual(new Date(2026, 11, 7));
+  });
+
+  test("hafta etiketi web ile aynı kısa biçimde", () => {
+    expect(formatWeekLabel(new Date(2026, 11, 14))).toBe("14 – 20 Aralık 2026");
+    expect(formatWeekLabel(new Date(2026, 10, 30))).toBe("30 Kasım – 6 Aralık 2026");
+    expect(formatWeekLabel(new Date(2026, 11, 28))).toBe("28 Aralık 2026 – 3 Ocak 2027");
+  });
+
+  test("hafta görünümünde aralıktan önce başlayan etkinlik haftanın ilk gününe girer", () => {
+    const now = new Date(2026, 11, 30, 9, 0);
+    const past = event(9, { starts_at: new Date(2026, 11, 6, 22).toISOString() });
+    expect(groupByDay([past], now, new Date(2026, 11, 7)).map((s) => s.key)).toEqual(["2026-12-07"]);
+  });
 });
