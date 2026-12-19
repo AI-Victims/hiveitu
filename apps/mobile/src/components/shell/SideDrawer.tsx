@@ -1,5 +1,5 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { router, type Href } from "expo-router";
+import { router, usePathname, type Href } from "expo-router";
 import { useEffect, useMemo, useState, type ComponentProps } from "react";
 import {
   Alert,
@@ -7,6 +7,7 @@ import {
   BackHandler,
   PanResponder,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -19,16 +20,81 @@ import { useMe, useProfile } from "@/features/profile";
 import { createStyles, useTheme } from "@/theme";
 
 import { Avatar } from "../Avatar";
+import { useCurrentCourseSection } from "./currentCourseSection";
 import { useShell } from "./ShellContext";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
-/** Menünün ana bağlantıları. Yeni bir ekran eklenince buraya bir satır eklenir. */
-export const DRAWER_LINKS: { label: string; icon: IconName; href: Href }[] = [
-  { label: "Profil", icon: "account-outline", href: "/profile" },
-  { label: "Rozetlerim", icon: "medal-outline", href: "/profile/badges" },
-  { label: "Check-in", icon: "map-marker-check-outline", href: "/profile/check-in" },
+/**
+ * Menünün ana bağlantıları; web'deki sol menüyle aynı sıra (#370). Mobilde sayfası olmayanlar
+ * (Topluluklar, Dilekçeler) ve "Hesabım" yoktur. `section`, Dersler sekmesindeki bölümü seçer.
+ */
+export const DRAWER_LINKS: {
+  label: string;
+  icon: IconName;
+  pathname:
+    | "/"
+    | "/courses"
+    | "/listings"
+    | "/notifications"
+    | "/profile"
+    | "/profile/badges"
+    | "/profile/check-in";
+  section?: string;
+}[] = [
+  { label: "Etkinlikler", icon: "calendar-blank-outline", pathname: "/" },
+  {
+    label: "Ders Kataloğu",
+    icon: "school-outline",
+    pathname: "/courses",
+    section: "catalog",
+  },
+  { label: "İlanlar", icon: "bullhorn-outline", pathname: "/listings" },
+  { label: "Bildirimler", icon: "bell-outline", pathname: "/notifications" },
+  {
+    label: "Çalışma Grupları",
+    icon: "account-group-outline",
+    pathname: "/courses",
+    section: "study-groups",
+  },
+  {
+    label: "Slayt Asistanı",
+    icon: "creation-outline",
+    pathname: "/courses",
+    section: "slides",
+  },
+  { label: "Profil", icon: "account-outline", pathname: "/profile" },
+  { label: "Rozetlerim", icon: "medal-outline", pathname: "/profile/badges" },
+  {
+    label: "Check-in",
+    icon: "map-marker-check-outline",
+    pathname: "/profile/check-in",
+  },
 ];
+
+type DrawerLink = (typeof DRAWER_LINKS)[number];
+
+/** Bulunulan sayfa mı? İlanlar alt sayfaları da İlanlar sayılır. */
+export function isActiveLink(
+  link: DrawerLink,
+  pathname: string,
+  courseSection: string | null,
+): boolean {
+  if (link.section)
+    return pathname === "/courses" && courseSection === link.section;
+  if (link.pathname === "/listings") return pathname.startsWith("/listings");
+  return pathname === link.pathname;
+}
+
+function hrefOf(link: DrawerLink): Href {
+  // `t`: aynı bölüm tekrar istenebilsin diye her dokunuşta değişir.
+  return link.section
+    ? {
+        pathname: link.pathname,
+        params: { section: link.section, t: String(Date.now()) },
+      }
+    : link.pathname;
+}
 
 const MAX_WIDTH = 320;
 const WIDTH_RATIO = 0.82;
@@ -91,13 +157,19 @@ export function SideDrawer({
   const closePan = useMemo(
     () =>
       PanResponder.create({
-        onMoveShouldSetPanResponder: (_e, g) => g.dx < -10 && Math.abs(g.dx) > Math.abs(g.dy),
-        onPanResponderMove: (_e, g) => progress.setValue(Math.max(0, Math.min(1, 1 + g.dx / width))),
+        onMoveShouldSetPanResponder: (_e, g) =>
+          g.dx < -10 && Math.abs(g.dx) > Math.abs(g.dy),
+        onPanResponderMove: (_e, g) =>
+          progress.setValue(Math.max(0, Math.min(1, 1 + g.dx / width))),
         onPanResponderRelease: (_e, g) => {
           if (g.dx < -width / 2 || g.vx < -0.5) {
             onClose();
           } else {
-            Animated.timing(progress, { toValue: 1, duration: DURATION, useNativeDriver: true }).start();
+            Animated.timing(progress, {
+              toValue: 1,
+              duration: DURATION,
+              useNativeDriver: true,
+            }).start();
           }
         },
       }),
@@ -107,16 +179,20 @@ export function SideDrawer({
   const openPan = useMemo(
     () =>
       PanResponder.create({
-        onMoveShouldSetPanResponder: (_e, g) => g.dx > 10 && Math.abs(g.dx) > Math.abs(g.dy),
+        onMoveShouldSetPanResponder: (_e, g) =>
+          g.dx > 10 && Math.abs(g.dx) > Math.abs(g.dy),
         onPanResponderGrant: () => setMounted(true),
-        onPanResponderMove: (_e, g) => progress.setValue(Math.max(0, Math.min(1, g.dx / width))),
+        onPanResponderMove: (_e, g) =>
+          progress.setValue(Math.max(0, Math.min(1, g.dx / width))),
         onPanResponderRelease: (_e, g) => {
           if (g.dx > width / 3 || g.vx > 0.5) {
             onOpen();
           } else {
-            Animated.timing(progress, { toValue: 0, duration: DURATION, useNativeDriver: true }).start(
-              () => setMounted(false),
-            );
+            Animated.timing(progress, {
+              toValue: 0,
+              duration: DURATION,
+              useNativeDriver: true,
+            }).start(() => setMounted(false));
           }
         },
       }),
@@ -124,10 +200,18 @@ export function SideDrawer({
   );
 
   if (!mounted) {
-    return <View style={[styles.edge, { width: EDGE_WIDTH }]} {...openPan.panHandlers} />;
+    return (
+      <View
+        style={[styles.edge, { width: EDGE_WIDTH }]}
+        {...openPan.panHandlers}
+      />
+    );
   }
 
-  const translateX = progress.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] });
+  const translateX = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-width, 0],
+  });
   const scrimOpacity = progress.interpolate({
     inputRange: [0, 1],
     outputRange: [0, theme.scrimOpacity],
@@ -135,7 +219,13 @@ export function SideDrawer({
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, { opacity: scrimOpacity }]}>
+      <Animated.View
+        style={[
+          StyleSheet.absoluteFill,
+          styles.scrim,
+          { opacity: scrimOpacity },
+        ]}
+      >
         <Pressable
           style={StyleSheet.absoluteFill}
           accessibilityRole="button"
@@ -147,7 +237,12 @@ export function SideDrawer({
         testID="side-drawer"
         style={[
           styles.panel,
-          { width, paddingTop: insets.top, paddingBottom: insets.bottom, transform: [{ translateX }] },
+          {
+            width,
+            paddingTop: insets.top,
+            paddingBottom: insets.bottom,
+            transform: [{ translateX }],
+          },
         ]}
         accessibilityViewIsModal
         // VoiceOver'da iki parmakla "Z" hareketi menüyü kapatır.
@@ -167,6 +262,8 @@ function DrawerContent({ onClose }: { onClose: () => void }) {
   const profile = useProfile(me.data?.id);
   const signOut = useSignOut();
   const { openAppearance } = useShell();
+  const pathname = usePathname();
+  const courseSection = useCurrentCourseSection();
 
   const go = (href: Href) => {
     onClose();
@@ -221,24 +318,32 @@ function DrawerContent({ onClose }: { onClose: () => void }) {
 
       <View style={styles.divider} />
 
-      {DRAWER_LINKS.map(({ label, icon, href }) => (
-        <Pressable
-          key={label}
-          style={styles.link}
-          accessibilityRole="link"
-          accessibilityLabel={label}
-          onPress={() => go(href)}
-        >
-          <MaterialCommunityIcons
-            name={icon}
-            size={26}
-            style={{ color: theme.colors.textPrimary }}
-            accessibilityElementsHidden
-            importantForAccessibility="no"
-          />
-          <Text style={styles.linkText}>{label}</Text>
-        </Pressable>
-      ))}
+      <ScrollView style={styles.links} showsVerticalScrollIndicator={false}>
+        {DRAWER_LINKS.map((link) => {
+          const active = isActiveLink(link, pathname, courseSection);
+          return (
+            <Pressable
+              key={link.label}
+              style={styles.link}
+              accessibilityRole="link"
+              accessibilityLabel={link.label}
+              accessibilityState={{ selected: active }}
+              onPress={() => go(hrefOf(link))}
+            >
+              <MaterialCommunityIcons
+                name={link.icon}
+                size={26}
+                style={{ color: theme.colors.textPrimary }}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              />
+              <Text style={[styles.linkText, active && styles.linkTextActive]}>
+                {link.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
 
       <View style={styles.divider} />
 
@@ -266,11 +371,13 @@ function DrawerContent({ onClose }: { onClose: () => void }) {
         <MaterialCommunityIcons
           name="logout"
           size={22}
-          style={{ color: theme.colors.textPrimary }}
+          style={{ color: theme.colors.error }}
           accessibilityElementsHidden
           importantForAccessibility="no"
         />
-        <Text style={styles.smallLinkText}>Çıkış yap</Text>
+        <Text style={[styles.smallLinkText, styles.signOutText]}>
+          Çıkış yap
+        </Text>
       </Pressable>
 
       <View style={styles.spacer} />
@@ -361,10 +468,20 @@ const useStyles = createStyles((theme) =>
       alignItems: "center",
       gap: theme.spacing[5],
     },
+    links: {
+      flexGrow: 0,
+      flexShrink: 1,
+    },
     linkText: {
       color: theme.colors.textPrimary,
       fontSize: theme.fontSize.lg,
+      fontWeight: theme.fontWeight.regular,
+    },
+    linkTextActive: {
       fontWeight: theme.fontWeight.bold,
+    },
+    signOutText: {
+      color: theme.colors.error,
     },
     smallLink: {
       minHeight: theme.minTouchTarget,

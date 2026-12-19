@@ -10,6 +10,12 @@ import { themeFor } from "../src/theme";
 
 // Sahte SecureStore: native modül yerine bellekte bir Map.
 const mockItems = new Map<string, string>();
+// Dersler sekmesi WebView açar; testte yerel modül yok, yer tutucu yeterli.
+jest.mock("react-native-webview", () => {
+  const { View } = jest.requireActual<typeof import("react-native")>("react-native");
+  return { __esModule: true, WebView: View, default: View };
+});
+
 jest.mock("expo-secure-store", () => ({
   getItemAsync: jest.fn(async (key: string) => mockItems.get(key) ?? null),
   setItemAsync: jest.fn(async (key: string, value: string) => {
@@ -283,14 +289,46 @@ test("üst çubuktaki avatar yan menüyü açar; menüde profil bilgisi ve bağl
   expect(screen.getAllByText("Ayşe Yılmaz").length).toBeGreaterThan(0);
   expect(await screen.findByText("3")).toBeOnTheScreen();
   expect(screen.getByText(/Rozet$/)).toBeOnTheScreen();
-  for (const name of ["Profil", "Rozetlerim", "Check-in"]) {
-    expect(screen.getByRole("link", { name })).toBeOnTheScreen();
-  }
+  // Web'deki sol menüyle aynı sıra (#370); mobilde sayfası olmayanlar ve Hesabım yok.
+  expect(screen.getAllByRole("link").map((link) => link.props.accessibilityLabel)).toEqual([
+    "Etkinlikler",
+    "Ders Kataloğu",
+    "İlanlar",
+    "Bildirimler",
+    "Çalışma Grupları",
+    "Slayt Asistanı",
+    "Profil",
+    "Rozetlerim",
+    "Check-in",
+  ]);
+  expect(screen.getByRole("link", { name: "Etkinlikler" })).toBeSelected();
+  expect(screen.getByRole("link", { name: "Profil" })).not.toBeSelected();
+  expect(screen.queryByRole("link", { name: "Hesabım" })).toBeNull();
 
   await fireEvent.press(screen.getByRole("link", { name: "Profil" }));
 
   await waitFor(() => expect(screen).toHavePathname("/profile"));
   await waitFor(() => expect(screen.queryByTestId("side-drawer")).toBeNull());
+});
+
+test("yan menüdeki ders bağlantıları Dersler sekmesini ilgili bölümle açar (#370)", async () => {
+  await signedInBefore();
+  await renderRouter(APP_DIR);
+  await fireEvent.press(await screen.findByRole("button", { name: "Menüyü aç" }));
+  await fireEvent.press(await screen.findByRole("link", { name: "Slayt Asistanı" }));
+
+  await waitFor(() => expect(screen).toHavePathname("/courses"));
+  expect(screen).toHaveSearchParams(expect.objectContaining({ section: "slides" }));
+});
+
+test("yan menüde Çıkış yap kırmızıdır (#370)", async () => {
+  await signedInBefore();
+  await renderRouter(APP_DIR);
+  await fireEvent.press(await screen.findByRole("button", { name: "Menüyü aç" }));
+  const signOut = await screen.findByRole("button", { name: "Çıkış yap" });
+  expect(within(signOut).getByText("Çıkış yap")).toHaveStyle({
+    color: themeFor("light").colors.error,
+  });
 });
 
 test("arka plana dokununca yan menü kapanır", async () => {
