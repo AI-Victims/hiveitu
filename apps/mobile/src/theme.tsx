@@ -143,11 +143,14 @@ const ThemeContext = createContext<AppTheme>(themes.light);
 interface PreferenceContextValue {
   preference: ThemePreference;
   setPreference: (preference: ThemePreference) => void;
+  /** Saklanan tercih okundu mu (ya da kullanıcı seçim yaptı mı). Açılışta yanlış tema görünmesin. */
+  ready: boolean;
 }
 
 const PreferenceContext = createContext<PreferenceContextValue>({
   preference: DEFAULT_THEME_PREFERENCE,
   setPreference: () => undefined,
+  ready: true,
 });
 
 export function useTheme(): AppTheme {
@@ -170,11 +173,14 @@ export function ThemeProvider({ children, store = themePreferenceStore }: ThemeP
   const [preference, setPreferenceState] = useState<ThemePreference>(DEFAULT_THEME_PREFERENCE);
   // Okuma sürerken kullanıcı seçim yaptıysa okunan eski değer onu ezmesin.
   const changedRef = useRef(false);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     let active = true;
     void store.load().then((saved) => {
-      if (active && !changedRef.current) setPreferenceState(saved);
+      if (!active) return;
+      if (!changedRef.current) setPreferenceState(saved);
+      setReady(true);
     });
     return () => {
       active = false;
@@ -185,6 +191,7 @@ export function ThemeProvider({ children, store = themePreferenceStore }: ThemeP
     (next: ThemePreference) => {
       changedRef.current = true;
       setPreferenceState(next);
+      setReady(true);
       void store.save(next);
     },
     [store],
@@ -192,8 +199,8 @@ export function ThemeProvider({ children, store = themePreferenceStore }: ThemeP
 
   const scheme = resolveScheme(preference, system);
   const preferenceValue = useMemo(
-    () => ({ preference, setPreference }),
-    [preference, setPreference],
+    () => ({ preference, setPreference, ready }),
+    [preference, setPreference, ready],
   );
 
   return (
