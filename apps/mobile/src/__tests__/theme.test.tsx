@@ -1,6 +1,6 @@
 import { colorSchemes, spacing, typography } from "@hiveitu/tokens";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { Pressable, Text, useColorScheme } from "react-native";
+import { Pressable, StyleSheet, Text, useColorScheme } from "react-native";
 
 import {
   DEFAULT_THEME_PREFERENCE,
@@ -10,12 +10,15 @@ import {
 } from "../lib/themePreference";
 import {
   createStyles,
+  fontFaceFor,
+  fontFaces,
   resolveScheme,
   theme,
   themeFor,
   ThemeProvider,
   useTheme,
   useThemePreference,
+  withAppFont,
 } from "../theme";
 
 jest.mock("react-native/Libraries/Utilities/useColorScheme", () => ({
@@ -27,7 +30,50 @@ const mockColorScheme = useColorScheme as jest.Mock;
 test("boşluk ve yazı değerleri @hiveitu/tokens'tan gelir", () => {
   expect(theme.spacing).toEqual(spacing);
   expect(theme.fontSize).toEqual(typography.fontSize);
-  expect(theme.fontFamily).toBe(typography.fontFamily.native);
+  // #366: varsayılan yazı ailesi artık token'daki sistem yedeği değil, uygulama fontu.
+  expect(theme.fontFamily).toBe(fontFaces.regular);
+});
+
+test("her kalınlık Plus Jakarta Sans'ın kendi dosyasına eşlenir", () => {
+  expect(fontFaceFor(undefined)).toBe("PlusJakartaSans_400Regular");
+  expect(fontFaceFor("normal")).toBe("PlusJakartaSans_400Regular");
+  expect(fontFaceFor(theme.fontWeight.regular)).toBe("PlusJakartaSans_400Regular");
+  expect(fontFaceFor(theme.fontWeight.medium)).toBe("PlusJakartaSans_500Medium");
+  expect(fontFaceFor(theme.fontWeight.semibold)).toBe("PlusJakartaSans_600SemiBold");
+  expect(fontFaceFor(theme.fontWeight.bold)).toBe("PlusJakartaSans_700Bold");
+  expect(fontFaceFor("bold")).toBe("PlusJakartaSans_700Bold");
+  // Token'da olmayan bir kalınlık normal yazıya düşer.
+  expect(fontFaceFor("900")).toBe("PlusJakartaSans_400Regular");
+});
+
+test("withAppFont yalnızca yazı stillerine font ekler ve kalınlığı dosyaya çevirir", () => {
+  const styles = withAppFont(
+    StyleSheet.create({
+      box: { flex: 1, padding: 8 },
+      body: { fontSize: 16, color: "red" },
+      title: { fontSize: 20, fontWeight: "700" },
+      activeOnly: { fontWeight: "600" },
+      custom: { fontFamily: "monospace", fontWeight: "700", fontSize: 12 },
+    }),
+  );
+  expect(styles.box).toEqual({ flex: 1, padding: 8 });
+  expect(styles.body).toEqual({ fontSize: 16, color: "red", fontFamily: fontFaces.regular });
+  // Android'de özel fontla verilen kalınlık yapay kalınlaştırma yapar; bu yüzden kaldırılır.
+  expect(styles.title).toEqual({ fontSize: 20, fontFamily: fontFaces.bold });
+  expect(styles.activeOnly).toEqual({ fontFamily: fontFaces.semibold });
+  // Açıkça aile verilmişse dokunulmaz.
+  expect(styles.custom).toEqual({ fontFamily: "monospace", fontWeight: "700", fontSize: 12 });
+});
+
+test("createStyles tablosundaki yazılar uygulama fontunu kullanır", async () => {
+  const useStyles = createStyles((t) =>
+    StyleSheet.create({ label: { fontSize: t.fontSize.md, fontWeight: t.fontWeight.medium } }),
+  );
+  function Label() {
+    return <Text style={useStyles().label}>Merhaba</Text>;
+  }
+  await render(<Label />);
+  expect(screen.getByText("Merhaba")).toHaveStyle({ fontFamily: fontFaces.medium });
 });
 
 test("her şemanın renkleri @hiveitu/tokens'taki şemadan gelir", () => {

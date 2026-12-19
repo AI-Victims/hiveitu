@@ -53,6 +53,16 @@ export function createAppTheme(scheme: ColorSchemeName): Theme {
           },
         },
       },
+      // Büyük harfli sekme başlıkları ("TÜM DERSLER") zor okunuyordu (#366).
+      MuiTab: {
+        styleOverrides: {
+          root: {
+            textTransform: "none",
+            fontWeight: typographyTokens.fontWeight.semibold,
+            fontSize: typographyTokens.fontSize.md,
+          },
+        },
+      },
       // Koyu modda MUI kâğıtlara açık bir katman ekler; X tarzında düz yüzey isteniyor.
       MuiPaper: {
         styleOverrides: { root: { backgroundImage: "none" } },

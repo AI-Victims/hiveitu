@@ -1,3 +1,5 @@
+// Uygulama fontu (#366). Yalnızca kullanılan alt kümeler (Latin, Türkçe dahil) indirilir.
+import "@fontsource-variable/plus-jakarta-sans";
 import React from "react";
 import ReactDOM from "react-dom/client";
 

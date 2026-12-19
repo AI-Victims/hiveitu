@@ -5,7 +5,8 @@
  * Renkler kullanıcının seçtiği şemaya göre değişir (#362): açık, lacivert (`dim`) ya da tam
  * siyah (`dark`). Bu yüzden renkler `theme` sabitinde değil, `useTheme()` ile okunur. Stil
  * tabloları `createStyles(t => StyleSheet.create(...))` ile tanımlanır; her şema için bir kez
- * oluşturulur ve önbellekte tutulur.
+ * oluşturulur ve önbellekte tutulur. Tablodaki yazı stillerine uygulama fontu otomatik eklenir
+ * (`withAppFont`).
  */
 import {
   colorSchemes,
@@ -41,12 +42,63 @@ const fontWeight = Object.fromEntries(
   Object.entries(typography.fontWeight).map(([name, value]) => [name, String(value)]),
 ) as Record<FontWeightName, NonNullable<TextStyle["fontWeight"]>>;
 
+/**
+ * Uygulama fontu Plus Jakarta Sans (#366). React Native'de özel fontlar `fontWeight` ile
+ * kalınlaşmaz; her kalınlık ayrı bir dosya (aile adı) ister. Aile adları kökteki
+ * `useAppFonts()` ile yüklenen dosyaların adlarıdır.
+ */
+export const fontFaces: Record<FontWeightName, string> = {
+  regular: "PlusJakartaSans_400Regular",
+  medium: "PlusJakartaSans_500Medium",
+  semibold: "PlusJakartaSans_600SemiBold",
+  bold: "PlusJakartaSans_700Bold",
+};
+
+const faceByWeight = new Map<string, string>(
+  (Object.keys(fontFaces) as FontWeightName[]).map((name) => [String(fontWeight[name]), fontFaces[name]]),
+);
+
+/** Bir kalınlık değerine ("700", "bold" …) karşılık gelen font dosyası. */
+export function fontFaceFor(weight: TextStyle["fontWeight"] | undefined): string {
+  if (weight === undefined || weight === "normal") return fontFaces.regular;
+  if (weight === "bold") return fontFaces.bold;
+  return faceByWeight.get(String(weight)) ?? fontFaces.regular;
+}
+
+/**
+ * Stil tablosundaki yazı stillerine (fontSize ya da fontWeight içerenler) uygulama fontunu
+ * ekler: kalınlık, karşılık gelen dosyaya çevrilir ve `fontWeight` kaldırılır (Android'de
+ * özel fontla birlikte verilen kalınlık yapay kalınlaştırmaya yol açar). Açıkça
+ * `fontFamily` verilmiş stiller olduğu gibi kalır.
+ */
+export function withAppFont<T>(styles: T): T {
+  if (styles === null || typeof styles !== "object") return styles;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(styles as Record<string, unknown>)) {
+    out[key] = isTextStyle(value) ? applyFace(value) : value;
+  }
+  return out as T;
+}
+
+function isTextStyle(value: unknown): value is TextStyle {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    !("fontFamily" in value) &&
+    ("fontSize" in value || "fontWeight" in value)
+  );
+}
+
+function applyFace({ fontWeight: weight, ...rest }: TextStyle): TextStyle {
+  return { ...rest, fontFamily: fontFaceFor(weight) };
+}
+
 /** Şemadan bağımsız değerler: boşluk, yazı ve dokunma hedefi. */
 export const theme = {
   spacing,
   fontSize: typography.fontSize,
   fontWeight,
-  fontFamily: typography.fontFamily.native,
+  fontFamily: fontFaces.regular,
   /** Dokunma hedefi alt sınırı (apps/mobile/AGENTS.md). */
   minTouchTarget: 44,
   scrimOpacity,
@@ -165,7 +217,7 @@ export function createStyles<T>(factory: (t: AppTheme) => T): () => T {
     const t = useTheme();
     let styles = cache.get(t.scheme);
     if (!styles) {
-      styles = factory(t);
+      styles = withAppFont(factory(t));
       cache.set(t.scheme, styles);
     }
     return styles;
