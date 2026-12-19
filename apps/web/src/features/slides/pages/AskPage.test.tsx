@@ -395,3 +395,164 @@ describe("AskPage focus", () => {
   });
 
 });
+
+describe("AskPage commands (#358)", () => {
+  const box = async () => (await screen.findByLabelText(/Sorunuz/)) as HTMLTextAreaElement;
+  const type = async (text: string) => {
+    const input = await box();
+    fireEvent.change(input, { target: { value: text } });
+    return input;
+  };
+  const postedQuestions = () =>
+    (vi.mocked(api.POST).mock.calls as unknown[][]).map(
+      ([, options]) => (options as { body: { question: string } }).body.question,
+    );
+  const NEW_ANSWER_INFO =
+    "Kayıtlı cevaplar bu dokümanı kullanan herkesle paylaşılır. Yeni cevap yalnızca size gösterilir, kaydedilmez ve ek yapay zekâ kullanımı demektir. Kayıtlı cevap yanlış ya da yetersizse kullanın. Yanlış bir cevabı aşağıdaki paylaşılan sorular bölümünde 'Yanlış cevabı bildir' düğmesiyle bildirebilirsiniz.";
+
+  it("shows the command placeholder and the slide hint", async () => {
+    withDocs(doc(5));
+    renderSlides(PATH);
+
+    expect((await box()).getAttribute("placeholder")).toBe("Örnek: Garantör nedir? · [slayt 3] [basit]");
+    expect(
+      screen.getByText(
+        "Belli bir slaytı açıklatmak için 'slaytı açıkla' yazmak yerine [slayt N] düğmesini kullanın.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("offers [slayt N], [basit] and [ai] buttons but no [yeni] button", async () => {
+    withDocs(doc(5));
+    renderSlides(PATH);
+    await box();
+
+    expect(screen.getByRole("button", { name: "[slayt N]" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "[basit]" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "[ai]" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "[yeni]" })).toBeNull();
+  });
+
+  it("appends [basit] and [ai] once to the question", async () => {
+    withDocs(doc(5));
+    renderSlides(PATH);
+    const input = await type("Garantör nedir?");
+
+    fireEvent.click(screen.getByRole("button", { name: "[basit]" }));
+    fireEvent.click(screen.getByRole("button", { name: "[ai]" }));
+    fireEvent.click(screen.getByRole("button", { name: "[basit]" }));
+
+    expect(input.value).toBe("Garantör nedir? [basit] [ai]");
+  });
+
+  it("puts a command into an empty box", async () => {
+    withDocs(doc(5));
+    renderSlides(PATH);
+    const input = await box();
+
+    fireEvent.click(screen.getByRole("button", { name: "[basit]" }));
+
+    expect(input.value).toBe("[basit] ");
+  });
+
+  it("asks for the slide number with a numeric keyboard and adds [slayt N] in front", async () => {
+    withDocs(doc(5));
+    renderSlides(PATH);
+    const input = await type("Garantör nedir?");
+
+    fireEvent.click(screen.getByRole("button", { name: "[slayt N]" }));
+    const number = (await screen.findByLabelText("Slayt numarası")) as HTMLInputElement;
+    expect(number.getAttribute("inputmode")).toBe("numeric");
+    fireEvent.change(number, { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tamam" }));
+
+    await waitFor(() => expect(input.value).toBe("[slayt 3] Garantör nedir?"));
+  });
+
+  it("warns when the slide number is larger than the page count", async () => {
+    withDocs(doc(5)); // page_count: 30
+    renderSlides(PATH);
+    await box();
+
+    fireEvent.click(screen.getByRole("button", { name: "[slayt N]" }));
+    fireEvent.change(await screen.findByLabelText("Slayt numarası"), { target: { value: "31" } });
+
+    expect(await screen.findByText("Bu dokümanda 30 slayt var.")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Tamam" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("replaces an existing [slayt …] command", async () => {
+    withDocs(doc(5));
+    renderSlides(PATH);
+    const input = await type("[basit] [SLAYT 5] Garantör nedir?");
+
+    fireEvent.click(screen.getByRole("button", { name: "[slayt N]" }));
+    fireEvent.change(await screen.findByLabelText("Slayt numarası"), { target: { value: "7" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tamam" }));
+
+    await waitFor(() => expect(input.value).toBe("[slayt 7] [basit] Garantör nedir?"));
+  });
+
+  it("shows the server message of ANSWER_TOO_LONG and the command errors", async () => {
+    withDocs(doc(5));
+    const message = "Cevap çok uzun olduğu için tamamlanamadı. Sorunuzu daraltın ya da [ai] olmadan tekrar deneyin.";
+    vi.mocked(api.POST)
+      .mockResolvedValueOnce({ error: { error: { code: "ANSWER_TOO_LONG", message } }, response: { status: 422 } } as never)
+      .mockResolvedValueOnce({
+        error: { error: { code: "SLIDE_COMMAND_INVALID", message: "Bu dokümanda 50. slayt yok." } },
+        response: { status: 422 },
+      } as never);
+    renderSlides(PATH);
+
+    await ask("[ai] Garantör nedir?");
+    expect(await screen.findByText(message)).toBeTruthy();
+    await ask("[slayt 50]");
+    expect(await screen.findByText("Bu dokümanda 50. slayt yok.")).toBeTruthy();
+  });
+
+  it("offers a new answer under a stored answer and resends the question with [yeni]", async () => {
+    withDocs(doc(5));
+    vi.mocked(api.POST)
+      .mockResolvedValueOnce(ok(answer) as never)
+      .mockResolvedValueOnce(ok({ ...answer, answer_text: "Yeni üretilen cevap", qa_id: null, answer_version: null }) as never)
+      .mockResolvedValueOnce(ok({ ...answer, answer_text: "Bir yeni cevap daha", qa_id: null, answer_version: null }) as never);
+    renderSlides(PATH);
+
+    await ask("[basit] TCP nedir?");
+    fireEvent.click(await screen.findByRole("button", { name: "Yeni cevap üret" }));
+    expect(await screen.findByText("Yeni üretilen cevap")).toBeTruthy();
+
+    // [yeni] cevabının altında da var; [yeni] ikinci kez eklenmez.
+    const links = screen.getAllByRole("button", { name: "Yeni cevap üret" });
+    expect(links).toHaveLength(2);
+    fireEvent.click(links[1]);
+    expect(await screen.findByText("Bir yeni cevap daha")).toBeTruthy();
+
+    expect(postedQuestions()).toEqual(["[basit] TCP nedir?", "[yeni] [basit] TCP nedir?", "[yeni] [basit] TCP nedir?"]);
+  });
+
+  it("explains the new answer with a separate info button", async () => {
+    withDocs(doc(5));
+    vi.mocked(api.POST).mockResolvedValue(ok(answer) as never);
+    renderSlides(PATH);
+    await ask("TCP nedir?");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Yeni cevap üret" }));
+    expect(screen.queryByText(NEW_ANSWER_INFO)).toBeNull(); // bağlantı tooltip açmaz
+
+    const info = screen.getAllByRole("button", { name: "Yeni cevap hakkında bilgi" })[0];
+    fireEvent.mouseOver(info);
+    expect(await screen.findByText(NEW_ANSWER_INFO)).toBeTruthy();
+  });
+
+  it("opens the info on touch without delay", async () => {
+    withDocs(doc(5));
+    vi.mocked(api.POST).mockResolvedValue(ok(answer) as never);
+    renderSlides(PATH);
+    await ask("TCP nedir?");
+
+    const info = await screen.findByRole("button", { name: "Yeni cevap hakkında bilgi" });
+    fireEvent.click(info);
+    expect(await screen.findByText(NEW_ANSWER_INFO)).toBeTruthy();
+  });
+});

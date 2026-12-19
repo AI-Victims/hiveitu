@@ -436,3 +436,105 @@ def test_chroma_slide_texts_without_slides_does_not_open_client(fake_chromadb) -
         == {}
     )
     assert fake_chromadb.instances == []
+
+
+# ---------------------------------------------------------------------------
+# #358: tek slayt süzgeci ve soru vektörlerinde komut imzası
+# ---------------------------------------------------------------------------
+def test_in_memory_query_can_be_limited_to_one_slide() -> None:
+    store = InMemoryStore()
+    chunks = [_chunk(10, 2, 3), _chunk(10, 2, 4), _chunk(10, 1, 3)]
+    store.upsert(1, chunks, [[1.0, 0.0], [1.0, 0.0], [1.0, 0.0]])
+
+    hits = store.query(1, [1.0, 0.0], document_id=10, document_version=2, k=5, slide_number=3)
+
+    assert [h.chunk.id for h in hits] == ["10:2:3:0"]
+
+
+def test_chroma_query_adds_the_slide_filter_only_when_asked(fake_chromadb) -> None:
+    store = ChromaStore(path="p")
+    collection = store._collection(5)
+
+    store.query(5, [0.1, 0.2], document_id=10, document_version=2, k=5, slide_number=4)
+
+    _, kwargs = collection.calls[-1]
+    assert kwargs["where"] == {
+        "$and": [{"document_id": 10}, {"document_version": 2}, {"slide_number": 4}]
+    }
+
+
+def test_chroma_question_vector_upsert_writes_the_signature_only_when_given(fake_chromadb) -> None:
+    vectors = ChromaStore(path="p").question_vectors()
+    collection = vectors._collection(5)
+
+    vectors.upsert(5, 11, [1.0, 0.0], document_id=10, document_version=1, command_signature="biçim=ai")
+    vectors.upsert(5, 12, [1.0, 0.0], document_id=10, document_version=1, command_signature="")
+
+    (_, first), (_, second) = collection.calls
+    assert first["metadatas"] == [
+        {"document_id": 10, "document_version": 1, "command_signature": "biçim=ai"}
+    ]
+    assert second["metadatas"] == [{"document_id": 10, "document_version": 1}]
+
+
+def test_chroma_commanded_question_query_filters_by_signature(fake_chromadb) -> None:
+    vectors = ChromaStore(path="p").question_vectors()
+    collection = vectors._collection(5)
+    collection.query_result = {"ids": [["11"]], "distances": [[0.05]]}
+
+    hits = vectors.query(
+        5, [0.1, 0.2], document_id=10, document_version=2, k=3, command_signature="slayt=2"
+    )
+
+    assert hits == [(11, pytest.approx(0.95))]
+    _, kwargs = collection.calls[-1]
+    assert kwargs["n_results"] == 3
+    assert kwargs["where"] == {
+        "$and": [{"document_id": 10}, {"document_version": 2}, {"command_signature": "slayt=2"}]
+    }
+
+
+def test_chroma_plain_question_query_overfetches_and_keeps_unsigned(fake_chromadb) -> None:
+    vectors = ChromaStore(path="p").question_vectors()
+    collection = vectors._collection(5)
+    collection.query_result = {
+        "ids": [["1", "2", "3", "4", "5", "6"]],
+        "distances": [[0.0, 0.01, 0.02, 0.1, 0.2, 0.3]],
+        "metadatas": [
+            [
+                {"document_id": 10, "document_version": 2, "command_signature": "biçim=ai"},
+                {"document_id": 10, "document_version": 2, "command_signature": "slayt=2"},
+                {"document_id": 10, "document_version": 2, "command_signature": "biçim=basit"},
+                {"document_id": 10, "document_version": 2},  # eski: alan yok
+                {"document_id": 10, "document_version": 2, "command_signature": ""},
+                {"document_id": 10, "document_version": 2},
+            ]
+        ],
+    }
+
+    hits = vectors.query(5, [0.1, 0.2], document_id=10, document_version=2, k=2, command_signature="")
+
+    assert _ids(hits) == [4, 5]
+    _, kwargs = collection.calls[-1]
+    assert kwargs["n_results"] == 2 * 4
+    assert kwargs["where"] == {"$and": [{"document_id": 10}, {"document_version": 2}]}
+    assert "metadatas" in kwargs["include"]
+
+
+def test_real_chroma_signature_filter_skips_vectors_without_the_field(tmp_path) -> None:
+    """Gerçek Chroma: alanı olmayan (eski) vektör komutlu `where` ile gelmez, komutsuzda gelir.
+
+    CI `ai` extra'sını kurmaz; `chromadb` yoksa bu test atlanır (yerelde çalışır).
+    """
+    pytest.importorskip("chromadb")
+    vectors = ChromaStore(path=str(tmp_path)).question_vectors()
+    vectors.upsert(5, 1, [1.0, 0.0], document_id=10, document_version=1)  # eski biçim
+    vectors.upsert(5, 2, [1.0, 0.0], document_id=10, document_version=1, command_signature="biçim=basit")
+
+    commanded = vectors.query(
+        5, [1.0, 0.0], document_id=10, document_version=1, k=3, command_signature="biçim=basit"
+    )
+    plain = vectors.query(5, [1.0, 0.0], document_id=10, document_version=1, k=3, command_signature="")
+
+    assert _ids(commanded) == [2]
+    assert _ids(plain) == [1]
