@@ -166,6 +166,25 @@ def test_simple_adds_a_system_format_line_outside_the_question() -> None:
     assert "Yanıt biçimi" in llm.calls[0]["system"]  # sistem bu satırları uygulamayı söyler
 
 
+def test_simple_never_asks_to_define_terms_from_general_knowledge() -> None:
+    """ADR-0015 md. 5: `[basit]` yeni bilgi eklemez; tanımı parçalarda olmayan terim kalır."""
+    llm = FakeLLM()
+
+    service.answer(
+        "TCP nedir?",
+        _retrieval(_hit(3, "TCP")),
+        llm=llm,
+        commands=parse_commands("[basit] TCP nedir?"),
+    )
+
+    prompt = llm.calls[0]["prompt"]
+    assert (
+        "Bir terimi açıklaman gerekiyorsa yalnızca parçalardaki bilgiyi kullan; parçalarda "
+        "tanımı yoksa terimi olduğu gibi bırak."
+    ) in prompt
+    assert "terimleri kısaca açıkla" not in prompt
+
+
 def test_ai_asks_for_a_labelled_section_and_raises_max_tokens() -> None:
     llm = FakeLLM()
 

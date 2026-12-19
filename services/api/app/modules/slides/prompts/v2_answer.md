@@ -26,7 +26,7 @@ Slayt parçaları:
 
 # basit
 
-- Asıl cevabı sade ve günlük bir dille yaz; terimleri kısaca açıkla. Asıl cevapta yalnızca parçalardaki bilgiyi yeniden anlat; benzetme ya da yeni örnek ekleme.
+- Asıl cevabı sade ve günlük bir dille yaz. Bir terimi açıklaman gerekiyorsa yalnızca parçalardaki bilgiyi kullan; parçalarda tanımı yoksa terimi olduğu gibi bırak. Benzetme ya da yeni örnek ekleme.
 
 # ai
 
