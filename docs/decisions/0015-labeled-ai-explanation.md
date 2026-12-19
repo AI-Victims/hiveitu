@@ -18,9 +18,10 @@
      - Asıl cevap kapsam dışıysa ("bulunamadı") bölüm yazılmaz.
      - `[ai]` yokken model bölüm başlığı üretirse bölüm atılır ve log'a uyarı düşülür.
   5. **`[basit]` yeni bilgi eklemez.** Yalnızca slayttaki bilgiyi sade dille yeniden anlatır; benzetme ya da yeni örnek eklemez. `[ai]` ile birlikte kullanılırsa AI bölümü de sade dille yazılır.
-  6. **Komutsuz sorular için ADR-0005'in "bulunamadı" kuralı ve eşik kuralı aynen geçerlidir.** `[ai]` yalnızca açıkça istendiğinde devreye girer. Eşiği geçen parça yoksa LLM yine çağrılmaz.
-  7. **`[yeni]` ile üretilen cevaplar saklanmaz ve paylaşılmaz.** Soru önbelleğine (ADR-0006) ve vektör deposuna yazılmaz, yalnızca isteği yapan kullanıcıya döner. Bu cevap bildirilemez (`qa_id` ve `answer_version` boş). Normal cevaplar önbelleğe `[ai]`/`[basit]`/`[slayt N]` imzasıyla yazılır, böylece AI bölümlü bir cevap imzasız bir soruya dönmez.
-  8. ADR-0005 değiştirilmez; bu ADR onu genişletir. Slayt dışı içerik yalnızca etiketli bölümde ve yalnızca öğrencinin isteğiyle bulunabilir.
+  6. **`[slayt N]` komutu (ADR-0005 §3'ten sapma):** Soru yoksa öğrenci açıkça bir slayt seçtiği için anlamsal arama ve benzerlik eşiği uygulanmaz; slaytın parçaları doğrudan modele verilir ve model slaytı açıklar ("bulunamadı" kuralı bu görevde uygulanmaz). Soru varsa arama yalnızca o slaytın parçalarında yapılır ve eşik aynen uygulanır.
+  7. **ADR-0005'in "bulunamadı" kuralı ve eşik kuralı komutsuz sorularda ve soru içeren `[slayt N]` isteklerinde aynen geçerlidir.** `[ai]` yalnızca açıkça istendiğinde devreye girer. Eşiği geçen parça yoksa LLM yine çağrılmaz.
+  8. **`[yeni]` ile üretilen cevaplar saklanmaz ve paylaşılmaz.** Soru önbelleğine (ADR-0006) ve vektör deposuna yazılmaz, yalnızca isteği yapan kullanıcıya döner. Bu cevap bildirilemez (`qa_id` ve `answer_version` boş). Normal cevaplar önbelleğe `[ai]`/`[basit]`/`[slayt N]` imzasıyla yazılır, böylece AI bölümlü bir cevap imzasız bir soruya dönmez.
+  9. ADR-0005'in kuralları, bu ADR'nin değiştirdiği yerler dışında değişmez; bu ADR onu genişletir. Slayt dışı içerik yalnızca etiketli bölümde ve yalnızca öğrencinin isteğiyle bulunabilir.
 - **Sonuçlar:**
   - **Artılar:**
     - Öğrenci anlamadığı slayt için benzetme ve örnek alabilir; isteği artık görmezden gelinmez.
