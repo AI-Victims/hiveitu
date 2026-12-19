@@ -525,7 +525,7 @@ describe("AskPage commands (#358)", () => {
     // [yeni] cevabının altında da var; [yeni] ikinci kez eklenmez.
     const links = screen.getAllByRole("button", { name: "Yeni cevap üret" });
     expect(links).toHaveLength(2);
-    fireEvent.click(links[1]);
+    fireEvent.click(links[1]!);
     expect(await screen.findByText("Bir yeni cevap daha")).toBeTruthy();
 
     expect(postedQuestions()).toEqual(["[basit] TCP nedir?", "[yeni] [basit] TCP nedir?", "[yeni] [basit] TCP nedir?"]);
@@ -540,7 +540,7 @@ describe("AskPage commands (#358)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Yeni cevap üret" }));
     expect(screen.queryByText(NEW_ANSWER_INFO)).toBeNull(); // bağlantı tooltip açmaz
 
-    const info = screen.getAllByRole("button", { name: "Yeni cevap hakkında bilgi" })[0];
+    const info = screen.getAllByRole("button", { name: "Yeni cevap hakkında bilgi" })[0]!;
     fireEvent.mouseOver(info);
     expect(await screen.findByText(NEW_ANSWER_INFO)).toBeTruthy();
   });

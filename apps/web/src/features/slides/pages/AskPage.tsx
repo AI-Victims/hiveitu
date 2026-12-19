@@ -1,3 +1,4 @@
+import InfoOutlined from "@mui/icons-material/InfoOutlined";
 import {
   Alert,
   AlertTitle,
@@ -5,9 +6,15 @@ import {
   Button,
   Chip,
   CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  IconButton,
   Paper,
   Stack,
   TextField,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import { type FormEvent, useEffect, useRef, useState } from "react";
@@ -21,6 +28,38 @@ import { BackLink, Loading, RetryAlert, parseId, useSlidesBase, wrapText } from 
 import { errorMessage, isNotMember, retryPages } from "../errors";
 
 const QUESTION_MAX = 1000;
+
+// #358: soru komutları. Sunucu da aynı adları tanır (büyük/küçük harf ve ı/i farkı önemsiz).
+const SIMPLE = "[basit]" as const;
+const AI = "[ai]" as const;
+type FormatCommand = typeof SIMPLE | typeof AI;
+const COMMAND_PATTERNS: Record<FormatCommand, RegExp> = {
+  [SIMPLE]: /\[\s*bas[iıİI]t\s*\]/i,
+  [AI]: /\[\s*a[iıİI]\s*\]/i,
+};
+const FRESH = /\[\s*yen[iıİI]\s*\]/i;
+const SLIDE = /\[\s*slayt\b[^\]]*\]/gi;
+const NEW_ANSWER_INFO =
+  "Kayıtlı cevaplar bu dokümanı kullanan herkesle paylaşılır. Yeni cevap yalnızca size gösterilir, " +
+  "kaydedilmez ve ek yapay zekâ kullanımı demektir. Kayıtlı cevap yanlış ya da yetersizse kullanın. " +
+  "Yanlış bir cevabı aşağıdaki paylaşılan sorular bölümünde 'Yanlış cevabı bildir' düğmesiyle bildirebilirsiniz.";
+
+/** Komut soruda yoksa sona ekler; kutu boşsa komut ve bir boşluk yazar. */
+function withCommand(text: string, command: FormatCommand): string {
+  if (COMMAND_PATTERNS[command].test(text)) return text;
+  return text.trim() === "" ? `${command} ` : `${text.trimEnd()} ${command}`;
+}
+
+/** `[slayt N] ` başa yazılır; sorudaki önceki `[slayt …]` komutları silinir. */
+function withSlide(text: string, slide: number): string {
+  const rest = text.replace(SLIDE, "").replace(/ {2,}/g, " ").trimStart();
+  return `[slayt ${slide}] ${rest}`;
+}
+
+/** Aynı soru önbelleğe bakmadan yeniden cevaplansın: `[yeni]` bir kez başa eklenir. */
+function withFresh(question: string): string {
+  return FRESH.test(question) ? question : `[yeni] ${question}`;
+}
 
 export function AskPage() {
   const params = useParams();
@@ -87,21 +126,25 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
   }
 
   const trimmed = question.trim();
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  // `fromBox`: kutudaki soru gönderildi; başarılıysa kutu boşalır. "Yeni cevap üret" kutuya dokunmaz.
+  const send = (text: string, fromBox: boolean) => {
     // `ask.isPending` ancak yeniden çizimden sonra değişir; aynı anda gelen ikinci submit'i ref durdurur.
-    if (sending.current || trimmed === "") return;
+    if (sending.current || text === "") return;
     sending.current = true;
-    ask.mutate(trimmed, {
+    ask.mutate(text, {
       onSuccess: (answer) => {
-        setExchanges((list) => [...list, { id: list.length, question: trimmed, answer }]);
-        setQuestion("");
+        setExchanges((list) => [...list, { id: list.length, question: text, answer }]);
+        if (fromBox) setQuestion("");
         setRefocus(true);
       },
       onSettled: () => {
         sending.current = false;
       },
     });
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    send(trimmed, true);
   };
 
   return (
@@ -140,6 +183,7 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
                 )}
               </>
             )}
+            <NewAnswer disabled={ask.isPending} onClick={() => send(withFresh(asked), false)} />
           </Paper>
         ))}
       </Stack>
@@ -147,6 +191,7 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
       <Stack component="form" spacing={1.5} onSubmit={submit} noValidate>
         <TextField
           label="Sorunuz"
+          placeholder="Örnek: Garantör nedir? · [slayt 3] [basit]"
           multiline
           minRows={3}
           value={question}
@@ -156,6 +201,18 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
           disabled={ask.isPending}
           inputRef={questionBox}
           fullWidth
+        />
+        <CommandBar
+          pageCount={document.page_count}
+          disabled={ask.isPending}
+          onCommand={(command) => {
+            setQuestion((text) => withCommand(text, command));
+            questionBox.current?.focus();
+          }}
+          onSlide={(slide) => {
+            setQuestion((text) => withSlide(text, slide));
+            setRefocus(true);
+          }}
         />
         {ask.isError && (
           <Alert severity="error" sx={wrapText}>
@@ -175,5 +232,111 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
 
       <SharedQuestionsSection documentId={documentId} />
     </>
+  );
+}
+
+/** Soru kutusunun altındaki komut düğmeleri ve ipucu (#358). `[yeni]` burada yok. */
+function CommandBar({
+  pageCount,
+  disabled,
+  onCommand,
+  onSlide,
+}: {
+  pageCount: number;
+  disabled: boolean;
+  onCommand: (command: FormatCommand) => void;
+  onSlide: (slide: number) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState("");
+  const slide = /^[0-9]+$/.test(value) ? Number(value) : null;
+  const tooLarge = slide !== null && slide > pageCount;
+  const valid = slide !== null && slide >= 1 && !tooLarge;
+  const close = () => {
+    setOpen(false);
+    setValue("");
+  };
+  const confirm = () => {
+    if (!valid) return;
+    onSlide(slide);
+    close();
+  };
+
+  return (
+    <Box>
+      <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }} role="group" aria-label="Soru komutları">
+        <Button variant="outlined" size="small" disabled={disabled} onClick={() => setOpen(true)}>
+          [slayt N]
+        </Button>
+        <Button variant="outlined" size="small" disabled={disabled} onClick={() => onCommand(SIMPLE)}>
+          {SIMPLE}
+        </Button>
+        <Button variant="outlined" size="small" disabled={disabled} onClick={() => onCommand(AI)}>
+          {AI}
+        </Button>
+      </Stack>
+      <Typography variant="caption" component="p" color="text.secondary" sx={{ mt: 1, ...wrapText }}>
+        <span>
+          [slayt N] tek slaytı kullanır, [basit] sade dille anlatır, [ai] slaytta olmayan etiketli bir açıklama
+          ekler.
+        </span>{" "}
+        <span>Belli bir slaytı açıklatmak için 'slaytı açıkla' yazmak yerine [slayt N] düğmesini kullanın.</span>
+      </Typography>
+      <Dialog open={open} onClose={close} fullWidth maxWidth="xs">
+        <Box
+          component="form"
+          noValidate
+          onSubmit={(event: FormEvent) => {
+            event.preventDefault();
+            confirm();
+          }}
+        >
+          <DialogTitle>Slayt seçin</DialogTitle>
+          <DialogContent>
+            <TextField
+              label="Slayt numarası"
+              value={value}
+              onChange={(event) => setValue(event.target.value.trim())}
+              error={tooLarge}
+              helperText={tooLarge ? `Bu dokümanda ${pageCount} slayt var.` : `1–${pageCount}`}
+              slotProps={{ htmlInput: { inputMode: "numeric", pattern: "[0-9]*" } }}
+              autoFocus
+              fullWidth
+              margin="dense"
+            />
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={close}>Vazgeç</Button>
+            <Button type="submit" variant="contained" disabled={!valid}>
+              Tamam
+            </Button>
+          </DialogActions>
+        </Box>
+      </Dialog>
+    </Box>
+  );
+}
+
+/** Cevabın altında "Yeni cevap üret" ve ayrı bir bilgi simgesi (#358). */
+function NewAnswer({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
+  const [info, setInfo] = useState(false);
+  return (
+    <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", mt: 1 }}>
+      <Button size="small" variant="text" disabled={disabled} onClick={onClick}>
+        Yeni cevap üret
+      </Button>
+      <Tooltip
+        title={NEW_ANSWER_INFO}
+        open={info}
+        onOpen={() => setInfo(true)}
+        onClose={() => setInfo(false)}
+        enterTouchDelay={0}
+        leaveTouchDelay={8000}
+      >
+        <IconButton aria-label="Yeni cevap hakkında bilgi" size="small" onClick={() => setInfo(true)} sx={{ minWidth: 44, minHeight: 44 }}>
+          <InfoOutlined fontSize="small" />
+        </IconButton>
+      </Tooltip>
+    </Stack>
   );
 }
