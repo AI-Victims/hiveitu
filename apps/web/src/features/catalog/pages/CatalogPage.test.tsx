@@ -174,8 +174,8 @@ describe("CatalogPage", () => {
     expect(screen.getByText("BLG 411E")).toBeTruthy();
     expect(screen.getByText("Yazılım Mühendisliği")).toBeTruthy();
     expect(screen.getByText(/Ayşe Yılmaz, Mehmet Demir/)).toBeTruthy();
-    expect(screen.getByText("14 talep")).toBeTruthy();
-    expect(screen.getByText("Listemde")).toBeTruthy();
+    expect(screen.getByText(/· 14 talep/)).toBeTruthy();
+    expect(screen.getByText(/· Listemde/)).toBeTruthy();
   });
 
   it("searches courses by code or name via q parameter", async () => {
@@ -425,7 +425,7 @@ describe("CatalogPage", () => {
     expect(detailLinks[1]?.getAttribute("href")).toBe("/embed/courses/2");
   });
 
-  it("shows compact rows without instructor text in embed mode (#372)", async () => {
+  it("shows courses as compact rows in embed mode (#372)", async () => {
     mockDefaultGet();
     renderCatalog("/embed/courses");
 

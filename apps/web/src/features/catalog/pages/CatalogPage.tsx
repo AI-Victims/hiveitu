@@ -14,8 +14,6 @@ import {
   Tabs,
   TextField,
   Typography,
-  useMediaQuery,
-  useTheme,
 } from "@mui/material";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
@@ -29,7 +27,6 @@ import {
   useSetDemand,
 } from "../api";
 import { AuthGate } from "../components/AuthGate";
-import { CourseCard } from "../components/CourseCard";
 import { CourseRow } from "../components/CourseRow";
 import { MyDemandCard } from "../components/MyDemandCard";
 import { errorMessage, isCatalogUnavailable, isForbiddenError } from "../errors";
@@ -39,7 +36,6 @@ import {
   SEARCH_MAX_LENGTH,
   courseDetailPath,
   filterCourses,
-  isEmbedPath,
   listDepartmentCodes,
 } from "../filters";
 
@@ -50,10 +46,6 @@ export interface CatalogPageProps {
 
 function CatalogContent({ searchDebounceMs = 250 }: CatalogPageProps) {
   const location = useLocation();
-  // Telefonda ve mobil WebView'da kartlar yerine ince satırlar (#372).
-  const theme = useTheme();
-  const narrow = useMediaQuery(theme.breakpoints.down("sm"), { noSsr: true });
-  const compact = narrow || isEmbedPath(location.pathname);
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab: "all" | "mine" = searchParams.get("tab") === "mine" ? "mine" : "all";
 
@@ -399,47 +391,25 @@ function CatalogContent({ searchDebounceMs = 250 }: CatalogPageProps) {
               </Paper>
             ) : (
               <Stack spacing={1.5}>
-                {compact ? (
-                  <Paper
-                    variant="outlined"
-                    component="ul"
-                    aria-label="Dersler"
-                    sx={{ listStyle: "none", m: 0, p: 0, overflow: "hidden" }}
-                  >
-                    {filteredCourses.map((course) => (
-                      <CourseRow
-                        key={course.id}
-                        course={course}
-                        inMyList={myDemandByCourseId.has(course.id)}
-                        detailPath={courseDetailPath(
-                          location.pathname,
-                          course.id,
-                        )}
-                        canManageDemand={canManageDemand}
-                        isMutating={pendingCourseIds.has(course.id)}
-                        onAddDemand={(id) => void handleAddDemand(id)}
-                        onRemoveDemand={(id) => void handleRemoveDemand(id)}
-                      />
-                    ))}
-                  </Paper>
-                ) : null}
-                {compact
-                  ? null
-                  : filteredCourses.map((course) => (
-                      <CourseCard
-                        key={course.id}
-                        course={course}
-                        myDemand={myDemandByCourseId.get(course.id)}
-                        detailPath={courseDetailPath(
-                          location.pathname,
-                          course.id,
-                        )}
-                        canManageDemand={canManageDemand}
-                        isMutating={pendingCourseIds.has(course.id)}
-                        onAddDemand={(id) => void handleAddDemand(id)}
-                        onRemoveDemand={(id) => void handleRemoveDemand(id)}
-                      />
-                    ))}
+                <Paper
+                  variant="outlined"
+                  component="ul"
+                  aria-label="Dersler"
+                  sx={{ listStyle: "none", m: 0, p: 0, overflow: "hidden" }}
+                >
+                  {filteredCourses.map((course) => (
+                    <CourseRow
+                      key={course.id}
+                      course={course}
+                      inMyList={myDemandByCourseId.has(course.id)}
+                      detailPath={courseDetailPath(location.pathname, course.id)}
+                      canManageDemand={canManageDemand}
+                      isMutating={pendingCourseIds.has(course.id)}
+                      onAddDemand={(id) => void handleAddDemand(id)}
+                      onRemoveDemand={(id) => void handleRemoveDemand(id)}
+                    />
+                  ))}
+                </Paper>
 
                 {coursesQuery.hasNextPage ? (
                   <Button

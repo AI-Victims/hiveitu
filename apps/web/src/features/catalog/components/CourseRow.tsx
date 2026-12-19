@@ -16,8 +16,9 @@ interface CourseRowProps {
 }
 
 /**
- * Dar ekranda (telefon, mobil WebView) ders satırı (#372): X'teki gibi ince ve sade. Üstte kod ve
- * küçük talep sayısı, altında ad; sağda listeye ekle/çıkar düğmesi. Eğitmenler detay sayfasında.
+ * Katalogdaki ders satırı (#372): X'teki gibi ince ve sade. Üstte kod ve küçük talep sayısı, altında
+ * ad; sağda listeye ekle/çıkar düğmesi. Eğitmenler geniş ekranda adın altında, telefonda yalnızca
+ * detay sayfasında.
  */
 export function CourseRow({
   course,
@@ -86,6 +87,16 @@ export function CourseRow({
           >
             {course.name}
           </Typography>
+          {course.instructors.length > 0 ? (
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              noWrap
+              sx={{ display: { xs: "none", sm: "block" } }}
+            >
+              {course.instructors.join(", ")}
+            </Typography>
+          ) : null}
         </Stack>
       </ButtonBase>
 
