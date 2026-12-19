@@ -12,8 +12,9 @@ import { lazy, Suspense, useMemo, useState } from "react";
 
 import { useEventListQuery, useLocationsQuery } from "../api";
 import { errorMessage } from "../errors";
-import { eventsByLocation } from "../schedule";
+import { eventsByLocation, todayRange } from "../schedule";
 import { EventList } from "./EventList";
+import type { EventScope } from "./ScopePills";
 
 const CampusMap = lazy(() => import("./CampusMap"));
 
@@ -26,11 +27,17 @@ function Loading({ text }: { text: string }) {
   );
 }
 
-export function EventsMapView({ happeningNow }: { happeningNow: boolean }) {
+export function EventsMapView({ scope }: { scope: EventScope }) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const locationsQuery = useLocationsQuery();
+  // "Hafta" haritada yaklaşan tüm etkinliklerdir (önceki davranış); "Bugün" yalnızca bugünkü.
+  const [today] = useState(() => todayRange(new Date()));
   const eventsQuery = useEventListQuery(
-    happeningNow ? { kind: "happening_now" } : { kind: "upcoming" },
+    scope === "now"
+      ? { kind: "happening_now" }
+      : scope === "today"
+        ? { kind: "day", ...today }
+        : { kind: "upcoming" },
   );
 
   const byLocation = useMemo(() => eventsByLocation(eventsQuery.data ?? []), [eventsQuery.data]);
@@ -153,9 +160,11 @@ export function EventsMapView({ happeningNow }: { happeningNow: boolean }) {
             </Stack>
           ) : (
             <Typography color="text.secondary">
-              {happeningNow
+              {scope === "now"
                 ? "Şu an etkinlik olan noktaları görmek için haritadan veya listeden bir nokta seçin."
-                : "Yaklaşan etkinlikleri görmek için haritadan veya listeden bir nokta seçin."}
+                : scope === "today"
+                  ? "Bugünkü etkinlikleri görmek için haritadan veya listeden bir nokta seçin."
+                  : "Yaklaşan etkinlikleri görmek için haritadan veya listeden bir nokta seçin."}
             </Typography>
           )}
         </Stack>

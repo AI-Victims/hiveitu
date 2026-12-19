@@ -207,7 +207,7 @@ describe("EventsPage", () => {
     expect(await screen.findByRole("heading", { name: "Pazartesi, 21 Aralık" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Çarşamba, 23 Aralık" })).toBeTruthy();
     expect(await screen.findByRole("heading", { name: "Perşembe, 24 Aralık" })).toBeTruthy();
-    expect(screen.getByText("21 Aralık – 27 Aralık 2026")).toBeTruthy();
+    expect(screen.getByText("21 – 27 Aralık 2026")).toBeTruthy();
 
     expect(eventCalls()).toEqual([
       { limit: 100, from: MONDAY.toISOString(), to: NEXT_MONDAY.toISOString() },
@@ -249,7 +249,7 @@ describe("EventsPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Önceki hafta" }));
     fireEvent.click(screen.getByRole("button", { name: "Önceki hafta" }));
-    expect(await screen.findByText("14 Aralık – 20 Aralık 2026")).toBeTruthy();
+    expect(await screen.findByText("14 – 20 Aralık 2026")).toBeTruthy();
     await waitFor(() => {
       expect(eventCalls()).toContainEqual({
         limit: 100,
@@ -259,7 +259,7 @@ describe("EventsPage", () => {
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Bu hafta" }));
-    expect(await screen.findByText("21 Aralık – 27 Aralık 2026")).toBeTruthy();
+    expect(await screen.findByText("21 – 27 Aralık 2026")).toBeTruthy();
     expect(await screen.findByText("Seçili haftada etkinlik yok.")).toBeTruthy();
   });
 
@@ -312,6 +312,52 @@ describe("EventsPage", () => {
       vi.advanceTimersByTime(1);
     });
     await waitFor(() => expect(liveCalls()).toBe(2));
+  });
+
+  it("shows today's events with the 'Bugün' pill (#367)", async () => {
+    const today = makeEvent({
+      id: 8,
+      title: "Öğle Söyleşisi",
+      starts_at: localIso(2026, 11, 23, 13, 0),
+      ends_at: localIso(2026, 11, 23, 14, 0),
+    });
+    setupApi({
+      events: (query) =>
+        query.from === new Date(2026, 11, 23).toISOString()
+          ? { items: [today], next_cursor: null }
+          : { items: [], next_cursor: null },
+    });
+
+    renderEventsPage();
+    const group = screen.getByRole("radiogroup", { name: "Etkinlik zamanı" });
+    expect(within(group).getByRole("radio", { name: "Hafta" }).getAttribute("aria-checked")).toBe(
+      "true",
+    );
+
+    fireEvent.click(within(group).getByRole("radio", { name: "Bugün" }));
+
+    expect(await screen.findByRole("link", { name: /Öğle Söyleşisi/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Bugünkü etkinlikler" })).toBeTruthy();
+    expect(within(group).getByRole("radio", { name: "Bugün" }).getAttribute("aria-checked")).toBe(
+      "true",
+    );
+    expect(eventCalls()).toContainEqual({
+      limit: 100,
+      from: new Date(2026, 11, 23).toISOString(),
+      to: new Date(2026, 11, 24).toISOString(),
+    });
+    // Hafta gezinmesi yalnızca "Hafta" seçiliyken görünür.
+    expect(screen.queryByRole("button", { name: "Sonraki hafta" })).toBeNull();
+  });
+
+  it("shows 'Bu hafta' only when another week is selected (#367)", async () => {
+    setupApi({ events: () => ({ items: [], next_cursor: null }) });
+    renderEventsPage();
+    expect(await screen.findByText("Seçili haftada etkinlik yok.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Bu hafta" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Sonraki hafta" }));
+    expect(await screen.findByRole("button", { name: "Bu hafta" })).toBeTruthy();
   });
 
   it("shows the happening-now empty message", async () => {

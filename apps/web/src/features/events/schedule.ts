@@ -59,12 +59,26 @@ export function weekRange(weekStart: Date): { from: string; to: string } {
   return { from: weekStart.toISOString(), to: addDays(weekStart, 7).toISOString() };
 }
 
-/** "21 Aralık – 27 Aralık 2026"; yıl değişiyorsa iki tarafta da yıl yazılır. */
+/**
+ * Kısa hafta etiketi (#367): aynı ay "21 – 27 Aralık 2026", farklı ay "30 Kasım – 6 Aralık 2026";
+ * yıl değişiyorsa iki tarafta da yıl yazılır.
+ */
 export function formatWeekLabel(weekStart: Date): string {
   const weekEnd = addDays(weekStart, 6);
-  const sameYear = weekStart.getFullYear() === weekEnd.getFullYear();
-  const start = sameYear ? dayMonth(weekStart) : `${dayMonth(weekStart)} ${weekStart.getFullYear()}`;
-  return `${start} – ${dayMonth(weekEnd)} ${weekEnd.getFullYear()}`;
+  const end = `${dayMonth(weekEnd)} ${weekEnd.getFullYear()}`;
+  if (weekStart.getFullYear() !== weekEnd.getFullYear()) {
+    return `${dayMonth(weekStart)} ${weekStart.getFullYear()} – ${end}`;
+  }
+  if (weekStart.getMonth() !== weekEnd.getMonth()) {
+    return `${dayMonth(weekStart)} – ${end}`;
+  }
+  return `${weekStart.getDate()} – ${end}`;
+}
+
+/** `GET /events?from&to` için bugünün 00:00'ı – yarının 00:00'ı (yerel saat). */
+export function todayRange(now: Date): { from: string; to: string } {
+  const today = startOfDay(now);
+  return { from: today.toISOString(), to: addDays(today, 1).toISOString() };
 }
 
 /** "Pazartesi, 21 Aralık". */
