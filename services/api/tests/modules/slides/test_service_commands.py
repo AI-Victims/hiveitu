@@ -285,7 +285,42 @@ def test_not_covered_main_part_drops_the_ai_section() -> None:
     assert result.answer_text == NOT_COVERED
 
 
-# --- [slayt N] + soru: slayta özel "bulunamadı" ---------------------------------------------------
+# Model cevabın tamamını AI başlığının altına yazarsa asıl kısım boş kalır (PR #360 incelemesi).
+HEADING_FIRST = f"  \n{HEADING}\n\nGarantör, borcu üstlenen kişidir [Slayt #3]."
+
+
+def test_empty_main_part_with_ai_is_not_covered_and_drops_the_section() -> None:
+    llm = FakeLLM(HEADING_FIRST)
+
+    result = service.answer(
+        "Garantör nedir?",
+        _retrieval(_hit(3, "Garantör")),
+        llm=llm,
+        commands=parse_commands("[ai] Garantör nedir?"),
+    )
+
+    assert result.is_not_covered
+    assert result.answer_text == NOT_COVERED
+    assert result.page_refs == []
+    assert result.citations == []
+    assert HEADING not in result.answer_text
+    assert (result.provider, result.input_tokens, result.output_tokens) == ("fake", 120, 30)
+    assert result.stop_reason == StopReason.END
+
+
+def test_empty_main_part_without_ai_is_not_covered_not_an_empty_answer() -> None:
+    llm = FakeLLM(HEADING_FIRST)
+
+    result = service.answer("Garantör nedir?", _retrieval(_hit(3, "Garantör")), llm=llm)
+
+    assert result.answer_text != ""
+    assert result.is_not_covered
+    assert result.answer_text == NOT_COVERED
+    assert result.page_refs == []
+    assert (result.provider, result.input_tokens, result.output_tokens) == ("fake", 120, 30)
+
+
+# --- [slayt N] + soru: slayta özel "bulunamadı"---------------------------------------------------
 SLIDE_NOT_COVERED = (
     "Bu soru 3. slaytta bulunamadı. Bütün dokümanda aramak için [slayt 3] olmadan sorun."
 )
@@ -318,6 +353,21 @@ def test_model_saying_not_covered_on_one_slide_gets_slide_message() -> None:
 
     assert result.is_not_covered
     assert result.answer_text == SLIDE_NOT_COVERED
+
+
+def test_empty_main_part_on_one_slide_with_ai_gets_slide_message() -> None:
+    llm = FakeLLM(HEADING_FIRST)
+
+    result = service.answer(
+        "Garantör nedir?",
+        _retrieval(_hit(3, "Garantör")),
+        llm=llm,
+        commands=parse_commands("[slayt 3] [ai] Garantör nedir?"),
+    )
+
+    assert result.is_not_covered
+    assert result.answer_text == service.slide_not_covered_answer(3) == SLIDE_NOT_COVERED
+    assert result.page_refs == []
 
 
 def test_plain_not_covered_text_is_unchanged() -> None:

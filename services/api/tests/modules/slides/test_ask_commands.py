@@ -300,6 +300,31 @@ def test_ai_section_is_separate_and_its_refs_are_not_page_refs(
     assert prompts[0]["max_tokens"] == 8192
 
 
+def test_ai_reply_with_empty_main_part_is_stored_like_a_not_covered_reply(
+    db, as_member, document, fake_llm
+) -> None:
+    """Asıl kısım boşsa (başlık en başta) komutsuz "bulunamadı" cevabıyla aynı yoldan saklanır."""
+    fake_llm.reply = NOT_COVERED
+    plain = _ask(as_member, document["id"], QUESTION)
+    fake_llm.reply = f"{HEADING}\n\nTelefonda 'alo' demek gibidir [Slayt #2]."
+
+    response = _ask(as_member, document["id"], f"[ai] {QUESTION}")
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["is_not_covered"] is True
+    assert body["answer_text"] == NOT_COVERED
+    assert body["page_refs"] == []
+    assert body["citations"] == []
+    assert fake_llm.calls == 2
+    assert len(_usage(db)) == 2
+    plain_row, ai_row = _rows(db, document["id"])
+    assert plain.json()["is_not_covered"] is True
+    for row in (plain_row, ai_row):
+        assert (row.answer_text, row.page_refs, row.is_not_covered) == (NOT_COVERED, [], True)
+    assert ai_row.question_norm.startswith("komut:")
+
+
 def test_without_ai_no_section_is_asked_for(as_member, document, prompts) -> None:
     _ask(as_member, document["id"], QUESTION)
 
