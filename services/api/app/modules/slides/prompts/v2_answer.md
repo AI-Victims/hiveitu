@@ -36,6 +36,7 @@ Slayt parçaları:
 - Soru yoksa (yalnızca slayt açıklaması istendiyse): slaytta yazanları sırayla ele al; her birinin ne anlama geldiğini ve neden önemli olduğunu genel bilginle aç. Slaytta geçmeyen başka konulara geçme.
 - Gerekirse kısa bir örnek ya da benzetme ekle; zorlama örnek verme.
 - Slayttaki bilgiyle çelişme. Emin olmadığın bir bilgiyi kesinmiş gibi yazma.
+- Slayttaki bir bilginin yanlış ya da eski olduğunu düşünüyorsan bunu asıl cevapta yazma; yalnızca bu bölümde belirt.
 - Birkaç paragrafı geçme ve bu bölümde `[Slayt #S]` referansı kullanma.
 - Asıl cevap kural 3'teki cümleyse bu bölümü yazma.
 
