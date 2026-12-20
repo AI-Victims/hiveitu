@@ -3,9 +3,9 @@
 > **Issue:** #237 (Q-11) · **WBS:** WBS-15.5 (Project Plan v1.2) · **Sahip:** M-05 (Cenk) · **Yedek:** M-01 (Yusuf) · **Durum:** Taslak
 > **Son güncelleme:** 2026-12-18 · **Teslim:** 24 Aralık
 >
-> **Kaynaklar:** Requirements Specification v1.1 (`docs/reports/RequirementsSpec.md`, tag `requirements-spec-v1.1`:
+> **Kaynaklar:** Requirements Specification v1.1 (`docs/RequirementsSpec.md`, tag `requirements-spec-v1.1`:
 > §2.1 FR'ler ve öncelikleri, §2.2 NFR'ler, §3.2 kullanıcı hikâyeleri, §3.4 use case'ler); Project Plan v1.2
-> (`docs/reports/ProjectPlan.md`, tag `project-plan-v1.2`);
+> (`docs/ProjectPlan.md`, tag `project-plan-v1.2`);
 > test stratejisi `docs/qa/test-strategy.md` (#45, PR #58); manuel test senaryoları `docs/qa/manual-test-cases.md`
 > (#47, PR #60, PR #197).
 >
@@ -262,7 +262,7 @@ verdi.
 
 ## 8. İzlenebilirlik: FR → Kullanıcı Hikâyesi → Test
 
-> **Veri kaynağı / bekleniyor:** FR listesi ve öncelikleri `docs/reports/RequirementsSpec.md` (v1.1) §2.1 ve §3.2'den; US → FR eşlemesi test stratejisi §11'den; US → manuel senaryo eşlemesi
+> **Veri kaynağı / bekleniyor:** FR listesi ve öncelikleri `docs/RequirementsSpec.md` (v1.1) §2.1 ve §3.2'den; US → FR eşlemesi test stratejisi §11'den; US → manuel senaryo eşlemesi
 > `manual-test-cases.md` §3–§4'ten; otomatik test eşlemesi regresyon sonrası `main`'deki test dosyalarından
 > çıkarılacak. **Kimden:** M-05 (Cenk). **Tarih:** 19 Aralık (test adları regresyondan sonra kesinleşince).
 
@@ -280,7 +280,7 @@ bu tabloda güncel hâliyle yer alır.
 | R5 | Tek Mac M-01'de; ekipte gerçek iPhone sahibi henüz belli değil | iOS simülatörü, Safari ve iOS'ta gerçek konumla check-in testleri tek kişiye bağlı ya da yapılamıyor | iOS senaryoları M-01'in planına önceden konur; gerçek konum yerine demo modu (FR-35, #196) ve simülatör konumu | Test stratejisi §10.2, §14 |
 | R6 | Railway'de ayrı test ortamı yok; regresyon verisi canlı veritabanına yazılır | Test verisi demo ve saha testini etkileyebilir | Test hesapları ayrı (`docs/qa/test-accounts.md`); her kayda test edilen commit SHA'sı yazılır | Test stratejisi §7 |
 | R7 | AI yanıt kalitesi (doküman asistanı, dilekçe taslağı, moderasyon) çoğunlukla manuel değerlendirilir ve CI'da koşmaz | AI davranışındaki gerilemeler otomatik yakalanmaz | Değerlendirme seti ve rubrik (#36). İlk ölçüm 15–16 Aralık'ta Claude Haiku 5.5 ile yapıldı (§6.1); set küçük ve NFR-13 için yetersiz (n=2) | Test stratejisi §3; #36; PR #302, #303 |
-| R8 | Requirements Specification v1.1 ve Project Plan v1.2 sürümlü raporlardır; repodaki dosya sonradan değişirse tablo eskir | İzlenebilirlik tablosu (§8) FR metnini `docs/reports/RequirementsSpec.md`'den alır; dosya v1.1 tag'inden ayrışırsa FR numaraları kayabilir | Tag'ler `requirements-spec-v1.1` ve `project-plan-v1.2` referans alınır; bölüm numaraları (§2.1, §3.2, §3.4) belirtilir | — |
+| R8 | Requirements Specification v1.1 ve Project Plan v1.2 sürümlü raporlardır; repodaki dosya sonradan değişirse tablo eskir | İzlenebilirlik tablosu (§8) FR metnini `docs/RequirementsSpec.md`'den alır; dosya v1.1 tag'inden ayrışırsa FR numaraları kayabilir | Tag'ler `requirements-spec-v1.1` ve `project-plan-v1.2` referans alınır; bölüm numaraları (§2.1, §3.2, §3.4) belirtilir | — |
 | R9 | API regresyonunun yerel provası `fake` AI ile yapıldı | AI'ya bağlı adımlar (ör. MT-US16-04 otomatik moderasyon) yerelde çalıştırılamadı; log kontrolleri yerelde B1 yüzünden kaldı | Resmî koşu 2026-12-17'de Railway'de gerçek sağlayıcıyla yapıldı (§4.3); MT-US16-04 geçti. B1 #252 ile düzeltildi; log kontrolleri Railway loglarında elle yapılır (`regression.md` §3). MT-US17-01 ayrı koşulacak | §4.2, §4.3; PR #251 |
 
 ## 10. AI Kullanımı
