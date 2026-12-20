@@ -203,6 +203,35 @@ def test_ai_section_builds_on_the_chunks_and_answers_the_question(question: str,
     assert "Bu bölümde konuyu en iyi nasıl anlatacağını düşünüyorsan öyle anlat" not in prompt
 
 
+CORRECTION_RULE = (
+    "Slayttaki bir bilginin yanlış ya da eski olduğunu düşünüyorsan bunu asıl cevapta yazma"
+)
+
+
+@pytest.mark.parametrize(
+    ("question", "raw", "expected"),
+    [
+        ("TCP nedir?", "[ai] TCP nedir?", True),
+        ("", "[slayt 3] [ai]", True),
+        ("TCP nedir?", "TCP nedir?", False),
+        ("TCP nedir?", "[basit] TCP nedir?", False),
+        ("", "[slayt 3]", False),
+    ],
+    ids=["ai", "slide-task-ai", "plain", "simple", "slide-task"],
+)
+def test_corrections_of_the_slide_stay_out_of_the_main_answer_only_with_ai(
+    question: str, raw: str, expected: bool
+) -> None:
+    """ADR-0015 Karar 3: asıl cevap yalnızca slayta dayanır; düzeltme notu AI bölümüne (#358)."""
+    llm = FakeLLM()
+
+    service.answer(question, _retrieval(_hit(3, "TCP")), llm=llm, commands=parse_commands(raw))
+
+    call = llm.calls[0]
+    assert (CORRECTION_RULE in call["prompt"]) is expected
+    assert CORRECTION_RULE not in call["system"]  # genel kurallar değişmez
+
+
 def test_ai_asks_for_a_labelled_section_and_raises_max_tokens() -> None:
     llm = FakeLLM()
 
