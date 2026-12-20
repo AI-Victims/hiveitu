@@ -459,7 +459,8 @@ def answer(
 
     Komutlar (#358): `[ai]` cevabın altında `AI_SECTION_HEADING` başlıklı ayrı bölüm ister ve
     `MAX_ANSWER_TOKENS_AI` verir. Bölümdeki `[Slayt #S]` referansları silinir ve `page_refs`'e
-    girmez; "bulunamadı" kontrolü yalnızca asıl kısma bakar. `[ai]` yokken gelen bölüm atılır.
+    girmez; "bulunamadı" kontrolü yalnızca asıl kısma bakar, asıl kısım boşsa cevap "bulunamadı"
+    sayılır (`[ai]` olsun olmasın). `[ai]` yokken gelen bölüm atılır.
     `[slayt N]` + soru cevapsızsa `slide_not_covered_answer` döner.
     """
     not_covered = NOT_COVERED_ANSWER
@@ -487,7 +488,9 @@ def answer(
         "stop_reason": result.stop_reason,
     }
     main, extra = _split_ai_section(result.text)
-    if _is_not_covered_reply(main):
+    if not main.strip() or _is_not_covered_reply(main):
+        # Asıl kısım boşsa (model her şeyi AI başlığının altına yazdıysa) cevap slayta dayanmıyor:
+        # "bulunamadı" sayılır ve AI bölümü atılır (ADR-0015 Karar 3–4, PR #360 incelemesi).
         return AnswerResult(
             document_id=retrieval.document_id,
             document_version=retrieval.document_version,
