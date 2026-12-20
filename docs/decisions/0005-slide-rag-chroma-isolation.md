@@ -7,3 +7,5 @@
   2. Sorgulama öncesinde kullanıcının ilgili ders topluluğuna üye olduğu doğrulanır.
   3. Benzerlik skoru belirlenen eşiğin altındaysa LLM çağrılmadan doğrudan `"Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı."` yanıtı ve boş referans listesi dönülür.
   4. Eşik üstü chunk'lar bulunduğunda sistem prompt'u yalnızca verilen chunk'ları kullanmayı ve her iddianın yanına `[Slayt #S]` referansı eklemeyi zorunlu kılar.
+
+Bu karar ADR-0015 ile genişletildi (etiketli AI açıklaması ve soru komutları).
