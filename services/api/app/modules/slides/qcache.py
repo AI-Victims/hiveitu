@@ -15,8 +15,10 @@ modül) belirler. Kilit kuralları (#98, #101'deki MySQL sorunları yüzünden):
 
 Komut imzası (#358): komutlu sorunun `question_norm`'u `komut:<imza>|<norm>` biçimindedir ve
 `question_hash` bu metnin özetidir. Komutsuz soru öneksiz kalır; prod'daki eski satırlar da
-öneksizdir ve komutsuz sayılır. Normalize metinde noktalama yoktur (`:` ve `|` dahil), bu yüzden
-önekli ve öneksiz anahtarlar çakışamaz ve imza önekten güvenle okunur. Migration gerekmez.
+öneksizdir ve komutsuz sayılır. `normalize_question` `P*` kategorilerini siler: `:` (`Po`) her
+zaman silindiği için öneksiz bir norm `komut:` ile başlayamaz, bu yüzden önekli ve öneksiz
+anahtarlar çakışamaz. `|` (`Sm`) normalize metinde kalabilir; imza `|` içermediği için önekteki
+ilk `|` imzayı soru metninden güvenle ayırır. Migration gerekmez.
 """
 
 from collections.abc import Collection
