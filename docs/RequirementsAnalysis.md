@@ -469,7 +469,7 @@ Nine screens cover the main workflows; similar screens are shown once. Web and m
 
 - **Purpose:** Students open the course screens inside the mobile app without a second login (`FR-05, 39`).
 - **Elements & actions:** Sub-tabs and bottom navigation. Opens `UI-02–05` already logged in; offline retry banner; expired 30-day session opens `UI-01`.
-- **Flow:** Bottom tabs switch to native `UI-07–08`.
+- **Flow:** Bottom tabs switch to the app's own `UI-07–08` screens.
 
 #### 4.2.7 UI-07 — Listings, Events & Map
 
@@ -484,7 +484,7 @@ Nine screens cover the main workflows; similar screens are shown once. Web and m
 ![UI-08 — Check-In, Profile and Alerts](ui_08_badges_checkin_profile.png)
 
 - **Purpose:** Students check in within a location's radius (`FR-33–35`), view profiles (`FR-38, 48`) and alerts (`FR-36–37`, Should).
-- **Elements & actions:** 1-tap Check-In (≤3 steps, `NFR-07`), `"Hide location badges"` (`FR-48`), alerts + `"Mark All Read"`. Out-of-radius shows distance; device location not stored (`NFR-10`).
+- **Elements & actions:** 1-tap Check-In (≤3 steps, `NFR-07`), `"Hide location badges"` (`FR-48`), alerts + `"Mark All Read"`. Out-of-radius shows distance; device location not stored (`NFR-10`). The demo location choice (`FR-35`) appears only for team demo accounts, not on the student screen.
 - **Flow:** Alerts open `UI-06`/`UI-07`.
 
 #### 4.2.9 UI-09 — Moderation & Admin
@@ -499,16 +499,16 @@ Nine screens cover the main workflows; similar screens are shown once. Web and m
 
 ### 5.1 General Data Model
 
-HiveITU stores its data in a relational database; document passages and asked questions are also kept in a search index that finds relevant pages (`FR-23`) and similar questions (`FR-24`).
+HiveITU keeps a persistent record of each entity below. Course documents are also split into page-tagged chunks, so relevant pages (`FR-23`) and similar earlier questions (`FR-24`) can be found.
 
 ![General Data Model (ER Diagram)](er_diagram.png)
 
-The table lists keys and significant attributes; the diagram shows all attributes (`?` = nullable).
+The table lists keys and significant attributes; the diagram shows all attributes (`?` = nullable). `User *` in the diagram is the same `User` entity, drawn again in each section to keep author, creator, owner and member links short.
 
 | Entity / store | Purpose | Keys and significant attributes |
 | --- | --- | --- |
-| `User` | Registered `@itu.edu.tr` users (`FR-01, 48`) | `user_id` (PK), `email` (UK), `password_hash`, `is_verified`, `is_suspended`, `hide_location_badges` |
-| `EmailVerificationToken` | Expiring verification links (`FR-02`) | `token_id` (PK), `user_id` (FK), `expires_at` |
+| `User` | Registered `@itu.edu.tr` users (`FR-01, 48`) | `user_id` (PK), `email` (UK), `password` (never readable), `is_verified`, `is_suspended`, `hide_location_badges` |
+| `EmailVerification` | Expiring verification links (`FR-02`) | `verification_id` (PK), `user_id` (FK), `expires_at` |
 | `UserRole` | Roles scoped to a community or club (`FR-04, 47`) | `user_role_id` (PK), `user_id` (FK), `role_type`, `community_id` (FK?), `club_id` (FK?) |
 | `UserSession` | Session expiry and revocation (`NFR-02, FR-43`) | `session_id` (PK), `user_id` (FK), `expires_at`, `revoked_at` |
 | `Term`, `Course`, `CourseSection` | Uploaded catalog (`FR-06, 44`) | `term_id` (PK); `course_id` (PK), `term_id` (FK), `code`; `section_id` (PK), `course_id` (FK), `instructor` |
@@ -517,16 +517,16 @@ The table lists keys and significant attributes; the diagram shows all attribute
 | `Announcement`, `Thread`, `Comment` | Posts (`FR-10–12, 21`) | `announcement_id` (PK), `community_id` (FK), `author_id` (FK); `thread_id` (PK), `community_id` (FK?) XOR `group_id` (FK?), `author_id` (FK), `is_removed`; `comment_id` (PK), `thread_id` (FK), `author_id` (FK), `is_removed` |
 | `StudyGroup`, `StudyGroupMember`, `StudyGroupRequest` | Groups, invitations, join requests (`FR-18–21`) | `group_id` (PK), `community_id` (FK), `owner_id` (FK), `visibility`; (`group_id`, `user_id`) PK/FK; `request_id` (PK), `group_id` (FK), `user_id` (FK), `request_type`, `status` |
 | `Petition`, `PetitionSignature`, `SystemConfig` | Petitions and threshold (`FR-13–17, 46`) | `petition_id` (PK), `creator_id` (FK), `course_id` (FK?), `petition_type`, `status`; (`petition_id`, `user_id`) PK/FK; `config_key` (PK), `config_value` |
-| `CourseDocument`, `DocumentQA`, `AIUsageLog` | Documents, shared Q&As, AI usage (`FR-22–26, NFR-12`) | `document_id` (PK), `community_id` (FK), `version_num`, `sharing_confirmed`; `qa_id` (PK), `document_id` (FK), `document_version`, `answer_text`, `page_refs`, `ask_count`, `is_stale`, `is_removed`; `log_id` (PK), `user_id` (FK?), `feature`, token counts, `estimated_cost_usd` |
+| `CourseDocument`, `DocumentQA`, `AIUsageLog` | Documents, shared Q&As, AI usage (`FR-22–26, NFR-12`) | `document_id` (PK), `community_id` (FK), `version_num`, `sharing_confirmed`; `qa_id` (PK), `document_id` (FK), `document_version`, `answer_text`, `page_refs`, `ask_count`, `is_stale`, `is_removed`; `log_id` (PK), `user_id` (FK?), `feature`, usage amount, `estimated_cost_usd` |
 | `Listing`, `ListingParticipant` | Activity listings (`FR-28, 29`) | `listing_id` (PK), `creator_id` (FK), `capacity`, `status`; (`listing_id`, `user_id`) PK/FK |
 | `Club`, `CampusLocation`, `Event` | Clubs, locations, events (`FR-30–32, 45, 47`) | `club_id` (PK); `location_id` (PK), coordinates, `checkin_radius_m`; `event_id` (PK), `club_id` (FK?), `location_id` (FK), start and end time |
 | `CheckIn`, `Badge`, `UserBadge` | Check-ins and badges (`FR-33–35, NFR-10`) | `checkin_id` (PK), `user_id` (FK), `location_id` (FK), `is_demo`; `badge_id` (PK), `location_id` (FK?); (`user_id`, `badge_id`) PK/FK |
 | `Notification`, `ModerationItem` | Alerts and moderation queue (`FR-36, 40–42`) | `notification_id` (PK), `user_id` (FK), `event_type` (a–g), `is_read`; `mod_item_id` (PK), `target_id`, `community_id` (FK?), `reporter_id` (FK?), `reason`, `status` |
-| `DocumentChunks`, `QuestionCacheVectors` | Search index (`FR-23, 24`) | `chunk_id`, `document_id`, `page_number`, `embedding`; `qa_id`, `question_embedding` |
+| `DocumentChunk` | Page-tagged document text (`FR-23`) | `chunk_id` (PK), `document_id` (FK), `document_version`, `page_number` |
 
 **Relationships & Business Rules:**
-- **Cardinalities:** `User` `1:0..*` `UserRole`, `UserSession`, `EmailVerificationToken`, `Notification`, `AIUsageLog`; `Term` `1:0..*` `Course` `1:1..*` `CourseSection` and `1:0..*` `CourseDemand`; `Course` `0..1` `Community`; `Community` `1:0..*` `CommunityMember`, `Announcement`, `StudyGroup`, `CourseDocument`, `Thread`; `StudyGroup` `1:1..*` `StudyGroupMember`, `1:0..*` `StudyGroupRequest`, `0..*` `Thread` (XOR `community_id`/`group_id`); `Thread` `1:0..*` `Comment`; `Petition` `1:0..*` `PetitionSignature` and `0..1` `Community`; `CourseDocument` `1:0..*` `DocumentQA` and `1:1..*` `DocumentChunks`; `DocumentQA` `1:0..1` `QuestionCacheVectors`; `Listing` `1:0..*` `ListingParticipant`; `Club` `0..1:0..*` `Event`; `CampusLocation` `1:0..*` `Event`, `CheckIn`, `0..1:0..1` `Badge`; `Badge` `1:0..*` `UserBadge`.
-- **Privacy & Security (`NFR-02, 10, FR-43`):** `CheckIn` keeps only `location_id`, time and `is_demo`, never the device position. Only `password_hash` is stored; suspension sets `UserSession.revoked_at`.
+- **Cardinalities:** `User` `1:0..*` `UserRole`, `UserSession`, `EmailVerification`, `Notification`, `AIUsageLog`; `User` `1:0..*` as author, creator, owner or member of `Announcement`, `Thread`, `Comment`, `Petition`, `PetitionSignature`, `StudyGroup`, `StudyGroupMember`, `StudyGroupRequest`, `CommunityMember`, `CourseDemand`, `CourseDocument`, `Listing`, `ListingParticipant`, `Event`, `CheckIn`, `UserBadge`; `Term` `1:0..*` `Course` `1:1..*` `CourseSection` and `1:0..*` `CourseDemand`; `Course` `0..1` `Community`; `Community` `1:0..*` `CommunityMember`, `Announcement`, `StudyGroup`, `CourseDocument`, `Thread`; `StudyGroup` `1:1..*` `StudyGroupMember`, `1:0..*` `StudyGroupRequest`, `0..*` `Thread` (XOR `community_id`/`group_id`); `Thread` `1:0..*` `Comment`; `Petition` `1:0..*` `PetitionSignature` and `0..1:0..1` `Community` (`source_petition_id`); `CourseDocument` `1:0..*` `DocumentQA` and `1:1..*` `DocumentChunk`; `Listing` `1:0..*` `ListingParticipant`; `Club` `0..1:0..*` `Event`; `CampusLocation` `1:0..*` `Event`, `CheckIn`, `0..1:0..1` `Badge`; `Badge` `1:0..*` `UserBadge`.
+- **Privacy & Security (`NFR-02, 10, FR-43`):** `CheckIn` keeps only `location_id`, time and `is_demo`, never the device position. Passwords are never kept in readable form; suspension sets `UserSession.revoked_at`.
 - **Integrity Rules (`FR-17, 24–26, 45, 46, NFR-12`):** PDF replacement increments `version_num` and marks prior `DocumentQA.is_stale = true`; mod removal sets `is_removed = true` (no reuse). Reaching `SystemConfig` threshold creates `Community` + `CommunityMember`s; upcoming `Event`s block location deletion.
 
 ### 5.2 Important Data Considerations
@@ -537,7 +537,7 @@ The table lists keys and significant attributes; the diagram shows all attribute
 | Comment refresh (`FR-12`) | Asynchronous (Ajax) requests for newer comments every 5–10 s | Simpler than a push connection | Members only; ≤10 s delay |
 | Course PDF upload (`FR-22, 26`) | PDF file upload; text split into page-tagged passages | Answers cite slides/pages (`FR-23`) | ≤20 MB, sharing confirmed; replacement marks Q&As as earlier version |
 | Course list import (`FR-44`) | UTF-8 CSV file | No connection to ITU's student information system | Wrong columns reject the file; invalid rows reported |
-| Login and mobile session (`FR-05, 39`) | Signed session token, stored securely on the phone | No second login in the app | Hashed passwords; 1 d web / 30 d mobile (`NFR-02`) |
+| Login and mobile session (`FR-05, 39`) | Expiring session; the phone keeps the user signed in | No second login in the app | Unreadable passwords; 1 d web / 30 d mobile (`NFR-02`) |
 | AI service `UT-06` (`FR-15, 23, 41`) | JSON over HTTPS | Answers, petition drafts, content checks | Stored answers checked first (`FR-24`); usage logged, ≤20 USD/month, alert at 80% (`NFR-12`); fallback (`NFR-09`) |
 | Email service `UT-07` (`FR-02`) | JSON over HTTPS | Sends verification links | Links expire; outage keeps account unverified (`NFR-09`) |
 | Petition PDF & check-in (`FR-16, 33`) | PDF file; location `(lat, lon)` as JSON | Submittable petitions; current position only | PDF shows text and count; location checked, then discarded (`NFR-10`) |
@@ -550,13 +550,13 @@ The table lists keys and significant attributes; the diagram shows all attribute
 
 ![Level 0 Data Flow Diagram](dfd_level0.png)
 
-`0. HiveITU Platform` exchanges registration data with `UT-05`; all student activity (courses, communities, petitions, document Q&As, listings, events, check-ins, reports, alerts) with `UT-01`; announcements, documents and moderation with `UT-02`; club events with `UT-03`; and user, course, location, club, threshold and moderation data with `UT-04`. It calls `UT-07` Email service and `UT-06` AI service, and reads the current position from `UT-08` without storing it (`NFR-10`).
+`0. HiveITU Platform` exchanges registration data with `UT-05`; all student activity (courses, communities, petitions, document Q&As, listings, events, check-ins, reports, alerts) with `UT-01`; announcements, documents and moderation with `UT-02`; club events with `UT-03`; and user, course, course document, location, club, threshold and moderation data with `UT-04`. It calls `UT-07` Email service and `UT-06` AI service, and reads the current position from `UT-08` without storing it (`NFR-10`).
 
 #### 5.3.2 Level 1
 
 ![Level 1 Data Flow Diagram](dfd_level1.png)
 
-Level 1 decomposes `0. HiveITU Platform` into eight processes and seven data stores: `D1` Users, Roles & Sessions; `D2` Courses & Demand; `D3` Communities & Study Groups; `D4` Petitions & SystemConfig (threshold); `D5` Documents, Q&As & AI usage logs; `D6` Listings, Events, Locations & Badges; `D7` Notifications & Moderation. A `*` marks a copy of an external entity or store, drawn again for readability and labelled with the part its flows use. Processes and their stores: `P1` Accounts & Sessions (`D1`); `P2` Catalog & Demand (`D2`); `P3` Communities & Groups (`D3`); `P4` Collective Petitions (`D4`, reads `D2`); `P5` AI Doc Assistant (`D5`, checks membership in `D3`); `P6` Listings & Events and `P7` Check-Ins & Badges (`D6`); `P8` Notifications, Profiles & Moderation (`D7`, uses `D1`, `D3`, `D5`, `D6`). `P4`, `P5` and `P8` log AI usage in `D5`. Inter-process flows: `P4→P3`, `P5→P8`, `P3/P4/P6/P7→P8`.
+Level 1 decomposes `0. HiveITU Platform` into eight processes and seven data stores: `D1` Users, Roles & Sessions; `D2` Courses & Demand; `D3` Communities & Study Groups; `D4` Petitions & SystemConfig (threshold); `D5` Documents, Q&As & AI usage logs; `D6` Listings, Events, Locations & Badges; `D7` Notifications & Moderation. A `*` marks a copy of an external entity or store, drawn again for readability and labelled with the part its flows use. Processes and their stores: `P1` Accounts & Sessions (`D1`); `P2` Catalog & Demand (`D2`); `P3` Communities & Groups (`D3`); `P4` Collective Petitions (`D4`, reads `D2`); `P5` AI Doc Assistant (`D5`, checks membership in `D3`); `P6` Listings & Events and `P7` Check-Ins & Badges (`D6`); `P8` Notifications, Profiles & Moderation (`D7`, uses `D1`, `D3`, `D5`, `D6`). `P4`, `P5` and `P8` log AI usage in `D5`. `UT-01` creates, joins and leaves listings and views listings, events and the map through `P6`; `UT-02` and `UT-04` upload course PDFs to `P5`. Inter-process flows: `P4→P3`, `P5→P8`, `P3/P4/P6/P7→P8`.
 
 #### 5.3.3 Level 2
 
@@ -569,8 +569,8 @@ Level 1 decomposes `0. HiveITU Platform` into eight processes and seven data sto
 ![Level 2 DFD — P8 Notifications, Profiles and Moderation](dfd_level2_p8_mod_notif.png)
 *Level 2 — `P8 Notifications, Profiles & Moderation` (`P8.1`–`P8.4`)*
 
-- **`P5`:** `P5.1` validates `UT-02`/`UT-04` PDFs (≤20 MB, consent), indexes chunks in `D5`, and marks prior `DocumentQA` stale; `P5.2` checks `D3` membership and stored answers in `D5`; `P5.3` queries `UT-06`, logs `D5` tokens, and returns cited/"not covered" replies; `P5.4` serves ranked Q&As and sends wrong-answer reports to `P8`.
-- **`P4`:** `P4.1` checks `D2` courses, calls `UT-06` for drafts, logs `D5` tokens, and writes `D4`; `P4.2` updates signatures in `D4`; `P4.3` seeds `P3` and alerts `P8`; `P4.4` exports PDFs (`FR-16`); `P4.5` takes the `UT-04` threshold and writes `SystemConfig` in `D4`.
+- **`P5`:** `P5.1` validates `UT-02`/`UT-04` PDFs (≤20 MB, consent), indexes chunks in `D5`, and marks prior `DocumentQA` stale; `P5.2` checks `D3` membership and stored answers in `D5`; `P5.3` queries `UT-06`, logs `D5` AI usage, and returns cited/"not covered" replies; `P5.4` serves ranked Q&As and sends wrong-answer reports to `P8`.
+- **`P4`:** `P4.1` checks `D2` courses, calls `UT-06` for drafts, logs `D5` AI usage, and writes `D4`; `P4.2` updates signatures in `D4`; `P4.3` seeds `P3` and alerts `P8`; `P4.4` exports PDFs (`FR-16`); `P4.5` takes the `UT-04` threshold and writes `SystemConfig` in `D4`.
 - **`P8`:** `P8.1` auto-checks `P3`/`P6` content via `UT-06` (fail-open, logs `D5`); `P8.2` routes flags and `UT-01`/`P5` reports to `D7`; `P8.3` serves `UT-02`/`UT-04`, marks `D3`/`D6` removed, invalidates `D5` Q&As, updates `D7`, and triggers `P8.4`; `P8.4` dispatches alerts (`a–g`) and serves `D1`/`D3`/`D6`/`D7` profiles/alerts to `UT-01`.
 
 **Balancing:** Every Level 0 flow maps to `P1`–`P8`, and the external entities, stores and processes connected to `P4`, `P5` and `P8` at Level 1 are the same as those of their Level 2 subprocesses.
