@@ -8,7 +8,7 @@ Bu rehber, 5 ekip üyesinin kendi bilgisayarında projeyi sıfırdan kurması, A
 
 Kod, raporlar, issue'lar, proje board'u ve PR'lar tek repoda durur: **`https://github.com/AI-Victims/hiveitu`**. Hoca ve asistan (TA) da bu repoyu izler. Bilgisayarınızdaki klasörün tek bir `remote`'u (`origin`) vardır.
 
-> **Eski resmi repo:** Dönemin başında raporlar `itu-itis23-bastugy22/SoftwareEng-ai-magdurlari` reposundaydı. Hocanın kararıyla raporlar commit geçmişleriyle birlikte bu repoya, [`docs/reports/`](docs/reports/) altına taşındı (#57). O repoya artık push yapılmaz, PR açılmaz.
+> **Eski resmi repo:** Dönemin başında raporlar `itu-itis23-bastugy22/SoftwareEng-ai-magdurlari` reposundaydı. Hocanın kararıyla raporlar commit geçmişleriyle birlikte bu repoya taşındı (#57); ders rehberindeki yollarla [`docs/`](docs/) altında durur (#380). O repoya artık push yapılmaz, PR açılmaz.
 
 ### Ekip Üyeleri ve Rolleri
 
@@ -252,9 +252,9 @@ PR şablonundaki şu tabloyu **tam sayılarla doldurmanız zorunludur** (`~` vey
 
 ## 📄 5. Raporlar (Teslim Dokümanları)
 
-Ders raporları [`docs/reports/`](docs/reports/) altındadır: Project Charter, Project Plan, Requirements Specification ve Requirements Analysis (görselleriyle). Rapor değişiklikleri de kod gibi yapılır: issue → `python scripts/task.py start <no>` ile açılan branch → PR → ekip onayı → merge.
+Ders raporları ders rehberindeki adlarla [`docs/`](docs/) altındadır: `Charter.md`, `ProjectPlan.md`, `RequirementsSpec.md`, `RequirementsAnalysis.md`, `DesignSpec.md` (görselleriyle; Design Spec görselleri `ds_` ön ekli). Her teslim rehberdeki dalda (`docs/design-spec` gibi) yazılır ve release'in hedefi o PR dalıdır. Rapor değişiklikleri de kod gibi yapılır: issue → `python scripts/task.py start <no>` ile açılan branch → PR → ekip onayı → merge.
 
-> **Önemli:** Raporların eski commit geçmişi bu repoda durur (`git log --follow docs/reports/ProjectPlan.md`). Raporları başka klasöre taşıyan veya yeniden yazan değişiklikleri ayrı ve küçük bir PR'da yapın.
+> **Önemli:** Raporların eski commit geçmişi bu repoda durur (`git log --follow docs/ProjectPlan.md`). Raporları başka klasöre taşıyan veya yeniden yazan değişiklikleri ayrı ve küçük bir PR'da yapın.
 
 ---
 

@@ -7,14 +7,14 @@ Yalnızca `@itu.edu.tr` e-posta adresleriyle kayıt olunabilen; ders talebi ve k
 
 ## 📄 Raporlar
 
-Ders raporları [`docs/reports/`](docs/reports/) altındadır (önceki resmi repodan geçmişleriyle taşındı, #57):
+Ders raporları ders rehberindeki yollarla [`docs/`](docs/) altındadır (önceki resmi repodan geçmişleriyle taşındı, #57, #380):
 
 | Rapor | Dosya |
 |---|---|
-| Project Charter | [`docs/reports/Charter.md`](docs/reports/Charter.md) |
-| Project Plan | [`docs/reports/ProjectPlan.md`](docs/reports/ProjectPlan.md) |
-| Requirements Specification | [`docs/reports/RequirementsSpec.md`](docs/reports/RequirementsSpec.md) |
-| Requirements Analysis | [`docs/reports/RequirementsAnalysis.md`](docs/reports/RequirementsAnalysis.md) |
+| Project Charter | [`docs/Charter.md`](docs/Charter.md) |
+| Project Plan | [`docs/ProjectPlan.md`](docs/ProjectPlan.md) |
+| Requirements Specification | [`docs/RequirementsSpec.md`](docs/RequirementsSpec.md) |
+| Requirements Analysis | [`docs/RequirementsAnalysis.md`](docs/RequirementsAnalysis.md) |
 
 ---
 
