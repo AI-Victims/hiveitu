@@ -1,6 +1,6 @@
 # ADR-0015: Slayt Asistanında Etiketli AI Açıklaması (ADR-0005'e ek)
 
-- **Durum:** Önerildi (ekip PR'da onaylar)
+- **Durum:** Kabul Edildi (Bağlayıcı)
 - **İlgili:** ADR-0005 (yalnızca slayttan yanıt), ADR-0006 (soru önbelleği), ADR-0013 (cevap bildirme ve moderasyon); T-06 slayt asistanı soru komutları (#358); kapsamlı doğruluk ölçümü (#305)
 - **Bağlam:**
   - ADR-0005 asistanın yalnızca yüklenen slaytlardan yanıt vermesini ve her iddianın yanına `[Slayt #S]` referansı koymasını zorunlu kılar. Amaç uydurma bilgiyi (hallucination) engellemektir. Bu kural korunmalıdır.
@@ -28,9 +28,10 @@
     - Slayttan gelen bilgi ile modelin bilgisi ekranda ve veride ayrıdır (etiket, referans yok). ADR-0005'in doğrulanabilirlik amacı asıl cevap için korunur.
     - Varsayılan yol değişmediği için mevcut önbellek kayıtları ve komutsuz sorular etkilenmez.
   - **Riskler:**
-    - **AI açıklaması yanlış olabilir.** Slayt kaynağı olmadığı için kod tarafından doğrulanamaz. Etiket ve referans yokluğu bu riski öğrenciye gösterir ama ortadan kaldırmaz. Yanlış cevap "Yanlış cevabı bildir" ile bildirilebilir (ADR-0013).
+    - **AI açıklaması yanlış olabilir.** Slayt kaynağı olmadığı için kod tarafından doğrulanamaz. Etiket ve referans yokluğu bu riski öğrenciye gösterir ama ortadan kaldırmaz. Yanlış cevap "Yanlış cevabı bildir" ile bildirilebilir (ADR-0013); `[yeni]` ile üretilen cevaplar saklanmadığı için bildirilemez (Karar 8).
     - **Doğruluk yalnızca insan puanlamasıyla ölçülebilir.** Otomatik bir ölçüt yoktur; bu yüzden ölçüm iki kişilik puanlama gerektirir (aşağıya bakın).
-    - **Cevap uzar, token ve süre artar.** `[ai]` cevapları için çıktı sınırı yükseltilir (4096 yerine 8192). Bu aylık AI bütçesini (NFR-12) ve LLM zaman aşımını etkiler. Sınıra takılan cevaplar `ANSWER_TOO_LONG` ile reddedilir ve saklanmaz.
+    - **Cevap uzar, token ve süre artar.** `[ai]` cevapları için çıktı sınırı 4096 yerine 8192'dir. Bu aylık AI bütçesini (NFR-12) etkiler. Sınıra takılan cevaplar `ANSWER_TOO_LONG` ile reddedilir ve saklanmaz.
+    - **Zaman aşımı token sınırından önce gelebilir.** `app.core.llm`'deki zaman aşımı sağlayıcı başına 30 sn'dir. Prod'da gözlenen hızla (yaklaşık 100 token/sn) bu süre 8192'ye değil yaklaşık 3000 token'a yeter. Bu uzunluğa yaklaşan bir cevap `ANSWER_TOO_LONG` yerine zaman aşımına uğrar; prod'da yedek sağlayıcı olmadığı için (ADR-0004 prod notu) kullanıcı `LLM_UNAVAILABLE` görür. Aynı durum komutsuz cevapların 4096 sınırı için de geçerlidir. **Karar: risk kabul edilir ve izlenir.** #358 doğruluk koşusunda (19 Aralık, yerel) 13 `[ai]` cevabının en uzunu 7,77 sn sürdü; zaman aşımına yaklaşan ya da sınıra takılan cevap olmadı. Prod'da zaman aşımı görülürse `[ai]` sınırı zaman aşımına sığacak bir değere çekilir ya da zaman aşımı ayrı bir issue'da ele alınır (`core/llm.py` hot file).
     - Model başlığı atlayabilir ya da AI içeriğini asıl cevaba karıştırabilir. Bu, doğruluk koşusunda her `[ai]` cevabında başlığın varlığına bakılarak izlenir.
 - **Ölçüm:**
   - #358 kabul kriterlerindeki **10 soruluk puanlama**: `[ai]` ile 10 soru iki kişi tarafından puanlanır (asıl cevap slayta sadık mı, AI bölümü doğru ve slaytla çelişmiyor mu, başlık var mı). Cevap süreleri ve sınıra takılan cevap sayısı not edilir.
