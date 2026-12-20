@@ -1,3 +1,6 @@
+import AdminPanelSettings from "@mui/icons-material/AdminPanelSettings";
+import AdminPanelSettingsOutlined from "@mui/icons-material/AdminPanelSettingsOutlined";
+
 import type { FeatureRoute } from "../../../app/types";
 import { AuthGate } from "./components/common";
 import { UsersPage } from "./pages/UsersPage";
@@ -12,6 +15,11 @@ const usersRoutes: FeatureRoute[] = [
       </AuthGate>
     ),
     navLabel: "Kullanıcılar",
+    navIcon: AdminPanelSettingsOutlined,
+    navIconActive: AdminPanelSettings,
+    navOrder: 210,
+    navAuth: "signedIn",
+    navRoles: ["admin"],
   },
 ];
 

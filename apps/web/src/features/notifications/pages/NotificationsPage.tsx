@@ -68,7 +68,7 @@ export function NotificationsPage() {
   const actionError = markRead.error ?? markAllRead.error;
 
   return (
-    <Box sx={{ maxWidth: 840, mx: "auto", width: "100%" }}>
+    <Box sx={{ width: "100%" }}>
       <Stack
         direction="row"
         spacing={1.5}

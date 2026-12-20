@@ -1,6 +1,11 @@
 export const typography = {
+  /**
+   * Uygulama fontu Plus Jakarta Sans (#366). Web'de değişken font (`@fontsource-variable`)
+   * yüklenir. Mobilde her kalınlık ayrı dosyadır; eşleme `apps/mobile/src/theme.tsx`
+   * içindeki `fontFaces`'tedir. `native` font yüklenemezse kullanılan yedektir.
+   */
   fontFamily: {
-    web: '"Inter", "Roboto", "Helvetica", "Arial", sans-serif',
+    web: '"Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Roboto", "Helvetica", "Arial", sans-serif',
     native: "System",
   },
   fontWeight: {

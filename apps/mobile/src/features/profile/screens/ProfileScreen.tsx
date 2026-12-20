@@ -15,7 +15,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useSignOut } from "@/features/auth";
-import { theme } from "@/theme";
+import { createStyles, useTheme } from "@/theme";
 
 import { profileKeys, useHideLocationBadges, useMe, useProfile, type Profile } from "../api";
 import { errorMessage } from "../errors";
@@ -23,6 +23,8 @@ import { badgeDetail, listingDetail } from "../format";
 
 /** Kendi profilim: rozetler, topluluklar, aktif ilanlar ve konum rozeti gizleme ayarı. */
 export default function ProfileScreen() {
+  const theme = useTheme();
+  const styles = useStyles();
   const queryClient = useQueryClient();
   const me = useMe();
   const profile = useProfile(me.data?.id);
@@ -118,7 +120,7 @@ export default function ProfileScreen() {
   const error = me.error ?? profile.error;
   if (error && !profile.data) {
     return (
-      <SafeAreaView style={styles.center} edges={["top"]}>
+      <SafeAreaView style={styles.center} edges={[]}>
         <Text style={styles.errorText} accessibilityRole="alert">
           {errorMessage(error)}
         </Text>
@@ -137,7 +139,7 @@ export default function ProfileScreen() {
 
   if (!profile.data || !me.data) {
     return (
-      <SafeAreaView style={styles.center} edges={["top"]}>
+      <SafeAreaView style={styles.center} edges={[]}>
         <ActivityIndicator color={theme.colors.primary} accessibilityLabel="Profil yükleniyor" />
       </SafeAreaView>
     );
@@ -146,7 +148,7 @@ export default function ProfileScreen() {
   const data: Profile = profile.data;
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <ScrollView
         testID="profile-scroll"
         contentContainerStyle={styles.content}
@@ -255,6 +257,7 @@ function Section({
   footer?: ReactNode;
   children: ReactNode[];
 }) {
+  const styles = useStyles();
   return (
     <View testID={testID} style={styles.section}>
       <Text style={styles.sectionTitle} accessibilityRole="header">
@@ -267,6 +270,7 @@ function Section({
 }
 
 function Item({ title, detail, trailing }: { title: string; detail?: string; trailing?: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.item}>
       <Text style={styles.itemTitle}>{title}</Text>
@@ -276,65 +280,67 @@ function Item({ title, detail, trailing }: { title: string; detail?: string; tra
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.background },
-  center: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: theme.spacing[3],
-    padding: theme.spacing[4],
-    backgroundColor: theme.colors.background,
-  },
-  content: { padding: theme.spacing[4], gap: theme.spacing[5] },
-  identity: { gap: theme.spacing[1] },
-  name: {
-    color: theme.colors.primary,
-    fontSize: theme.fontSize.xl,
-    fontWeight: theme.fontWeight.bold,
-  },
-  secondary: { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm },
-  settingRow: {
-    minHeight: theme.minTouchTarget,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: theme.spacing[3],
-    padding: theme.spacing[3],
-    borderRadius: theme.spacing[2],
-    backgroundColor: theme.colors.surface,
-  },
-  settingText: { flex: 1, gap: theme.spacing[1] },
-  section: { gap: theme.spacing[2] },
-  sectionTitle: {
-    color: theme.colors.textPrimary,
-    fontSize: theme.fontSize.lg,
-    fontWeight: theme.fontWeight.semibold,
-  },
-  item: {
-    gap: theme.spacing[1],
-    paddingVertical: theme.spacing[2],
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  itemTitle: {
-    color: theme.colors.textPrimary,
-    fontSize: theme.fontSize.md,
-    fontWeight: theme.fontWeight.medium,
-  },
-  errorText: { color: theme.colors.error, fontSize: theme.fontSize.md, textAlign: "center" },
-  button: {
-    minHeight: theme.minTouchTarget,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: theme.spacing[4],
-    borderRadius: theme.spacing[2],
-    borderWidth: 1,
-    borderColor: theme.colors.primary,
-  },
-  buttonDisabled: { opacity: 0.5 },
-  buttonText: {
-    color: theme.colors.primary,
-    fontSize: theme.fontSize.md,
-    fontWeight: theme.fontWeight.medium,
-  },
-});
+const useStyles = createStyles((theme) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: theme.colors.background },
+    center: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      gap: theme.spacing[3],
+      padding: theme.spacing[4],
+      backgroundColor: theme.colors.background,
+    },
+    content: { padding: theme.spacing[4], gap: theme.spacing[5] },
+    identity: { gap: theme.spacing[1] },
+    name: {
+      color: theme.colors.primary,
+      fontSize: theme.fontSize.xl,
+      fontWeight: theme.fontWeight.bold,
+    },
+    secondary: { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm },
+    settingRow: {
+      minHeight: theme.minTouchTarget,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing[3],
+      padding: theme.spacing[3],
+      borderRadius: theme.spacing[2],
+      backgroundColor: theme.colors.surface,
+    },
+    settingText: { flex: 1, gap: theme.spacing[1] },
+    section: { gap: theme.spacing[2] },
+    sectionTitle: {
+      color: theme.colors.textPrimary,
+      fontSize: theme.fontSize.lg,
+      fontWeight: theme.fontWeight.semibold,
+    },
+    item: {
+      gap: theme.spacing[1],
+      paddingVertical: theme.spacing[2],
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.border,
+    },
+    itemTitle: {
+      color: theme.colors.textPrimary,
+      fontSize: theme.fontSize.md,
+      fontWeight: theme.fontWeight.medium,
+    },
+    errorText: { color: theme.colors.error, fontSize: theme.fontSize.md, textAlign: "center" },
+    button: {
+      minHeight: theme.minTouchTarget,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: theme.spacing[4],
+      borderRadius: theme.spacing[2],
+      borderWidth: 1,
+      borderColor: theme.colors.primary,
+    },
+    buttonDisabled: { opacity: 0.5 },
+    buttonText: {
+      color: theme.colors.primary,
+      fontSize: theme.fontSize.md,
+      fontWeight: theme.fontWeight.medium,
+    },
+  }),
+);

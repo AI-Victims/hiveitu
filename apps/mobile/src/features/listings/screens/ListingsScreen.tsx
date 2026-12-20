@@ -3,11 +3,12 @@ import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { theme } from "@/theme";
+import { COMPOSE_BUTTON_CLEARANCE, ComposeButton } from "@/components/ComposeButton";
+import { createStyles, useTheme } from "@/theme";
 
 import { useListings } from "../api";
 import { ListingCard } from "../components/ListingCard";
-import { shared } from "../components/styles";
+import { useSharedStyles } from "../components/styles";
 import { errorMessage } from "../errors";
 import { CATEGORY_OPTIONS, type ListingCategory } from "../form";
 
@@ -21,6 +22,9 @@ const FILTERS: { value: ListingCategory | null; label: string }[] = [
  * İptal edilenler listede kalır; katılma ve iptal detay ekranında.
  */
 export default function ListingsScreen() {
+  const shared = useSharedStyles();
+  const theme = useTheme();
+  const styles = useStyles();
   const [category, setCategory] = useState<ListingCategory | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const listings = useListings(category);
@@ -83,7 +87,7 @@ export default function ListingsScreen() {
         onRefresh={onRefresh}
         onEndReached={onEndReached}
         onEndReachedThreshold={0.5}
-        contentContainerStyle={items.length === 0 ? styles.emptyContainer : undefined}
+        contentContainerStyle={items.length === 0 ? styles.emptyContainer : styles.listContent}
         ListEmptyComponent={
           <Text style={shared.emptyText}>
             {category ? "Bu kategoride ilan yok." : "Henüz ilan yok. İlk ilanı sen aç."}
@@ -101,21 +105,8 @@ export default function ListingsScreen() {
   }
 
   return (
-    <SafeAreaView style={shared.container} edges={["top"]}>
+    <SafeAreaView style={shared.container} edges={[]}>
       <View style={styles.header}>
-        <View style={styles.titleRow}>
-          <Text style={styles.title} accessibilityRole="header">
-            İlanlar
-          </Text>
-          <Pressable
-            style={shared.primaryButton}
-            accessibilityRole="button"
-            accessibilityLabel="Yeni ilan aç"
-            onPress={() => router.push("/listings/new")}
-          >
-            <Text style={shared.primaryButtonText}>+ Yeni ilan</Text>
-          </Pressable>
-        </View>
         <View style={styles.filters}>
           {FILTERS.map(({ value, label }) => {
             const active = category === value;
@@ -140,12 +131,16 @@ export default function ListingsScreen() {
         ) : null}
       </View>
       {content}
+      <ComposeButton />
     </SafeAreaView>
   );
 }
 
 /** Listenin altı: sonraki sayfa yüklenirken gösterge, yüklenemezse tekrar deneme. */
 function ListFooter({ loading, failed, onRetry }: { loading: boolean; failed: boolean; onRetry: () => void }) {
+  const shared = useSharedStyles();
+  const theme = useTheme();
+  const styles = useStyles();
   if (loading) {
     return (
       <ActivityIndicator
@@ -170,61 +165,55 @@ function ListFooter({ loading, failed, onRetry }: { loading: boolean; failed: bo
   return null;
 }
 
-const styles = StyleSheet.create({
-  header: {
-    paddingHorizontal: theme.spacing[4],
-    paddingTop: theme.spacing[2],
-    paddingBottom: theme.spacing[3],
-    gap: theme.spacing[3],
-  },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: theme.spacing[2],
-  },
-  title: {
-    color: theme.colors.primary,
-    fontSize: theme.fontSize.xl,
-    fontWeight: theme.fontWeight.bold,
-  },
-  filters: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: theme.spacing[2],
-  },
-  filter: {
-    minHeight: theme.minTouchTarget,
-    justifyContent: "center",
-    paddingHorizontal: theme.spacing[4],
-    borderRadius: theme.minTouchTarget / 2,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-  },
-  filterActive: {
-    borderColor: theme.colors.primary,
-    backgroundColor: theme.colors.primary,
-  },
-  filterText: {
-    color: theme.colors.textPrimary,
-    fontSize: theme.fontSize.sm,
-    fontWeight: theme.fontWeight.medium,
-  },
-  filterTextActive: {
-    color: theme.colors.primaryContrast,
-    fontWeight: theme.fontWeight.bold,
-  },
-  emptyContainer: {
-    flexGrow: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: theme.spacing[4],
-  },
-  footer: {
-    padding: theme.spacing[4],
-  },
-  footerButton: {
-    margin: theme.spacing[4],
-  },
-});
+const useStyles = createStyles((theme) =>
+  StyleSheet.create({
+    header: {
+      paddingHorizontal: theme.spacing[4],
+      paddingTop: theme.spacing[2],
+      paddingBottom: theme.spacing[3],
+      gap: theme.spacing[3],
+    },
+    filters: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: theme.spacing[2],
+    },
+    filter: {
+      minHeight: theme.minTouchTarget,
+      justifyContent: "center",
+      paddingHorizontal: theme.spacing[4],
+      borderRadius: theme.minTouchTarget / 2,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surface,
+    },
+    filterActive: {
+      borderColor: theme.colors.primary,
+      backgroundColor: theme.colors.primary,
+    },
+    filterText: {
+      color: theme.colors.textPrimary,
+      fontSize: theme.fontSize.sm,
+      fontWeight: theme.fontWeight.medium,
+    },
+    filterTextActive: {
+      color: theme.colors.primaryContrast,
+      fontWeight: theme.fontWeight.bold,
+    },
+    listContent: {
+      paddingBottom: COMPOSE_BUTTON_CLEARANCE,
+    },
+    emptyContainer: {
+      flexGrow: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: theme.spacing[4],
+    },
+    footer: {
+      padding: theme.spacing[4],
+    },
+    footerButton: {
+      margin: theme.spacing[4],
+    },
+  }),
+);

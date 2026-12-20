@@ -182,7 +182,7 @@ function CatalogContent({ searchDebounceMs = 250 }: CatalogPageProps) {
   }
 
   return (
-    <Box sx={{ maxWidth: 840, mx: "auto", width: "100%", minWidth: 0 }}>
+    <Box sx={{ width: "100%", minWidth: 0 }}>
       <Stack spacing={2}>
         <Stack
           direction="row"

@@ -1,3 +1,6 @@
+import AutoAwesome from "@mui/icons-material/AutoAwesome";
+import AutoAwesomeOutlined from "@mui/icons-material/AutoAwesomeOutlined";
+
 import type { FeatureRoute } from "../../app/types";
 import { AuthGate } from "./components/AuthGate";
 import { AskPage } from "./pages/AskPage";
@@ -13,6 +16,9 @@ const routes: FeatureRoute[] = [
       </AuthGate>
     ),
     navLabel: "Slayt Asistanı",
+    navIcon: AutoAwesomeOutlined,
+    navIconActive: AutoAwesome,
+    navOrder: 80,
     embed: true,
   },
   {

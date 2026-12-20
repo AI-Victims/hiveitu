@@ -3,6 +3,7 @@ import {
   Box,
   Button,
   CircularProgress,
+  MenuItem,
   Paper,
   Stack,
   TextField,
@@ -12,8 +13,9 @@ import { lazy, Suspense, useMemo, useState } from "react";
 
 import { useEventListQuery, useLocationsQuery } from "../api";
 import { errorMessage } from "../errors";
-import { eventsByLocation } from "../schedule";
+import { eventsByLocation, todayRange } from "../schedule";
 import { EventList } from "./EventList";
+import type { EventScope } from "./ScopePills";
 
 const CampusMap = lazy(() => import("./CampusMap"));
 
@@ -26,11 +28,42 @@ function Loading({ text }: { text: string }) {
   );
 }
 
-export function EventsMapView({ happeningNow }: { happeningNow: boolean }) {
+function CountBadge({ count }: { count: number }) {
+  return (
+    <Box
+      component="span"
+      aria-hidden
+      sx={{
+        flexShrink: 0,
+        minWidth: 22,
+        height: 22,
+        px: 0.75,
+        borderRadius: 9999,
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        fontSize: 12,
+        fontWeight: 700,
+        bgcolor: "primary.main",
+        color: "primary.contrastText",
+      }}
+    >
+      {count}
+    </Box>
+  );
+}
+
+export function EventsMapView({ scope }: { scope: EventScope }) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const locationsQuery = useLocationsQuery();
+  // "Hafta" haritada yaklaşan tüm etkinliklerdir (önceki davranış); "Bugün" yalnızca bugünkü.
+  const [today] = useState(() => todayRange(new Date()));
   const eventsQuery = useEventListQuery(
-    happeningNow ? { kind: "happening_now" } : { kind: "upcoming" },
+    scope === "now"
+      ? { kind: "happening_now" }
+      : scope === "today"
+        ? { kind: "day", ...today }
+        : { kind: "upcoming" },
   );
 
   const byLocation = useMemo(() => eventsByLocation(eventsQuery.data ?? []), [eventsQuery.data]);
@@ -73,7 +106,7 @@ export function EventsMapView({ happeningNow }: { happeningNow: boolean }) {
     <Box
       sx={{
         display: "grid",
-        gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 2fr) minmax(0, 1fr)" },
+        gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 3fr) minmax(0, 2fr)" },
         gap: 2,
       }}
     >
@@ -114,15 +147,41 @@ export function EventsMapView({ happeningNow }: { happeningNow: boolean }) {
             onChange={(event) =>
               setSelectedId(event.target.value ? Number(event.target.value) : null)
             }
-            slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
+            slotProps={{
+              inputLabel: { shrink: true },
+              select: {
+                displayEmpty: true,
+                // Seçili değerde yalnızca ad; uzun adlar üç noktayla kısalır (#367).
+                renderValue: (value) => {
+                  const location = locations.find((l) => String(l.id) === value);
+                  return location ? location.name : "Seçiniz";
+                },
+                MenuProps: { slotProps: { paper: { sx: { maxHeight: 420 } } } },
+              },
+            }}
             fullWidth
           >
-            <option value="">Seçiniz</option>
-            {locations.map((location) => (
-              <option key={location.id} value={String(location.id)}>
-                {`${location.name} (${eventCounts.get(location.id) ?? 0} etkinlik)`}
-              </option>
-            ))}
+            <MenuItem value="">Seçiniz</MenuItem>
+            {locations.map((location) => {
+              const count = eventCounts.get(location.id) ?? 0;
+              return (
+                <MenuItem
+                  key={location.id}
+                  value={String(location.id)}
+                  aria-label={count > 0 ? `${location.name}, ${count} etkinlik` : location.name}
+                  sx={{ gap: 1.5, justifyContent: "space-between" }}
+                >
+                  <Box
+                    component="span"
+                    sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}
+                  >
+                    {location.name}
+                  </Box>
+                  {/* Etkinlik sayısı metin yerine küçük bir rozet; etkinliği olmayanlarda yok. */}
+                  {count > 0 ? <CountBadge count={count} /> : null}
+                </MenuItem>
+              );
+            })}
           </TextField>
 
           {eventsQuery.isError ? (
@@ -153,9 +212,11 @@ export function EventsMapView({ happeningNow }: { happeningNow: boolean }) {
             </Stack>
           ) : (
             <Typography color="text.secondary">
-              {happeningNow
+              {scope === "now"
                 ? "Şu an etkinlik olan noktaları görmek için haritadan veya listeden bir nokta seçin."
-                : "Yaklaşan etkinlikleri görmek için haritadan veya listeden bir nokta seçin."}
+                : scope === "today"
+                  ? "Bugünkü etkinlikleri görmek için haritadan veya listeden bir nokta seçin."
+                  : "Yaklaşan etkinlikleri görmek için haritadan veya listeden bir nokta seçin."}
             </Typography>
           )}
         </Stack>

@@ -11,7 +11,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { CheckInButton } from "@/features/badges";
-import { theme } from "@/theme";
+import { COMPOSE_BUTTON_CLEARANCE, ComposeButton } from "@/components/ComposeButton";
+import { createStyles, useTheme } from "@/theme";
 
 import { useEvents, useLocations } from "../api";
 import { CampusMap } from "../components/CampusMap";
@@ -31,6 +32,8 @@ const VIEWS: { key: ExploreView; label: string }[] = [
  * filtresi (FR-32). Filtre iki görünümde de geçerli: haritadaki sayılar da ona göre.
  */
 export default function ExploreScreen() {
+  const theme = useTheme();
+  const styles = useStyles();
   const [view, setView] = useState<ExploreView>("map");
   const [happeningNow, setHappeningNow] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -150,7 +153,7 @@ export default function ExploreScreen() {
         onRefresh={onRefresh}
         onEndReached={onEndReached}
         onEndReachedThreshold={0.5}
-        contentContainerStyle={items.length === 0 ? styles.emptyContainer : undefined}
+        contentContainerStyle={items.length === 0 ? styles.emptyContainer : styles.listContent}
         ListEmptyComponent={
           <Text style={styles.emptyText}>
             {happeningNow ? "Şu an süren etkinlik yok." : "Yaklaşan etkinlik yok."}
@@ -168,11 +171,8 @@ export default function ExploreScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <View style={styles.header}>
-        <Text style={styles.title} accessibilityRole="header">
-          Keşfet
-        </Text>
         <View style={styles.segmented} accessibilityRole="tablist">
           {VIEWS.map(({ key, label }) => {
             const active = view === key;
@@ -210,6 +210,7 @@ export default function ExploreScreen() {
         ) : null}
       </View>
       {content}
+      <ComposeButton />
     </SafeAreaView>
   );
 }
@@ -224,6 +225,8 @@ function ListFooter({
   failed: boolean;
   onRetry: () => void;
 }) {
+  const theme = useTheme();
+  const styles = useStyles();
   if (loading) {
     return (
       <ActivityIndicator
@@ -248,146 +251,146 @@ function ListFooter({
   return null;
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  fill: {
-    flex: 1,
-  },
-  header: {
-    paddingHorizontal: theme.spacing[4],
-    paddingTop: theme.spacing[2],
-    paddingBottom: theme.spacing[3],
-    gap: theme.spacing[3],
-  },
-  title: {
-    color: theme.colors.primary,
-    fontSize: theme.fontSize.xl,
-    fontWeight: theme.fontWeight.bold,
-  },
-  segmented: {
-    flexDirection: "row",
-    borderRadius: theme.spacing[2],
-    borderWidth: 1,
-    borderColor: theme.colors.primary,
-    overflow: "hidden",
-  },
-  segment: {
-    flex: 1,
-    minHeight: theme.minTouchTarget,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: theme.colors.surface,
-  },
-  segmentActive: {
-    backgroundColor: theme.colors.primary,
-  },
-  segmentText: {
-    color: theme.colors.primary,
-    fontSize: theme.fontSize.md,
-    fontWeight: theme.fontWeight.semibold,
-  },
-  segmentTextActive: {
-    color: theme.colors.primaryContrast,
-  },
-  filter: {
-    alignSelf: "flex-start",
-    minHeight: theme.minTouchTarget,
-    justifyContent: "center",
-    paddingHorizontal: theme.spacing[4],
-    borderRadius: theme.minTouchTarget / 2,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-  },
-  filterActive: {
-    borderColor: theme.colors.secondary,
-    backgroundColor: theme.colors.secondary,
-  },
-  filterText: {
-    color: theme.colors.textPrimary,
-    fontSize: theme.fontSize.sm,
-    fontWeight: theme.fontWeight.medium,
-  },
-  filterTextActive: {
-    color: theme.colors.secondaryContrast,
-    fontWeight: theme.fontWeight.bold,
-  },
-  panel: {
-    maxHeight: "40%",
-    paddingTop: theme.spacing[3],
-    paddingBottom: theme.spacing[2],
-    gap: theme.spacing[2],
-    backgroundColor: theme.colors.surface,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: theme.colors.border,
-  },
-  panelHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: theme.spacing[3],
-    paddingRight: theme.spacing[4],
-  },
-  panelTitle: {
-    flex: 1,
-    paddingHorizontal: theme.spacing[4],
-    color: theme.colors.primary,
-    fontSize: theme.fontSize.lg,
-    fontWeight: theme.fontWeight.bold,
-  },
-  panelList: {
-    flexGrow: 0,
-  },
-  sectionHeader: {
-    paddingHorizontal: theme.spacing[4],
-    paddingVertical: theme.spacing[2],
-    backgroundColor: theme.colors.background,
-    color: theme.colors.primary,
-    fontSize: theme.fontSize.sm,
-    fontWeight: theme.fontWeight.bold,
-  },
-  center: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: theme.spacing[4],
-    gap: theme.spacing[3],
-  },
-  emptyContainer: {
-    flexGrow: 1,
-    justifyContent: "center",
-  },
-  emptyText: {
-    paddingHorizontal: theme.spacing[4],
-    color: theme.colors.textSecondary,
-    fontSize: theme.fontSize.md,
-    textAlign: "center",
-  },
-  errorText: {
-    color: theme.colors.error,
-    fontSize: theme.fontSize.sm,
-    textAlign: "center",
-  },
-  secondaryButton: {
-    minHeight: theme.minTouchTarget,
-    justifyContent: "center",
-    paddingHorizontal: theme.spacing[4],
-    borderRadius: theme.spacing[2],
-    borderWidth: 1,
-    borderColor: theme.colors.primary,
-  },
-  secondaryButtonText: {
-    color: theme.colors.primary,
-    fontSize: theme.fontSize.md,
-    fontWeight: theme.fontWeight.semibold,
-  },
-  footer: {
-    paddingVertical: theme.spacing[4],
-  },
-  footerButton: {
-    alignSelf: "center",
-    marginVertical: theme.spacing[4],
-  },
-});
+const useStyles = createStyles((theme) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: theme.colors.background,
+    },
+    fill: {
+      flex: 1,
+    },
+    header: {
+      paddingHorizontal: theme.spacing[4],
+      paddingTop: theme.spacing[2],
+      paddingBottom: theme.spacing[3],
+      gap: theme.spacing[3],
+    },
+    segmented: {
+      flexDirection: "row",
+      borderRadius: theme.spacing[2],
+      borderWidth: 1,
+      borderColor: theme.colors.primary,
+      overflow: "hidden",
+    },
+    segment: {
+      flex: 1,
+      minHeight: theme.minTouchTarget,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: theme.colors.surface,
+    },
+    segmentActive: {
+      backgroundColor: theme.colors.primary,
+    },
+    segmentText: {
+      color: theme.colors.primary,
+      fontSize: theme.fontSize.md,
+      fontWeight: theme.fontWeight.semibold,
+    },
+    segmentTextActive: {
+      color: theme.colors.primaryContrast,
+    },
+    filter: {
+      alignSelf: "flex-start",
+      minHeight: theme.minTouchTarget,
+      justifyContent: "center",
+      paddingHorizontal: theme.spacing[4],
+      borderRadius: theme.minTouchTarget / 2,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surface,
+    },
+    filterActive: {
+      borderColor: theme.colors.secondary,
+      backgroundColor: theme.colors.secondary,
+    },
+    filterText: {
+      color: theme.colors.textPrimary,
+      fontSize: theme.fontSize.sm,
+      fontWeight: theme.fontWeight.medium,
+    },
+    filterTextActive: {
+      color: theme.colors.secondaryContrast,
+      fontWeight: theme.fontWeight.bold,
+    },
+    panel: {
+      maxHeight: "40%",
+      paddingTop: theme.spacing[3],
+      paddingBottom: COMPOSE_BUTTON_CLEARANCE,
+      gap: theme.spacing[2],
+      backgroundColor: theme.colors.surface,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.colors.border,
+    },
+    panelHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing[3],
+      paddingRight: theme.spacing[4],
+    },
+    panelTitle: {
+      flex: 1,
+      paddingHorizontal: theme.spacing[4],
+      color: theme.colors.primary,
+      fontSize: theme.fontSize.lg,
+      fontWeight: theme.fontWeight.bold,
+    },
+    panelList: {
+      flexGrow: 0,
+    },
+    sectionHeader: {
+      paddingHorizontal: theme.spacing[4],
+      paddingVertical: theme.spacing[2],
+      backgroundColor: theme.colors.background,
+      color: theme.colors.primary,
+      fontSize: theme.fontSize.sm,
+      fontWeight: theme.fontWeight.bold,
+    },
+    center: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: theme.spacing[4],
+      gap: theme.spacing[3],
+    },
+    emptyContainer: {
+      flexGrow: 1,
+      justifyContent: "center",
+    },
+    listContent: {
+      paddingBottom: COMPOSE_BUTTON_CLEARANCE,
+    },
+    emptyText: {
+      paddingHorizontal: theme.spacing[4],
+      color: theme.colors.textSecondary,
+      fontSize: theme.fontSize.md,
+      textAlign: "center",
+    },
+    errorText: {
+      color: theme.colors.error,
+      fontSize: theme.fontSize.sm,
+      textAlign: "center",
+    },
+    secondaryButton: {
+      minHeight: theme.minTouchTarget,
+      justifyContent: "center",
+      paddingHorizontal: theme.spacing[4],
+      borderRadius: theme.spacing[2],
+      borderWidth: 1,
+      borderColor: theme.colors.primary,
+    },
+    secondaryButtonText: {
+      color: theme.colors.primary,
+      fontSize: theme.fontSize.md,
+      fontWeight: theme.fontWeight.semibold,
+    },
+    footer: {
+      paddingVertical: theme.spacing[4],
+    },
+    footerButton: {
+      alignSelf: "center",
+      marginVertical: theme.spacing[4],
+    },
+  }),
+);

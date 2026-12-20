@@ -1,3 +1,6 @@
+import Groups from "@mui/icons-material/Groups";
+import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
+
 import type { FeatureRoute } from "../../app/types";
 import { AuthGate } from "./components/AuthGate";
 import { CommunitiesPage } from "./pages/CommunitiesPage";
@@ -13,6 +16,9 @@ const routes: FeatureRoute[] = [
       </AuthGate>
     ),
     navLabel: "Topluluklar",
+    navIcon: GroupsOutlined,
+    navIconActive: Groups,
+    navOrder: 50,
     embed: true,
   },
   {

@@ -1,3 +1,6 @@
+import Gavel from "@mui/icons-material/Gavel";
+import GavelOutlined from "@mui/icons-material/GavelOutlined";
+
 import type { FeatureRoute } from "../../../app/types";
 import { AuthGate } from "./components/common";
 import { ModerationPage } from "./pages/ModerationPage";
@@ -12,6 +15,11 @@ const moderationRoutes: FeatureRoute[] = [
       </AuthGate>
     ),
     navLabel: "Moderasyon",
+    navIcon: GavelOutlined,
+    navIconActive: Gavel,
+    navOrder: 200,
+    navAuth: "signedIn",
+    navRoles: ["community_moderator", "admin"],
   },
 ];
 

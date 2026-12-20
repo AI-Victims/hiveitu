@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text } from "react-native";
 
-import { theme } from "@/theme";
+import { createStyles, useTheme } from "@/theme";
 
 import { fetchFreshBadges, useCheckIn } from "../api";
 import { errorMessage } from "../errors";
@@ -20,6 +20,8 @@ interface Props {
  * lokasyon kartında aynı düğme kullanılır.
  */
 export function CheckInButton({ locationId, locationName }: Props) {
+  const theme = useTheme();
+  const styles = useStyles();
   const queryClient = useQueryClient();
   const checkIn = useCheckIn();
   // Konum okunurken de düğme kapalı görünür. Durum bir sonraki karede görünür; aynı karedeki
@@ -85,21 +87,23 @@ function showLocationError(error: LocationError) {
   Alert.alert(title, message);
 }
 
-const styles = StyleSheet.create({
-  button: {
-    minHeight: theme.minTouchTarget,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: theme.spacing[3],
-    borderRadius: theme.spacing[2],
-    backgroundColor: theme.colors.primary,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  text: {
-    color: theme.colors.primaryContrast,
-    fontSize: theme.fontSize.md,
-    fontWeight: theme.fontWeight.bold,
-  },
-});
+const useStyles = createStyles((theme) =>
+  StyleSheet.create({
+    button: {
+      minHeight: theme.minTouchTarget,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: theme.spacing[3],
+      borderRadius: theme.spacing[2],
+      backgroundColor: theme.colors.primary,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+    text: {
+      color: theme.colors.primaryContrast,
+      fontSize: theme.fontSize.md,
+      fontWeight: theme.fontWeight.bold,
+    },
+  }),
+);

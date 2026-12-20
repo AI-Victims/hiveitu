@@ -1,6 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 
-import { ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY, createTokenStore } from "../secureStore";
+import { ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY, createTokenStore, preferenceStore } from "../secureStore";
+import { THEME_PREFERENCE_KEY, themePreferenceStore } from "../themePreference";
 
 // Testteki ve izole yüklenen modüllerdeki sahte SecureStore aynı depoyu görür.
 const mockItems = new Map<string, string>();
@@ -161,4 +162,26 @@ test("yenileme yazması sürerken çıkış yapılırsa silme yazmadan sonra ça
   await Promise.all([writing, clearing]);
 
   expect(items.size).toBe(0);
+});
+
+test("tercih deposu gizli olmayan tercihleri saklar ama token anahtarlarına dokunamaz (#362)", async () => {
+  await preferenceStore.set("hiveitu.example", "değer");
+  await expect(preferenceStore.get("hiveitu.example")).resolves.toBe("değer");
+
+  for (const key of [ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY]) {
+    expect(() => preferenceStore.get(key)).toThrow();
+    expect(() => preferenceStore.set(key, "x")).toThrow();
+  }
+});
+
+test("görünüm tercihi saklanır ve yeniden okunur; okuma hatasında varsayılan döner (#362)", async () => {
+  expect(THEME_PREFERENCE_KEY).toMatch(/^[A-Za-z0-9._-]+$/);
+  await themePreferenceStore.save({ mode: "dark", darkVariant: "dark" });
+  await expect(themePreferenceStore.load()).resolves.toEqual({ mode: "dark", darkVariant: "dark" });
+
+  getItemAsync.mockRejectedValueOnce(new Error("keychain"));
+  await expect(themePreferenceStore.load()).resolves.toEqual({ mode: "system", darkVariant: "dim" });
+
+  setItemAsync.mockRejectedValueOnce(new Error("keychain"));
+  await expect(themePreferenceStore.save({ mode: "light", darkVariant: "dim" })).resolves.toBeUndefined();
 });

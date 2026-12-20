@@ -1,11 +1,13 @@
 import type { UnauthorizedReason } from "@hiveitu/shared";
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { act, fireEvent, renderRouter, screen, waitFor, within } from "expo-router/testing-library";
+import { router } from "expo-router";
 import { StyleSheet } from "react-native";
 
 import { createQueryClient } from "../src/lib/queryClient";
 import { tokenStore } from "../src/lib/secureStore";
-import { theme } from "../src/theme";
+import { THEME_PREFERENCE_KEY } from "../src/lib/themePreference";
+import { themeFor } from "../src/theme";
 
 // Sahte SecureStore: native modül yerine bellekte bir Map.
 const mockItems = new Map<string, string>();
@@ -43,19 +45,21 @@ jest.mock("../src/lib/queryClient", () => {
 
 // Jest paket klasöründen (apps/mobile) çalışır; renderRouter yolu oraya göre çözer.
 const APP_DIR = "./app";
-const TABS = ["Keşfet", "İlanlar", "Dersler", "Bildirimler", "Profil"];
+const TABS = ["Keşfet", "Dersler", "İlanlar", "Bildirimler"];
+/** Sekme başına [pasif (çizgi), aktif (dolu)] ikon (#362). */
 const TAB_ICONS = {
-  Keşfet: "explore",
-  İlanlar: "campaign",
-  Dersler: "school",
-  Bildirimler: "notifications",
-  Profil: "person",
+  Keşfet: ["compass-outline", "compass"],
+  Dersler: ["school-outline", "school"],
+  İlanlar: ["bullhorn-outline", "bullhorn"],
+  Bildirimler: ["bell-outline", "bell"],
 } as const;
+const light = themeFor("light").colors;
 
 // tokenStore modül düzeyinde tekil (bellek önbelleği); her test onu kendisi ayarlar.
 beforeEach(async () => {
   mockSessionEndedListeners.clear();
   await tokenStore.clearTokens();
+  mockItems.delete(THEME_PREFERENCE_KEY);
   createQueryClient().clear();
   jest.clearAllMocks();
   serveUnread(0);
@@ -70,6 +74,25 @@ function serveUnread(count: number | null) {
         return { error: { error: { code: "INTERNAL_ERROR", message: "Hata" } }, response: { status: 500 } };
       }
       return { data: { count: current }, response: { status: 200 } };
+    }
+    if (path === "/api/v1/users/me") {
+      return {
+        data: { id: 1, email: "ayse@itu.edu.tr", full_name: "Ayşe Yılmaz", email_verified: true, roles: [] },
+        response: { status: 200 },
+      };
+    }
+    if (path === "/api/v1/profiles/{user_id}") {
+      return {
+        data: {
+          id: 1,
+          full_name: "Ayşe Yılmaz",
+          hide_location_badges: false,
+          badges: [{}, {}, {}],
+          communities: [{}, {}],
+          active_listings: [],
+        },
+        response: { status: 200 },
+      };
     }
     if (path === "/api/v1/notifications") {
       return { data: { items: [], next_cursor: null }, response: { status: 200 } };
@@ -87,52 +110,63 @@ async function signedInBefore() {
 }
 
 /** İkonun fonttaki karakteri; ikonlar ekranda bu metinle çizilir. */
-function glyphOf(icon: keyof typeof MaterialIcons.glyphMap) {
-  return String.fromCodePoint(Number(MaterialIcons.glyphMap[icon]));
+function glyphOf(icon: keyof typeof MaterialCommunityIcons.glyphMap) {
+  return String.fromCodePoint(Number(MaterialCommunityIcons.glyphMap[icon]));
 }
 
 /**
  * Sekmenin görünen ikonunun rengi. Sekme çubuğu aktif ve pasif ikonu üst üste çizer, seçili
  * olmayanı `opacity: 0` ile gizler. İkonlar ekran okuyucudan gizli olduğu için açıkça aranır.
  */
-async function visibleIconColor(title: keyof typeof TAB_ICONS) {
-  const glyph = glyphOf(TAB_ICONS[title]);
+function visibleIconNow(title: keyof typeof TAB_ICONS) {
   const tab = within(screen.getByRole("button", { name: title }));
-  const icons = await tab.findAllByText(glyph, { includeHiddenElements: true });
-  const visible = icons.filter(
-    (icon) => StyleSheet.flatten(icon.parent?.props.style)?.opacity !== 0,
-  );
-  expect(visible).toHaveLength(1);
-  return StyleSheet.flatten(visible[0].props.style).color;
+  const icons = [];
+  for (const name of TAB_ICONS[title]) {
+    for (const icon of tab.queryAllByText(glyphOf(name), { includeHiddenElements: true })) {
+      if (StyleSheet.flatten(icon.parent?.props.style)?.opacity !== 0) icons.push({ name, icon });
+    }
+  }
+  expect(icons).toHaveLength(1);
+  return { name: icons[0].name, color: StyleSheet.flatten(icons[0].icon.props.style).color };
 }
 
-test("girişliyken 5 sekme Türkçe etiketleriyle görünür ve Keşfet açılır", async () => {
+/** İkonlar çizilene kadar bekler. */
+async function visibleIcon(title: keyof typeof TAB_ICONS) {
+  let found: ReturnType<typeof visibleIconNow> | undefined;
+  await waitFor(() => {
+    found = visibleIconNow(title);
+  });
+  return found as ReturnType<typeof visibleIconNow>;
+}
+
+test("girişliyken 4 sekme Türkçe etiketleriyle görünür, Profil sekmede değil ve Keşfet açılır", async () => {
   await signedInBefore();
   await renderRouter(APP_DIR);
 
   for (const name of TABS) {
     expect(await screen.findByRole("button", { name })).toBeOnTheScreen();
   }
+  expect(screen.queryByRole("button", { name: "Profil" })).toBeNull();
   expect(screen.getByRole("header", { name: "Keşfet" })).toBeOnTheScreen();
   expect(screen.queryByRole("header", { name: "Giriş yap" })).toBeNull();
   expect(screen).toHavePathname("/");
 });
 
-test("her sekmenin kendi ikonu var; seçili sekme aktif, diğerleri pasif renkte", async () => {
+test("seçili sekmede dolu ikon ve ana renk, diğerlerinde çizgi ikon ve ikincil renk", async () => {
   await signedInBefore();
   await renderRouter(APP_DIR);
   await screen.findByRole("button", { name: "Keşfet" });
 
-  expect(await visibleIconColor("Keşfet")).toBe(theme.colors.primary);
-  for (const title of ["İlanlar", "Dersler", "Bildirimler", "Profil"] as const) {
-    expect(await visibleIconColor(title)).toBe(theme.colors.textSecondary);
+  expect(await visibleIcon("Keşfet")).toEqual({ name: "compass", color: light.textPrimary });
+  for (const title of ["Dersler", "İlanlar", "Bildirimler"] as const) {
+    expect(await visibleIcon(title)).toEqual({ name: TAB_ICONS[title][0], color: light.textSecondary });
   }
 
-  await fireEvent.press(screen.getByRole("button", { name: "Profil" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Bildirimler" }));
 
-  await waitFor(() => expect(screen).toHavePathname("/profile"));
-  expect(await visibleIconColor("Profil")).toBe(theme.colors.primary);
-  expect(await visibleIconColor("Keşfet")).toBe(theme.colors.textSecondary);
+  await waitFor(() => expect(screen).toHavePathname("/notifications"));
+  expect(await visibleIcon("Bildirimler")).toEqual({ name: "bell", color: light.textPrimary });
+  expect(await visibleIcon("Keşfet")).toEqual({ name: "compass-outline", color: light.textSecondary });
 });
 
 test("sekme ikonları ekran okuyucudan gizlidir", async () => {
@@ -140,7 +174,7 @@ test("sekme ikonları ekran okuyucudan gizlidir", async () => {
   await renderRouter(APP_DIR);
   await screen.findByRole("button", { name: "Keşfet" });
 
-  for (const icon of Object.values(TAB_ICONS)) {
+  for (const icon of Object.values(TAB_ICONS).map(([outline]) => outline)) {
     const glyph = glyphOf(icon);
     expect(await screen.findAllByText(glyph, { includeHiddenElements: true })).not.toHaveLength(0);
     expect(screen.queryAllByText(glyph, { includeHiddenElements: false })).toHaveLength(0);
@@ -236,4 +270,99 @@ test("tümünü okundu işaretleyince sekme rozeti kalkar", async () => {
   expect(mockClient.POST).toHaveBeenCalledWith("/api/v1/notifications/read-all");
   expect(await screen.findByRole("button", { name: "Bildirimler" })).toBeOnTheScreen();
   expect(screen.queryByRole("button", { name: /Bildirimler, \d+ okunmamış/ })).toBeNull();
+});
+
+test("üst çubuktaki avatar yan menüyü açar; menüde profil bilgisi ve bağlantılar var", async () => {
+  await signedInBefore();
+  await renderRouter(APP_DIR);
+  expect(await screen.findByRole("header", { name: "Keşfet" })).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByRole("button", { name: "Menüyü aç" }));
+
+  expect(await screen.findByTestId("side-drawer")).toBeOnTheScreen();
+  expect(await screen.findByText("@ayse")).toBeOnTheScreen();
+  expect(screen.getAllByText("Ayşe Yılmaz").length).toBeGreaterThan(0);
+  expect(await screen.findByText("3")).toBeOnTheScreen();
+  expect(screen.getByText(/Rozet$/)).toBeOnTheScreen();
+  for (const name of ["Profil", "Rozetlerim", "Check-in"]) {
+    expect(screen.getByRole("link", { name })).toBeOnTheScreen();
+  }
+
+  await fireEvent.press(screen.getByRole("link", { name: "Profil" }));
+
+  await waitFor(() => expect(screen).toHavePathname("/profile"));
+  await waitFor(() => expect(screen.queryByTestId("side-drawer")).toBeNull());
+});
+
+test("arka plana dokununca yan menü kapanır", async () => {
+  await signedInBefore();
+  await renderRouter(APP_DIR);
+  await fireEvent.press(await screen.findByRole("button", { name: "Menüyü aç" }));
+  expect(await screen.findByTestId("side-drawer")).toBeOnTheScreen();
+
+  // Menü açıkken ekran okuyucu yalnızca menüyü görür (accessibilityViewIsModal); katman gizlidir.
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Menüyü kapat", includeHiddenElements: true }),
+  );
+
+  await waitFor(() => expect(screen.queryByTestId("side-drawer")).toBeNull());
+  expect(screen).toHavePathname("/");
+});
+
+test("Görünüm'den koyu mod ve koyu tema seçilir; renkler değişir ve seçim saklanır", async () => {
+  await signedInBefore();
+  await renderRouter(APP_DIR);
+  await fireEvent.press(await screen.findByRole("button", { name: "Menüyü aç" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Tema seç" }));
+
+  expect(await screen.findByRole("header", { name: "Görünüm" })).toBeOnTheScreen();
+  expect(screen.getByRole("radio", { name: "Cihaz ayarını kullan" })).toBeChecked();
+  expect(screen.getByRole("radio", { name: "Lacivert" })).toBeChecked();
+
+  await fireEvent.press(screen.getByRole("radio", { name: "Açık" }));
+
+  expect(screen.getByRole("radio", { name: "Açık" })).toBeChecked();
+  expect((await visibleIcon("Keşfet")).color).toBe(themeFor("dim").colors.textPrimary);
+  await waitFor(() =>
+    expect(JSON.parse(mockItems.get(THEME_PREFERENCE_KEY) ?? "null")).toEqual({
+      mode: "dark",
+      darkVariant: "dim",
+    }),
+  );
+
+  await fireEvent.press(screen.getByRole("radio", { name: "Siyah" }));
+  expect((await visibleIcon("Keşfet")).color).toBe(themeFor("dark").colors.textPrimary);
+
+  await fireEvent.press(screen.getByRole("radio", { name: "Kapalı" }));
+  expect((await visibleIcon("Keşfet")).color).toBe(light.textPrimary);
+});
+
+test("saklanan görünüm tercihi açılışta uygulanır", async () => {
+  mockItems.set(THEME_PREFERENCE_KEY, JSON.stringify({ mode: "dark", darkVariant: "dark" }));
+  await signedInBefore();
+  await renderRouter(APP_DIR);
+  await screen.findByRole("button", { name: "Keşfet" });
+
+  await waitFor(() =>
+    expect(visibleIconNow("Keşfet").color).toBe(themeFor("dark").colors.textPrimary),
+  );
+});
+
+test("menüyü açan sol kenar şeridi yalnızca sekmelerin kök ekranlarında var", async () => {
+  await signedInBefore();
+  await renderRouter(APP_DIR);
+  await screen.findByRole("button", { name: "Keşfet" });
+  expect(screen.getByTestId("drawer-edge")).toBeOnTheScreen();
+
+  await act(async () => {
+    router.push("/profile/badges");
+  });
+  await waitFor(() => expect(screen).toHavePathname("/profile/badges"));
+  expect(screen.queryByTestId("drawer-edge")).toBeNull();
+
+  await act(async () => {
+    router.navigate("/listings");
+  });
+  await waitFor(() => expect(screen).toHavePathname("/listings"));
+  expect(screen.getByTestId("drawer-edge")).toBeOnTheScreen();
 });

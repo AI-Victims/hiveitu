@@ -1,9 +1,15 @@
 /* @vitest-environment jsdom */
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import Campaign from "@mui/icons-material/Campaign";
+import CampaignOutlined from "@mui/icons-material/CampaignOutlined";
+import Notifications from "@mui/icons-material/Notifications";
+import NotificationsOutlined from "@mui/icons-material/NotificationsOutlined";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppShell } from "./AppShell";
+import { AppThemeProvider, THEME_PREFERENCE_KEY } from "./themePreference";
 
 function TestBadge() {
   return <span data-testid="nav-badge">3 okunmamış</span>;
@@ -11,61 +17,268 @@ function TestBadge() {
 
 vi.mock("./featureRoutes", () => ({
   featureRoutes: [
-    { path: "listings", element: <div />, navLabel: "İlanlar" },
-    { path: "notifications", element: <div />, navLabel: "Bildirimler", navBadge: TestBadge },
+    // Sıra `navOrder`'a göre: Bildirimler (40) İlanlar'dan (30) sonra gelir.
+    {
+      path: "notifications",
+      element: <div />,
+      navLabel: "Bildirimler",
+      navBadge: TestBadge,
+      navIcon: NotificationsOutlined,
+      navIconActive: Notifications,
+      navOrder: 40,
+      navTab: true,
+    },
+    {
+      path: "listings",
+      element: <div />,
+      navLabel: "İlanlar",
+      navIcon: CampaignOutlined,
+      navIconActive: Campaign,
+      navOrder: 30,
+      navTab: true,
+    },
     { path: "listings/new", element: <div /> },
+    { path: "auth/login", element: <div />, navLabel: "Giriş", navOrder: 5, navAuth: "signedOut" },
+    { path: "profile", element: <div />, navLabel: "Profil", navOrder: 90, navAuth: "signedIn" },
+    {
+      path: "moderation",
+      element: <div />,
+      navLabel: "Moderasyon",
+      navOrder: 200,
+      navAuth: "signedIn",
+      navRoles: ["community_moderator", "admin"],
+    },
   ],
 }));
 
-function renderShell() {
+const mockUser = vi.hoisted(() => ({ roles: [] as string[] }));
+const mockApi = vi.hoisted(() => ({
+  GET: vi.fn(async (path: string) => {
+    if (path === "/api/v1/users/me") {
+      return {
+        data: {
+          id: 7,
+          email: "ayse@itu.edu.tr",
+          full_name: "Ayşe Yılmaz",
+          email_verified: true,
+          roles: mockUser.roles,
+        },
+      };
+    }
+    if (path === "/api/v1/profiles/{user_id}") {
+      return {
+        data: {
+          id: 7,
+          full_name: "Ayşe Yılmaz",
+          hide_location_badges: false,
+          badges: [{}, {}, {}],
+          communities: [{}],
+          active_listings: [],
+        },
+      };
+    }
+    return { data: undefined };
+  }),
+  logout: vi.fn(async () => {
+    window.localStorage.removeItem("hiveitu.access_token");
+    window.localStorage.removeItem("hiveitu.refresh_token");
+    window.dispatchEvent(new Event("hiveitu:auth-changed"));
+  }),
+}));
+vi.mock("./api", () => ({ api: mockApi }));
+
+function signIn() {
+  window.localStorage.setItem("hiveitu.access_token", "a");
+  window.localStorage.setItem("hiveitu.refresh_token", "r");
+}
+
+function renderShell(initialPath = "/listings") {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <MemoryRouter>
-      <AppShell />
-    </MemoryRouter>,
+    <AppThemeProvider>
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[initialPath]}>
+          <AppShell />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </AppThemeProvider>,
   );
 }
+
+function mainNav() {
+  return within(screen.getByRole("navigation", { name: "Ana menü", hidden: true }));
+}
+
+beforeEach(() => {
+  mockUser.roles = [];
+  window.localStorage.clear();
+  vi.clearAllMocks();
+});
 
 afterEach(() => {
   cleanup();
 });
 
-describe("AppShell nav badge", () => {
-  it("üst menüde rozeti yalnızca navBadge verilen öğede, etiketin yanında çizer", () => {
+describe("AppShell sol menü (masaüstü)", () => {
+  it("rozeti yalnızca navBadge verilen öğede, etiketin yanında çizer", () => {
     renderShell();
 
-    const notifications = screen.getByRole("link", { name: /Bildirimler/ });
+    const notifications = mainNav().getByRole("link", { name: /Bildirimler/, hidden: true });
     expect(within(notifications).getByTestId("nav-badge")).toBeTruthy();
     expect(notifications.textContent).toBe("Bildirimler3 okunmamış");
 
-    const listings = screen.getByRole("link", { name: "İlanlar" });
+    const listings = mainNav().getByRole("link", { name: "İlanlar", hidden: true });
     expect(within(listings).queryByTestId("nav-badge")).toBeNull();
-    expect(screen.getAllByTestId("nav-badge")).toHaveLength(1);
   });
 
-  it("yan menüde (Drawer) de rozeti etiketle birlikte çizer", () => {
-    renderShell();
+  it("öğeleri navOrder'a göre sıralar ve seçili sayfayı işaretler", () => {
+    renderShell("/listings/12");
 
-    // jsdom, düğmeyi masaüstü kuralı (`md: none`) yüzünden gizli sayıyor; bu yüzden
-    // etiketiyle bulunuyor. Drawer açıkken üst menü aria-hidden olduğu için de
-    // bağlantılar `hidden: true` ile aranıyor.
-    fireEvent.click(screen.getByLabelText("Menüyü aç"));
+    const names = mainNav()
+      .getAllByRole("link", { hidden: true })
+      .map((link) => link.textContent)
+      .filter((text) => text !== "HiveITU" && text !== "HiveITUH");
+    expect(names).toEqual(["Giriş", "İlanlar", "Bildirimler3 okunmamış"]);
 
-    const links = screen.getAllByRole("link", { name: /Bildirimler/, hidden: true });
-    expect(links).toHaveLength(2);
-    for (const link of links) {
-      expect(within(link).getByTestId("nav-badge")).toBeTruthy();
-      expect(link.textContent).toContain("Bildirimler");
-    }
-    const listingLinks = screen.getAllByRole("link", { name: "İlanlar", hidden: true });
-    expect(listingLinks).toHaveLength(2);
-    for (const link of listingLinks) {
-      expect(within(link).queryByTestId("nav-badge")).toBeNull();
-    }
+    const listings = mainNav().getByRole("link", { name: "İlanlar", hidden: true });
+    expect(listings.getAttribute("aria-current")).toBe("page");
   });
 
   it("navLabel olmayan route'ları menüye koymaz", () => {
     renderShell();
-    expect(screen.queryByRole("link", { name: /listings\/new/ })).toBeNull();
-    expect(screen.getAllByRole("link")).toHaveLength(2);
+    expect(screen.queryByRole("link", { name: /listings\/new/, hidden: true })).toBeNull();
+  });
+
+  it("oturumsuzken Giriş görünür, Profil ve Oluştur görünmez", () => {
+    renderShell();
+    expect(mainNav().getByRole("link", { name: "Giriş", hidden: true })).toBeTruthy();
+    expect(mainNav().queryByRole("link", { name: "Profil", hidden: true })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Oluştur", hidden: true })).toBeNull();
+  });
+
+  it("girişliyken Profil, Oluştur menüsü ve profil kartı görünür", async () => {
+    signIn();
+    renderShell();
+
+    expect(mainNav().getByRole("link", { name: "Profil", hidden: true })).toBeTruthy();
+    expect(mainNav().queryByRole("link", { name: "Giriş", hidden: true })).toBeNull();
+    expect(await mainNav().findByText("@ayse")).toBeTruthy();
+
+    fireEvent.click(mainNav().getByRole("button", { name: "Oluştur", hidden: true }));
+    const menu = await screen.findByRole("menu");
+    const actions = within(menu)
+      .getAllByRole("menuitem")
+      .map((item) => [item.textContent, item.getAttribute("href")]);
+    expect(actions).toEqual([
+      ["İlan ver", "/listings/new"],
+      ["Etkinlik oluştur", "/events/new"],
+      ["Dilekçe yaz", "/petitions/new"],
+    ]);
+  });
+
+  it("yönetim bağlantısını yalnızca yetkili role gösterir", async () => {
+    signIn();
+    renderShell();
+    expect(await mainNav().findByText("@ayse")).toBeTruthy();
+    expect(mainNav().queryByRole("link", { name: "Moderasyon", hidden: true })).toBeNull();
+    cleanup();
+
+    mockUser.roles = ["community_moderator"];
+    signIn();
+    renderShell();
+    expect(await mainNav().findByRole("link", { name: "Moderasyon", hidden: true })).toBeTruthy();
+  });
+
+  it("profil kartı menüsünden çıkış yapılır ve Giriş geri gelir", async () => {
+    signIn();
+    renderShell();
+
+    fireEvent.click(mainNav().getByRole("button", { name: "Hesap menüsü", hidden: true }));
+    // #367: kullanıcı adı menüde yazmaz; ayırıcıdan sonra kırmızı "Çıkış yap".
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Çıkış yap" }));
+
+    await waitFor(() => expect(mockApi.logout).toHaveBeenCalled());
+    expect(await mainNav().findByRole("link", { name: "Giriş", hidden: true })).toBeTruthy();
+  });
+
+  it("oturum açıkken sağ sütunda Bugün ve Son bildirimler kutuları var (#367)", async () => {
+    signIn();
+    renderShell();
+
+    const rail = screen.getByLabelText("Özet");
+    expect(rail.tagName).toBe("ASIDE");
+    expect(within(rail).getByRole("heading", { name: "Bugün", hidden: true })).toBeTruthy();
+    expect(
+      within(rail).getByRole("heading", { name: "Son bildirimler", hidden: true }),
+    ).toBeTruthy();
+    expect(within(rail).getByRole("link", { name: "Tüm etkinlikler", hidden: true })).toBeTruthy();
+  });
+
+  it("oturum yokken sağ sütun çizilmez (#367)", () => {
+    renderShell();
+    expect(screen.queryByLabelText("Özet")).toBeNull();
+  });
+});
+
+// jsdom 1024px genişlikte çalışır; dar ekran öğeleri (`md: none`) gizli sayılır ve erişilebilir
+// adları hesaplanmaz. Bu yüzden burada etiketleriyle aranırlar.
+describe("AppShell dar ekran", () => {
+  it("alt sekmelerde yalnızca navTab öğeleri ve rozet var", () => {
+    renderShell();
+
+    const tabs = within(screen.getByLabelText("Alt menü"));
+    const links = tabs.getAllByRole("link", { hidden: true });
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/listings", "/notifications"]);
+    expect(within(links[1]!).getByTestId("nav-badge")).toBeTruthy();
+    expect(links[0]!.getAttribute("aria-current")).toBe("page");
+  });
+
+  it("avatar düğmesi yan menüyü açar; menüde profil, bağlantılar ve rozet var", async () => {
+    signIn();
+    renderShell();
+
+    fireEvent.click(screen.getByLabelText("Menüyü aç"));
+
+    const drawer = within(await screen.findByRole("presentation"));
+    expect(await drawer.findByText("@ayse")).toBeTruthy();
+    expect(await drawer.findByText("3")).toBeTruthy();
+    const notifications = drawer.getByRole("link", { name: /Bildirimler/ });
+    expect(within(notifications).getByTestId("nav-badge")).toBeTruthy();
+    expect(drawer.getByRole("link", { name: "Profil" })).toBeTruthy();
+    expect(drawer.getByRole("button", { name: "Çıkış yap" })).toBeTruthy();
+  });
+
+  it("girişliyken sağ altta + düğmesi var, oturumsuzken yok", () => {
+    renderShell();
+    expect(screen.queryAllByLabelText("Oluştur")).toHaveLength(0);
+    cleanup();
+
+    signIn();
+    renderShell();
+    // Biri sol menüde (masaüstü), biri sağ altta (dar ekran).
+    expect(screen.getAllByLabelText("Oluştur")).toHaveLength(2);
+  });
+});
+
+describe("Görünüm", () => {
+  it("yan menüden açılır; koyu mod ve koyu tema seçimi saklanır", async () => {
+    renderShell();
+    fireEvent.click(screen.getByLabelText("Menüyü aç"));
+    fireEvent.click(await screen.findByRole("button", { name: "Tema seç" }));
+
+    const dialog = within(await screen.findByRole("dialog", { name: "Görünüm" }));
+    expect((dialog.getByRole("radio", { name: "Cihaz ayarını kullan" }) as HTMLInputElement).checked).toBe(
+      true,
+    );
+    expect((dialog.getByRole("radio", { name: "Lacivert" }) as HTMLInputElement).checked).toBe(true);
+
+    fireEvent.click(dialog.getByRole("radio", { name: "Açık" }));
+    fireEvent.click(dialog.getByRole("radio", { name: "Siyah" }));
+
+    expect(JSON.parse(window.localStorage.getItem(THEME_PREFERENCE_KEY) ?? "null")).toEqual({
+      mode: "dark",
+      darkVariant: "dark",
+    });
+    expect((dialog.getByRole("radio", { name: "Açık" }) as HTMLInputElement).checked).toBe(true);
   });
 });

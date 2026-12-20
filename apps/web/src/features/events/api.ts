@@ -29,6 +29,7 @@ export const HAPPENING_NOW_REFRESH_MS = 60_000;
 /** Takvim/harita listesinin hangi filtreyle istendiği. */
 export type EventListFilter =
   | { kind: "week"; from: string; to: string }
+  | { kind: "day"; from: string; to: string }
   | { kind: "upcoming" }
   | { kind: "happening_now" };
 
@@ -92,7 +93,7 @@ function fetchEventPage(filter: EventListFilter, cursor: string | null) {
     happening_now?: boolean;
     cursor?: string;
   } = { limit: PAGE_SIZE };
-  if (filter.kind === "week") {
+  if (filter.kind === "week" || filter.kind === "day") {
     query.from = filter.from;
     query.to = filter.to;
   } else if (filter.kind === "happening_now") {

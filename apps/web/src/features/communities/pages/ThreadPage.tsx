@@ -53,7 +53,7 @@ export function ThreadPage() {
   }
 
   return (
-    <Stack spacing={2} sx={{ maxWidth: 900, mx: "auto", width: "100%", minWidth: 0, py: 2 }}>
+    <Stack spacing={2} sx={{ width: "100%", minWidth: 0, py: 2 }}>
       <Button
         component={RouterLink}
         to={communityPath(prefix, communityId)}

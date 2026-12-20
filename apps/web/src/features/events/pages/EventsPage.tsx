@@ -1,21 +1,12 @@
 import AddIcon from "@mui/icons-material/Add";
-import {
-  Box,
-  Button,
-  Container,
-  FormControlLabel,
-  Stack,
-  Switch,
-  Tab,
-  Tabs,
-  Typography,
-} from "@mui/material";
+import { Box, Button, Container, Stack, Tab, Tabs, Typography } from "@mui/material";
 import { useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 
 import { manageableClubs, useClubsQuery } from "../api";
 import { EventCalendar } from "../components/EventCalendar";
 import { EventsMapView } from "../components/EventsMapView";
+import { ScopePills, type EventScope } from "../components/ScopePills";
 import { SessionGate } from "../components/SessionGate";
 import { startOfWeek } from "../schedule";
 
@@ -23,7 +14,7 @@ type View = "calendar" | "map";
 
 function EventsContent() {
   const [view, setView] = useState<View>("calendar");
-  const [happeningNow, setHappeningNow] = useState(false);
+  const [scope, setScope] = useState<EventScope>("week");
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
   const clubsQuery = useClubsQuery();
   const canCreate = manageableClubs(clubsQuery.data).length > 0;
@@ -77,15 +68,7 @@ function EventsContent() {
             />
             <Tab value="map" label="Harita" id="events-tab-map" aria-controls="events-panel" />
           </Tabs>
-          <FormControlLabel
-            control={
-              <Switch
-                checked={happeningNow}
-                onChange={(event) => setHappeningNow(event.target.checked)}
-              />
-            }
-            label="Şu an gerçekleşenler"
-          />
+          <ScopePills value={scope} onChange={setScope} />
         </Stack>
 
         <Box
@@ -97,10 +80,10 @@ function EventsContent() {
             <EventCalendar
               weekStart={weekStart}
               onWeekChange={setWeekStart}
-              happeningNow={happeningNow}
+              scope={scope}
             />
           ) : (
-            <EventsMapView happeningNow={happeningNow} />
+            <EventsMapView scope={scope} />
           )}
         </Box>
       </Stack>

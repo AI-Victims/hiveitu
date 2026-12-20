@@ -11,10 +11,10 @@ import {
   View,
 } from "react-native";
 
-import { theme } from "@/theme";
+import { createStyles, useTheme } from "@/theme";
 
 import { type Listing, useListing, useListingAction } from "../api";
-import { shared } from "../components/styles";
+import { useSharedStyles } from "../components/styles";
 import { errorCode, errorMessage } from "../errors";
 import { categoryLabel, formatListingTime, occupancyText } from "../form";
 
@@ -25,6 +25,7 @@ function parseId(value: string | string[] | undefined): number | null {
 
 /** İlan detayı (T-07.3, FR-37): katıl, ayrıl ve açan kişi için iptal. */
 export default function ListingDetailScreen() {
+  const shared = useSharedStyles();
   const id = parseId(useLocalSearchParams<{ id: string }>().id);
   return (
     <>
@@ -41,6 +42,9 @@ export default function ListingDetailScreen() {
 }
 
 function ListingDetail({ id }: { id: number }) {
+  const shared = useSharedStyles();
+  const theme = useTheme();
+  const styles = useStyles();
   const listing = useListing(id);
   const action = useListingAction(id);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -136,6 +140,8 @@ function ListingDetail({ id }: { id: number }) {
 }
 
 function ListingBody({ listing, now }: { listing: Listing; now: Date }) {
+  const shared = useSharedStyles();
+  const styles = useStyles();
   if (listing.is_removed) {
     return (
       <Text style={shared.infoText} accessibilityRole="alert">
@@ -180,6 +186,7 @@ function Actions({
   onRun: (kind: "join" | "leave") => void;
   onCancel: () => void;
 }) {
+  const shared = useSharedStyles();
   const started = new Date(listing.starts_at).getTime() <= now.getTime();
   // Kaldırılmış ilanda yalnızca katılımcı, ilan başlamadıysa ayrılabilir (API `leave`, web ile aynı).
   if (listing.is_removed) {
@@ -221,6 +228,8 @@ function ActionButton({
   disabled?: boolean;
   onPress: () => void;
 }) {
+  const shared = useSharedStyles();
+  const theme = useTheme();
   const inactive = disabled || pending;
   const style = kind === "primary" ? shared.primaryButton : kind === "danger" ? shared.dangerButton : shared.secondaryButton;
   const textStyle =
@@ -245,6 +254,8 @@ function ActionButton({
 
 /** Katılımcı isimleri yalnızca açan kişiye ve katılımcılara gelir (API, `participants`). */
 function Participants({ listing }: { listing: Listing }) {
+  const shared = useSharedStyles();
+  const styles = useStyles();
   if (!listing.participants) return null;
   return (
     <View style={styles.participants}>
@@ -264,65 +275,67 @@ function Participants({ listing }: { listing: Listing }) {
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    padding: theme.spacing[4],
-    gap: theme.spacing[4],
-  },
-  body: {
-    gap: theme.spacing[2],
-  },
-  badges: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: theme.spacing[2],
-  },
-  category: {
-    color: theme.colors.primary,
-    fontSize: theme.fontSize.sm,
-    fontWeight: theme.fontWeight.bold,
-  },
-  badge: {
-    paddingHorizontal: theme.spacing[2],
-    paddingVertical: theme.spacing[1] / 2,
-    borderRadius: theme.spacing[2],
-    overflow: "hidden",
-    fontSize: theme.fontSize.xs,
-    fontWeight: theme.fontWeight.bold,
-  },
-  badgeOwner: {
-    backgroundColor: theme.colors.secondary,
-    color: theme.colors.secondaryContrast,
-  },
-  badgeJoined: {
-    backgroundColor: theme.colors.success,
-    color: theme.colors.primaryContrast,
-  },
-  title: {
-    color: theme.colors.textPrimary,
-    fontSize: theme.fontSize.xl,
-    fontWeight: theme.fontWeight.bold,
-  },
-  meta: {
-    color: theme.colors.textSecondary,
-    fontSize: theme.fontSize.md,
-  },
-  description: {
-    color: theme.colors.textPrimary,
-    fontSize: theme.fontSize.md,
-    marginTop: theme.spacing[2],
-  },
-  participants: {
-    gap: theme.spacing[2],
-  },
-  sectionTitle: {
-    color: theme.colors.primary,
-    fontSize: theme.fontSize.md,
-    fontWeight: theme.fontWeight.bold,
-  },
-  participant: {
-    color: theme.colors.textPrimary,
-    fontSize: theme.fontSize.md,
-  },
-});
+const useStyles = createStyles((theme) =>
+  StyleSheet.create({
+    content: {
+      padding: theme.spacing[4],
+      gap: theme.spacing[4],
+    },
+    body: {
+      gap: theme.spacing[2],
+    },
+    badges: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      gap: theme.spacing[2],
+    },
+    category: {
+      color: theme.colors.primary,
+      fontSize: theme.fontSize.sm,
+      fontWeight: theme.fontWeight.bold,
+    },
+    badge: {
+      paddingHorizontal: theme.spacing[2],
+      paddingVertical: theme.spacing[1] / 2,
+      borderRadius: theme.spacing[2],
+      overflow: "hidden",
+      fontSize: theme.fontSize.xs,
+      fontWeight: theme.fontWeight.bold,
+    },
+    badgeOwner: {
+      backgroundColor: theme.colors.secondary,
+      color: theme.colors.secondaryContrast,
+    },
+    badgeJoined: {
+      backgroundColor: theme.colors.success,
+      color: theme.colors.primaryContrast,
+    },
+    title: {
+      color: theme.colors.textPrimary,
+      fontSize: theme.fontSize.xl,
+      fontWeight: theme.fontWeight.bold,
+    },
+    meta: {
+      color: theme.colors.textSecondary,
+      fontSize: theme.fontSize.md,
+    },
+    description: {
+      color: theme.colors.textPrimary,
+      fontSize: theme.fontSize.md,
+      marginTop: theme.spacing[2],
+    },
+    participants: {
+      gap: theme.spacing[2],
+    },
+    sectionTitle: {
+      color: theme.colors.primary,
+      fontSize: theme.fontSize.md,
+      fontWeight: theme.fontWeight.bold,
+    },
+    participant: {
+      color: theme.colors.textPrimary,
+      fontSize: theme.fontSize.md,
+    },
+  }),
+);

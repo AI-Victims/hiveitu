@@ -2,10 +2,10 @@ import DateTimePicker, { type DateTimePickerChangeEvent } from "@react-native-co
 import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { theme } from "@/theme";
+import { createStyles } from "@/theme";
 
 import { formatDateTime, MAX_YEAR } from "../form";
-import { shared } from "./styles";
+import { useSharedStyles } from "./styles";
 
 type Mode = "date" | "time";
 
@@ -46,6 +46,8 @@ export function DateTimeField({
   error?: string;
   onChange: (value: Date) => void;
 }) {
+  const shared = useSharedStyles();
+  const styles = useStyles();
   const [mode, setMode] = useState<Mode | null>(null);
   const now = new Date();
   const base = value ?? nextFullHour(now);
@@ -118,24 +120,26 @@ export function DateTimeField({
   );
 }
 
-const styles = StyleSheet.create({
-  field: {
-    gap: theme.spacing[2],
-  },
-  label: {
-    color: theme.colors.textPrimary,
-    fontSize: theme.fontSize.sm,
-    fontWeight: theme.fontWeight.semibold,
-  },
-  value: {
-    color: theme.colors.textPrimary,
-    fontSize: theme.fontSize.md,
-  },
-  buttons: {
-    flexDirection: "row",
-    gap: theme.spacing[2],
-  },
-  button: {
-    flex: 1,
-  },
-});
+const useStyles = createStyles((theme) =>
+  StyleSheet.create({
+    field: {
+      gap: theme.spacing[2],
+    },
+    label: {
+      color: theme.colors.textPrimary,
+      fontSize: theme.fontSize.sm,
+      fontWeight: theme.fontWeight.semibold,
+    },
+    value: {
+      color: theme.colors.textPrimary,
+      fontSize: theme.fontSize.md,
+    },
+    buttons: {
+      flexDirection: "row",
+      gap: theme.spacing[2],
+    },
+    button: {
+      flex: 1,
+    },
+  }),
+);

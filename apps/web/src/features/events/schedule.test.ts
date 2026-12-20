@@ -9,6 +9,7 @@ import {
   groupEventsByDay,
   startOfWeek,
   timeRange,
+  todayRange,
   weekRange,
 } from "./schedule";
 import { LIBRARY, STADIUM, localIso, makeEvent, toEventLocation } from "./testFixtures";
@@ -28,11 +29,17 @@ describe("events schedule helpers", () => {
       from: new Date(2026, 11, 21).toISOString(),
       to: new Date(2026, 11, 28).toISOString(),
     });
+    // Bugün (#367): yerel gece yarısından ertesi gece yarısına.
+    expect(todayRange(new Date(2026, 11, 23, 15, 30))).toEqual({
+      from: new Date(2026, 11, 23).toISOString(),
+      to: new Date(2026, 11, 24).toISOString(),
+    });
     expect(addDays(new Date(2026, 11, 28), 7)).toEqual(new Date(2027, 0, 4));
   });
 
   it("formats week labels and day headings in Turkish", () => {
-    expect(formatWeekLabel(new Date(2026, 11, 21))).toBe("21 Aralık – 27 Aralık 2026");
+    expect(formatWeekLabel(new Date(2026, 11, 21))).toBe("21 – 27 Aralık 2026");
+    expect(formatWeekLabel(new Date(2026, 10, 30))).toBe("30 Kasım – 6 Aralık 2026");
     expect(formatWeekLabel(new Date(2026, 11, 28))).toBe("28 Aralık 2026 – 3 Ocak 2027");
     expect(dayHeading(new Date(2026, 11, 21, 10))).toBe("Pazartesi, 21 Aralık");
     expect(dayHeading(new Date(2026, 11, 27))).toBe("Pazar, 27 Aralık");

@@ -238,7 +238,7 @@ test("aşağı çekince liste yenilenir", async () => {
   expect(await screen.findByText("Satranç turnuvası")).toBeOnTheScreen();
 });
 
-test("ilana dokununca detayına, yeni ilan düğmesiyle oluşturma ekranına gider", async () => {
+test("ilana dokununca detayına, + (İlan ver) düğmesiyle oluşturma ekranına gider", async () => {
   serve();
   await renderScreen();
 
@@ -249,6 +249,6 @@ test("ilana dokununca detayına, yeni ilan düğmesiyle oluşturma ekranına gid
   await act(async () => {
     router.back();
   });
-  await fireEvent.press(await screen.findByRole("button", { name: "Yeni ilan aç" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "İlan ver" }));
   expect(screen).toHavePathname("/listings/new");
 });

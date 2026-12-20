@@ -49,7 +49,7 @@ export function PetitionDetailPage() {
   const prefix = useIsEmbedMode() ? "/embed" : "";
 
   return (
-    <Stack spacing={2} sx={{ maxWidth: 720, mx: "auto", width: "100%" }}>
+    <Stack spacing={2} sx={{ width: "100%" }}>
       <Box>
         <Button
           component={RouterLink}

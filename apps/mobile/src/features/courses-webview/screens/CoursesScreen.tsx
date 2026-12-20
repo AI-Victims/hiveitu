@@ -1,5 +1,5 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   BackHandler,
@@ -15,9 +15,10 @@ import type {
   WebViewHttpErrorEvent,
 } from "react-native-webview/lib/WebViewTypes";
 
-import { theme } from "@/theme";
+import { createStyles, useTheme } from "@/theme";
 
 import { SectionTabs } from "../components/SectionTabs";
+import { embedSchemeScript } from "../embedTheme";
 import {
   buildEmbedUrl,
   getWebBaseUrl,
@@ -52,6 +53,7 @@ function readWebBaseUrl(): string | null {
  * - Yalnızca web uygulamasının adresi WebView'da açılır; diğer bağlantılar sistem tarayıcısında.
  */
 export default function CoursesScreen() {
+  const styles = useStyles();
   const webBaseUrl = useMemo(() => readWebBaseUrl(), []);
   const sections = useMemo(() => visibleSections(), []);
   const [selected, setSelected] = useState<CourseSection>(sections[0]);
@@ -63,6 +65,12 @@ export default function CoursesScreen() {
   const [loadError, setLoadError] = useState(false);
 
   const webViewRef = useRef<WebView<object>>(null);
+  // Web sayfası uygulamanın temasıyla açılsın; tema değişince açık sayfa da güncellensin (#366).
+  const { scheme } = useTheme();
+  const schemeScript = embedSchemeScript(scheme);
+  useEffect(() => {
+    webViewRef.current?.injectJavaScript(schemeScript);
+  }, [schemeScript]);
   const canGoBackRef = useRef(false);
   const lastRenewRef = useRef(0);
 
@@ -157,6 +165,9 @@ export default function CoursesScreen() {
           accessibilityLabel={`${selected.label} sayfası`}
           source={{ uri }}
           style={styles.webView}
+          injectedJavaScriptBeforeContentLoaded={schemeScript}
+          // Android'de yükleme öncesi betik bazen yeni sayfaya ulaşmıyor; yüklenince yeniden gönder.
+          onLoadEnd={() => webViewRef.current?.injectJavaScript(schemeScript)}
           incognito
           setSupportMultipleWindows={false}
           startInLoadingState
@@ -177,6 +188,8 @@ export default function CoursesScreen() {
 }
 
 function Loading() {
+  const theme = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.center}>
       <ActivityIndicator color={theme.colors.primary} accessibilityLabel="Dersler yükleniyor" />
@@ -186,6 +199,7 @@ function Loading() {
 }
 
 function Message({ text, onRetry }: { text: string; onRetry?: () => void }) {
+  const styles = useStyles();
   return (
     <View style={styles.center}>
       <Text style={styles.body} accessibilityRole="alert">
@@ -205,39 +219,41 @@ function Message({ text, onRetry }: { text: string; onRetry?: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  webView: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  center: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: theme.spacing[4],
-    gap: theme.spacing[3],
-    backgroundColor: theme.colors.background,
-  },
-  body: {
-    color: theme.colors.textSecondary,
-    fontSize: theme.fontSize.md,
-    textAlign: "center",
-  },
-  button: {
-    minHeight: theme.minTouchTarget,
-    minWidth: theme.minTouchTarget,
-    paddingHorizontal: theme.spacing[4],
-    justifyContent: "center",
-    borderRadius: theme.spacing[2],
-    backgroundColor: theme.colors.primary,
-  },
-  buttonLabel: {
-    color: theme.colors.primaryContrast,
-    fontSize: theme.fontSize.md,
-    fontWeight: theme.fontWeight.semibold,
-  },
-});
+const useStyles = createStyles((theme) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: theme.colors.background,
+    },
+    webView: {
+      flex: 1,
+      backgroundColor: theme.colors.background,
+    },
+    center: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: theme.spacing[4],
+      gap: theme.spacing[3],
+      backgroundColor: theme.colors.background,
+    },
+    body: {
+      color: theme.colors.textSecondary,
+      fontSize: theme.fontSize.md,
+      textAlign: "center",
+    },
+    button: {
+      minHeight: theme.minTouchTarget,
+      minWidth: theme.minTouchTarget,
+      paddingHorizontal: theme.spacing[4],
+      justifyContent: "center",
+      borderRadius: theme.spacing[2],
+      backgroundColor: theme.colors.primary,
+    },
+    buttonLabel: {
+      color: theme.colors.primaryContrast,
+      fontSize: theme.fontSize.md,
+      fontWeight: theme.fontWeight.semibold,
+    },
+  }),
+);
