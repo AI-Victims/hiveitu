@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
+import { act, fireEvent, renderRouter, screen, waitFor, within } from "expo-router/testing-library";
 import type { ReactNode } from "react";
 
 import type { CampusEvent, CampusLocation } from "../api";
@@ -55,7 +55,7 @@ jest.mock("@/features/badges", () => {
   };
 });
 
-type Query = { cursor?: string; happening_now?: boolean };
+type Query = { cursor?: string; happening_now?: boolean; from?: string; to?: string };
 type EventsPage = { items: CampusEvent[]; next_cursor: string | null };
 type EventsResult = { data?: EventsPage; error?: unknown; response: { status: number } };
 
@@ -218,27 +218,27 @@ test("takvim etkinlikleri güne göre gruplar", async () => {
 
   await fireEvent.press(await screen.findByRole("tab", { name: "Takvim" }));
 
-  expect(await screen.findByText("Bugün")).toBeOnTheScreen();
-  expect(screen.getByText("20 Aralık Pazar")).toBeOnTheScreen();
+  expect(await screen.findByRole("header", { name: "Bugün" })).toBeOnTheScreen();
+  expect(screen.getByRole("header", { name: "20 Aralık Pazar" })).toBeOnTheScreen();
   expect(screen.getByText("Kod Gecesi")).toBeOnTheScreen();
   expect(screen.getByText("Kitap Kulübü")).toBeOnTheScreen();
   expect(screen.queryByTestId("campus-map")).toBeNull();
 });
 
-test("'Şu an gerçekleşenler' filtresi yalnızca sürenleri gösterir ve happening_now ile sorar", async () => {
+test("'Şu an' seçicisi yalnızca sürenleri gösterir ve happening_now ile sorar", async () => {
   serve();
   await renderScreen();
   await fireEvent.press(await screen.findByRole("tab", { name: "Takvim" }));
   await screen.findByText("Kitap Kulübü");
 
-  await fireEvent.press(screen.getByRole("switch", { name: "Şu an gerçekleşenler" }));
+  await fireEvent.press(screen.getByRole("radio", { name: "Şu an gerçekleşenler" }));
 
   await waitFor(() => expect(screen.queryByText("Kitap Kulübü")).toBeNull());
   expect(screen.getByText("Kod Gecesi")).toBeOnTheScreen();
   expect(mockClient.GET).toHaveBeenCalledWith("/api/v1/events", {
     params: { query: { limit: 100, happening_now: true } },
   });
-  expect(screen.getByRole("switch", { name: "Şu an gerçekleşenler" })).toBeChecked();
+  expect(screen.getByRole("radio", { name: "Şu an gerçekleşenler" })).toBeChecked();
 });
 
 test("filtre açıkken haritadaki sayılar da yalnızca süren etkinliklere göre", async () => {
@@ -246,7 +246,7 @@ test("filtre açıkken haritadaki sayılar da yalnızca süren etkinliklere gör
   await renderScreen();
   await screen.findByLabelText("Mustafa İnan Kütüphanesi, 2 etkinlik");
 
-  await fireEvent.press(screen.getByRole("switch", { name: "Şu an gerçekleşenler" }));
+  await fireEvent.press(screen.getByRole("radio", { name: "Şu an gerçekleşenler" }));
 
   expect(await screen.findByLabelText("Mustafa İnan Kütüphanesi, 1 etkinlik")).toBeOnTheScreen();
 });
@@ -255,17 +255,82 @@ test("süren etkinlik yoksa takvimde bunu söyler", async () => {
   serve({ nowEvents: [] });
   await renderScreen();
   await fireEvent.press(await screen.findByRole("tab", { name: "Takvim" }));
-  await fireEvent.press(screen.getByRole("switch", { name: "Şu an gerçekleşenler" }));
+  await fireEvent.press(screen.getByRole("radio", { name: "Şu an gerçekleşenler" }));
 
-  expect(await screen.findByText("Şu an süren etkinlik yok.")).toBeOnTheScreen();
+  expect(await screen.findByText("Şu an gerçekleşen etkinlik yok.")).toBeOnTheScreen();
 });
 
-test("yaklaşan etkinlik yoksa takvimde bunu söyler", async () => {
+test("seçili haftada etkinlik yoksa takvimde bunu söyler", async () => {
   serve({ events: [] });
   await renderScreen();
   await fireEvent.press(await screen.findByRole("tab", { name: "Takvim" }));
 
-  expect(await screen.findByText("Yaklaşan etkinlik yok.")).toBeOnTheScreen();
+  expect(await screen.findByText("Seçili haftada etkinlik yok.")).toBeOnTheScreen();
+});
+
+test("takvim haftayı from/to ile ister; oklarla haftalar arasında gezilir (#371)", async () => {
+  serve();
+  await renderScreen();
+  await fireEvent.press(await screen.findByRole("tab", { name: "Takvim" }));
+
+  expect(await screen.findByRole("header", { name: "14 – 20 Aralık 2026" })).toBeOnTheScreen();
+  expect(eventsCalls()).toContainEqual({
+    limit: 100,
+    from: new Date(2026, 11, 14).toISOString(),
+    to: new Date(2026, 11, 21).toISOString(),
+  });
+  expect(screen.queryByRole("button", { name: "Bu hafta" })).toBeNull();
+
+  await fireEvent.press(screen.getByRole("button", { name: "Önceki hafta" }));
+
+  expect(await screen.findByRole("header", { name: "7 – 13 Aralık 2026" })).toBeOnTheScreen();
+  expect(eventsCalls()).toContainEqual({
+    limit: 100,
+    from: new Date(2026, 11, 7).toISOString(),
+    to: new Date(2026, 11, 14).toISOString(),
+  });
+  await fireEvent.press(screen.getByRole("button", { name: "Bu hafta" }));
+  expect(await screen.findByRole("header", { name: "14 – 20 Aralık 2026" })).toBeOnTheScreen();
+});
+
+test("'Bugün' seçicisi günün aralığını ister; hafta gezinmesi gizlenir (#371)", async () => {
+  serve();
+  await renderScreen();
+  await fireEvent.press(await screen.findByRole("tab", { name: "Takvim" }));
+  await screen.findByText("Kitap Kulübü");
+
+  await fireEvent.press(screen.getByRole("radio", { name: "Bugün" }));
+
+  expect(screen.getByRole("radio", { name: "Bugün" })).toBeChecked();
+  expect(screen.getByRole("radio", { name: "Hafta" })).not.toBeChecked();
+  await waitFor(() =>
+    expect(eventsCalls()).toContainEqual({
+      limit: 100,
+      from: new Date(2026, 11, 18).toISOString(),
+      to: new Date(2026, 11, 19).toISOString(),
+    }),
+  );
+  expect(screen.queryByRole("button", { name: "Önceki hafta" })).toBeNull();
+});
+
+test("haritada 'Lokasyon seçin' listesi sayı rozetiyle açılır; seçim panelde gösterilir (#371)", async () => {
+  serve();
+  await renderScreen();
+  await screen.findByLabelText("Mustafa İnan Kütüphanesi, 2 etkinlik");
+  // Haritada "Hafta" yaklaşan etkinlikleri ister (web ile aynı).
+  expect(eventsCalls()).toContainEqual({ limit: 100 });
+
+  await fireEvent.press(screen.getByRole("button", { name: "Lokasyon seçin" }));
+
+  const list = await screen.findByTestId("location-picker");
+  // Sayı rozeti görsel; ekran okuyucu satırın adında sayıyı duyar.
+  expect(within(list).getByText("2", { includeHiddenElements: true })).toBeTruthy();
+  expect(within(list).getByRole("button", { name: "Mustafa İnan Kütüphanesi, 2 etkinlik" })).toBeOnTheScreen();
+  await fireEvent.press(within(list).getByRole("button", { name: "İTÜ Stadyumu" }));
+
+  await waitFor(() => expect(screen.queryByTestId("location-picker")).toBeNull());
+  expect(screen.getByRole("header", { name: "İTÜ Stadyumu" })).toBeOnTheScreen();
+  expect(screen.getByText("Bu lokasyonda yaklaşan etkinlik yok.")).toBeOnTheScreen();
 });
 
 test("etkinlikler alınamazsa hata ve 'Tekrar dene' gösterilir", async () => {
@@ -329,7 +394,7 @@ test("süren etkinlik takvimde 'Şu an' etiketiyle işaretlenir", async () => {
   await renderScreen();
   await fireEvent.press(await screen.findByRole("tab", { name: "Takvim" }));
 
-  expect(await screen.findByText("Şu an")).toBeOnTheScreen();
+  expect(await within(screen.getByTestId("events-calendar")).findByText("Şu an")).toBeOnTheScreen();
   expect(screen.getByLabelText(/^Kod Gecesi\..*Şu an sürüyor$/)).toBeOnTheScreen();
   expect(screen.getByLabelText(/^Kitap Kulübü\./)).not.toHaveAccessibleName(/Şu an sürüyor/);
 });
@@ -339,16 +404,23 @@ test("sonraki sayfa yüklenemezse listenin altından aynı cursor ile tekrar den
   let secondAttempts = 0;
   serve({
     eventsHandler: (query) => {
-      if (query.cursor !== "c-2") return ok({ items: UPCOMING, next_cursor: "c-2" });
+      if (query.cursor !== "c-2") {
+        const weekOnly = query.from
+          ? [event(14, STADIUM, { title: "Hafta Buluşması", starts_at: at(19, 9), ends_at: at(19, 10) })]
+          : [];
+        return ok({ items: [...UPCOMING, ...weekOnly], next_cursor: "c-2" });
+      }
       secondAttempts += 1;
       return secondAttempts === 1
         ? second.promise
-        : ok({ items: [event(12, STADIUM, { title: "Bahar Şenliği", starts_at: at(21, 18), ends_at: at(21, 22) })], next_cursor: null });
+        : ok({ items: [event(12, STADIUM, { title: "Bahar Şenliği", starts_at: at(20, 18), ends_at: at(20, 22) })], next_cursor: null });
     },
   });
   await renderScreen();
   await fireEvent.press(await screen.findByRole("tab", { name: "Takvim" }));
   await screen.findByText("Kitap Kulübü");
+  // Takvim haftanın listesini ayrı ister (#371); o liste gelince listenin sonu ikinci sayfayı ister.
+  expect(await screen.findByText("Hafta Buluşması")).toBeOnTheScreen();
 
   await act(async () => {
     screen.getByTestId("events-calendar").props.onEndReached();
@@ -391,7 +463,7 @@ test("filtre değişip yeni liste gelmeden listenin sonu önceki filtrenin curso
   await fireEvent.press(await screen.findByRole("tab", { name: "Takvim" }));
   await screen.findByText("Kitap Kulübü");
 
-  await fireEvent.press(screen.getByRole("switch", { name: "Şu an gerçekleşenler" }));
+  await fireEvent.press(screen.getByRole("radio", { name: "Şu an gerçekleşenler" }));
   await act(async () => {
     screen.getByTestId("events-calendar").props.onEndReached();
   });

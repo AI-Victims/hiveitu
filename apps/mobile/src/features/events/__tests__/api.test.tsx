@@ -65,7 +65,7 @@ test("filtre kapalıyken henüz bitmemiş etkinlikler istenir (API varsayılanı
     response: { status: 200 },
   });
 
-  const { result } = await renderHook(() => useEvents(false), {
+  const { result } = await renderHook(() => useEvents({ kind: "upcoming" }), {
     wrapper: wrapperFor(queryClient),
   });
 
@@ -81,7 +81,7 @@ test("'Şu an' filtresi happening_now=true ile sorar (FR-32)", async () => {
     response: { status: 200 },
   });
 
-  const { result } = await renderHook(() => useEvents(true), {
+  const { result } = await renderHook(() => useEvents({ kind: "happening_now" }), {
     wrapper: wrapperFor(queryClient),
   });
 
@@ -91,13 +91,30 @@ test("'Şu an' filtresi happening_now=true ile sorar (FR-32)", async () => {
   });
 });
 
+test("hafta/gün filtresi from ve to ile sorar (#371)", async () => {
+  mockClient.GET.mockResolvedValue({
+    data: { items: [], next_cursor: null },
+    response: { status: 200 },
+  });
+  const range = { from: "2026-12-13T21:00:00.000Z", to: "2026-12-20T21:00:00.000Z" };
+
+  const { result } = await renderHook(() => useEvents({ kind: "range", ...range }), {
+    wrapper: wrapperFor(queryClient),
+  });
+
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  expect(mockClient.GET).toHaveBeenCalledWith("/api/v1/events", {
+    params: { query: { limit: 100, ...range } },
+  });
+});
+
 test("sunucu hatası ekranda gösterilecek mesajla döner", async () => {
   mockClient.GET.mockResolvedValue({
     error: { error: { code: "UNAUTHORIZED", message: "Oturum süresi doldu.", details: {} } },
     response: { status: 401 },
   });
 
-  const { result } = await renderHook(() => useEvents(false), {
+  const { result } = await renderHook(() => useEvents({ kind: "upcoming" }), {
     wrapper: wrapperFor(queryClient),
   });
 

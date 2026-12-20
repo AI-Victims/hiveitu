@@ -1,10 +1,11 @@
+import VisibilityOffOutlined from "@mui/icons-material/VisibilityOffOutlined";
+import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
 import {
   Alert,
   Box,
   Button,
   Chip,
   CircularProgress,
-  FormControlLabel,
   Link,
   List,
   ListItem,
@@ -12,7 +13,7 @@ import {
   ListItemText,
   Paper,
   Stack,
-  Switch,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import type { ReactNode } from "react";
@@ -93,32 +94,29 @@ function ProfileView({ profile, isOwn }: { profile: Profile; isOwn: boolean }) {
       </Stack>
 
       <Stack spacing={3}>
-        <Section title={`Rozetler (${profile.badges.length})`}>
-          {isOwn ? (
-            <Box sx={{ px: 2, pt: 1 }}>
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={profile.hide_location_badges}
-                    disabled={hideBadges.isPending}
-                    onChange={(event) => hideBadges.mutate(event.target.checked)}
-                  />
-                }
-                label="Lokasyon rozetlerimi başkalarından gizle"
+        <Section
+          title={`Rozetler (${profile.badges.length})`}
+          action={
+            isOwn ? (
+              <VisibilityChip
+                hidden={profile.hide_location_badges}
+                disabled={hideBadges.isPending}
+                onToggle={(value) => hideBadges.mutate(value)}
               />
-              <Typography variant="body2" color="text.secondary">
-                {profile.hide_location_badges
-                  ? "Lokasyon rozetlerinizi yalnızca siz görüyorsunuz."
-                  : "Profilinize bakan herkes lokasyon rozetlerinizi görebilir."}
-              </Typography>
-              {hideBadges.error ? (
-                <Alert severity="error" sx={{ mt: 1 }}>
-                  {errorMessage(hideBadges.error)}
-                </Alert>
-              ) : null}
-            </Box>
-          ) : profile.hide_location_badges ? (
-            <Typography variant="body2" color="text.secondary" sx={{ px: 2, pt: 1 }}>
+            ) : null
+          }
+        >
+          {isOwn && hideBadges.error ? (
+            <Alert severity="error" sx={{ mx: 2, mt: 1 }}>
+              {errorMessage(hideBadges.error)}
+            </Alert>
+          ) : null}
+          {!isOwn && profile.hide_location_badges ? (
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              sx={{ px: 2, pt: 1 }}
+            >
               Bu kullanıcı lokasyon rozetlerini gizliyor.
             </Typography>
           ) : null}
@@ -197,14 +195,77 @@ function ProfileView({ profile, isOwn }: { profile: Profile; isOwn: boolean }) {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  /** Başlığın sağında küçük bir düğme (ör. rozet görünürlüğü). */
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <Paper variant="outlined" component="section" aria-label={title}>
-      <Typography variant="h6" component="h2" sx={{ px: 2, pt: 1.5 }}>
-        {title}
-      </Typography>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{
+          px: 2,
+          pt: 1.5,
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
+        <Typography variant="h6" component="h2">
+          {title}
+        </Typography>
+        {action}
+      </Stack>
       {children}
     </Paper>
+  );
+}
+
+/**
+ * Lokasyon rozetlerinin görünürlüğü (#373): göz ikonlu küçük düğme. "Herkese açık" ↔ "Yalnızca
+ * sen". Ekran okuyucu için anahtar (switch); açıkken lokasyon rozetleri başkalarından gizlidir.
+ */
+function VisibilityChip({
+  hidden,
+  disabled,
+  onToggle,
+}: {
+  hidden: boolean;
+  disabled: boolean;
+  onToggle: (hidden: boolean) => void;
+}) {
+  return (
+    <Tooltip
+      title={
+        hidden
+          ? "Lokasyon rozetlerinizi yalnızca siz görüyorsunuz."
+          : "Profilinize bakan herkes lokasyon rozetlerinizi görebilir."
+      }
+    >
+      <Chip
+        role="switch"
+        aria-checked={hidden}
+        aria-label="Lokasyon rozetlerimi başkalarından gizle"
+        icon={
+          hidden ? (
+            <VisibilityOffOutlined aria-hidden />
+          ) : (
+            <VisibilityOutlined aria-hidden />
+          )
+        }
+        label={hidden ? "Yalnızca sen" : "Herkese açık"}
+        size="small"
+        variant="outlined"
+        disabled={disabled}
+        onClick={() => onToggle(!hidden)}
+      />
+    </Tooltip>
   );
 }
 

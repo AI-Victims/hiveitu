@@ -1,3 +1,4 @@
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -14,11 +15,21 @@ import { CheckInButton } from "@/features/badges";
 import { COMPOSE_BUTTON_CLEARANCE, ComposeButton } from "@/components/ComposeButton";
 import { createStyles, useTheme } from "@/theme";
 
-import { useEvents, useLocations } from "../api";
+import { useEvents, useLocations, type EventListFilter } from "../api";
 import { CampusMap } from "../components/CampusMap";
 import { EventRow } from "../components/EventRow";
+import { LocationPicker } from "../components/LocationPicker";
+import { ScopePills, type EventScope } from "../components/ScopePills";
+import { WeekNav } from "../components/WeekNav";
 import { errorMessage } from "../errors";
-import { eventsByLocation, groupByDay } from "../schedule";
+import {
+  eventsByLocation,
+  groupByDay,
+  shiftWeek,
+  startOfWeek,
+  todayRange,
+  weekRange,
+} from "../schedule";
 
 type ExploreView = "map" | "calendar";
 
@@ -27,20 +38,50 @@ const VIEWS: { key: ExploreView; label: string }[] = [
   { key: "calendar", label: "Takvim" },
 ];
 
+const EMPTY_MESSAGE: Record<EventScope, string> = {
+  week: "Seçili haftada etkinlik yok.",
+  today: "Bugün etkinlik yok.",
+  now: "Şu an gerçekleşen etkinlik yok.",
+};
+
+const LOCATION_EMPTY: Record<EventScope, string> = {
+  week: "Bu lokasyonda yaklaşan etkinlik yok.",
+  today: "Bu lokasyonda bugün etkinlik yok.",
+  now: "Bu lokasyonda şu an süren etkinlik yok.",
+};
+
 /**
- * Keşfet (T-08.3): kampüs haritası ve etkinlik takvimi (FR-31), "Şu an gerçekleşenler"
- * filtresi (FR-32). Filtre iki görünümde de geçerli: haritadaki sayılar da ona göre.
+ * Ekranın istediği liste: takvimde "Hafta" seçili haftanın etkinlikleri, haritada yaklaşanlar
+ * (web ile aynı, #367/#371); "Bugün" günün etkinlikleri, "Şu an" sürenler (FR-32).
+ */
+function filterFor(view: ExploreView, scope: EventScope, weekStart: Date, now: Date): EventListFilter {
+  if (scope === "now") return { kind: "happening_now" };
+  if (scope === "today") return { kind: "range", ...todayRange(now) };
+  return view === "calendar" ? { kind: "range", ...weekRange(weekStart) } : { kind: "upcoming" };
+}
+
+/**
+ * Keşfet (T-08.3): kampüs haritası ve etkinlik takvimi (FR-31). Web'deki gibi (#371) Hafta ·
+ * Bugün · Şu an seçicisi iki görünümde de geçerli; takvimde hafta gezinmesi, haritada lokasyon
+ * listesi var.
  */
 export default function ExploreScreen() {
   const theme = useTheme();
   const styles = useStyles();
   const [view, setView] = useState<ExploreView>("map");
-  const [happeningNow, setHappeningNow] = useState(false);
+  const [scope, setScope] = useState<EventScope>("week");
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
+  const now = new Date();
+  const currentWeek = startOfWeek(now);
+  // Sorgu anahtarı içerikle karşılaştırılır; aynı gün içinde aynı aralık aynı sorgudur.
+  const filter = filterFor(view, scope, weekStart, now);
+
   const locations = useLocations();
-  const events = useEvents(happeningNow);
+  const events = useEvents(filter);
 
   const items = useMemo(() => events.data?.pages.flatMap((page) => page.items) ?? [], [events.data]);
   const byLocation = useMemo(() => eventsByLocation(items), [items]);
@@ -62,12 +103,18 @@ export default function ExploreScreen() {
   }, [refetchEvents]);
 
   const onEndReached = useCallback(() => {
-    if (events.hasNextPage && !events.isFetchingNextPage && !events.isFetchNextPageError) {
+    // Filtre değişip yeni liste gelene kadar önceki liste (placeholder) görünür; onun sonraki
+    // sayfası istenmez.
+    if (
+      events.hasNextPage &&
+      !events.isPlaceholderData &&
+      !events.isFetchingNextPage &&
+      !events.isFetchNextPageError
+    ) {
       void events.fetchNextPage();
     }
   }, [events]);
 
-  const now = new Date();
   const failed = (locations.isError && !locations.data) || (events.isError && !events.data);
   const loading = locations.isPending || events.isPending;
 
@@ -105,6 +152,42 @@ export default function ExploreScreen() {
           selectedId={selectedId}
           onSelect={setSelectedId}
         />
+        <Pressable
+          style={({ pressed }) => [styles.pickerButton, pressed && styles.pressed]}
+          accessibilityRole="button"
+          accessibilityLabel="Lokasyon seçin"
+          accessibilityHint={selected ? `Seçili: ${selected.name}` : undefined}
+          onPress={() => setPickerOpen(true)}
+        >
+          <MaterialCommunityIcons
+            name="map-marker-outline"
+            size={18}
+            style={{ color: theme.colors.textPrimary }}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          />
+          <Text style={styles.pickerButtonText} numberOfLines={1}>
+            {selected ? selected.name : "Lokasyon seçin"}
+          </Text>
+          <MaterialCommunityIcons
+            name="chevron-down"
+            size={18}
+            style={{ color: theme.colors.textSecondary }}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          />
+        </Pressable>
+        <LocationPicker
+          visible={pickerOpen}
+          locations={locations.data ?? []}
+          eventsByLocation={byLocation}
+          selectedId={selectedId}
+          onSelect={(id) => {
+            setSelectedId(id);
+            setPickerOpen(false);
+          }}
+          onClose={() => setPickerOpen(false)}
+        />
         <View style={styles.panel}>
           {selected ? (
             <>
@@ -121,16 +204,12 @@ export default function ExploreScreen() {
                   ))}
                 </ScrollView>
               ) : (
-                <Text style={styles.emptyText}>
-                  {happeningNow
-                    ? "Bu lokasyonda şu an süren etkinlik yok."
-                    : "Bu lokasyonda yaklaşan etkinlik yok."}
-                </Text>
+                <Text style={styles.emptyText}>{LOCATION_EMPTY[scope]}</Text>
               )}
             </>
           ) : (
             <Text style={styles.emptyText}>
-              Etkinliklerini görmek için haritada bir yere dokunun.
+              Etkinliklerini görmek için haritada bir yere dokunun ya da yukarıdan lokasyon seçin.
             </Text>
           )}
         </View>
@@ -140,7 +219,7 @@ export default function ExploreScreen() {
     content = (
       <SectionList
         testID="events-calendar"
-        sections={groupByDay(items, now)}
+        sections={groupByDay(items, now, scope === "week" ? weekStart : now)}
         keyExtractor={(item) => String(item.id)}
         renderItem={({ item }) => <EventRow event={item} now={now} />}
         renderSectionHeader={({ section }) => (
@@ -155,9 +234,7 @@ export default function ExploreScreen() {
         onEndReachedThreshold={0.5}
         contentContainerStyle={items.length === 0 ? styles.emptyContainer : styles.listContent}
         ListEmptyComponent={
-          <Text style={styles.emptyText}>
-            {happeningNow ? "Şu an süren etkinlik yok." : "Yaklaşan etkinlik yok."}
-          </Text>
+          <Text style={styles.emptyText}>{EMPTY_MESSAGE[scope]}</Text>
         }
         ListFooterComponent={
           <ListFooter
@@ -192,17 +269,16 @@ export default function ExploreScreen() {
             );
           })}
         </View>
-        <Pressable
-          style={[styles.filter, happeningNow && styles.filterActive]}
-          accessibilityRole="switch"
-          accessibilityLabel="Şu an gerçekleşenler"
-          accessibilityState={{ checked: happeningNow }}
-          onPress={() => setHappeningNow((value) => !value)}
-        >
-          <Text style={[styles.filterText, happeningNow && styles.filterTextActive]}>
-            {happeningNow ? "✓ " : ""}Şu an gerçekleşenler
-          </Text>
-        </Pressable>
+        <ScopePills value={scope} onChange={setScope} />
+        {view === "calendar" && scope === "week" ? (
+          <WeekNav
+            weekStart={weekStart}
+            isCurrentWeek={weekStart.getTime() === currentWeek.getTime()}
+            onPrevious={() => setWeekStart((start) => shiftWeek(start, -1))}
+            onNext={() => setWeekStart((start) => shiftWeek(start, 1))}
+            onToday={() => setWeekStart(currentWeek)}
+          />
+        ) : null}
         {events.isRefetchError || events.isFetchNextPageError ? (
           <Text style={styles.errorText} accessibilityRole="alert">
             {`Etkinlikler güncellenemedi. ${errorMessage(events.error)}`}
@@ -291,29 +367,33 @@ const useStyles = createStyles((theme) =>
     segmentTextActive: {
       color: theme.colors.primaryContrast,
     },
-    filter: {
-      alignSelf: "flex-start",
+    pickerButton: {
+      position: "absolute",
+      top: theme.spacing[3],
+      left: theme.spacing[3],
+      right: theme.spacing[3],
       minHeight: theme.minTouchTarget,
-      justifyContent: "center",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing[2],
       paddingHorizontal: theme.spacing[4],
       borderRadius: theme.minTouchTarget / 2,
-      borderWidth: 1,
+      borderWidth: StyleSheet.hairlineWidth,
       borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surface,
+      backgroundColor: theme.colors.background,
+      elevation: 3,
+      shadowColor: "#000",
+      shadowOpacity: 0.15,
+      shadowRadius: 6,
+      shadowOffset: { width: 0, height: 2 },
     },
-    filterActive: {
-      borderColor: theme.colors.secondary,
-      backgroundColor: theme.colors.secondary,
-    },
-    filterText: {
+    pickerButtonText: {
+      flex: 1,
       color: theme.colors.textPrimary,
-      fontSize: theme.fontSize.sm,
+      fontSize: theme.fontSize.md,
       fontWeight: theme.fontWeight.medium,
     },
-    filterTextActive: {
-      color: theme.colors.secondaryContrast,
-      fontWeight: theme.fontWeight.bold,
-    },
+    pressed: { opacity: 0.7 },
     panel: {
       maxHeight: "40%",
       paddingTop: theme.spacing[3],

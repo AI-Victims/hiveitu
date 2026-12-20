@@ -1,3 +1,4 @@
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useQueryClient } from "@tanstack/react-query";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState, type ReactNode } from "react";
@@ -8,7 +9,6 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   View,
 } from "react-native";
@@ -167,22 +167,6 @@ export default function ProfileScreen() {
           <Text style={styles.secondary}>{me.data.email}</Text>
         </View>
 
-        <View style={styles.settingRow}>
-          <View style={styles.settingText}>
-            <Text style={styles.itemTitle}>Konum rozetlerimi gizle</Text>
-            <Text style={styles.secondary}>
-              Açıkken konum rozetlerinizi yalnızca siz görürsünüz; diğer kullanıcılar yalnızca
-              aktivite rozetlerinizi görür.
-            </Text>
-          </View>
-          <Switch
-            accessibilityLabel="Konum rozetlerimi gizle"
-            value={data.hide_location_badges}
-            disabled={hideBadges.isPending}
-            onValueChange={(value) => hideBadges.mutate(value)}
-            trackColor={{ true: theme.colors.primary, false: theme.colors.border }}
-          />
-        </View>
         {hideBadges.error ? (
           <Text style={styles.errorText} accessibilityRole="alert">
             {errorMessage(hideBadges.error)}
@@ -192,6 +176,13 @@ export default function ProfileScreen() {
         <Section
           testID="profile-badges"
           title={`Rozetler (${data.badges.length})`}
+          action={
+            <VisibilityChip
+              hidden={data.hide_location_badges}
+              disabled={hideBadges.isPending}
+              onToggle={(value) => hideBadges.mutate(value)}
+            />
+          }
           empty="Henüz rozet kazanmadınız."
           footer={
             <Pressable
@@ -249,23 +240,71 @@ function Section({
   title,
   empty,
   footer,
+  action,
   children,
 }: {
   testID: string;
   title: string;
   empty: string;
   footer?: ReactNode;
+  /** Başlığın sağında küçük bir düğme (ör. rozet görünürlüğü). */
+  action?: ReactNode;
   children: ReactNode[];
 }) {
   const styles = useStyles();
   return (
     <View testID={testID} style={styles.section}>
-      <Text style={styles.sectionTitle} accessibilityRole="header">
-        {title}
-      </Text>
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle} accessibilityRole="header">
+          {title}
+        </Text>
+        {action}
+      </View>
       {children.length > 0 ? children : <Text style={styles.secondary}>{empty}</Text>}
       {footer}
     </View>
+  );
+}
+
+/**
+ * Konum rozetlerinin görünürlüğü (#373): göz ikonlu küçük düğme. "Herkese açık" ↔ "Yalnızca sen".
+ * Ekran okuyucu için anahtar (switch) olarak davranır; açıkken rozetler gizlidir.
+ */
+function VisibilityChip({
+  hidden,
+  disabled,
+  onToggle,
+}: {
+  hidden: boolean;
+  disabled: boolean;
+  onToggle: (hidden: boolean) => void;
+}) {
+  const styles = useStyles();
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel="Konum rozetlerimi gizle"
+      accessibilityHint={
+        hidden
+          ? "Konum rozetlerinizi yalnızca siz görüyorsunuz."
+          : "Profilinize bakan herkes konum rozetlerinizi görebilir."
+      }
+      accessibilityState={{ checked: hidden, disabled }}
+      disabled={disabled}
+      onPress={() => onToggle(!hidden)}
+      hitSlop={8}
+      style={({ pressed }) => [styles.chip, pressed && styles.chipPressed]}
+    >
+      <MaterialCommunityIcons
+        name={hidden ? "eye-off-outline" : "eye-outline"}
+        size={16}
+        style={{ color: theme.colors.textSecondary }}
+        accessibilityElementsHidden
+        importantForAccessibility="no"
+      />
+      <Text style={styles.chipText}>{hidden ? "Yalnızca sen" : "Herkese açık"}</Text>
+    </Pressable>
   );
 }
 
@@ -299,17 +338,25 @@ const useStyles = createStyles((theme) =>
       fontWeight: theme.fontWeight.bold,
     },
     secondary: { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm },
-    settingRow: {
-      minHeight: theme.minTouchTarget,
+    section: { gap: theme.spacing[2] },
+    sectionHeader: {
       flexDirection: "row",
       alignItems: "center",
-      gap: theme.spacing[3],
-      padding: theme.spacing[3],
-      borderRadius: theme.spacing[2],
-      backgroundColor: theme.colors.surface,
+      justifyContent: "space-between",
+      gap: theme.spacing[2],
     },
-    settingText: { flex: 1, gap: theme.spacing[1] },
-    section: { gap: theme.spacing[2] },
+    chip: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing[1],
+      paddingHorizontal: theme.spacing[3],
+      paddingVertical: theme.spacing[1],
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+    },
+    chipPressed: { opacity: 0.6 },
+    chipText: { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm },
     sectionTitle: {
       color: theme.colors.textPrimary,
       fontSize: theme.fontSize.lg,

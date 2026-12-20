@@ -151,13 +151,20 @@ describe("ProfilePage", () => {
     expect(within(listing).getByText("2/6 kişi")).toBeTruthy();
   });
 
-  it("kendi profilinde gizleme anahtarı ayarı kaydeder", async () => {
+  it("kendi profilinde rozet başlığındaki görünürlük düğmesi ayarı kaydeder (#373)", async () => {
     renderAt("/profile");
 
     const toggle = await screen.findByRole("switch", {
       name: "Lokasyon rozetlerimi başkalarından gizle",
     });
-    expect((toggle as HTMLInputElement).checked).toBe(false);
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(within(toggle).getByText("Herkese açık")).toBeTruthy();
+    // Düğme Rozetler bölümünün başlığında; eski uzun açıklama metni yok.
+    expect(
+      within(screen.getByRole("region", { name: /^Rozetler/ })).getByRole(
+        "switch",
+      ),
+    ).toBe(toggle);
 
     fireEvent.click(toggle);
 
@@ -166,8 +173,10 @@ describe("ProfilePage", () => {
         body: { hide_location_badges: true },
       }),
     );
-    await waitFor(() => expect((toggle as HTMLInputElement).checked).toBe(true));
-    expect(screen.getByText("Lokasyon rozetlerinizi yalnızca siz görüyorsunuz.")).toBeTruthy();
+    await waitFor(() =>
+      expect(toggle.getAttribute("aria-checked")).toBe("true"),
+    );
+    expect(within(toggle).getByText("Yalnızca sen")).toBeTruthy();
   });
 
   it("/profile/<kendi id> de kendi profili sayılır", async () => {

@@ -1,10 +1,10 @@
 import DarkModeOutlined from "@mui/icons-material/DarkModeOutlined";
 import Logout from "@mui/icons-material/Logout";
-import ContrastOutlined from "@mui/icons-material/ContrastOutlined";
 import { Box, Divider, Drawer, IconButton, List, ListItemButton, Typography } from "@mui/material";
 import type { components } from "@hiveitu/shared";
 import { useLocation } from "react-router-dom";
 
+import { AppearanceIcon } from "./AppearanceIcon";
 import { NavLinkItem } from "./NavLinkItem";
 import { isActivePath, type NavItem } from "./navItems";
 import { handleOf } from "./session";
@@ -91,7 +91,7 @@ export function NavDrawer({
         <Divider sx={{ my: 1 }} />
         <List disablePadding>
           <ListItemButton onClick={onAppearance} sx={{ minHeight: 44, gap: 1.5, borderRadius: 2 }}>
-            <ContrastOutlined aria-hidden />
+            <AppearanceIcon aria-hidden />
             Görünüm
           </ListItemButton>
           {signedIn ? (

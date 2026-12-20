@@ -1,6 +1,5 @@
 import AddIcon from "@mui/icons-material/Add";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
-import ContrastOutlined from "@mui/icons-material/ContrastOutlined";
 import Logout from "@mui/icons-material/Logout";
 import {
   Box,
@@ -16,6 +15,7 @@ import {
 import { useState } from "react";
 import { Link as RouterLink, useLocation } from "react-router-dom";
 
+import { AppearanceIcon } from "./AppearanceIcon";
 import { ComposeMenu } from "./ComposeMenu";
 import { NavLinkItem, visuallyHidden } from "./NavLinkItem";
 import { isActivePath, type NavItem } from "./navItems";
@@ -146,7 +146,7 @@ export function SideNav({ items, signedIn, user, onAppearance, onSignOut }: Side
               }}
             >
               <ListItemIcon>
-                <ContrastOutlined fontSize="small" aria-hidden />
+                <AppearanceIcon fontSize="small" aria-hidden />
               </ListItemIcon>
               Görünüm
             </MenuItem>
@@ -171,7 +171,7 @@ export function SideNav({ items, signedIn, user, onAppearance, onSignOut }: Side
           color="inherit"
           onClick={onAppearance}
           aria-label="Görünüm"
-          startIcon={<ContrastOutlined aria-hidden />}
+          startIcon={<AppearanceIcon aria-hidden />}
           sx={{ alignSelf: { md: "center", lg: "flex-start" }, "& .MuiButton-startIcon": { mr: { md: 0, lg: 1 } } }}
         >
           <Box component="span" sx={{ display: { md: "none", lg: "inline" } }}>

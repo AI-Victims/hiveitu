@@ -1,4 +1,4 @@
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -27,6 +27,7 @@ import {
   isWebOrigin,
 } from "../embedUrl";
 import { useHandoffUrl } from "../hooks/useHandoffUrl";
+import { setCurrentCourseSection } from "@/components/shell";
 import { visibleSections, type CourseSection } from "../sections";
 
 export const CONFIG_ERROR_MESSAGE = "Dersler şu anda açılamıyor: web adresi ayarlanmamış.";
@@ -56,13 +57,43 @@ export default function CoursesScreen() {
   const styles = useStyles();
   const webBaseUrl = useMemo(() => readWebBaseUrl(), []);
   const sections = useMemo(() => visibleSections(), []);
-  const [selected, setSelected] = useState<CourseSection>(sections[0]);
-  const { state, restart } = useHandoffUrl(webBaseUrl, sections[0].path);
+  // `?section=slides&t=…` ile (yan menüden) belirli bölüm açılır (#370). `t` her istekte
+  // değişir; böylece aynı bölüm, kullanıcı arada başka bölüme geçtiyse yeniden açılabilir.
+  const { section: sectionParam, t: requestId } = useLocalSearchParams<{
+    section?: string;
+    t?: string;
+  }>();
+  const requestKey = sectionParam ? `${sectionParam}:${requestId ?? ""}` : undefined;
+  const requested = sections.find((section) => section.key === sectionParam);
+  const [selected, setSelected] = useState<CourseSection>(requested ?? sections[0]);
+  const { state, restart } = useHandoffUrl(webBaseUrl, (requested ?? sections[0]).path);
+  useEffect(() => {
+    setCurrentCourseSection(selected.key);
+    return () => setCurrentCourseSection(null);
+  }, [selected.key]);
 
   // Oturum açıldıktan sonra seçilen bölümün adresi; null iken handoff adresi açılır.
   const [sectionUri, setSectionUri] = useState<string | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
   const [loadError, setLoadError] = useState(false);
+
+  // Ekran açıkken yan menüden yeni bir bölüm istenirse ona geç (render sırasında ayarlanır).
+  // Son işlenen istek tutulur; aynı istek gelmedikçe sekmeden yapılan seçim korunur.
+  const [handledRequest, setHandledRequest] = useState(requestKey);
+  if (requestKey !== handledRequest) {
+    setHandledRequest(requestKey);
+    if (requested && requested.key !== selected.key) {
+      setSelected(requested);
+      setLoadError(false);
+      if (sessionReady && webBaseUrl) {
+        setSectionUri(buildEmbedUrl(webBaseUrl, requested.path));
+      } else {
+        setSectionUri(null);
+        setSessionReady(false);
+        restart(requested.path);
+      }
+    }
+  }
 
   const webViewRef = useRef<WebView<object>>(null);
   // Web sayfası uygulamanın temasıyla açılsın; tema değişince açık sayfa da güncellensin (#366).

@@ -1,6 +1,8 @@
+import { router } from "expo-router";
 import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import { Linking } from "react-native";
 
+import { useCurrentCourseSection } from "@/components/shell";
 import { embedSchemeScript } from "../embedTheme";
 import { NETWORK_ERROR_MESSAGE } from "../api";
 import CoursesScreen, { CONFIG_ERROR_MESSAGE, LOAD_ERROR_MESSAGE } from "../screens/CoursesScreen";
@@ -110,6 +112,45 @@ test("oturum açılana kadar bölümler kilitli; sonra bölüm değişimi yeni h
   await fireEvent.press(screen.getByRole("tab", { name: "Slayt Asistanı" }));
   expect(webView().source.uri).toBe(`${WEB}/embed/slides`);
   expect(mockClient.POST).toHaveBeenCalledTimes(1);
+});
+
+test("parametreyle istenen bölüm açılır; açıkken yeni istek bölümü değiştirir (#370)", async () => {
+  mockClient.POST.mockResolvedValueOnce(handoffOk("kod-1"));
+  await renderRouter({ index: CoursesScreen }, { initialUrl: "/?section=slides&t=1" });
+  await screen.findByTestId("courses-webview");
+  expect(new URL(webView().source.uri).searchParams.get("next")).toBe("/embed/slides");
+
+  await navigate(`${WEB}/embed/slides`);
+  await act(async () => router.setParams({ section: "study-groups", t: "2" }));
+  expect(webView().source.uri).toBe(`${WEB}/embed/study-groups`);
+  expect(mockClient.POST).toHaveBeenCalledTimes(1);
+});
+
+test("açık bölüm paylaşılır (yan menü vurgusu için)", async () => {
+  mockClient.POST.mockResolvedValueOnce(handoffOk("kod-1"));
+  let seen: string | null = null;
+  function Probe() {
+    seen = useCurrentCourseSection();
+    return null;
+  }
+  await renderRouter(
+    {
+      index: function Screen() {
+        return (
+          <>
+            <CoursesScreen />
+            <Probe />
+          </>
+        );
+      },
+    },
+    { initialUrl: "/" },
+  );
+  await screen.findByTestId("courses-webview");
+  expect(seen).toBe("catalog");
+  await navigate(`${WEB}/embed/courses`);
+  await fireEvent.press(screen.getByRole("tab", { name: "Slayt Asistanı" }));
+  expect(seen).toBe("slides");
 });
 
 test("web sayfası olmayan bölümler gösterilmez", async () => {

@@ -27,7 +27,7 @@ import {
   useSetDemand,
 } from "../api";
 import { AuthGate } from "../components/AuthGate";
-import { CourseCard } from "../components/CourseCard";
+import { CourseRow } from "../components/CourseRow";
 import { MyDemandCard } from "../components/MyDemandCard";
 import { errorMessage, isCatalogUnavailable, isForbiddenError } from "../errors";
 import {
@@ -391,18 +391,25 @@ function CatalogContent({ searchDebounceMs = 250 }: CatalogPageProps) {
               </Paper>
             ) : (
               <Stack spacing={1.5}>
-                {filteredCourses.map((course) => (
-                  <CourseCard
-                    key={course.id}
-                    course={course}
-                    myDemand={myDemandByCourseId.get(course.id)}
-                    detailPath={courseDetailPath(location.pathname, course.id)}
-                    canManageDemand={canManageDemand}
-                    isMutating={pendingCourseIds.has(course.id)}
-                    onAddDemand={(id) => void handleAddDemand(id)}
-                    onRemoveDemand={(id) => void handleRemoveDemand(id)}
-                  />
-                ))}
+                <Paper
+                  variant="outlined"
+                  component="ul"
+                  aria-label="Dersler"
+                  sx={{ listStyle: "none", m: 0, p: 0, overflow: "hidden" }}
+                >
+                  {filteredCourses.map((course) => (
+                    <CourseRow
+                      key={course.id}
+                      course={course}
+                      inMyList={myDemandByCourseId.has(course.id)}
+                      detailPath={courseDetailPath(location.pathname, course.id)}
+                      canManageDemand={canManageDemand}
+                      isMutating={pendingCourseIds.has(course.id)}
+                      onAddDemand={(id) => void handleAddDemand(id)}
+                      onRemoveDemand={(id) => void handleRemoveDemand(id)}
+                    />
+                  ))}
+                </Paper>
 
                 {coursesQuery.hasNextPage ? (
                   <Button

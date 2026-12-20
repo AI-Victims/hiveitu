@@ -163,8 +163,10 @@ test("konum rozetlerini gizle anahtarı ayarı kaydeder", async () => {
 
   const toggle = await screen.findByRole("switch", { name: "Konum rozetlerimi gizle" });
   expect(toggle).not.toBeChecked();
+  // Anahtar yerine Rozetler başlığında küçük bir düğme (#373).
+  expect(within(toggle).getByText("Herkese açık")).toBeOnTheScreen();
 
-  await fireEvent(toggle, "valueChange", true);
+  await fireEvent.press(toggle);
 
   expect(mockClient.PUT).toHaveBeenCalledWith("/api/v1/profiles/me/settings", {
     body: { hide_location_badges: true },
@@ -173,6 +175,7 @@ test("konum rozetlerini gizle anahtarı ayarı kaydeder", async () => {
   await waitFor(() =>
     expect(screen.getByRole("switch", { name: "Konum rozetlerimi gizle" })).toBeChecked(),
   );
+  expect(screen.getByText("Yalnızca sen")).toBeOnTheScreen();
   // Kullanıcı kendi profilinde gizlediği rozetleri görmeye devam eder (FR-48).
   expect(screen.getByText("Merkez Kütüphane")).toBeOnTheScreen();
 });
@@ -183,7 +186,7 @@ test("ayar kaydedilemezse anahtar eski haline döner ve hata gösterilir", async
   const toggle = await screen.findByRole("switch", { name: "Konum rozetlerimi gizle" });
   mockClient.PUT.mockImplementationOnce(async () => fail(422, "VALIDATION_ERROR", "Geçersiz istek."));
 
-  await fireEvent(toggle, "valueChange", true);
+  await fireEvent.press(toggle);
 
   expect(await screen.findByText("Geçersiz istek.")).toBeOnTheScreen();
   expect(screen.getByRole("switch", { name: "Konum rozetlerimi gizle" })).not.toBeChecked();
