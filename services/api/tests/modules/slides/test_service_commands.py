@@ -185,6 +185,24 @@ def test_simple_never_asks_to_define_terms_from_general_knowledge() -> None:
     assert "terimleri kısaca açıkla" not in prompt
 
 
+@pytest.mark.parametrize(
+    ("question", "raw"),
+    [("TCP nedir?", "[ai] TCP nedir?"), ("", "[slayt 3] [ai]")],
+    ids=["question", "slide-task"],
+)
+def test_ai_section_builds_on_the_chunks_and_answers_the_question(question: str, raw: str) -> None:
+    """`[ai]` bölümü parçaların üzerine kurulur; soru varsa soruya kendi cevabıdır (#358)."""
+    llm = FakeLLM()
+
+    service.answer(question, _retrieval(_hit(3, "TCP")), llm=llm, commands=parse_commands(raw))
+
+    prompt = llm.calls[0]["prompt"]
+    assert "parçalardaki bilginin üzerine kur" in prompt
+    assert "soruya senin kendi cevabındır" in prompt
+    assert "Slaytta geçmeyen başka konulara geçme" in prompt
+    assert "Bu bölümde konuyu en iyi nasıl anlatacağını düşünüyorsan öyle anlat" not in prompt
+
+
 def test_ai_asks_for_a_labelled_section_and_raises_max_tokens() -> None:
     llm = FakeLLM()
 
