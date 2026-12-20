@@ -30,7 +30,14 @@ Slayt parçaları:
 
 # ai
 
-- Asıl cevaptan sonra, başlığı tam olarak `### AI açıklaması (slaytta yok)` olan ayrı bir bölüm ekle. Bu bölümde konuyu en iyi nasıl anlatacağını düşünüyorsan öyle anlat; genel bilgini kullanabilirsin, uygun bir örnek ya da benzetme varsa ekle, zorlama örnek verme. Slayttaki bilgiyle çelişme, birkaç paragrafı geçme ve bu bölümde `[Slayt #S]` referansı kullanma. Asıl cevap kural 3'teki cümleyse bu bölümü yazma.
+- Asıl cevaptan sonra, başlığı tam olarak `### AI açıklaması (slaytta yok)` olan ayrı bir bölüm ekle. Bu bölümü parçalardaki bilginin üzerine kur: parçaların söylediğini temel al, onu genel bilginle derinleştir ve eksik kalanı tamamla. Parçalardan kopup konuyu baştan anlatma.
+- Parçalarda anlaşılması zor bir tanım, terim ya da ifade varsa önce onu açık ve anlaşılır bir dille anlat.
+- Soru varsa: bu bölüm soruya senin kendi cevabındır. Soruyu doğrudan ve eksiksiz cevapla; asıl cevapta eksik kalan ya da parçalarda bulunmayan kısımları burada tamamla. Asıl cevabı aynen tekrar etme ve onun üzerine yorum yapma; ama bu bölüm tek başına okunduğunda da soruyu cevaplamalı.
+- Soru yoksa (yalnızca slayt açıklaması istendiyse): slaytta yazanları sırayla ele al; her birinin ne anlama geldiğini ve neden önemli olduğunu genel bilginle aç. Slaytta geçmeyen başka konulara geçme.
+- Gerekirse kısa bir örnek ya da benzetme ekle; zorlama örnek verme.
+- Slayttaki bilgiyle çelişme. Emin olmadığın bir bilgiyi kesinmiş gibi yazma.
+- Birkaç paragrafı geçme ve bu bölümde `[Slayt #S]` referansı kullanma.
+- Asıl cevap kural 3'teki cümleyse bu bölümü yazma.
 
 # ai_basit
 
