@@ -55,13 +55,14 @@ QUOTE_MAX = 200
 NOT_COVERED_ANSWER = "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı."
 PROMPT_PATH = Path(__file__).parent / "prompts" / "v2_answer.md"
 
-# #358: `[ai]` bölümünün başlığı. Cevapta küçük biçim farklarıyla gelebilir (`##`, `**…**`, `:`);
-# kod bu sabit biçimle yeniden yazar.
+# #358: `[ai]` bölümünün başlığı. Cevapta küçük biçim farklarıyla gelebilir (`##`, `**…**`,
+# `**### …**`, `_…_`, `:`); kod bu sabit biçimle yeniden yazar. Satırın tamamı başlık olmalı:
+# başta ve sonda yalnızca `#`, `*`, `_`, boşluk (sonda ayrıca `:`) bulunabilir, her sırada.
 AI_SECTION_HEADING = "### AI açıklaması (slaytta yok)"
 _AI_HEADING = re.compile(
-    r"^[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*)?[ \t]*"
+    r"^[ \t]*(?:[#*_][ \t]*)*"
     r"AI[ \t]+açıklaması[ \t]*\([ \t]*slaytta[ \t]+yok[ \t]*\)"
-    r"[ \t]*:?[ \t]*(?:\*\*)?[ \t]*:?[ \t]*$",
+    r"[ \t]*(?:[*_:][ \t]*)*$",
     re.IGNORECASE | re.MULTILINE,
 )
 
@@ -507,6 +508,15 @@ def answer(
             retrieval.document_version,
         )
         extra = None
+    elif extra is None and wants_ai:
+        # Başlık bulunamazsa cevap bugünkü gibi bölünmeden saklanır; yalnızca iz bırakılır.
+        # Soru ve cevap metni loglanmaz.
+        logger.warning(
+            "Slayt cevabında [ai] istendi ama AI bölümü başlığı bulunamadı: "
+            "document_id=%s document_version=%s",
+            retrieval.document_id,
+            retrieval.document_version,
+        )
 
     retrieved = set(retrieval.slide_numbers)
     cited = {int(n) for n in _SLIDE_REF.findall(main)}
