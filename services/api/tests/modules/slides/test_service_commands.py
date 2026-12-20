@@ -4,6 +4,8 @@
 bugünkü gibi çalışır (`test_service_answer.py`).
 """
 
+import logging
+
 import pytest
 
 from app.core.llm import LLMResult, StopReason
@@ -308,6 +310,104 @@ def test_ai_heading_variants_are_recognised(heading: str) -> None:
 
     assert result.answer_text.endswith("Ek açıklama.")
     assert HEADING in result.answer_text
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "### AI açıklaması (slaytta yok)",
+        "### **AI açıklaması (slaytta yok)**",
+        "**### AI açıklaması (slaytta yok)**",  # r4 g02
+        "**AI açıklaması (slaytta yok)**",
+        "__AI açıklaması (slaytta yok)__",
+        "*AI açıklaması (slaytta yok)*",
+        "_### AI açıklaması (slaytta yok)_",
+        "### AI açıklaması (slaytta yok):",
+        "**AI açıklaması (slaytta yok):**",
+        "**AI açıklaması (slaytta yok)**:",
+        "## ai açıklaması (SLAYTTA YOK)",
+        "AI AÇIKLAMASI (slaytta yok)",
+    ],
+)
+def test_split_recognises_ai_heading_with_emphasis_on_either_side_of_hashes(heading: str) -> None:
+    main, extra = service._split_ai_section(f"Asıl [Slayt #3].\n\n{heading}\n\nEk açıklama.")
+
+    assert main.strip() == "Asıl [Slayt #3]."
+    assert extra is not None
+    assert extra.strip() == "Ek açıklama."
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Bu bölüm AI açıklaması (slaytta yok) içerir",
+        "AI açıklaması (slaytta yok) kısmına bakın.",
+        "- **AI açıklaması (slaytta yok)** aşağıda",
+    ],
+)
+def test_split_ignores_ai_heading_inside_a_sentence(line: str) -> None:
+    text = f"Asıl [Slayt #3].\n{line}\nDevamı."
+
+    assert service._split_ai_section(text) == (text, None)
+
+
+def test_answer_splits_heading_with_emphasis_outside_the_hashes() -> None:
+    """r4 g02: `**### …**` tanınmayınca AI bölümü asıl cevabın parçası olarak saklanıyordu."""
+    llm = FakeLLM(
+        "**Asıl açıklama**\n\nGarantör borçludan sonra öder [Slayt #3].\n\n"
+        "**### AI açıklaması (slaytta yok)**\n\nKefil olmak gibidir [Slayt #3]."
+    )
+
+    result = service.answer(
+        "Garantör nedir?",
+        _retrieval(_hit(3, "Garantör")),
+        llm=llm,
+        commands=parse_commands("[ai] Garantör nedir?"),
+    )
+
+    main, extra = result.answer_text.split(HEADING)
+    assert "**###" not in result.answer_text
+    assert "[Slayt #3]" in main
+    assert extra.strip() == "Kefil olmak gibidir."
+    assert result.page_refs == [3]
+
+
+def test_ai_requested_but_heading_missing_is_logged_without_text(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.WARNING, logger="app.modules.slides")
+    llm = FakeLLM("Garantör borçludan sonra öder GIZLI-CEVAP [Slayt #3].")
+
+    result = service.answer(
+        "GIZLI-SORU",
+        _retrieval(_hit(3, "Garantör")),
+        llm=llm,
+        commands=parse_commands("[ai] GIZLI-SORU"),
+    )
+
+    assert result.answer_text == "Garantör borçludan sonra öder GIZLI-CEVAP [Slayt #3]."  # değişmez
+    assert result.page_refs == [3]
+    warnings = [r for r in caplog.records if "AI bölümü başlığı bulunamadı" in r.getMessage()]
+    assert len(warnings) == 1, caplog.text
+    assert "GIZLI" not in caplog.text
+
+
+def test_ai_heading_found_or_not_requested_logs_no_missing_heading_warning(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.WARNING, logger="app.modules.slides")
+
+    service.answer(
+        "Garantör nedir?",
+        _retrieval(_hit(3, "Garantör")),
+        llm=FakeLLM(f"Asıl [Slayt #3].\n\n{HEADING}\n\nEk."),
+        commands=parse_commands("[ai] Garantör nedir?"),
+    )
+    service.answer(
+        "Garantör nedir?", _retrieval(_hit(3, "Garantör")), llm=FakeLLM("Asıl [Slayt #3].")
+    )
+
+    assert "AI bölümü başlığı bulunamadı" not in caplog.text
 
 
 def test_without_ai_a_stray_ai_section_is_dropped() -> None:
