@@ -660,3 +660,85 @@ describe("AskPage commands (#358)", () => {
     expect(group.firstElementChild).toBe(label);
   });
 });
+
+// --- Bugünkü kalan AI hakkı (#403) ---------------------------------------------------------------
+const QUOTA = "/api/v1/ai-usage/me";
+const quotaCalls = () => (vi.mocked(api.GET).mock.calls as unknown[][]).filter(([path]) => path === QUOTA).length;
+const quota = (limit: number | null, remaining: number | null) =>
+  ok({
+    limit,
+    used: limit !== null && remaining !== null ? limit - remaining : 0,
+    remaining,
+    resets_at: "2026-12-16T00:00:00Z",
+  });
+const LEFT_35 = "Bugünkü AI hakkınızdan kalan: %35 · Saat 03:00'te yenilenir";
+
+/** Hak uçu sırayla bu yanıtları verir; sonuncusu tekrar eder. */
+function withQuota(...responses: ReturnType<typeof quota>[]) {
+  let call = 0;
+  routeGet(api.GET, {
+    [ASK]: () => ok({ items: [], next_cursor: null }),
+    [COURSE_COMMUNITY]: () => ok(community),
+    [DOCS]: () => ok({ items: [doc(5)], next_cursor: null }),
+    [QUOTA]: () => responses[Math.min(call++, responses.length - 1)],
+  });
+}
+
+describe("AskPage AI hakkı satırı", () => {
+  it("kalan yüzdeyi ve yenilenme saatini gösterir", async () => {
+    withQuota(quota(1000, 350));
+    renderSlides(PATH);
+
+    expect(await screen.findByText(LEFT_35)).toBeTruthy();
+  });
+
+  it("embed modunda da gösterir", async () => {
+    withQuota(quota(1000, 350));
+    renderSlides(`/embed${PATH}`);
+
+    expect(await screen.findByText(LEFT_35)).toBeTruthy();
+  });
+
+  it("sınır yoksa satırı göstermez", async () => {
+    withQuota(quota(null, null));
+    renderSlides(PATH);
+
+    expect(await screen.findByRole("heading", { name: "Hafta 5: Taşıma Katmanı" })).toBeTruthy();
+    await waitFor(() => expect(quotaCalls()).toBe(1));
+    await act(async () => {});
+    expect(screen.queryByText(/AI hakkınız/)).toBeNull();
+  });
+
+  it("uç hata verirse satırı göstermez, sayfa çalışır", async () => {
+    withQuota(fail(500, "INTERNAL_ERROR") as never);
+    renderSlides(PATH);
+
+    expect(await screen.findByLabelText(/Sorunuz/)).toBeTruthy();
+    await waitFor(() => expect(quotaCalls()).toBeGreaterThan(0));
+    await act(async () => {});
+    expect(screen.queryByText(/AI hakkınız/)).toBeNull();
+  });
+
+  it("cevaptan sonra yenilenir", async () => {
+    withQuota(quota(1000, 350), quota(1000, 200));
+    vi.mocked(api.POST).mockResolvedValue(ok(answer) as never);
+    renderSlides(PATH);
+    expect(await screen.findByText(LEFT_35)).toBeTruthy();
+
+    await ask("TCP nedir?");
+
+    expect(await screen.findByText("Bugünkü AI hakkınızdan kalan: %20 · Saat 03:00'te yenilenir")).toBeTruthy();
+    expect(quotaCalls()).toBe(2);
+  });
+
+  it("429'da yenilenir ve hakkın dolduğunu gösterir", async () => {
+    withQuota(quota(1000, 350), quota(1000, 0));
+    vi.mocked(api.POST).mockResolvedValue(fail(429, "AI_USER_LIMIT_REACHED") as never);
+    renderSlides(PATH);
+    expect(await screen.findByText(LEFT_35)).toBeTruthy();
+
+    await ask("TCP nedir?");
+
+    expect(await screen.findByText("Bugünkü AI hakkınız doldu · Saat 03:00'te yenilenir")).toBeTruthy();
+  });
+});
