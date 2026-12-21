@@ -130,10 +130,11 @@ export function CrnCopy({
           aria-atomic="true"
           sx={{
             position: "absolute",
-            width: 1,
-            height: 1,
+            // Sayı değil metin: sx'te `1` = %100, `m: -1` = -8px (#410).
+            width: "1px",
+            height: "1px",
             p: 0,
-            m: -1,
+            m: "-1px",
             overflow: "hidden",
             clip: "rect(0, 0, 0, 0)",
             whiteSpace: "nowrap",
