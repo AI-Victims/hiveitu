@@ -389,7 +389,7 @@ const useStyles = createStyles((theme) =>
       backgroundColor: theme.colors.background,
       elevation: 3,
       shadowColor: theme.colors.shadow,
-      shadowOpacity: 0.15,
+      shadowOpacity: 1,
       shadowRadius: 6,
       shadowOffset: { width: 0, height: 2 },
     },

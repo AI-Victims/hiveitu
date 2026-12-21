@@ -56,7 +56,7 @@ export default function TabsLayout() {
           tabBarActiveTintColor: theme.colors.primary,
           tabBarInactiveTintColor: theme.colors.textSecondary,
           tabBarStyle: {
-            minHeight: 60,
+            minHeight: theme.minTouchTarget + theme.spacing[4],
             backgroundColor: theme.colors.background,
             borderTopColor: theme.colors.border,
           },
@@ -94,7 +94,7 @@ export default function TabsLayout() {
             />
           );
         })}
-        {/* Profil yığını sekme çubuğunda görünmez; yan menüden açılır. */}
+        {/* Profil yığını sekme çubuğunda görünmez; hızlı geçiş panelindeki Profil bağlantısından açılır. */}
         <Tabs.Screen name="profile" options={{ title: "Profil", href: null }} />
       </Tabs>
     </ShellProvider>
