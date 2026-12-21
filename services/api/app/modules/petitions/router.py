@@ -61,11 +61,12 @@ def create_petition(
 @router.post(
     "/draft",
     response_model=PetitionDraftOut,
-    responses=error_responses(401, 403, 404, 409, 422, 503),
+    responses=error_responses(401, 403, 404, 409, 422, 429, 503),
     summary="AI destekli dilekçe taslağı",
     description="Tür, ders ve gerekçeden düzenlenebilir bir taslak üretir. Taslak saklanmaz; "
     "yayımlamak için düzenlenmiş metin `POST /petitions` ile gönderilir (FR-15, UC-05 A1). Aynı "
-    "kodla açılmayan ders dilekçesi varsa 409 `PETITION_DUPLICATE_COURSE`. Yapay zekâ "
+    "kodla açılmayan ders dilekçesi varsa 409 `PETITION_DUPLICATE_COURSE`. Günlük "
+    "kullanıcı hakkı dolduysa 429 `AI_USER_LIMIT_REACHED` (`Retry-After`). Yapay zekâ "
     "kullanılamıyorsa 503 `LLM_UNAVAILABLE`; dilekçe elle yazılabilir. Yanıt ~60 sn sürebilir.",
 )
 def draft_petition(

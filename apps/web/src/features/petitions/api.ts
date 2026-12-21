@@ -163,8 +163,11 @@ export function usePetitionDraft() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: PetitionDraftIn) => draftPetition(api, body),
-    // Taslak da 429 da bugünkü hakkı değiştirmiş olabilir (#403).
-    onSettled: () => queryClient.invalidateQueries({ queryKey: aiQuotaKey }),
+    // Taslak da 429 da bugünkü hakkı değiştirmiş olabilir (#403). Promise döndürülmez: taslak,
+    // kalan hak sorgusunu beklemeden görünür (#414).
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: aiQuotaKey });
+    },
   });
 }
 

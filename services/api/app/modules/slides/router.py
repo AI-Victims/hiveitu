@@ -223,11 +223,12 @@ def list_document_questions(
 @router.post(
     "/documents/{document_id}/questions",
     response_model=AnswerOut,
-    responses=error_responses(401, 403, 404, 422, 503),
+    responses=error_responses(401, 403, 404, 422, 429, 503),
     summary="Dokümana soru sor",
     description=(
         "Cevap yalnızca açılan dokümanın güncel sürümünden gelir (FR-23); dokümanda yoksa "
-        "yapay zekâ çağrılmadan `is_not_covered: true` döner. Yapay zekâ servisi yoksa 503 "
+        "yapay zekâ çağrılmadan `is_not_covered: true` döner. Günlük kullanıcı hakkı "
+        "dolduysa 429 `AI_USER_LIMIT_REACHED` (`Retry-After`). Yapay zekâ servisi yoksa 503 "
         "`LLM_UNAVAILABLE`."
     ),
 )
