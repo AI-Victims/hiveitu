@@ -191,7 +191,14 @@ export default function ExploreScreen() {
           }}
           onClose={() => setPickerOpen(false)}
         />
-        <View testID="location-panel" style={[styles.panel, !selected && styles.panelCompact]}>
+        <View
+          testID="location-panel"
+          style={[
+            styles.panel,
+            !selected && styles.panelCompact,
+            selected && selectedEvents.length === 0 && styles.panelEmpty,
+          ]}
+        >
           {selected ? (
             <>
               <View style={styles.panelHeader}>
@@ -400,10 +407,11 @@ const useStyles = createStyles((theme) =>
       fontWeight: theme.fontWeight.medium,
     },
     pressed: { opacity: 0.7 },
+    // "+" düğmesi haritanın içinde (#387); panel onun için boşluk ayırmaz, yoksa liste küçük
+    // ekranda görünmez (#392).
     panel: {
-      maxHeight: "40%",
+      maxHeight: "50%",
       paddingTop: theme.spacing[3],
-      paddingBottom: COMPOSE_BUTTON_CLEARANCE,
       gap: theme.spacing[2],
       backgroundColor: theme.colors.surface,
       borderTopWidth: StyleSheet.hairlineWidth,
@@ -412,6 +420,9 @@ const useStyles = createStyles((theme) =>
     panelCompact: {
       paddingTop: theme.spacing[2],
       paddingBottom: theme.spacing[2],
+    },
+    panelEmpty: {
+      paddingBottom: theme.spacing[4],
     },
     panelHeader: {
       flexDirection: "row",

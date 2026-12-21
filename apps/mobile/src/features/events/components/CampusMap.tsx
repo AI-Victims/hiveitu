@@ -63,6 +63,8 @@ export function CampusMap({
       ref={mapRef}
       style={styles.map}
       initialRegion={AYAZAGA_REGION}
+      // Verilmezse harita telefonun ayarına uyar, uygulamanın seçimine değil (#392).
+      userInterfaceStyle={theme.isDark ? "dark" : "light"}
       accessibilityLabel="Ayazağa kampüs haritası"
     >
       {locations.map((location) => {
