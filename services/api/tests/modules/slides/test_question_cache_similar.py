@@ -668,6 +668,23 @@ def test_used_up_budget_does_not_hide_access_errors(
     assert fake_llm.calls == 0
 
 
+def test_similar_answer_is_served_when_the_user_limit_is_full(
+    db, member, as_member, document, fake_llm, monkeypatch
+) -> None:
+    """#364: benzer isabet AI çağırmaz; kullanıcının günlük sınırı dolu olsa da döner."""
+    first = _ask(as_member, document["id"], ADV)
+    monkeypatch.setattr(get_settings(), "ai_user_daily_token_limit", 100)
+    used = LLMResult("", "anthropic", "claude-haiku-5-5", input_tokens=60, output_tokens=40)
+    record_usage(db, used, module="slides", operation="answer", user_id=member.id)
+    db.commit()
+
+    similar = _ask(as_member, document["id"], ADV_REPHRASED)
+
+    assert similar.status_code == 200, similar.text
+    assert similar.json() == first.json()
+    assert fake_llm.calls == 1
+
+
 # --- #140: benzer isabette alıntı ----------------------------------------------------------------
 def test_similar_hit_returns_quote_from_current_version(as_member, document, fake_llm) -> None:
     _ask(as_member, document["id"], ADV)

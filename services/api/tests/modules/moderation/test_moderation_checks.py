@@ -21,7 +21,9 @@ from moderation_testdata import (
 from sqlalchemy import delete, event, func, select, text, update
 
 from app.core.config import get_settings
+from app.core.llm import LLMResult
 from app.modules.ai_usage.models import AIUsageRecord
+from app.modules.ai_usage.public import record_usage
 from app.modules.communities import service as communities_service
 from app.modules.communities.models import CommunityThread
 from app.modules.moderation import checks, service
@@ -692,6 +694,33 @@ def test_every_check_records_its_usage(db, as_author, thread, check_llm) -> None
 
     # Başlığın yanıtı geçersizdi (varsayılan sahte yanıt): token yine harcandı.
     assert _usage(db) == [_usage_row(thread), _usage_row(comment)]
+
+
+def test_usage_records_the_author(db, author, as_author, thread, check_llm) -> None:
+    """#364: kayıtta içerik sahibi var; harcamanın kime ait olduğu görülür."""
+    check_llm.reply = verdict()
+    comment = Target("comment", write_comment(as_author, thread).json()["id"])
+
+    rows = db.execute(select(AIUsageRecord.subject_id, AIUsageRecord.user_id)).all()
+    assert sorted(tuple(row) for row in rows) == sorted(
+        [(thread.item_id, author.id), (comment.item_id, author.id)]
+    )
+
+
+def test_author_over_the_daily_ai_limit_is_still_checked(
+    db, author, as_author, community_id, make_thread, check_llm, check_of, monkeypatch
+) -> None:
+    """#364: moderasyon kullanıcının sınırına sayılmaz ve onu engellemez."""
+    monkeypatch.setattr(get_settings(), "ai_user_daily_token_limit", 1)
+    used = LLMResult("", "anthropic", "claude-haiku-5-5", input_tokens=50, output_tokens=0)
+    record_usage(db, used, module="slides", operation="answer", user_id=author.id)
+    db.commit()
+    check_llm.reply = verdict()
+
+    thread = make_thread(as_author, community_id)
+
+    assert check_of(thread).check_status == "checked"
+    assert len(check_llm.prompts) == 1
 
 
 def test_no_usage_is_recorded_when_the_ai_is_down(db, no_task, thread, check_llm) -> None:

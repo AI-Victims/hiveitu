@@ -8,6 +8,7 @@ import json
 import logging
 import re
 from contextlib import ExitStack
+from datetime import datetime
 
 import pytest
 from petitions_testdata import API, ClientFor, MakeUser, catalog, create, error_code, unoffered
@@ -16,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.llm import LLMResult, LLMUnavailableError, StopReason
+from app.modules.ai_usage import service as ai_usage_service
 from app.modules.ai_usage.models import AIUsageRecord
 from app.modules.ai_usage.public import record_usage
 from app.modules.petitions import drafts
@@ -285,6 +287,126 @@ def test_draft_is_made_while_budget_is_left(
 
     assert response.status_code == 200, response.text
     assert len(llm.prompts) == 1
+
+
+# --- Kullanıcı başına günlük AI sınırı (#364; ADR-0013 §3.4) -----------------------------------
+# `StubLLM` gerçek bir sağlayıcı gibi sayılır (`stub`). Dilekçe ve slayt tek günlük havuzu paylaşır.
+USER_LIMIT = 100
+
+
+@pytest.fixture
+def user_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ai_usage_service, "_now", lambda: datetime(2026, 12, 15, 21, 0, 0))
+    monkeypatch.setattr(get_settings(), "ai_user_daily_token_limit", USER_LIMIT)
+
+
+def _spend(db: Session, user_id: int, tokens: int, *, module: str = "slides") -> None:
+    used = LLMResult("", "anthropic", "claude-haiku-5-5", input_tokens=tokens, output_tokens=0)
+    record_usage(db, used, module=module, operation="answer", user_id=user_id)
+    db.commit()
+
+
+def _assert_limit_reached(response) -> None:
+    assert response.status_code == 429, response.text
+    assert error_code(response) == "AI_USER_LIMIT_REACHED"
+    assert response.headers["Retry-After"] == "10800"  # 21:00 UTC → gece yarısı
+
+
+def test_draft_records_the_user(as_creator, creator, courses, llm, db: Session, user_limit) -> None:
+    _spend(db, creator.id, USER_LIMIT - 1)
+
+    response = as_creator.post(DRAFT, json=_for_catalog(courses["BLG 101E"]))
+
+    assert response.status_code == 200, response.text
+    assert [(row.module, row.user_id) for row in _usage(db)] == [
+        ("slides", creator.id),
+        ("petitions", creator.id),
+    ]
+
+
+def test_full_limit_is_429_without_asking_the_ai(
+    as_creator, creator, courses, llm, db: Session, user_limit
+) -> None:
+    _spend(db, creator.id, USER_LIMIT)  # slayt cevapları dilekçe hakkını da kullanır
+
+    _assert_limit_reached(as_creator.post(DRAFT, json=_for_catalog(courses["BLG 101E"])))
+    _assert_limit_reached(as_creator.post(DRAFT, json=_for_unoffered()))
+
+    assert llm.prompts == []
+    assert [row.module for row in _usage(db)] == ["slides"]  # yeni kayıt yok
+    petition = create(as_creator, unoffered())  # dilekçe elle yazılabilir
+    assert as_creator.get(f"{API}/{petition['id']}").status_code == 200
+
+
+def test_drafts_use_up_the_limit(
+    as_creator, creator, courses, llm, db: Session, user_limit
+) -> None:
+    """Her taslak 200 token (`StubLLM`); sınır 100: ilki geçer, ikincisi 429."""
+    assert as_creator.post(DRAFT, json=_for_unoffered()).status_code == 200
+
+    _assert_limit_reached(as_creator.post(DRAFT, json=_for_unoffered()))
+    assert len(llm.prompts) == 1
+
+
+def test_moderation_of_the_users_content_does_not_use_the_limit(
+    as_creator, creator, llm, db: Session, user_limit
+) -> None:
+    _spend(db, creator.id, 10 * USER_LIMIT, module="moderation")
+
+    assert as_creator.post(DRAFT, json=_for_unoffered()).status_code == 200
+
+
+def test_admin_student_is_not_limited(
+    client_for: ClientFor, make_user: MakeUser, llm, db: Session, user_limit
+) -> None:
+    user = make_user(Role.STUDENT, Role.ADMIN)
+    _spend(db, user.id, 10 * USER_LIMIT)
+
+    response = client_for(user).post(DRAFT, json=_for_unoffered())
+
+    assert response.status_code == 200, response.text
+    assert len(llm.prompts) == 1
+
+
+def test_request_errors_come_before_the_limit(
+    as_creator, creator, courses, llm, db: Session, user_limit
+) -> None:
+    create(as_creator, unoffered())
+    _spend(db, creator.id, USER_LIMIT)
+    missing = max(courses.values()) + 1000
+
+    not_found = as_creator.post(DRAFT, json=_for_catalog(missing))
+    taken = as_creator.post(DRAFT, json=_for_unoffered(code="blg999e"))
+    invalid = as_creator.post(DRAFT, json=_for_unoffered(reason=""))
+
+    assert (not_found.status_code, error_code(not_found)) == (404, "COURSE_NOT_FOUND")
+    assert (taken.status_code, error_code(taken)) == (409, "PETITION_DUPLICATE_COURSE")
+    assert invalid.status_code == 422, invalid.text
+    assert llm.prompts == []
+
+
+def test_non_student_is_403_before_the_limit(
+    client_for: ClientFor, make_user: MakeUser, llm, db: Session, user_limit
+) -> None:
+    user = make_user()
+    set_user_roles(db, user.id, [Role.COMMUNITY_MODERATOR])
+    db.commit()
+    db.refresh(user)
+    _spend(db, user.id, USER_LIMIT)
+
+    response = client_for(user).post(DRAFT, json=_for_unoffered())
+
+    assert (response.status_code, error_code(response)) == (403, "FORBIDDEN")
+
+
+def test_used_up_budget_stays_503_when_the_limit_is_also_full(
+    as_creator, creator, llm, db: Session, user_limit, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "ai_monthly_token_budget", USER_LIMIT)
+    _spend(db, creator.id, USER_LIMIT)
+
+    _assert_unavailable(as_creator.post(DRAFT, json=_for_unoffered()))
+    assert llm.prompts == []
 
 
 INVALID_REPLIES = [
