@@ -1,9 +1,33 @@
-import { colorSchemeNames, colorSchemes, colors, scrimOpacity, semanticColors } from "./colors";
+import {
+  appearancePaletteNames,
+  colorPaletteNames,
+  colorPalettes,
+  colorSchemeNames,
+  colorSchemes,
+  colors,
+  scrimOpacity,
+  semanticColors,
+} from "./colors";
 import { spacing } from "./spacing";
 import { typography } from "./typography";
 
-export { colorSchemeNames, colorSchemes, colors, scrimOpacity, semanticColors };
-export type { ColorSchemeName, ColorToken, SchemeColors } from "./colors";
+export {
+  appearancePaletteNames,
+  colorPaletteNames,
+  colorPalettes,
+  colorSchemeNames,
+  colorSchemes,
+  colors,
+  scrimOpacity,
+  semanticColors,
+};
+export type {
+  ColorSchemeMode,
+  ColorSchemeName,
+  ColorToken,
+  SchemeColors,
+  ThemePaletteName,
+} from "./colors";
 export { spacing };
 export type { SpacingToken } from "./spacing";
 export { typography };

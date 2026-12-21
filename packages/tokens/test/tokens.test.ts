@@ -9,6 +9,9 @@ import { describe, expect, it } from "vitest";
 
 import * as tokensModule from "../src/index";
 import {
+  appearancePaletteNames,
+  colorPaletteNames,
+  colorPalettes,
   colorSchemeNames,
   colorSchemes,
   colors,
@@ -33,10 +36,20 @@ describe("semanticColors", () => {
   });
 });
 
+const RGB_COLOR = /^rgba?\(\d{1,3}, \d{1,3}, \d{1,3}(, (?:0|1|0?\.\d+))?\)$/;
+
+function rgbChannels(color: string): [number, number, number] {
+  if (color.startsWith("#")) {
+    return [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)) as [number, number, number];
+  }
+  const values = color.slice(color.indexOf("(") + 1, color.indexOf(")")).split(",");
+  return [Number(values[0]), Number(values[1]), Number(values[2])];
+}
+
 /** WCAG 2.x göreli parlaklık ve kontrast oranı. */
-function luminance(hex: string): number {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+function luminance(color: string): number {
+  const [r, g, b] = rgbChannels(color).map((channel) => {
+    const c = channel / 255;
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -48,12 +61,51 @@ function contrast(a: string, b: string): number {
 }
 
 describe("colorSchemes (#361)", () => {
-  it("offers light, black dark and navy dim schemes", () => {
-    expect(colorSchemeNames).toEqual(["light", "dark", "dim"]);
+  it("offers light and dark schemes for each palette", () => {
+    expect(colorPaletteNames).toEqual([
+      "kehribar",
+      "adacayi",
+      "arduvaz",
+      "kiremit",
+      "tas",
+      "zeytin",
+      "kiyi",
+      "civit",
+      "murdum",
+      "gulkurusu",
+      "visne",
+      "ceviz",
+    ]);
+    expect(colorSchemeNames).toEqual([
+      "kehribar-light",
+      "kehribar-dark",
+      "adacayi-light",
+      "adacayi-dark",
+      "arduvaz-light",
+      "arduvaz-dark",
+      "kiremit-light",
+      "kiremit-dark",
+      "tas-light",
+      "tas-dark",
+      "zeytin-light",
+      "zeytin-dark",
+      "kiyi-light",
+      "kiyi-dark",
+      "civit-light",
+      "civit-dark",
+      "murdum-light",
+      "murdum-dark",
+      "gulkurusu-light",
+      "gulkurusu-dark",
+      "visne-light",
+      "visne-dark",
+      "ceviz-light",
+      "ceviz-dark",
+    ]);
   });
 
   it("gives every scheme the same keys", () => {
-    const keys = Object.keys(colorSchemes.light).sort();
+    const keys = Object.keys(colorSchemes["kehribar-light"]).sort();
     for (const name of colorSchemeNames) {
       expect(Object.keys(colorSchemes[name]).sort()).toEqual(keys);
     }
@@ -67,13 +119,21 @@ describe("colorSchemes (#361)", () => {
     }
   });
 
-  it.each(colorSchemeNames)("%s takes its values from the color palette", (name) => {
+  it.each(colorSchemeNames)("%s uses valid RGB/RGBA color strings", (name) => {
     for (const value of Object.values(colorSchemes[name])) {
-      expect(Object.values(colors)).toContain(value);
+      expect(value).toMatch(RGB_COLOR);
     }
   });
 
-  it.each(colorSchemeNames)("%s keeps text readable (WCAG AAA / AA)", (name) => {
+  it.each(colorSchemeNames)("%s avoids pure black and pure white backgrounds", (name) => {
+    const s = colorSchemes[name];
+    for (const surface of [s.background, s.surface, s.surfaceElevated]) {
+      expect(surface).not.toBe("rgb(0, 0, 0)");
+      expect(surface).not.toBe("rgb(255, 255, 255)");
+    }
+  });
+
+  it.each(colorSchemeNames)("%s keeps text readable (WCAG AA)", (name) => {
     const s = colorSchemes[name];
     for (const base of [s.background, s.surface]) {
       expect(contrast(s.textPrimary, base)).toBeGreaterThanOrEqual(7);
@@ -82,12 +142,59 @@ describe("colorSchemes (#361)", () => {
     expect(contrast(s.primaryContrast, s.primary)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(s.secondaryContrast, s.secondary)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(s.primary, s.background)).toBeGreaterThanOrEqual(3);
+    expect(contrast(s.errorContrast, s.error)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(s.successSoftText, s.background)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(s.neutralSoftText, s.background)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("uses ITU yellow as the accent on dark schemes and ITU navy on light", () => {
-    expect(colorSchemes.light.primary).toBe(colors.ituNavy);
-    expect(colorSchemes.dark.primary).toBe(colors.ituYellow);
-    expect(colorSchemes.dim.primary).toBe(colors.ituYellow);
+  it("exposes light/dark schemes for each palette", () => {
+    for (const name of colorPaletteNames) {
+      expect(colorPalettes[name].light).toBe(colorSchemes[`${name}-light`]);
+      expect(colorPalettes[name].dark).toBe(colorSchemes[`${name}-dark`]);
+    }
+  });
+
+  it("limits the appearance picker to the four selected palettes in order", () => {
+    expect(appearancePaletteNames).toEqual(["kehribar", "tas", "visne", "civit"]);
+  });
+
+  it("uses original Turkish palette names, not raw category labels", () => {
+    expect(colorPaletteNames.map((name) => colorPalettes[name].label)).toEqual([
+      "Kehribar",
+      "Adaçayı",
+      "Arduvaz",
+      "Kiremit",
+      "Taş",
+      "Zeytin",
+      "Kıyı",
+      "Çivit",
+      "Mürdüm",
+      "Gülkurusu",
+      "Vişne",
+      "Ceviz",
+    ]);
+    const banned = [
+      "Soft",
+      "Modern",
+      "Natural",
+      "Dark",
+      "Warm",
+      "Cool",
+      "Powerful",
+      "Futuristic",
+      "Exclusive",
+      "Popular",
+      "Romantic",
+      "Vintage",
+      "Traditional",
+      "Yumuşak",
+      "Doğal",
+      "Koyu",
+      "Popüler",
+    ];
+    for (const name of colorPaletteNames) {
+      expect(banned).not.toContain(colorPalettes[name].label);
+    }
   });
 
   it("has a scrim opacity between 0 and 1", () => {
@@ -127,6 +234,9 @@ describe("exports", () => {
   it("exposes the names web and mobile import", () => {
     expect(Object.keys(tokensModule).sort()).toEqual(
       [
+        "appearancePaletteNames",
+        "colorPaletteNames",
+        "colorPalettes",
         "colorSchemeNames",
         "colorSchemes",
         "colors",

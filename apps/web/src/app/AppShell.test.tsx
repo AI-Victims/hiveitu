@@ -3,6 +3,8 @@ import Campaign from "@mui/icons-material/Campaign";
 import CampaignOutlined from "@mui/icons-material/CampaignOutlined";
 import Notifications from "@mui/icons-material/Notifications";
 import NotificationsOutlined from "@mui/icons-material/NotificationsOutlined";
+import School from "@mui/icons-material/School";
+import SchoolOutlined from "@mui/icons-material/SchoolOutlined";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -27,6 +29,16 @@ vi.mock("./featureRoutes", () => ({
       navIconActive: Notifications,
       navOrder: 40,
       navTab: true,
+    },
+    {
+      path: "courses",
+      element: <div />,
+      navLabel: "Dersler",
+      navIcon: SchoolOutlined,
+      navIconActive: School,
+      navOrder: 20,
+      navTab: true,
+      navAuth: "signedIn",
     },
     {
       path: "listings",
@@ -233,19 +245,60 @@ describe("AppShell dar ekran", () => {
     expect(links[0]!.getAttribute("aria-current")).toBe("page");
   });
 
-  it("avatar düğmesi yan menüyü açar; menüde profil, bağlantılar ve rozet var", async () => {
+  it("sol üstte profil düğmesi yok; sağdaki hızlı geçiş profili gösterir", async () => {
     signIn();
     renderShell();
 
-    fireEvent.click(screen.getByLabelText("Menüyü aç"));
+    expect(screen.queryByLabelText("Menüyü aç")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Hızlı geçiş menüsünü aç"));
 
-    const drawer = within(await screen.findByRole("presentation"));
-    expect(await drawer.findByText("@ayse")).toBeTruthy();
-    expect(await drawer.findByText("3")).toBeTruthy();
-    const notifications = drawer.getByRole("link", { name: /Bildirimler/ });
+    const sheet = within(await screen.findByRole("presentation"));
+    expect(await sheet.findByText("Ayşe Yılmaz")).toBeTruthy();
+    expect(await sheet.findByText("@ayse")).toBeTruthy();
+    expect(sheet.getByLabelText("3 rozet, 1 topluluk")).toBeTruthy();
+    const notifications = sheet.getByRole("link", { name: /Bildirimler/ });
     expect(within(notifications).getByTestId("nav-badge")).toBeTruthy();
-    expect(drawer.getByRole("link", { name: "Profil" })).toBeTruthy();
-    expect(drawer.getByRole("button", { name: "Çıkış yap" })).toBeTruthy();
+    expect(sheet.getByRole("link", { name: "Profil" })).toBeTruthy();
+  });
+
+  it("sağ üstteki hızlı geçiş paneli bölümleri, temayı ve büyük metni bağlar", async () => {
+    signIn();
+    renderShell("/listings");
+
+    fireEvent.click(screen.getByLabelText("Hızlı geçiş menüsünü aç"));
+    expect(
+      await screen.findByRole("button", { name: "Hızlı geçiş menüsünü kapat" }),
+    ).toBeTruthy();
+
+    expect(screen.getByRole("heading", { name: "Hızlı geçiş", hidden: true })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Dersler" }).getAttribute("href")).toBe("/courses");
+    expect(screen.getByRole("link", { name: "Listem" }).getAttribute("href")).toBe(
+      "/courses?tab=mine",
+    );
+    expect(screen.getByRole("link", { name: "İlanlar" }).getAttribute("aria-current")).toBe(
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Tüm ayarlar" }).getAttribute("href")).toBe(
+      "/auth/account",
+    );
+
+    fireEvent.click(screen.getByRole("switch", { name: "Koyu mod" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Vişne" }));
+    expect(JSON.parse(window.localStorage.getItem(THEME_PREFERENCE_KEY) ?? "null")).toEqual({
+      mode: "dark",
+      palette: "visne",
+    });
+
+    fireEvent.click(screen.getByRole("switch", { name: "Büyük metin" }));
+    expect(document.documentElement.dataset.textSize).toBe("large");
+    expect(window.localStorage.getItem("hiveitu.largeText")).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Hızlı geçiş menüsünü kapat" }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Hızlı geçiş menüsünü kapat" }),
+      ).toBeNull(),
+    );
   });
 
   it("girişliyken sağ altta + düğmesi var, oturumsuzken yok", () => {
@@ -261,24 +314,30 @@ describe("AppShell dar ekran", () => {
 });
 
 describe("Görünüm", () => {
-  it("yan menüden açılır; koyu mod ve koyu tema seçimi saklanır", async () => {
+  it("ortak kontrolleri kullanır; koyu mod ve renk teması seçimi saklanır", async () => {
     renderShell();
-    fireEvent.click(screen.getByLabelText("Menüyü aç"));
-    fireEvent.click(await screen.findByRole("button", { name: "Tema seç" }));
+    fireEvent.click(screen.getByRole("button", { name: "Görünüm", hidden: true }));
 
     const dialog = within(await screen.findByRole("dialog", { name: "Görünüm" }));
-    expect((dialog.getByRole("radio", { name: "Cihaz ayarını kullan" }) as HTMLInputElement).checked).toBe(
-      true,
+    expect((dialog.getByRole("switch", { name: "Koyu mod" }) as HTMLInputElement).checked).toBe(
+      false,
     );
-    expect((dialog.getByRole("radio", { name: "Lacivert" }) as HTMLInputElement).checked).toBe(true);
+    expect((dialog.getByRole("radio", { name: "Kehribar" }) as HTMLInputElement).checked).toBe(true);
+    for (const label of ["Taş", "Vişne", "Çivit"]) {
+      expect(dialog.getByRole("radio", { name: label })).toBeTruthy();
+    }
+    expect(dialog.queryByRole("radio", { name: "Adaçayı" })).toBeNull();
+    expect(dialog.queryByText("Kehribar")).toBeNull();
 
-    fireEvent.click(dialog.getByRole("radio", { name: "Açık" }));
-    fireEvent.click(dialog.getByRole("radio", { name: "Siyah" }));
+    fireEvent.click(dialog.getByRole("switch", { name: "Koyu mod" }));
+    fireEvent.click(dialog.getByRole("radio", { name: "Çivit" }));
 
     expect(JSON.parse(window.localStorage.getItem(THEME_PREFERENCE_KEY) ?? "null")).toEqual({
       mode: "dark",
-      darkVariant: "dark",
+      palette: "civit",
     });
-    expect((dialog.getByRole("radio", { name: "Açık" }) as HTMLInputElement).checked).toBe(true);
+    expect((dialog.getByRole("switch", { name: "Koyu mod" }) as HTMLInputElement).checked).toBe(
+      true,
+    );
   });
 });

@@ -5,7 +5,7 @@ import { Outlet } from "react-router-dom";
 import { featureRoutes } from "./featureRoutes";
 import { AppearanceDialog } from "./shell/AppearanceDialog";
 import { BOTTOM_TABS_HEIGHT, BottomTabs, ComposeFab, MobileTopBar } from "./shell/MobileBars";
-import { NavDrawer } from "./shell/NavDrawer";
+import { QuickAccessDrawer } from "./shell/QuickAccessDrawer";
 import { navItemsOf, visibleFor } from "./shell/navItems";
 import { RightRail } from "./shell/RightRail";
 import { useCurrentUser, useSignedIn, useSignOut } from "./shell/session";
@@ -17,14 +17,14 @@ const allNavItems = navItemsOf(featureRoutes);
  * Uygulama kabuğu (HOT), X web düzeni (#363):
  * - Masaüstü (≥ md): solda ikonlu dikey menü, ortada içerik sütunu; geniş ekranda (≥ lg, oturum
  *   açıkken) sağda "Bugün" ve "Son bildirimler" sütunu (#367).
- * - Dar ekran: üstte avatar + logo, altta ikonlu sekmeler, sağ altta "+" ve soldan açılan menü.
+ * - Dar ekran: ortada logo, sağ üstte hızlı geçiş düğmesi, altta etiketli sekmeler ve sağ altta "+".
  * Menü öğeleri feature'ların `routes.tsx` dosyalarından gelir (`navLabel`, `navIcon`, `navOrder`).
  */
 export function AppShell() {
   const signedIn = useSignedIn();
   const { user, profile } = useCurrentUser(signedIn);
   const signOut = useSignOut();
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [quickAccessOpen, setQuickAccessOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
 
   const roles = user?.roles;
@@ -32,11 +32,14 @@ export function AppShell() {
   const tabs = useMemo(() => items.filter((item) => item.navTab), [items]);
 
   const openAppearance = () => {
-    setDrawerOpen(false);
+    setQuickAccessOpen(false);
     setAppearanceOpen(true);
   };
+  const openQuickAccess = () => {
+    setQuickAccessOpen(true);
+  };
   const handleSignOut = () => {
-    setDrawerOpen(false);
+    setQuickAccessOpen(false);
     void signOut();
   };
 
@@ -60,11 +63,7 @@ export function AppShell() {
           borderColor: { md: "divider" },
         }}
       >
-        <MobileTopBar
-          userName={user?.full_name}
-          signedIn={signedIn}
-          onOpenMenu={() => setDrawerOpen(true)}
-        />
+        <MobileTopBar onOpenQuickAccess={openQuickAccess} />
         <Box
           component="main"
           sx={{
@@ -81,15 +80,13 @@ export function AppShell() {
       <BottomTabs items={tabs} />
       {signedIn ? <ComposeFab /> : null}
 
-      <NavDrawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
+      <QuickAccessDrawer
+        open={quickAccessOpen}
+        onClose={() => setQuickAccessOpen(false)}
         items={items}
         signedIn={signedIn}
         user={user}
         profile={profile}
-        onAppearance={openAppearance}
-        onSignOut={handleSignOut}
       />
       <AppearanceDialog open={appearanceOpen} onClose={() => setAppearanceOpen(false)} />
     </Box>

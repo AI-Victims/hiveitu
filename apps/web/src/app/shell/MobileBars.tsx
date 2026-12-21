@@ -1,29 +1,22 @@
-import AccountCircleOutlined from "@mui/icons-material/AccountCircleOutlined";
 import AddIcon from "@mui/icons-material/Add";
-import { Box, ButtonBase, Fab, IconButton, Typography } from "@mui/material";
+import GridViewRounded from "@mui/icons-material/GridViewRounded";
+import { Box, ButtonBase, Fab, IconButton, Typography, useTheme } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 import { useState } from "react";
 import { Link as RouterLink, useLocation } from "react-router-dom";
 
 import { ComposeMenu } from "./ComposeMenu";
-import { visuallyHidden } from "./NavLinkItem";
 import { isActivePath, type NavItem } from "./navItems";
-import { UserAvatar } from "./UserAvatar";
 
 /** Alt sekme çubuğunun yüksekliği; içerik ve "+" düğmesi bunun üstünde kalır. */
-export const BOTTOM_TABS_HEIGHT = 56;
+export const BOTTOM_TABS_HEIGHT = 60;
 
 /**
- * Dar ekran üst çubuğu (#363, X mobil düzeni): solda avatar (yan menüyü açar), ortada logo.
+ * Dar ekran üst çubuğu (#363, X mobil düzeni): ortada logo, sağda hızlı geçiş düğmesi.
+ * Kaydırma sırasında yarı saydam zemin bulanıklaşır.
  */
-export function MobileTopBar({
-  userName,
-  signedIn,
-  onOpenMenu,
-}: {
-  userName: string | undefined;
-  signedIn: boolean;
-  onOpenMenu: () => void;
-}) {
+export function MobileTopBar({ onOpenQuickAccess }: { onOpenQuickAccess: () => void }) {
+  const theme = useTheme();
   return (
     <Box
       component="header"
@@ -33,16 +26,16 @@ export function MobileTopBar({
         top: 0,
         zIndex: (theme) => theme.zIndex.appBar,
         alignItems: "center",
-        minHeight: 53,
+        minHeight: 52,
         px: 1,
-        bgcolor: "background.default",
+        bgcolor: alpha(theme.palette.background.default, 0.82),
+        backdropFilter: "blur(12px)",
+        WebkitBackdropFilter: "blur(12px)",
         borderBottom: 1,
-        borderColor: "divider",
+        borderColor: alpha(theme.palette.divider, 0.65),
       }}
     >
-      <IconButton aria-label="Menüyü aç" onClick={onOpenMenu} sx={{ width: 44, height: 44 }}>
-        {signedIn ? <UserAvatar name={userName} size={32} /> : <AccountCircleOutlined aria-hidden />}
-      </IconButton>
+      <Box sx={{ width: 44 }} />
       <ButtonBase
         component={RouterLink}
         to="/"
@@ -53,12 +46,18 @@ export function MobileTopBar({
           HiveITU
         </Typography>
       </ButtonBase>
-      <Box sx={{ width: 44 }} />
+      <IconButton
+        aria-label="Hızlı geçiş menüsünü aç"
+        onClick={onOpenQuickAccess}
+        sx={{ width: 44, height: 44, color: "text.primary" }}
+      >
+        <GridViewRounded aria-hidden sx={{ fontSize: 22 }} />
+      </IconButton>
     </Box>
   );
 }
 
-/** Dar ekran alt sekme çubuğu: yalnızca ikon, seçiliyken dolu; rozet ikonun köşesinde. */
+/** Dar ekran alt sekme çubuğu: ikon + kısa etiket; aktif sekme tema vurgu rengindedir. */
 export function BottomTabs({ items }: { items: NavItem[] }) {
   const { pathname } = useLocation();
   if (items.length === 0) return null;
@@ -94,16 +93,36 @@ export function BottomTabs({ items }: { items: NavItem[] }) {
             aria-current={active ? "page" : undefined}
             sx={{
               flex: 1,
+              minWidth: 0,
+              minHeight: 44,
               position: "relative",
-              color: active ? "text.primary" : "text.secondary",
+              px: 0.5,
+              py: 0.5,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 0.25,
+              color: active ? "primary.main" : "text.secondary",
             }}
           >
-            {Icon ? <Icon aria-hidden sx={{ fontSize: 28 }} /> : null}
-            <Box component="span" sx={visuallyHidden}>
+            {Icon ? <Icon aria-hidden sx={{ fontSize: 24 }} /> : null}
+            <Box
+              component="span"
+              sx={{
+                fontSize: 11,
+                lineHeight: 1.2,
+                fontWeight: active ? 700 : 500,
+                maxWidth: "100%",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
               {item.navLabel}
             </Box>
             {Badge ? (
-              <Box component="span" sx={{ position: "absolute", top: 4, left: "calc(50% + 4px)" }}>
+              <Box component="span" sx={{ position: "absolute", top: 2, left: "calc(50% + 6px)" }}>
                 <Badge />
               </Box>
             ) : null}
