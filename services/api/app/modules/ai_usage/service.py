@@ -1,26 +1,36 @@
-"""AI kullanım kaydı ve aylık toplam (#124, NFR-12).
+"""AI kullanım kaydı, aylık toplam (#124, NFR-12) ve kullanıcı başına günlük sınır (#364).
 
 `record_usage` satırı bir savepoint içinde ekler ve **commit etmez**: kendi commit'i çağıranın
 yarım işini de commit ederdi. Çağıran, LLM çağrısından hemen sonra commit eder; böylece sonraki
 bir hata (ör. cevap saklanırken doküman kaldırıldı) kaydı geri almaz. Ekleme hatası loglanır ve
 fırlatılmaz: kayıt yazılamadı diye kullanıcının isteği bozulmaz.
+
+Kullanıcı sınırı (#364, ADR-0013 §3.4): slayt cevabı ve dilekçe taslağı tek bir günlük havuzu
+paylaşır. Kontrol AI çağrısından önce yapılır ve kilit tutmaz: aynı kullanıcının eşzamanlı iki
+isteği sınırı en fazla bir cevap kadar aşabilir (bilerek kabul edildi; AI çağrısı sırasında
+veritabanı bağlantısı tutulmaz, ADR-0014 §3).
 """
 
 import logging
+from collections.abc import Collection
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.errors import AppError
 from app.core.llm import LLMResult
+from app.modules.users.public import Role
 
 from .models import AIUsageRecord
 
 logger = logging.getLogger(__name__)
 
 _FAKE_PROVIDER = "fake"
+# Kullanıcının günlük sınırına sayılan modüller (#364). Moderasyon sayılmaz: kullanıcı istemiyor.
+USER_LIMITED_MODULES = ("slides", "petitions")
 
 
 def _now() -> datetime:
@@ -48,8 +58,11 @@ def record_usage(
     operation: str,
     subject_type: str | None = None,
     subject_id: int | None = None,
+    user_id: int | None = None,
 ) -> None:
     """Bir LLM çağrısının kullanımını ekler; commit etmez (modül açıklamasına bakın).
+
+    `user_id`: kimin için (soruyu soran, taslağı isteyen ya da içeriğin sahibi; #364).
 
     Çağıranın bekleyen işi önce flush edilir: onun hatası çağırana fırlar, burada yutulmaz.
     """
@@ -67,6 +80,7 @@ def record_usage(
                     output_tokens=result.output_tokens,
                     subject_type=subject_type,
                     subject_id=subject_id,
+                    user_id=user_id,
                 )
             )
     except Exception as exc:
@@ -130,3 +144,65 @@ def budget_exhausted(db: Session) -> bool:
         if total.provider != _FAKE_PROVIDER
     )
     return used >= budget
+
+
+# --- Kullanıcı başına günlük sınır (#364, ADR-0013 §3.4) ------------------------------------------
+class AIUserLimitReachedError(AppError):
+    """429: kullanıcının bugünkü (UTC) AI hakkı doldu. `Retry-After`: sonraki UTC gününe kalan
+    saniye."""
+
+    status_code = 429
+    default_code = "AI_USER_LIMIT_REACHED"
+    default_message = "Bugünkü yapay zekâ kullanım hakkın doldu. Yarın yeniden deneyebilirsin."
+
+    def __init__(self, retry_after_seconds: int) -> None:
+        super().__init__(
+            details={"retry_after_seconds": retry_after_seconds},
+            headers={"Retry-After": str(retry_after_seconds)},
+        )
+
+
+def user_daily_usage(db: Session, user_id: int, *, day: date) -> int:
+    """Kullanıcının o UTC günündeki slayt cevabı ve dilekçe taslağı token'ları (input + output).
+
+    Moderasyon ve sahte sağlayıcının kayıtları sayılmaz.
+    """
+    start = datetime(day.year, day.month, day.day)
+    used = db.scalar(
+        select(func.sum(AIUsageRecord.input_tokens + AIUsageRecord.output_tokens)).where(
+            AIUsageRecord.user_id == user_id,
+            AIUsageRecord.created_at >= start,
+            AIUsageRecord.created_at < start + timedelta(days=1),
+            AIUsageRecord.module.in_(USER_LIMITED_MODULES),
+            AIUsageRecord.provider != _FAKE_PROVIDER,
+        )
+    )
+    return int(used or 0)
+
+
+def user_daily_limit(db: Session) -> int | None:  # noqa: ARG001
+    """Geçerli günlük sınır; `None`: sınır yok.
+
+    Bugün yalnızca `AI_USER_DAILY_TOKEN_LIMIT`. Admin panelinden ayar gelince (freeze sonrası)
+    `petitions_settings` gibi bir satır okunur; satır yoksa ortam değeri geçerli kalır. `db` bunun
+    için şimdiden alınıyor.
+    """
+    return get_settings().ai_user_daily_token_limit
+
+
+def ensure_within_user_limit(db: Session, user_id: int, roles: Collection[Role]) -> None:
+    """Kullanıcının bugünkü hakkı dolduysa `AIUserLimitReachedError` (429). Yöneticiler sınırsız.
+
+    AI çağrısından önce, istek hataları (404/403/422) ve aylık bütçeden sonra çağrılır. Okuma
+    transaction'ını çağıran bitirir. Tam sınırda dolu sayılır (`budget_exhausted` gibi).
+    """
+    if Role.ADMIN in roles:
+        return
+    limit = user_daily_limit(db)
+    if limit is None:
+        return
+    now = _now()
+    if user_daily_usage(db, user_id, day=now.date()) < limit:
+        return
+    next_day = datetime(now.year, now.month, now.day) + timedelta(days=1)
+    raise AIUserLimitReachedError(int((next_day - now).total_seconds()))
