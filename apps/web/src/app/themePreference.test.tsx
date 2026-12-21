@@ -1,12 +1,13 @@
 /* @vitest-environment jsdom */
 import { ThemeProvider, Typography, useTheme } from "@mui/material";
-import { colorSchemes } from "@hiveitu/tokens";
+import { colorPaletteNames, colorSchemes } from "@hiveitu/tokens";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createAppTheme } from "./theme";
 import {
   AppThemeProvider,
+  applyThemeCssVariables,
   DEFAULT_THEME_PREFERENCE,
   EMBED_SCHEME_EVENT,
   EMBED_SCHEME_GLOBAL,
@@ -16,10 +17,19 @@ import {
 } from "./themePreference";
 
 describe("createAppTheme (#363)", () => {
-  it.each(["light", "dark", "dim"] as const)("%s şemasının renklerini MUI paletine koyar", (scheme) => {
+  it.each([
+    "kehribar-light",
+    "kehribar-dark",
+    "adacayi-light",
+    "adacayi-dark",
+    "arduvaz-light",
+    "arduvaz-dark",
+    "kiremit-light",
+    "kiremit-dark",
+  ] as const)("%s şemasının renklerini MUI paletine koyar", (scheme) => {
     const t = createAppTheme(scheme);
     const c = colorSchemes[scheme];
-    expect(t.palette.mode).toBe(scheme === "light" ? "light" : "dark");
+    expect(t.palette.mode).toBe(scheme.endsWith("-dark") ? "dark" : "light");
     expect(t.palette.primary.main).toBe(c.primary);
     expect(t.palette.background.default).toBe(c.background);
     expect(t.palette.text.primary).toBe(c.textPrimary);
@@ -32,7 +42,7 @@ describe("tutarlı başlıklar (#367)", () => {
 
   it("farklı varyantlı sayfa başlıkları aynı boyut ve kalınlıkta çizilir", () => {
     render(
-      <ThemeProvider theme={createAppTheme("dim")}>
+      <ThemeProvider theme={createAppTheme("kehribar-dark")}>
         <Typography variant="h4" component="h1">
           Etkinlikler
         </Typography>
@@ -56,19 +66,43 @@ describe("tutarlı başlıklar (#367)", () => {
 
 describe("resolveScheme / parseThemePreference", () => {
   it("cihaz ayarını izlerken cihaza, aksi halde seçime uyar", () => {
-    expect(resolveScheme({ mode: "system", darkVariant: "dark" }, true)).toBe("dark");
-    expect(resolveScheme({ mode: "system", darkVariant: "dark" }, false)).toBe("light");
-    expect(resolveScheme({ mode: "dark", darkVariant: "dim" }, false)).toBe("dim");
-    expect(resolveScheme({ mode: "light", darkVariant: "dim" }, true)).toBe("light");
+    expect(resolveScheme({ mode: "system", palette: "arduvaz" }, true)).toBe("arduvaz-dark");
+    expect(resolveScheme({ mode: "system", palette: "arduvaz" }, false)).toBe("arduvaz-light");
+    expect(resolveScheme({ mode: "dark", palette: "adacayi" }, false)).toBe("adacayi-dark");
+    expect(resolveScheme({ mode: "light", palette: "adacayi" }, true)).toBe("adacayi-light");
+    expect(resolveScheme({ mode: "dark", palette: "kiremit" }, false)).toBe("kiremit-dark");
+  });
+
+  it("her palet açık ve koyu modda bağımsız çözülür", () => {
+    for (const palette of colorPaletteNames) {
+      expect(resolveScheme({ mode: "light", palette }, true)).toBe(`${palette}-light`);
+      expect(resolveScheme({ mode: "dark", palette }, false)).toBe(`${palette}-dark`);
+    }
   });
 
   it("bozuk değerlerde varsayılana döner", () => {
     expect(parseThemePreference(null)).toEqual(DEFAULT_THEME_PREFERENCE);
     expect(parseThemePreference("{")).toEqual(DEFAULT_THEME_PREFERENCE);
-    expect(parseThemePreference('{"mode":"dark","darkVariant":"x"}')).toEqual({
+    expect(parseThemePreference('{"mode":"dark","palette":"x"}')).toEqual({
       mode: "dark",
-      darkVariant: "dim",
+      palette: "kehribar",
     });
+  });
+});
+
+describe("applyThemeCssVariables", () => {
+  it("etkin paletin renklerini merkezi CSS değişkenlerine yazar", () => {
+    const root = document.createElement("div");
+    applyThemeCssVariables("kiremit-dark", root);
+    const c = colorSchemes["kiremit-dark"];
+    expect(root.style.getPropertyValue("--hive-background")).toBe(c.background);
+    expect(root.style.getPropertyValue("--hive-surface")).toBe(c.surface);
+    expect(root.style.getPropertyValue("--hive-text-primary")).toBe(c.textPrimary);
+    expect(root.style.getPropertyValue("--hive-accent")).toBe(c.primary);
+    expect(root.style.getPropertyValue("--hive-success-soft-bg")).toBe(c.successSoftBg);
+    expect(root.style.getPropertyValue("--hive-neutral-soft-text")).toBe(c.neutralSoftText);
+    expect(root.dataset.theme).toBe("kiremit-dark");
+    expect(root.style.colorScheme).toBe("dark");
   });
 });
 
@@ -87,17 +121,28 @@ describe("AppThemeProvider", () => {
         <Probe />
       </AppThemeProvider>,
     );
-    expect(screen.getByTestId("bg").textContent).toBe(colorSchemes.light.background);
+    expect(screen.getByTestId("bg").textContent).toBe(
+      colorSchemes["kehribar-light"].background,
+    );
+    expect(document.documentElement.dataset.theme).toBe("kehribar-light");
+    expect(document.documentElement.style.getPropertyValue("--hive-background")).toBe(
+      colorSchemes["kehribar-light"].background,
+    );
   });
 
   it("saklanan tercihi açılışta uygular", () => {
-    window.localStorage.setItem(THEME_PREFERENCE_KEY, JSON.stringify({ mode: "dark", darkVariant: "dim" }));
+    window.localStorage.setItem(
+      THEME_PREFERENCE_KEY,
+      JSON.stringify({ mode: "dark", palette: "arduvaz" }),
+    );
     render(
       <AppThemeProvider>
         <Probe />
       </AppThemeProvider>,
     );
-    expect(screen.getByTestId("bg").textContent).toBe(colorSchemes.dim.background);
+    expect(screen.getByTestId("bg").textContent).toBe(
+      colorSchemes["arduvaz-dark"].background,
+    );
   });
 });
 
@@ -110,40 +155,54 @@ describe("mobil WebView teması (#366)", () => {
   });
 
   it("uygulamanın yazdığı şema web tercihinin önüne geçer", () => {
-    window.localStorage.setItem(THEME_PREFERENCE_KEY, JSON.stringify({ mode: "light", darkVariant: "dim" }));
-    win[EMBED_SCHEME_GLOBAL] = "dark";
+    window.localStorage.setItem(
+      THEME_PREFERENCE_KEY,
+      JSON.stringify({ mode: "light", palette: "kehribar" }),
+    );
+    win[EMBED_SCHEME_GLOBAL] = "kehribar-dark";
     render(
       <AppThemeProvider>
         <Probe />
       </AppThemeProvider>,
     );
-    expect(screen.getByTestId("bg").textContent).toBe(colorSchemes.dark.background);
+    expect(screen.getByTestId("bg").textContent).toBe(
+      colorSchemes["kehribar-dark"].background,
+    );
   });
 
   it("uygulama temayı değiştirince sayfa hemen uyar", () => {
-    win[EMBED_SCHEME_GLOBAL] = "light";
+    win[EMBED_SCHEME_GLOBAL] = "kehribar-light";
     render(
       <AppThemeProvider>
         <Probe />
       </AppThemeProvider>,
     );
-    expect(screen.getByTestId("bg").textContent).toBe(colorSchemes.light.background);
+    expect(screen.getByTestId("bg").textContent).toBe(
+      colorSchemes["kehribar-light"].background,
+    );
 
     act(() => {
-      win[EMBED_SCHEME_GLOBAL] = "dim";
+      win[EMBED_SCHEME_GLOBAL] = "adacayi-dark";
       window.dispatchEvent(new Event(EMBED_SCHEME_EVENT));
     });
-    expect(screen.getByTestId("bg").textContent).toBe(colorSchemes.dim.background);
+    expect(screen.getByTestId("bg").textContent).toBe(
+      colorSchemes["adacayi-dark"].background,
+    );
   });
 
   it("geçersiz değer yok sayılır, web tercihi kullanılır", () => {
-    window.localStorage.setItem(THEME_PREFERENCE_KEY, JSON.stringify({ mode: "dark", darkVariant: "dim" }));
+    window.localStorage.setItem(
+      THEME_PREFERENCE_KEY,
+      JSON.stringify({ mode: "dark", palette: "arduvaz" }),
+    );
     win[EMBED_SCHEME_GLOBAL] = "<script>";
     render(
       <AppThemeProvider>
         <Probe />
       </AppThemeProvider>,
     );
-    expect(screen.getByTestId("bg").textContent).toBe(colorSchemes.dim.background);
+    expect(screen.getByTestId("bg").textContent).toBe(
+      colorSchemes["arduvaz-dark"].background,
+    );
   });
 });

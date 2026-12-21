@@ -1,10 +1,17 @@
 import { CssBaseline, ThemeProvider, useMediaQuery } from "@mui/material";
-import { colorSchemeNames, type ColorSchemeName } from "@hiveitu/tokens";
+import {
+  colorPaletteNames,
+  colorSchemeNames,
+  colorSchemes,
+  type ColorSchemeName,
+  type ThemePaletteName,
+} from "@hiveitu/tokens";
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -14,21 +21,25 @@ import { createAppTheme } from "./theme";
 
 /**
  * Görünüm tercihi (#363), mobildekiyle aynı: koyu mod kapalı / açık / cihaz ayarını izle ve
- * koyu modda hangi tema (lacivert ya da siyah). Tarayıcıda `localStorage`'da saklanır.
+ * seçilen renk paleti (Kehribar / Adaçayı / Arduvaz / Kiremit). Tarayıcıda `localStorage`'da
+ * saklanır.
  */
+
 export type ThemeMode = "system" | "light" | "dark";
-export type DarkVariant = "dim" | "dark";
 
 export interface ThemePreference {
   mode: ThemeMode;
-  darkVariant: DarkVariant;
+  palette: ThemePaletteName;
 }
 
 export const THEME_PREFERENCE_KEY = "hiveitu.themePreference";
-export const DEFAULT_THEME_PREFERENCE: ThemePreference = { mode: "system", darkVariant: "dim" };
+export const LARGE_TEXT_KEY = "hiveitu.largeText";
+export const DEFAULT_THEME_PREFERENCE: ThemePreference = {
+  mode: "system",
+  palette: "kehribar",
+};
 
 const MODES: readonly ThemeMode[] = ["system", "light", "dark"];
-const VARIANTS: readonly DarkVariant[] = ["dim", "dark"];
 
 export function parseThemePreference(raw: string | null): ThemePreference {
   if (!raw) return DEFAULT_THEME_PREFERENCE;
@@ -38,9 +49,9 @@ export function parseThemePreference(raw: string | null): ThemePreference {
       mode: MODES.includes(value.mode as ThemeMode)
         ? (value.mode as ThemeMode)
         : DEFAULT_THEME_PREFERENCE.mode,
-      darkVariant: VARIANTS.includes(value.darkVariant as DarkVariant)
-        ? (value.darkVariant as DarkVariant)
-        : DEFAULT_THEME_PREFERENCE.darkVariant,
+      palette: colorPaletteNames.includes(value.palette as ThemePaletteName)
+        ? (value.palette as ThemePaletteName)
+        : DEFAULT_THEME_PREFERENCE.palette,
     };
   } catch {
     return DEFAULT_THEME_PREFERENCE;
@@ -49,7 +60,33 @@ export function parseThemePreference(raw: string | null): ThemePreference {
 
 export function resolveScheme(preference: ThemePreference, systemDark: boolean): ColorSchemeName {
   const dark = preference.mode === "dark" || (preference.mode === "system" && systemDark);
-  return dark ? preference.darkVariant : "light";
+  return `${preference.palette}-${dark ? "dark" : "light"}`;
+}
+
+/** Etkin şemanın renklerini merkezi CSS değişkenlerine yazar; index.html bootstrap'ı da aynı adları kullanır. */
+export function applyThemeCssVariables(
+  scheme: ColorSchemeName,
+  root: HTMLElement = document.documentElement,
+): void {
+  const c = colorSchemes[scheme];
+  root.style.setProperty("--hive-background", c.background);
+  root.style.setProperty("--hive-surface", c.surface);
+  root.style.setProperty("--hive-surface-elevated", c.surfaceElevated);
+  root.style.setProperty("--hive-text-primary", c.textPrimary);
+  root.style.setProperty("--hive-text-secondary", c.textSecondary);
+  root.style.setProperty("--hive-border", c.border);
+  root.style.setProperty("--hive-accent", c.primary);
+  root.style.setProperty("--hive-scrim", c.scrim);
+  root.style.setProperty("--hive-success-soft-bg", c.successSoftBg);
+  root.style.setProperty("--hive-success-soft-text", c.successSoftText);
+  root.style.setProperty("--hive-neutral-soft-bg", c.neutralSoftBg);
+  root.style.setProperty("--hive-neutral-soft-text", c.neutralSoftText);
+  root.style.setProperty("--hive-shadow", c.shadow);
+  root.style.backgroundColor = c.background;
+  root.style.color = c.textPrimary;
+  root.style.colorScheme = scheme.endsWith("-dark") ? "dark" : "light";
+  root.dataset.theme = scheme;
+  root.dataset.themeMode = scheme.endsWith("-dark") ? "dark" : "light";
 }
 
 /**
@@ -85,16 +122,36 @@ function savePreference(preference: ThemePreference) {
   }
 }
 
+function loadLargeText(): boolean {
+  try {
+    return window.localStorage.getItem(LARGE_TEXT_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function saveLargeText(value: boolean) {
+  try {
+    window.localStorage.setItem(LARGE_TEXT_KEY, String(value));
+  } catch {
+    // Saklanamazsa tercih yalnızca bu sekmede geçerli kalır.
+  }
+}
+
 interface PreferenceContextValue {
   preference: ThemePreference;
   setPreference: (preference: ThemePreference) => void;
   scheme: ColorSchemeName;
+  largeText: boolean;
+  setLargeText: (value: boolean) => void;
 }
 
 const PreferenceContext = createContext<PreferenceContextValue>({
   preference: DEFAULT_THEME_PREFERENCE,
   setPreference: () => undefined,
-  scheme: "light",
+  scheme: "kehribar-light",
+  largeText: false,
+  setLargeText: () => undefined,
 });
 
 export function useThemePreference(): PreferenceContextValue {
@@ -106,20 +163,33 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
   const systemDark = useMediaQuery("(prefers-color-scheme: dark)", { noSsr: true });
   const [preference, setPreferenceState] = useState<ThemePreference>(loadPreference);
   const [embedScheme, setEmbedScheme] = useState<ColorSchemeName | null>(readEmbedScheme);
+  const [largeText, setLargeTextState] = useState(loadLargeText);
 
   const setPreference = useCallback((next: ThemePreference) => {
     setPreferenceState(next);
     savePreference(next);
   }, []);
 
+  const setLargeText = useCallback((next: boolean) => {
+    setLargeTextState(next);
+    saveLargeText(next);
+  }, []);
+
   // Başka sekmede değişirse bu sekme de uysun.
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key === THEME_PREFERENCE_KEY) setPreferenceState(parseThemePreference(event.newValue));
+      if (event.key === LARGE_TEXT_KEY) setLargeTextState(event.newValue === "true");
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
+
+  // Yazı boyutu tercihi kök ölçeği büyütür; tüm rem tabanlı tipografi birlikte okunur hale gelir.
+  useLayoutEffect(() => {
+    document.documentElement.style.fontSize = largeText ? "112.5%" : "";
+    document.documentElement.dataset.textSize = largeText ? "large" : "normal";
+  }, [largeText]);
 
   // Mobil uygulama temayı değiştirince WebView'daki sayfa da hemen uysun.
   useEffect(() => {
@@ -131,9 +201,14 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
   const scheme = embedScheme ?? resolveScheme(preference, systemDark);
   const theme = useMemo(() => createAppTheme(scheme), [scheme]);
   const value = useMemo(
-    () => ({ preference, setPreference, scheme }),
-    [preference, setPreference, scheme],
+    () => ({ preference, setPreference, scheme, largeText, setLargeText }),
+    [preference, setPreference, scheme, largeText, setLargeText],
   );
+
+  // React boyamadan önce HTML bootstrap'ının açtığı CSS değişkenlerini tam paletle eşitle.
+  useLayoutEffect(() => {
+    applyThemeCssVariables(scheme);
+  }, [scheme]);
 
   return (
     <PreferenceContext.Provider value={value}>

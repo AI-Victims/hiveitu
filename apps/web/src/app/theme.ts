@@ -8,13 +8,23 @@ import {
 } from "@hiveitu/tokens";
 
 /**
- * Seçilen renk şemasından (#363) MUI teması üretir: `light`, `dim` (lacivert) ya da `dark`
- * (tam siyah). Renkler yalnızca `@hiveitu/tokens`'tan gelir.
+ * Seçilen renk şemasından (#363) MUI teması üretir: Kehribar, Adaçayı, Arduvaz ve Kiremit
+ * paletlerinin açık/koyu şemaları (`kehribar-light`, `kiremit-dark` …). Renkler yalnızca
+ * `@hiveitu/tokens`'tan gelir.
  */
-/** Saydamlık token'ını 8 haneli hex'in son iki hanesine çevirir (0.4 → "66"). */
-const scrimAlpha = Math.round(scrimOpacity * 255)
-  .toString(16)
-  .padStart(2, "0");
+/** Token rengini verilen saydamlıkla rgba() biçimine çevirir. */
+function withAlpha(color: string, opacity: number): string {
+  if (color.startsWith("#")) {
+    const alpha = Math.round(opacity * 255)
+      .toString(16)
+      .padStart(2, "0");
+    return `${color}${alpha}`;
+  }
+  if (color.startsWith("rgb(")) {
+    return color.replace("rgb(", "rgba(").replace(")", `, ${opacity})`);
+  }
+  return color;
+}
 
 const PAGE_TITLE = {
   fontSize: "1.75rem",
@@ -34,7 +44,7 @@ export function createAppTheme(scheme: ColorSchemeName): Theme {
   const c = colorSchemes[scheme];
   return createTheme({
     palette: {
-      mode: scheme === "light" ? "light" : "dark",
+      mode: scheme.endsWith("-dark") ? "dark" : "light",
       primary: { main: c.primary, contrastText: c.primaryContrast },
       secondary: { main: c.secondary, contrastText: c.secondaryContrast },
       background: { default: c.background, paper: c.background },
@@ -115,12 +125,12 @@ export function createAppTheme(scheme: ColorSchemeName): Theme {
       MuiBackdrop: {
         styleOverrides: {
           root: ({ ownerState }) =>
-            ownerState.invisible ? {} : { backgroundColor: `${c.scrim}${scrimAlpha}` },
+            ownerState.invisible ? {} : { backgroundColor: withAlpha(c.scrim, scrimOpacity) },
         },
       },
     },
   });
 }
 
-/** Açık tema; tema sağlayıcısı dışında (ör. testler) kullanılır. */
-export const theme = createAppTheme("light");
+/** Varsayılan açık tema; tema sağlayıcısı dışında (ör. testler) kullanılır. */
+export const theme = createAppTheme("kehribar-light");

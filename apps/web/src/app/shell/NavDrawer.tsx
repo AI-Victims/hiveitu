@@ -1,6 +1,5 @@
-import DarkModeOutlined from "@mui/icons-material/DarkModeOutlined";
 import Logout from "@mui/icons-material/Logout";
-import { Box, Divider, Drawer, IconButton, List, ListItemButton, Typography } from "@mui/material";
+import { Box, Divider, Drawer, List, ListItemButton, Typography } from "@mui/material";
 import type { components } from "@hiveitu/shared";
 import { useLocation } from "react-router-dom";
 
@@ -104,10 +103,6 @@ export function NavDrawer({
             </ListItemButton>
           ) : null}
         </List>
-        <Box sx={{ flexGrow: 1 }} />
-        <IconButton aria-label="Tema seç" onClick={onAppearance} sx={{ alignSelf: "flex-start", width: 44, height: 44 }}>
-          <DarkModeOutlined aria-hidden />
-        </IconButton>
       </Box>
     </Drawer>
   );
