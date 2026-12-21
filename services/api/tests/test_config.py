@@ -372,3 +372,49 @@ def test_periodic_and_budget_bounds_are_valid(field: str, value: int) -> None:
 def test_env_example_lists_the_periodic_and_budget_settings(line: str) -> None:
     env_example = Path(__file__).resolve().parents[3] / ".env.example"
     assert line in env_example.read_text(encoding="utf-8").splitlines()
+
+
+# --- Kullanıcı başına günlük AI token sınırı (#364; ADR-0013 §3.4; NFR-12) ---
+# Boş ya da 0: sınır yok (`None`). Prod'da zorunlu değil: aylık bütçe zaten zorunlu.
+
+
+def test_user_daily_token_limit_is_unset_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("AI_USER_DAILY_TOKEN_LIMIT", raising=False)
+    assert Settings(_env_file=None).ai_user_daily_token_limit is None
+
+
+@pytest.mark.parametrize("value", ["", "  ", "0"])
+def test_empty_or_zero_user_daily_token_limit_means_no_limit(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    """`.env.example`'daki boş satır ve `0` uygulamayı açar; ikisi de sınır yok demektir."""
+    monkeypatch.setenv("AI_USER_DAILY_TOKEN_LIMIT", value)
+    assert Settings(_env_file=None).ai_user_daily_token_limit is None
+
+
+def test_user_daily_token_limit_is_read_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AI_USER_DAILY_TOKEN_LIMIT", "60000")
+    assert Settings(_env_file=None).ai_user_daily_token_limit == 60000
+
+
+@pytest.mark.parametrize("value", ["-1", "altmış bin"])
+def test_user_daily_token_limit_rejects_invalid_values(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("AI_USER_DAILY_TOKEN_LIMIT", value)
+    with pytest.raises(ValidationError, match="ai_user_daily_token_limit"):
+        Settings(_env_file=None)
+
+
+def test_user_daily_token_limit_accepts_one() -> None:
+    assert Settings(_env_file=None, ai_user_daily_token_limit=1).ai_user_daily_token_limit == 1
+
+
+def test_prod_does_not_require_a_user_daily_token_limit() -> None:
+    assert _prod().ai_user_daily_token_limit is None
+
+
+def test_env_example_lists_the_user_daily_token_limit_empty() -> None:
+    env_example = Path(__file__).resolve().parents[3] / ".env.example"
+    lines = env_example.read_text(encoding="utf-8").splitlines()
+    assert "AI_USER_DAILY_TOKEN_LIMIT=" in lines
