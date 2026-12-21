@@ -333,6 +333,8 @@ Toplam: **200/200 kontrol geçti, 0 bulgu.**
   kaynakları (kulüp temsilcisi ve ders yükleme gerektirir) bu koşuda sınanmadı.
 - Her kontrol ilgili uçlara tek bir yetki bağlamı ve tek veri kümesiyle uygulandı.
 
+**Bilgi notu (güvenlik, #37 → #399):** Bulgu: prod'da /docs açık ve güvenlik başlıkları yok → #399 ile düzeltildi (PR #…). Prod'da `/docs`, `/redoc`, `/openapi.json` kapalı (404); her yanıtta `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` var, prod'da ayrıca HSTS; uvicorn `--no-server-header` ile başlıyor.
+
 ## 7. Bulunan Hatalar
 
 | # | Hata | Nerede bulundu | Önem | Durum | Kaynak |
