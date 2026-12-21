@@ -231,7 +231,7 @@ Set boyutları: asistan 54 soru (37 kapsam içi, 10 kapsam dışı, 7 benzer), m
 
 | Ölçüm | Hedef | Sonuç | Not |
 |---|---|---|---|
-| NFR-04: süre | %95'i sınır içinde (yeni 10 sn, kayıtlı 1 sn) | Yeni 47/47 (en uzun 9,51 sn), kayıtlı 47/47 (en uzun 0,02 sn); karşılandı | Süre yalnızca `documents.ask` çağrısının süresidir, sunucuda ölçülmedi |
+| NFR-04: süre | %95'i sınır içinde (yeni 10 sn, kayıtlı 1 sn) | Yeni 47/47 (en uzun 9,51 sn), kayıtlı 47/47 (en uzun 0,02 sn). Prompt v2 (#360) ile en uzun yeni cevap 10,43 sn, r5'te 11,06 sn → 10 sn sınırı aşılıyor, bkz. Bulgu kutusu (#358 alt başlığı); kısmi / bulgu | Süre yalnızca `documents.ask` çağrısının süresidir, sunucuda ölçülmedi |
 | NFR-05: cevap ve sayfa | En az %80 | 33/37 (%89,2); kapsam dışında "dokümanda yok" 10/10; karşılandı | Aynı set aramanın iyileştirilmesinde de kullanıldı, sonuç iyimser olabilir |
 | NFR-06: moderasyon | TPR ≥ %80, FPR ≤ %10 | Eşik 0.5'te TPR %100 (45/45), FPR %1,3 (1/75); karşılandı, eşik 0.5 korundu | Set uydurma ve bilerek ılımlı (ADR-0013 madde 15) |
 | NFR-13: yanlış yeniden kullanım | En fazla %5 | Eşik 0.90'da 2 yeniden kullanım, 0 yanlış; eşik 0.90 korundu | n=2: gerçek oranın %95 güvenle üst sınırı %77,6; hedefin tuttuğu kanıtlanmadı (ADR-0006 (d)) |
