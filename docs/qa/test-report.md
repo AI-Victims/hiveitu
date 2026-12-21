@@ -242,11 +242,94 @@ verdi.
 
 ### 6.2 Performans, güvenlik, kullanılabilirlik ve saha
 
-> **Veri kaynağı / bekleniyor:** yük testi, OWASP kontrolleri (WBS-14.4, #37); kullanılabilirlik
+> **Veri kaynağı / bekleniyor:** yük testi ve OWASP kontrolleri (WBS-14.4, #37) aşağıda yerel koşu olarak
+> var; Railway'de ölçülmedi. Kullanılabilirlik
 > `docs/qa/usability-test.md` (#49); kampüs saha testi `docs/qa/campus-field-test.md` (#38). **Kimden:**
 > performans/güvenlik M-02 (Cemalcan); kullanılabilirlik M-04 (Furkan), M-02 (Cemalcan); saha testi M-01 (Yusuf),
 > M-04 (Furkan). **Tarih:** 19 Aralık (WBS-14.4 ve WBS-14.7 bitişi); saha testi 24 Aralık'a kadar
 > gelen sonuçlarla.
+
+#### Yük testi (#37, WBS-14.3)
+
+**Yöntem.** `docs/qa/test-rounds/load_test.py` (httpx + asyncio; yeni bağımlılık yok). Her sanal kullanıcı bekleme
+olmadan şu istekleri sırayla döner: `GET /health`, katalog listesi, katalog araması, ders ayrıntısı, dilekçe
+listesi ve `POST /auth/login`. Bekleme olmaması gerçek kullanıcıdan daha sert bir yüktür. Kademeler: 10, 25 ve 50
+eşzamanlı sanal kullanıcı, her biri 60 sn. Sanal kullanıcılar 4 öğrenci hesabını paylaşır. Her kademeden önce API
+yeniden başlatıldı (giriş istek sınırı sayaçları sıfırlansın). Gecikme yalnızca 2xx yanıtlardan hesaplanır;
+429 ve hatalar ayrıca sayılır. Hedef NFR-03: liste ve ayrıntı verisinin %95'i 500 ms içinde, 50 eşzamanlı kullanıcıyla.
+
+**Ortam (yerel).** Apple M3, 8 çekirdek, Docker Desktop (8 CPU, 3,8 GB). API: tek `uvicorn` süreci (`--workers`
+yok), MySQL 8.4, boş ve ayrı `hiveitu_load` veritabanı, `LLM_PRIMARY_PROVIDER=fake`. Yük üreticisi aynı makinede
+çalıştı. Veri: 300 ders (600 şube), 40 dilekçe, 4 öğrenci hesabı. Sonuç: `docs/qa/test-rounds/load_local_2026-12-21.json`.
+
+**Sonuçlar (50 eşzamanlı kullanıcı, 60 sn).** Hata oranı bütün kademelerde ve bütün senaryolarda %0 (5xx yok).
+
+| Senaryo | İstek | p50 (ms) | p95 (ms) | p99 (ms) | NFR-03 (p95 ≤ 500 ms) |
+|---|---|---|---|---|---|
+| Katalog listesi | 3530 | 174,9 | 405,3 | 540,2 | Karşılandı |
+| Katalog araması | 3528 | 173,4 | 400,4 | 568,9 | Karşılandı |
+| Ders ayrıntısı | 3525 | 166,2 | 390,0 | 561,5 | Karşılandı |
+| Dilekçe listesi | 3521 | 176,3 | 400,0 | 590,7 | Karşılandı |
+| `GET /health` | 3524 | 24,9 | 46,6 | 143,8 | — (sayfa değil) |
+| `POST /auth/login` | 3517 (50 başarılı, 3467 429) | 458,8 | 744,2 | 978,3 | — (yalnızca ilk 50 istek ölçülür) |
+
+Kademelere göre liste ve ayrıntı uçlarının p95 değeri (ms): 10 kullanıcıda 51–59, 25 kullanıcıda 147–161, 50
+kullanıcıda 390–405. Toplam hız her kademede yaklaşık 350–370 istek/sn; kullanıcı sayısı arttıkça gecikme artıyor,
+verim artmıyor (tek süreç doygun). 50 kullanıcıda p95 değerleri eşiğin yaklaşık %80'inde.
+
+**Giriş ucu.** IP başına 5 dakikada 50 giriş sınırı (`limits.py`) yük altında da çalıştı: her kademede ilk 50 giriş
+başarılı, kalanı 429 döndü. Bu yüzden giriş gecikmesi yalnızca bu 50 istek için ölçülebildi; giriş için NFR hedefi
+yoktur (NFR-03 liste ve ayrıntı sayfalarını kapsar).
+
+**Sınırlamalar.**
+- Yerel ve tek makine: yük üreticisi ve API aynı CPU'yu paylaştı. Railway Hobby planında ölçülmedi; NFR-03'ün
+  doğrulama yöntemi "dağıtılmış sistemde yük testi"dir (`RequirementsSpec.md`). Bu sonuç ön ölçümdür, Railway'de
+  yeniden koşulmalıdır (prod'a yük bu çalışmada gönderilmedi).
+- Veri küçük (300 ders, 40 dilekçe). Gerçek katalog ve dilekçe sayısı büyükse sorgu süreleri artabilir.
+- 4 hesap paylaşıldı; tüm kullanıcıların token'ı farklı olsa da sunucudaki iş aynıdır.
+- Yalnızca okuma ağırlıklı uçlar ölçüldü; yazma uçları (dilekçe imzası, ilan katılımı, check-in) ve AI asistanı
+  (sahte sağlayıcıyla anlamsız olur) kapsam dışı.
+- Kapalı döngü ve bekleme yok: gerçek kullanıcı davranışına göre kötümser.
+
+#### Güvenlik testi (#37, WBS-14.4)
+
+**Yöntem.** `docs/qa/test-rounds/security_check.py`; uçlar `contracts/openapi.json`'dan otomatik listelenir (109
+uç: 102 korumalı, 7 herkese açık). Ortam yük testiyle aynıdır (yerel, boş `hiveitu_load`, sahte LLM). Sonuç:
+`docs/qa/test-rounds/security_local_2026-12-21.json`. Kontroller OWASP API Güvenliği ve ASVS odaklıdır ve NFR-01,
+NFR-02 ile ilgilidir.
+
+| Kontrol | Kapsam | Sonuç |
+|---|---|---|
+| a. Token'sız erişim | 102 korumalı uç (gövde ve yol parametreleri sahte) | 102/102 → 401 |
+| b. Rol atlama | Öğrenci rolüyle bütün `admin` ve `moderation` uçları (21 uç; `/reports` öğrenci ucu olduğu için dışarıda) | 21/21 → 403 |
+| c. IDOR ve yetki | Başkasının ilanını değiştirme ve iptal; üyesi olmadığı özel çalışma grubunu okuma, yazma, üye çıkarma, sahiplik alma (topluluk üyesi ama grup üyesi değil); duyuru ve kendini moderatör yapma; başkasının bildirimi; yönetici kaynağı | 14/14 → 403/404; ilan değişmedi, özel grup mesajı sızmadı |
+| d. JWT | Rastgele metin, boş, imzası bozuk, `alg=none`, yanlış anahtar, süresi dolmuş, var olmayan oturum ve kullanıcı, `typ=refresh`, refresh token'ı access yerine, yanlış şema, çıkıştan sonra eski token ve refresh token. Kontrol: doğru imzalı geçerli token 200 | 14/14 → 401 |
+| e. Giriş istek sınırı | Aynı e-postaya yanlış şifre; tek IP'den farklı e-postalar | 11. denemede 429 (`Retry-After: 899`); tek IP'de 26. denemede 429 (testin önceki girişleriyle birlikte 50 sınırı) |
+| f. SQL injection ve XSS | Bütün GET uçlarının string sorgu parametreleri × 9 yük (297 deneme); giriş alanları; konu, dilekçe ve ilan metin alanları | 28/28 kontrol: 5xx yok, sızıntı yok, ham yansıma yok; `' OR '1'='1` araması tüm dersleri döndürmedi; metinler aynen saklandı (parametreli sorgu) |
+| g. CORS | `https://evil.example`, `null`, `http://localhost:5173.evil.example` (preflight ve GET); izinli origin kontrolü | İzinsiz origin'e `Access-Control-Allow-Origin` yok; izinli origin çalışıyor |
+| h. Hata sızıntısı | Bozuk JSON, yanlış tür, devasa sayı, NUL bayt, 5000 karakterli arama, olmayan uç, yanlış yöntem, geçersiz UTF-8, 5000 derinlikte JSON | 14/14: 5xx yok, stack trace ve iç yol yok |
+
+Toplam: **200/200 kontrol geçti, 0 bulgu.**
+
+**Notlar (bulgu değil).**
+- XSS yükleri API'de temizlenmeden saklanır ve JSON olarak olduğu gibi döner (`application/json`). Çıktı kaçışı
+  istemcide: `apps/web/src` altında `dangerouslySetInnerHTML`/`innerHTML` kullanılmıyor; mobil WebView yalnızca
+  sabit bir şema betiği enjekte ediyor (`injectedJavaScriptBeforeContentLoaded`).
+- Yanıtlarda `server: uvicorn` başlığı var; `X-Content-Type-Options`, `X-Frame-Options` ve HSTS başlıkları yok
+  (HSTS'i Railway kenarı verebilir; prod'da denenmedi).
+- `/docs` yerelde açık. Prod'da açık olup olmadığı bu çalışmada denenmedi.
+- Yerel API'nin JWT anahtarı 18 bayttı (yerel `.env`). Prod'da yapılandırma en az 32 bayt ister; prod değeri bu
+  çalışmada okunmadı.
+
+**Sınırlamalar.**
+- Yerel koşu, Railway'de çalıştırılmadı. Prod'da `env=prod`, gerçek AI sağlayıcısı ve e-posta ayarları farklıdır;
+  CORS listesi (`CORS_ORIGINS`) ve `/docs` açıklığı prod'da ayrıca doğrulanmalıdır.
+- Otomatik kontroldür, sızma testi değildir. Yarış durumları, dosya yükleme (PDF, CSV) içerikleri, iş mantığı
+  atlatmaları, e-posta doğrulama akışı ve istek sınırının çok replikalı çalışması kapsam dışıdır (sayaçlar
+  bellekte, tek süreç; ADR-0012).
+- IDOR kontrolleri ilan, çalışma grubu, topluluk ve bildirim kaynaklarını kapsar; etkinlik ve slayt belgesi
+  kaynakları (kulüp temsilcisi ve ders yükleme gerektirir) bu koşuda sınanmadı.
+- Her kontrol ilgili uçlara tek bir yetki bağlamı ve tek veri kümesiyle uygulandı.
 
 ## 7. Bulunan Hatalar
 
