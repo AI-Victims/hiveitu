@@ -1072,6 +1072,56 @@
         "title": "CurrentTermOut",
         "type": "object"
       },
+      "DailyQuotaOut": {
+        "description": "Kullanıcının bugünkü (UTC) AI hakkı: slayt cevabı ve dilekçe taslağı ortak havuz.",
+        "properties": {
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Günlük token sınırı; `null`: sınır yok (ayar boş ya da kullanıcı yönetici).",
+            "title": "Limit"
+          },
+          "remaining": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Kalan token; sınır doluysa 0, sınır yoksa `null`.",
+            "title": "Remaining"
+          },
+          "resets_at": {
+            "description": "Hakkın yenileneceği an: bir sonraki UTC gece yarısı (Türkiye saatiyle 03:00).",
+            "format": "date-time",
+            "title": "Resets At",
+            "type": "string"
+          },
+          "used": {
+            "description": "Bugün kullanılan token (input + output).",
+            "minimum": 0.0,
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "limit",
+          "used",
+          "remaining",
+          "resets_at"
+        ],
+        "title": "DailyQuotaOut",
+        "type": "object"
+      },
       "DemandChoiceOut": {
         "description": "Öğrencinin bu dersteki seçimi; eğitmen seçmediyse iki alan da boştur.",
         "properties": {
@@ -5936,6 +5986,43 @@
         "summary": "Hesabı askıya al veya etkinleştir",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/api/v1/ai-usage/me": {
+      "get": {
+        "description": "Slayt cevabı ve dilekçe taslağının ortak günlük hakkı. Sınır kontrolüyle aynı hesap kullanılır. Sınır yoksa ya da kullanıcı yöneticiyse `limit` ve `remaining` `null`'dır.",
+        "operationId": "ai_usage_get_my_daily_quota",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyQuotaOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Bugünkü kalan AI hakkım",
+        "tags": [
+          "ai_usage"
         ]
       }
     },
