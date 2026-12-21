@@ -10,7 +10,6 @@ import {
   filterCourses,
   isEmbedPath,
   listDepartmentCodes,
-  matchesCourseSearch,
   normalizeSearchText,
 } from "./filters";
 
@@ -105,11 +104,12 @@ describe("catalog filters and route helpers", () => {
     );
   });
 
-  it("normalizes Turkish characters, case, and whitespace for course search", () => {
+  it("normalizes Turkish letters, case, spaces, and punctuation for recent-search identity", () => {
     expect(normalizeSearchText("BLG 101E")).toBe("blg101e");
-    expect(matchesCourseSearch(sampleCourses[3]!, "blg101")).toBe(true);
-    expect(matchesCourseSearch(sampleCourses[0]!, "yazilim")).toBe(true);
-    expect(matchesCourseSearch(sampleCourses[2]!, "CEV 201")).toBe(true);
-    expect(matchesCourseSearch(sampleCourses[0]!, "matematik")).toBe(false);
+    expect(normalizeSearchText("IŞIK İĞDE")).toBe("isikigde");
+    expect(normalizeSearchText("Yılmaz")).toBe("yilmaz");
+    expect(normalizeSearchText("Mühendisliği")).toBe("muhendisligi");
+    expect(normalizeSearchText("ÇEV 201")).toBe("cev201");
+    expect(normalizeSearchText("+")).toBe("");
   });
 });

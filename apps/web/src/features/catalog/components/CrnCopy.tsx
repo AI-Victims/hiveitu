@@ -42,7 +42,7 @@ export function CrnCopy({
   stopPropagation?: boolean;
   prefix?: boolean;
 }) {
-  const [copied, setCopied] = useState(false);
+  const [copyFeedback, setCopyFeedback] = useState<"copied" | "failed" | null>(null);
   const timerRef = useRef<number | null>(null);
 
   useEffect(
@@ -57,23 +57,26 @@ export function CrnCopy({
       event.preventDefault();
       event.stopPropagation();
     }
-    const ok = await copyToClipboard(crn);
-    if (!ok) return;
-    setCopied(true);
+    const copied = await copyToClipboard(crn);
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    setCopyFeedback(copied ? "copied" : "failed");
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null;
-      setCopied(false);
+      setCopyFeedback(null);
     }, 1600);
   };
 
   return (
     <Box
-      component="button"
-      type="button"
-      onClick={(event) => void handleClick(event)}
-      aria-label={`${crn} CRN'sini kopyala`}
-      sx={{
+      component="span"
+      sx={{ display: "inline-flex", position: "relative", verticalAlign: "middle" }}
+    >
+      <Box
+        component="button"
+        type="button"
+        onClick={(event) => void handleClick(event)}
+        aria-label={`${crn} CRN'sini kopyala`}
+        sx={{
         all: "unset",
         boxSizing: "border-box",
         cursor: "pointer",
@@ -85,7 +88,12 @@ export function CrnCopy({
         px: 0.75,
         py: 0.25,
         borderRadius: 1,
-        color: copied ? "success.main" : "primary.main",
+        color:
+          copyFeedback === "copied"
+            ? "success.main"
+            : copyFeedback === "failed"
+              ? "error.main"
+              : "primary.main",
         fontFamily: "inherit",
         fontSize: 12,
         fontWeight: 600,
@@ -105,8 +113,36 @@ export function CrnCopy({
           "&:active": { transform: "none" },
         },
       }}
-    >
-      {copied ? "Kopyalandı" : prefix ? `CRN ${crn}` : crn}
+      >
+        {copyFeedback === "copied"
+          ? "Kopyalandı"
+          : copyFeedback === "failed"
+            ? "Kopyalanamadı"
+            : prefix
+              ? `CRN ${crn}`
+              : crn}
+      </Box>
+      {copyFeedback ? (
+        <Box
+          component="span"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          sx={{
+            position: "absolute",
+            width: 1,
+            height: 1,
+            p: 0,
+            m: -1,
+            overflow: "hidden",
+            clip: "rect(0, 0, 0, 0)",
+            whiteSpace: "nowrap",
+            border: 0,
+          }}
+        >
+          {copyFeedback === "copied" ? "Kopyalandı" : "Kopyalanamadı"}
+        </Box>
+      ) : null}
     </Box>
   );
 }

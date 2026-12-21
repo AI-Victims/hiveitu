@@ -116,6 +116,40 @@ describe("CourseDetailPage", () => {
     ).toBeTruthy();
   });
 
+  it("announces CRN copy failure when browser clipboard and fallback are unavailable", async () => {
+    const originalClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    const originalExecCommand = Object.getOwnPropertyDescriptor(document, "execCommand");
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: vi.fn().mockRejectedValue(new Error("Permission denied")) },
+    });
+    Object.defineProperty(document, "execCommand", {
+      configurable: true,
+      value: vi.fn(() => false),
+    });
+    vi.mocked(api.GET).mockResolvedValue({
+      data: DETAIL_NOT_IN_LIST,
+      response: { status: 200, ok: true },
+    } as never);
+
+    try {
+      renderDetail("/courses/1");
+      fireEvent.click(await screen.findByRole("button", { name: "21345 CRN'sini kopyala" }));
+      expect((await screen.findByRole("status")).textContent).toBe("Kopyalanamadı");
+    } finally {
+      if (originalClipboard) {
+        Object.defineProperty(navigator, "clipboard", originalClipboard);
+      } else {
+        Reflect.deleteProperty(navigator, "clipboard");
+      }
+      if (originalExecCommand) {
+        Object.defineProperty(document, "execCommand", originalExecCommand);
+      } else {
+        Reflect.deleteProperty(document, "execCommand");
+      }
+    }
+  });
+
   it("copies CRN from the detail panel with inline feedback without selecting the section", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
@@ -135,7 +169,7 @@ describe("CourseDetailPage", () => {
     fireEvent.click(copyButton);
 
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("21345"));
-    expect(await screen.findByText("Kopyalandı")).toBeTruthy();
+    expect((await screen.findByRole("status")).textContent).toBe("Kopyalandı");
     expect(
       (screen.getByLabelText("Ayşe Yılmaz (CRN: 21345)") as HTMLInputElement).checked,
     ).toBe(false);

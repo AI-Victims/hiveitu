@@ -22,8 +22,8 @@ export function extractDepartmentCode(courseCode: string): string | null {
 }
 
 /**
- * Arama karşılaştırması için Türkçe karakterleri, büyük/küçük harfi ve boşluk/noktalama
- * farklarını eşitler: "blg101" ve "BLG 101E" aynı biçime gelir.
+ * Son arama çiplerini Türkçe karakter, büyük/küçük harf ve boşluk/punctuation farklarını
+ * yok sayarak tekilleştirir. Ders araması asıl olarak API'nin normalize edilmiş `q` parametresini kullanır.
  */
 export function normalizeSearchText(value: string): string {
   return value
@@ -37,17 +37,6 @@ export function normalizeSearchText(value: string): string {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]/g, "");
-}
-
-export function matchesCourseSearch(
-  course: components["schemas"]["CourseSummaryOut"],
-  query: string,
-): boolean {
-  const needle = normalizeSearchText(query);
-  if (!needle) return true;
-  return [course.code, course.name, ...course.instructors].some((value) =>
-    normalizeSearchText(value).includes(needle),
-  );
 }
 
 export function listDepartmentCodes(

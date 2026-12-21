@@ -32,6 +32,7 @@ import {
 import { useLocation, useSearchParams } from "react-router-dom";
 
 import {
+  fetchCourseDetail,
   type MyDemand,
   useCourses,
   useCurrentTerm,
@@ -51,7 +52,6 @@ import {
   courseDetailPath,
   filterCourses,
   listDepartmentCodes,
-  matchesCourseSearch,
   normalizeSearchText,
 } from "../filters";
 import { CourseDetailContent } from "./CourseDetailPage";
@@ -191,6 +191,7 @@ function CatalogContent({ searchDebounceMs = 250 }: CatalogPageProps) {
     undo?: () => void;
   } | null>(null);
   const pendingRef = useRef<Set<number>>(new Set());
+  const toastIdRef = useRef(0);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const isDesktop = useMediaQueryFlag("(min-width:1200px)");
 
@@ -246,11 +247,8 @@ function CatalogContent({ searchDebounceMs = 250 }: CatalogPageProps) {
   }, [allCourses, filterState.department]);
 
   const filteredCourses = useMemo(
-    () =>
-      filterCourses(allCourses, filterState, myDemandIds).filter((course) =>
-        matchesCourseSearch(course, debouncedQ),
-      ),
-    [allCourses, filterState, myDemandIds, debouncedQ],
+    () => filterCourses(allCourses, filterState, myDemandIds),
+    [allCourses, filterState, myDemandIds],
   );
 
   const hasActiveQuickFilter =
@@ -292,12 +290,15 @@ function CatalogContent({ searchDebounceMs = 250 }: CatalogPageProps) {
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      const target = event.target as HTMLElement | null;
+      if (event.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
       const isEditable =
         target !== null &&
         (target.tagName === "INPUT" ||
           target.tagName === "TEXTAREA" ||
-          target.isContentEditable);
+          target.tagName === "SELECT" ||
+          target.isContentEditable ||
+          target.closest('[role="combobox"], [role="listbox"]') !== null);
       const openSearch = () => {
         if (activeTab !== "all") {
           setSearchParams({});
@@ -322,7 +323,11 @@ function CatalogContent({ searchDebounceMs = 250 }: CatalogPageProps) {
           setDetailCourseId(null);
           return;
         }
-        if (activeTab === "all") {
+        if (isDesktop && activeTab === "all" && desktopDetailOpen) {
+          setDesktopDetailOpen(false);
+          return;
+        }
+        if (activeTab === "all" && document.activeElement === searchInputRef.current) {
           setSearchInput("");
           setDebouncedQ("");
           setSearchFocused(false);
@@ -333,10 +338,11 @@ function CatalogContent({ searchDebounceMs = 250 }: CatalogPageProps) {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeTab, detailCourseId, setSearchParams]);
+  }, [activeTab, detailCourseId, desktopDetailOpen, isDesktop, setSearchParams]);
 
   function showToast(message: string, undo?: () => void) {
-    setToast({ id: Date.now(), message, undo });
+    toastIdRef.current += 1;
+    setToast({ id: toastIdRef.current, message, undo });
   }
 
   function rememberSearch(value: string) {
@@ -366,11 +372,26 @@ function CatalogContent({ searchDebounceMs = 250 }: CatalogPageProps) {
   }
 
   async function undoAdd(courseId: number) {
-    setToast(null);
     if (pendingRef.current.has(courseId)) return;
+    const currentDemand = myDemandByCourseId.get(courseId);
+    if (currentDemand && currentDemand.crn !== null) {
+      setToast(null);
+      showToast("Ders tercihi değiştiği için ekleme geri alınmadı.");
+      return;
+    }
+    setToast(null);
     markPending(courseId, true);
     setMutationError(null);
     try {
+      const currentCourse = await fetchCourseDetail(courseId);
+      if (!currentCourse.my_demand) {
+        showToast("Ders listenizde olmadığı için geri alma yapılmadı.");
+        return;
+      }
+      if (currentCourse.my_demand.crn !== null) {
+        showToast("Ders tercihi değiştiği için ekleme geri alınmadı.");
+        return;
+      }
       await removeDemand.mutateAsync(courseId);
       showToast("Geri alındı.");
     } catch (err) {
@@ -381,8 +402,8 @@ function CatalogContent({ searchDebounceMs = 250 }: CatalogPageProps) {
   }
 
   async function undoRemove(courseId: number, restoreCrn: string | null) {
-    setToast(null);
     if (pendingRef.current.has(courseId)) return;
+    setToast(null);
     markPending(courseId, true);
     setMutationError(null);
     try {
@@ -1008,6 +1029,7 @@ function CatalogContent({ searchDebounceMs = 250 }: CatalogPageProps) {
                   <CourseDetailContent
                     courseIdOverride={desktopCourseId}
                     onBack={() => setDesktopDetailOpen(false)}
+                    onDemandChange={() => setToast(null)}
                   />
                 ) : (
                   <Typography variant="body2" color="text.secondary" sx={{ py: 1 }}>
@@ -1046,12 +1068,14 @@ function CatalogContent({ searchDebounceMs = 250 }: CatalogPageProps) {
             <CourseDetailContent
               courseIdOverride={detailCourseId}
               onClose={() => setDetailCourseId(null)}
+              onDemandChange={() => setToast(null)}
             />
           </Box>
         ) : null}
       </Drawer>
 
       <Snackbar
+        key={toast?.id}
         open={toast !== null}
         autoHideDuration={4000}
         onClose={(_event, reason) => {

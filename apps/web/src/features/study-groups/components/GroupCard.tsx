@@ -42,19 +42,19 @@ export function GroupCard({
   onDeclineInvitation,
 }: GroupCardProps) {
   const detailPath = studyGroupDetailPath(basePath, group.id);
+  const hasGroupDetailAction = group.my_status === "owner" || group.my_status === "member";
   const statusBadge =
     group.my_status === "none" ? null : STATUS_BADGE[group.my_status];
 
   return (
     <Card variant="outlined" data-testid={`group-card-${group.id}`}>
-      <CardContent sx={{ p: 1.5, pb: 0.75 }}>
+      <CardContent sx={{ p: 1.5 }}>
         <Stack spacing={1.5}>
           <Stack
             direction={{ xs: "column", sm: "row" }}
             justifyContent="space-between"
             alignItems={{ xs: "flex-start", sm: "center" }}
             spacing={1}
-            sx={{ pl: 1 }}
           >
             <Link
               component={RouterLink}
@@ -71,7 +71,7 @@ export function GroupCard({
                 sx={{
                   fontSize: 13,
                   fontWeight: 500,
-                  color: group.visibility === "public" ? "text.secondary" : "warning.main",
+                  color: "text.secondary",
                 }}
               >
                 {group.visibility === "public" ? "Açık" : "Özel"}
@@ -104,20 +104,24 @@ export function GroupCard({
             <Typography
               variant="body2"
               color="text.secondary"
-              sx={{ overflowWrap: "anywhere", pl: 1 }}
+              sx={{ overflowWrap: "anywhere" }}
             >
               {group.description}
             </Typography>
           ) : null}
 
-          <Typography variant="caption" color="text.secondary" sx={{ pl: 2 }}>
+          <Typography variant="caption" color="text.secondary">
             Sahip: {group.owner.full_name} · {group.member_count} üye
           </Typography>
 
           <Stack
             direction={{ xs: "column", sm: "row" }}
             spacing={1}
-            alignItems={{ xs: "stretch", sm: "center" }}
+            alignItems={{
+              xs: hasGroupDetailAction ? "flex-end" : "stretch",
+              sm: "center",
+            }}
+            justifyContent={hasGroupDetailAction ? "flex-end" : "flex-start"}
             flexWrap="wrap"
             useFlexGap
           >
@@ -133,10 +137,6 @@ export function GroupCard({
                   borderRadius: 1,
                   fontSize: 14,
                   fontWeight: 600,
-                  alignSelf: "flex-start",
-                  position: "relative",
-                  top: "10px",
-                  left: "4px",
                 }}
               >
                 Gruba git

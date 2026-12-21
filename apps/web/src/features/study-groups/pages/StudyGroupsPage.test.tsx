@@ -132,6 +132,10 @@ describe("StudyGroupsPage", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: "Üyesi Olduğum Gruplar" }));
     expect(await screen.findByText("Üyesi Olduğum Grup")).toBeTruthy();
+    const memberCard = screen.getByTestId("group-card-13");
+    expect(within(memberCard).getByRole("link", { name: "Gruba git" }).getAttribute("href")).toBe(
+      "/study-groups/13",
+    );
   });
 
   it("creates a private group and navigates to its detail route", async () => {
@@ -329,6 +333,60 @@ describe("StudyGroupsPage", () => {
 
     await waitFor(() => {
       expect(invitationsFetches).toBeGreaterThanOrEqual(2);
+    });
+  });
+
+  it("preselects the member community matching the courseId deep link", async () => {
+    const mock = createMockStudyGroupsClient();
+    const communities = [
+      makeCommunity({ id: 1, course_id: 101, code: "BLG 101E" }),
+      makeCommunity({ id: 2, course_id: 202, code: "MAT 202" }),
+    ];
+    mock.GET.mockImplementation(async (path: string, init?: { params?: { query?: { community_id?: number } } }) => {
+      if (path === "/api/v1/communities/mine") {
+        return okResponse({ items: communities, next_cursor: null });
+      }
+      if (path === "/api/v1/study-groups/invitations" || path === "/api/v1/study-groups/mine") {
+        return okResponse({ items: [], next_cursor: null });
+      }
+      if (path === "/api/v1/study-groups") {
+        return okResponse({ items: [], next_cursor: null });
+      }
+      throw new Error(`Unexpected GET ${path} ${String(init?.params?.query?.community_id)}`);
+    });
+
+    renderStudyGroupsPage(mock.client, "/study-groups?courseId=202");
+
+    await waitFor(() => {
+      expect(mock.GET).toHaveBeenCalledWith("/api/v1/study-groups", {
+        params: { query: { community_id: 2, cursor: undefined, limit: 20 } },
+      });
+    });
+    expect(await screen.findByText(/MAT 202/)).toBeTruthy();
+  });
+
+  it.each(["999", "abc", "-1"])("falls back to the first community for invalid/unmatched courseId %s", async (courseId) => {
+    const mock = createMockStudyGroupsClient();
+    const communities = [makeCommunity({ id: 1, course_id: 101, code: "BLG 101E" })];
+    mock.GET.mockImplementation(async (path: string) => {
+      if (path === "/api/v1/communities/mine") {
+        return okResponse({ items: communities, next_cursor: null });
+      }
+      if (path === "/api/v1/study-groups/invitations" || path === "/api/v1/study-groups/mine") {
+        return okResponse({ items: [], next_cursor: null });
+      }
+      if (path === "/api/v1/study-groups") {
+        return okResponse({ items: [], next_cursor: null });
+      }
+      throw new Error(`Unexpected GET ${path}`);
+    });
+
+    renderStudyGroupsPage(mock.client, `/study-groups?courseId=${courseId}`);
+
+    await waitFor(() => {
+      expect(mock.GET).toHaveBeenCalledWith("/api/v1/study-groups", {
+        params: { query: { community_id: 1, cursor: undefined, limit: 20 } },
+      });
     });
   });
 

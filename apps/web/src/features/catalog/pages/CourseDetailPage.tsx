@@ -47,11 +47,14 @@ export function CourseDetailContent({
   courseIdOverride,
   onClose,
   onBack,
+  onDemandChange,
 }: {
   courseIdOverride?: number;
   onClose?: () => void;
   /** Masaüstü sağ panelde yalnızca ok ikonuyla paneli kapatır. */
   onBack?: () => void;
+  /** Ana katalogdaki geri alma bildirimiyle çakışmayı önler. */
+  onDemandChange?: () => void;
 }) {
   const location = useLocation();
   const { courseId } = useParams();
@@ -95,6 +98,7 @@ export function CourseDetailContent({
         courseId: course.id,
         crn: selectedCrn === "" ? null : selectedCrn,
       });
+      onDemandChange?.();
       setFeedback({
         courseId: course.id,
         severity: "success",
@@ -119,6 +123,7 @@ export function CourseDetailContent({
     setFeedback(null);
     try {
       await removeDemand.mutateAsync(course.id);
+      onDemandChange?.();
       setSelectedCrn("");
       setFeedback({
         courseId: course.id,
@@ -155,7 +160,7 @@ export function CourseDetailContent({
               type="button"
               variant="text"
               onClick={onBack}
-              aria-label="Ders kataloğuna dön"
+              aria-label="Ders detayını kapat"
               sx={{ minHeight: 44, minWidth: 44, px: 1, borderRadius: 2 }}
             >
               <ArrowBackIcon fontSize="small" />
