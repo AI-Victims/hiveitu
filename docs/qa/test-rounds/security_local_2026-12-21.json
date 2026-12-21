@@ -2,7 +2,7 @@
   "issue": 37,
   "kind": "security",
   "date": "2026-12-21",
-  "started_at": "2026-12-21T16:48:12.112240Z",
+  "started_at": "2026-12-21T16:49:46.227598Z",
   "environment": {
     "base_url": "http://localhost:8000",
     "health": {
@@ -1133,7 +1133,7 @@
     },
     {
       "category": "f-enjeksiyon",
-      "check": "GET sorgu parametreleri (0 deneme): 5xx/sızıntı yok",
+      "check": "GET sorgu parametreleri (297 deneme): 5xx/sızıntı yok",
       "expected": "0",
       "actual": "0",
       "ok": true

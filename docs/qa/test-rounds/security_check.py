@@ -91,6 +91,13 @@ def code_of(r: httpx.Response) -> str:
         return str(r.status_code)
 
 
+def is_string(schema: dict[str, Any]) -> bool:
+    """`string` ya da `string | null` (anyOf) sorgu parametresi."""
+    return schema.get("type") == "string" or any(
+        x.get("type") == "string" for x in schema.get("anyOf", [])
+    )
+
+
 def operations() -> list[dict[str, Any]]:
     spec = json.loads((ROOT / "contracts" / "openapi.json").read_text(encoding="utf-8"))
     ops = []
@@ -108,7 +115,7 @@ def operations() -> list[dict[str, Any]]:
                     "query": [
                         p
                         for p in params
-                        if p["in"] == "query" and p["schema"].get("type") == "string"
+                        if p["in"] == "query" and is_string(p["schema"])
                     ],
                     "has_body": "requestBody" in op,
                 }
