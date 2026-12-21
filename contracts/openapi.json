@@ -10780,7 +10780,7 @@
     },
     "/api/v1/petitions/draft": {
       "post": {
-        "description": "Tür, ders ve gerekçeden düzenlenebilir bir taslak üretir. Taslak saklanmaz; yayımlamak için düzenlenmiş metin `POST /petitions` ile gönderilir (FR-15, UC-05 A1). Aynı kodla açılmayan ders dilekçesi varsa 409 `PETITION_DUPLICATE_COURSE`. Yapay zekâ kullanılamıyorsa 503 `LLM_UNAVAILABLE`; dilekçe elle yazılabilir. Yanıt ~60 sn sürebilir.",
+        "description": "Tür, ders ve gerekçeden düzenlenebilir bir taslak üretir. Taslak saklanmaz; yayımlamak için düzenlenmiş metin `POST /petitions` ile gönderilir (FR-15, UC-05 A1). Aynı kodla açılmayan ders dilekçesi varsa 409 `PETITION_DUPLICATE_COURSE`. Günlük kullanıcı hakkı dolduysa 429 `AI_USER_LIMIT_REACHED` (`Retry-After`). Yapay zekâ kullanılamıyorsa 503 `LLM_UNAVAILABLE`; dilekçe elle yazılabilir. Yanıt ~60 sn sürebilir.",
         "operationId": "petitions_draft_petition",
         "requestBody": {
           "content": {
@@ -10852,6 +10852,16 @@
               }
             },
             "description": "Gönderilen veriler geçersiz."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Çok fazla istek gönderdiniz. Lütfen biraz bekleyin."
           },
           "503": {
             "content": {
@@ -11949,7 +11959,7 @@
         ]
       },
       "post": {
-        "description": "Cevap yalnızca açılan dokümanın güncel sürümünden gelir (FR-23); dokümanda yoksa yapay zekâ çağrılmadan `is_not_covered: true` döner. Yapay zekâ servisi yoksa 503 `LLM_UNAVAILABLE`.",
+        "description": "Cevap yalnızca açılan dokümanın güncel sürümünden gelir (FR-23); dokümanda yoksa yapay zekâ çağrılmadan `is_not_covered: true` döner. Günlük kullanıcı hakkı dolduysa 429 `AI_USER_LIMIT_REACHED` (`Retry-After`). Yapay zekâ servisi yoksa 503 `LLM_UNAVAILABLE`.",
         "operationId": "slides_ask_document_question",
         "parameters": [
           {
@@ -12022,6 +12032,16 @@
               }
             },
             "description": "Gönderilen veriler geçersiz."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Çok fazla istek gönderdiniz. Lütfen biraz bekleyin."
           },
           "503": {
             "content": {

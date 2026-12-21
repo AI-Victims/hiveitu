@@ -1207,7 +1207,7 @@ export interface paths {
         put?: never;
         /**
          * AI destekli dilekçe taslağı
-         * @description Tür, ders ve gerekçeden düzenlenebilir bir taslak üretir. Taslak saklanmaz; yayımlamak için düzenlenmiş metin `POST /petitions` ile gönderilir (FR-15, UC-05 A1). Aynı kodla açılmayan ders dilekçesi varsa 409 `PETITION_DUPLICATE_COURSE`. Yapay zekâ kullanılamıyorsa 503 `LLM_UNAVAILABLE`; dilekçe elle yazılabilir. Yanıt ~60 sn sürebilir.
+         * @description Tür, ders ve gerekçeden düzenlenebilir bir taslak üretir. Taslak saklanmaz; yayımlamak için düzenlenmiş metin `POST /petitions` ile gönderilir (FR-15, UC-05 A1). Aynı kodla açılmayan ders dilekçesi varsa 409 `PETITION_DUPLICATE_COURSE`. Günlük kullanıcı hakkı dolduysa 429 `AI_USER_LIMIT_REACHED` (`Retry-After`). Yapay zekâ kullanılamıyorsa 503 `LLM_UNAVAILABLE`; dilekçe elle yazılabilir. Yanıt ~60 sn sürebilir.
          */
         post: operations["petitions_draft_petition"];
         delete?: never;
@@ -1417,7 +1417,7 @@ export interface paths {
         put?: never;
         /**
          * Dokümana soru sor
-         * @description Cevap yalnızca açılan dokümanın güncel sürümünden gelir (FR-23); dokümanda yoksa yapay zekâ çağrılmadan `is_not_covered: true` döner. Yapay zekâ servisi yoksa 503 `LLM_UNAVAILABLE`.
+         * @description Cevap yalnızca açılan dokümanın güncel sürümünden gelir (FR-23); dokümanda yoksa yapay zekâ çağrılmadan `is_not_covered: true` döner. Günlük kullanıcı hakkı dolduysa 429 `AI_USER_LIMIT_REACHED` (`Retry-After`). Yapay zekâ servisi yoksa 503 `LLM_UNAVAILABLE`.
          */
         post: operations["slides_ask_document_question"];
         delete?: never;
@@ -8142,6 +8142,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Çok fazla istek gönderdiniz. Lütfen biraz bekleyin. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Servis şu anda kullanılamıyor. */
             503: {
                 headers: {
@@ -8985,6 +8994,15 @@ export interface operations {
             };
             /** @description Gönderilen veriler geçersiz. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Çok fazla istek gönderdiniz. Lütfen biraz bekleyin. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
