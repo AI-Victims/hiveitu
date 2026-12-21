@@ -55,10 +55,12 @@ QUOTE_MAX = 200
 NOT_COVERED_ANSWER = "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı."
 PROMPT_PATH = Path(__file__).parent / "prompts" / "v2_answer.md"
 
-# #358: `[ai]` bölümünün başlığı. Cevapta küçük biçim farklarıyla gelebilir (`##`, `**…**`,
-# `**### …**`, `_…_`, `:`); kod bu sabit biçimle yeniden yazar. Satırın tamamı başlık olmalı:
-# başta ve sonda yalnızca `#`, `*`, `_`, boşluk (sonda ayrıca `:`) bulunabilir, her sırada.
-AI_SECTION_HEADING = "### AI açıklaması (slaytta yok)"
+# #358: `[ai]` bölümünün başlığı. Prompt modelden `### …` ister; cevapta küçük biçim farklarıyla
+# gelebilir (`##`, `**…**`, `**### …**`, `_…_`, `:`). Kod bu sabit biçimle yeniden yazar: web'in
+# Markdown bileşeni başlık (`###`) tanımaz, kalın yazıyı tanır (PR #360 incelemesi). Satırın tamamı
+# başlık olmalı: başta yalnızca `#`, `*`, `_` ve boşluk; sonda yalnızca `*`, `_`, `:` ve boşluk
+# bulunabilir (sonda `#` olamaz), her sırada.
+AI_SECTION_HEADING = "**AI açıklaması (slaytta yok)**"
 _AI_HEADING = re.compile(
     r"^[ \t]*(?:[#*_][ \t]*)*"
     r"AI[ \t]+açıklaması[ \t]*\([ \t]*slaytta[ \t]+yok[ \t]*\)"
