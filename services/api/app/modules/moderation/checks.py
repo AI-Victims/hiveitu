@@ -296,6 +296,7 @@ def _check(item_type: ItemType, item_id: int) -> bool:
             operation="check",
             subject_type=item_type,
             subject_id=item_id,
+            user_id=content.author_id,  # yalnızca kim için; kullanıcı sınırına sayılmaz (#364)
         )
         _count_paid_answer(db, item_type, item_id, content_version=version)
         db.commit()
