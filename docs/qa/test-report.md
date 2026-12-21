@@ -163,7 +163,21 @@ UTC, testçi M-05). Test edilen commit `/health`'e göre `08d40c8`, betiğin com
 - **Ayrı koşulacak:** MT-US17-01 (ders listesi CSV yükleme) bu koşuda atlandı (`--skip-us17-01`); ayrı bir zaman
   diliminde `--only-us17-01` ile koşulur.
 - Yerel provada `fake` AI yüzünden çalıştırılamayan MT-US16-04 (otomatik moderasyon) burada geçti (3/3).
-- MT-US08/09 prod regresyonu: #360 deploy sonrası Hamza koşacak ⏳
+- **MT-US08/09 prod regresyonu (21 Aralık, #360 deploy sonrası):** `regresyon_api.py --only` ile 8 senaryo Railway'de
+  koşuldu (`ENV=prod`, test edilen commit `/health`'e göre `0343c54`, etiket `prod1221`). Kaynak:
+  `docs/qa/test-rounds/regr_prod_2026-12-21.json`. **8/8 geçti** (5 geçti, 3 geçti (kısmi)); 17 Aralık'ta kalan
+  MT-US09-03 bu koşuda geçti (aynı soru 0,10 sn; 17 Aralık'ta 1,09 sn). Diğer 7 senaryonun durumu ve adım sayıları
+  17 Aralık'la aynı. MT-US08-03'ün 2. adımı ("önceki sürüme dayalı" işareti) ⏳ #42 (soru listesi) nedeniyle
+  çalıştırılmadı. Log adımları Railway logundan elle işaretlendi:
+  - MT-US09-02: ogrenci-b'nin aynı sorusu `qcache hit kind=exact qa_id=30` ✓ (ilk soru için tek AI satırı).
+  - MT-US09-03: harf/noktalama farklı soru `qcache hit kind=exact qa_id=29` ✓, araya yeni AI satırı girmedi ✓.
+  - MT-US08-03: v2'de `qcache hit` yok ✓; `AI kullanımı: ... document_version=2` satırı var ✓.
+  - **Not 1:** ilk deneme MT-US08-01'in 3. adımında durdu (`GET /slides/courses/2/documents` → 403
+    `NOT_COMMUNITY_MEMBER`, ogrenci-a). Neden betikteki `--only` hazırlık eksikliğiydi (hazırlık ogrenci-a'yı X
+    topluluğundan çıkarıyor, tam koşuda MT-US04-01 yeniden katıyor); uygulama hatası değil. Betik düzeltildi (ogrenci-a
+    yalnızca slayt senaryoları seçilince X'e katılır, ogrenci-c hiç katılmaz) ve koşu yeniden yapıldı.
+  - **Not 2:** ilk denemede yüklenen bir test dokümanı (moderator-x, etiket `prod1221`) prod'da kaldı; bu yüzden
+    ikinci koşuda "kütüphanede yeni doküman yok" adımı 2 doküman gösteriyor (17 Aralık'ta 1). Doküman silinmedi.
 
 ### 4.4 Web ve mobil manuel senaryolar
 
@@ -279,7 +293,9 @@ Puanlayıcılar 10 hücrede farklıydı, hepsi karara bağlandı.
 - PDF parçaları bazen madde ortasından bölünüyor (asst-006, a03).
 
 > **Bulgu (önem: orta, prod ölçümü bekleniyor):** `[ai]` cevapları yerelde 11 sn'ye kadar sürdü (r5'te en uzun
-> 11,06 sn); bu NFR-04'ün 10 sn sınırını aşabiliyor. Ölçüm yerel; prod'daki süre ölçülmedi.
+> 11,06 sn); bu NFR-04'ün 10 sn sınırını aşabiliyor. Ölçüm yerel. 21 Aralık prod koşusunda (§4.3) komutsuz bir soru 3,7 sn'de cevaplandı (MT-US09-01;
+> 17 Aralık'ta 46,7 sn), saklanan cevap 0,10 sn'de döndü (MT-US09-03); süreler istemci tarafında, internet üzerinden
+> ölçüldü. `[ai]` komutlu soru prod'da koşulmadı, o süre hâlâ ölçülmedi.
 
 ### 6.2 Performans, güvenlik, kullanılabilirlik ve saha
 
