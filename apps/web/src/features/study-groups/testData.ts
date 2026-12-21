@@ -2,6 +2,7 @@ import { vi } from "vitest";
 
 import type {
   Community,
+  CommunityMember,
   StudyGroup,
   StudyGroupInvitation,
   StudyGroupJoinRequest,
@@ -59,6 +60,13 @@ export function makeMember(
     user: { id, full_name: fullName },
     joined_at: joinedAt,
   };
+}
+
+export function makeCommunityMember(
+  id: number,
+  fullName: string,
+): CommunityMember {
+  return { id, full_name: fullName };
 }
 
 export function makeJoinRequest(

@@ -91,6 +91,10 @@ export function StudyGroupDetailPage({
     () => membersQuery.data?.pages.flatMap((page) => page.items) ?? [],
     [membersQuery.data],
   );
+  const memberIds = useMemo(
+    () => new Set(members.map((member) => member.user.id)),
+    [members],
+  );
 
   const joinRequestsQuery = useJoinRequests(
     validGroupId ? groupId : 0,
@@ -496,6 +500,10 @@ export function StudyGroupDetailPage({
 
                 {isOwner ? (
                   <OwnerManagementSection
+                    key={group.id}
+                    group={group}
+                    memberIds={memberIds}
+                    client={client}
                     joinRequests={joinRequests}
                     isLoadingRequests={joinRequestsQuery.isLoading}
                     requestsError={
