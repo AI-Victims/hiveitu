@@ -7,6 +7,7 @@ import { toApiError } from "../errors";
 import { NewPetitionPage } from "./NewPetitionPage";
 
 const hooks = vi.hoisted(() => ({
+  useAiQuota: vi.fn(),
   useCreatePetition: vi.fn(),
   useCourseSearch: vi.fn(),
   usePetitionDraft: vi.fn(),
@@ -37,6 +38,35 @@ describe("NewPetitionPage", () => {
     hooks.useCreatePetition.mockReturnValue(idleMutation());
     hooks.usePetitionDraft.mockReturnValue(idleMutation());
     hooks.useCourseSearch.mockReturnValue({ isError: false, data: undefined });
+    hooks.useAiQuota.mockReturnValue({ data: undefined });
+  });
+
+  const quota = (limit: number | null, remaining: number | null) => ({
+    data: { limit, used: 0, remaining, resets_at: "2026-12-16T00:00:00Z" },
+  });
+
+  it("taslak düğmesinin altında kalan AI hakkını gösterir (#403)", () => {
+    hooks.useAiQuota.mockReturnValue(quota(1000, 350));
+
+    const html = render();
+
+    expect(html).toContain("Bugünkü AI hakkınızdan kalan: %35 · Saat 03:00&#x27;te yenilenir");
+    expect(html.indexOf("AI ile taslak oluştur")).toBeLessThan(html.indexOf("Bugünkü AI hakkınızdan"));
+    expect(html.indexOf("Bugünkü AI hakkınızdan")).toBeLessThan(html.indexOf("Başlık"));
+  });
+
+  it("hak dolunca doldu der", () => {
+    hooks.useAiQuota.mockReturnValue(quota(1000, 0));
+
+    expect(render()).toContain("Bugünkü AI hakkınız doldu · Saat 03:00&#x27;te yenilenir");
+  });
+
+  it("sınır yoksa ya da veri gelmediyse satırı göstermez", () => {
+    hooks.useAiQuota.mockReturnValue(quota(null, null));
+    expect(render()).not.toContain("AI hakkınız");
+
+    hooks.useAiQuota.mockReturnValue({ data: undefined });
+    expect(render()).not.toContain("AI hakkınız");
   });
 
   it("tür seçimi, ders araması ve metin alanlarını gösterir", () => {

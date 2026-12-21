@@ -27,7 +27,7 @@ QUESTION = "TCP el sıkışması nasıl yapılır?"
 NOT_COVERED_QUESTION = "Fotosentez hangi organelde olur"
 LIMIT = 100
 LIMIT_MESSAGE = (
-    "Bugünkü AI kullanım hakkın doldu. Hakkın her gün saat 03:00'te (Türkiye saati) yenilenir."
+    "Bugünkü AI kullanım hakkınız doldu. Hakkınız her gün saat 03:00'te (Türkiye saati) yenilenir."
 )
 NOW = datetime(2026, 12, 15, 23, 0, 0)  # gün dönümüne 3600 sn
 

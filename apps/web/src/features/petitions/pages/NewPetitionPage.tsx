@@ -22,6 +22,7 @@ import {
   useCreatePetition,
   usePetitionDraft,
 } from "../api";
+import { AiQuotaLine } from "../components/AiQuotaLine";
 import { CourseSearchField } from "../components/CourseSearchField";
 import {
   LIMITS,
@@ -175,6 +176,7 @@ export function NewPetitionPage() {
         >
           {draft.isPending ? "Taslak hazırlanıyor…" : "AI ile taslak oluştur"}
         </Button>
+        <AiQuotaLine />
         {draft.isPending && (
           <Typography variant="body2" color="text.secondary" role="status" sx={{ mt: 1 }}>
             Taslak hazırlanıyor; bu işlem bir dakika kadar sürebilir. Sayfadan ayrılmayın.

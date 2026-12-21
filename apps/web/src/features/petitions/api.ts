@@ -18,6 +18,7 @@ export type PetitionCreate = components["schemas"]["PetitionCreate"];
 export type PetitionDraftIn = components["schemas"]["PetitionDraftIn"];
 export type PetitionDraft = components["schemas"]["PetitionDraftOut"];
 export type CourseSummary = components["schemas"]["CourseSummaryOut"];
+export type DailyQuota = components["schemas"]["DailyQuotaOut"];
 
 /** Testlerde sahte istemci verebilmek için yalnızca kullanılan yüzey. */
 export type PetitionsApi = Pick<typeof api, "GET" | "POST" | "PUT" | "DELETE">;
@@ -38,6 +39,9 @@ export const petitionKeys = {
 };
 
 export const courseSearchKey = (q: string) => ["courses", "search", q] as const;
+
+/** Bugünkü kalan AI hakkı (#403); slayt asistanı da aynı anahtarı kullanır. */
+export const aiQuotaKey = ["ai-usage", "me"] as const;
 
 export function petitionListOptions(
   client: PetitionsApi,
@@ -83,6 +87,19 @@ export function courseSearchOptions(client: PetitionsApi, q: string) {
       if (data === undefined) throw toApiError(error, response);
       return data.items;
     },
+  });
+}
+
+/** Hata gelirse satır gizlenir; tekrar denemeye gerek yok. */
+export function aiQuotaOptions(client: PetitionsApi) {
+  return queryOptions({
+    queryKey: aiQuotaKey,
+    queryFn: async (): Promise<DailyQuota> => {
+      const { data, error, response } = await client.GET("/api/v1/ai-usage/me");
+      if (data === undefined) throw toApiError(error, response);
+      return data;
+    },
+    retry: false,
   });
 }
 
@@ -138,9 +155,16 @@ export function useCreatePetition() {
   });
 }
 
+export function useAiQuota() {
+  return useQuery(aiQuotaOptions(api));
+}
+
 export function usePetitionDraft() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: PetitionDraftIn) => draftPetition(api, body),
+    // Taslak da 429 da bugünkü hakkı değiştirmiş olabilir (#403).
+    onSettled: () => queryClient.invalidateQueries({ queryKey: aiQuotaKey }),
   });
 }
 

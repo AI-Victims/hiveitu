@@ -261,6 +261,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai-usage/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bugünkü kalan AI hakkım
+         * @description Slayt cevabı ve dilekçe taslağının ortak günlük hakkı. Sınır kontrolüyle aynı hesap kullanılır. Sınır yoksa ya da kullanıcı yöneticiyse `limit` ve `remaining` `null`'dır.
+         */
+        get: operations["ai_usage_get_my_daily_quota"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/handoff": {
         parameters: {
             query?: never;
@@ -2274,6 +2294,33 @@ export interface components {
              * @example 2026-2027-bahar
              */
             term_code: string;
+        };
+        /**
+         * DailyQuotaOut
+         * @description Kullanıcının bugünkü (UTC) AI hakkı: slayt cevabı ve dilekçe taslağı ortak havuz.
+         */
+        DailyQuotaOut: {
+            /**
+             * Limit
+             * @description Günlük token sınırı; `null`: sınır yok (ayar boş ya da kullanıcı yönetici).
+             */
+            limit: number | null;
+            /**
+             * Remaining
+             * @description Kalan token; sınır doluysa 0, sınır yoksa `null`.
+             */
+            remaining: number | null;
+            /**
+             * Resets At
+             * Format: date-time
+             * @description Hakkın yenileneceği an: bir sonraki UTC gece yarısı (Türkiye saatiyle 03:00).
+             */
+            resets_at: string;
+            /**
+             * Used
+             * @description Bugün kullanılan token (input + output).
+             */
+            used: number;
         };
         /**
          * DemandChoiceOut
@@ -4766,6 +4813,35 @@ export interface operations {
             };
             /** @description Gönderilen veriler geçersiz. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ai_usage_get_my_daily_quota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyQuotaOut"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

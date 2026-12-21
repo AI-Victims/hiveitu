@@ -16,10 +16,12 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 
 import { type Answer, useAskQuestion, useCourseDocuments, useDocumentQuestions } from "../api";
+import { AiQuotaLine, refreshAiQuota } from "../components/AiQuotaLine";
 import { JoinPrompt } from "../components/JoinPrompt";
 import { SharedQuestionsSection } from "../components/SharedQuestionsSection";
 import { Markdown } from "../components/Markdown";
@@ -90,6 +92,7 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
   const documents = useCourseDocuments(courseId);
   const ask = useAskQuestion(documentId);
   const questions = useDocumentQuestions(documentId);
+  const queryClient = useQueryClient();
   const [question, setQuestion] = useState("");
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const sending = useRef(false);
@@ -144,6 +147,8 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
       },
       onSettled: () => {
         sending.current = false;
+        // Cevap da 429 da bugünkü hakkı değiştirmiş olabilir (#403).
+        void refreshAiQuota(queryClient);
       },
     });
   };
@@ -228,6 +233,7 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
             <Typography variant="body2">Cevap hazırlanıyor, bu birkaç saniye sürebilir…</Typography>
           </Stack>
         )}
+        <AiQuotaLine />
         <Button type="submit" variant="contained" disabled={ask.isPending || trimmed === ""} sx={{ alignSelf: "flex-end" }}>
           Sor
         </Button>
