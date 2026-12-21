@@ -4,7 +4,6 @@ import {
   AlertTitle,
   Box,
   Button,
-  Chip,
   CircularProgress,
   Dialog,
   DialogActions,
@@ -24,7 +23,7 @@ import { type Answer, useAskQuestion, useCourseDocuments, useDocumentQuestions }
 import { JoinPrompt } from "../components/JoinPrompt";
 import { SharedQuestionsSection } from "../components/SharedQuestionsSection";
 import { Markdown } from "../components/Markdown";
-import { BackLink, Loading, RetryAlert, parseId, useSlidesBase, wrapText } from "../components/common";
+import { BackLink, Loading, RetryAlert, SourceSlides, parseId, useSlidesBase, wrapText } from "../components/common";
 import { errorMessage, isNotMember, retryPages } from "../errors";
 
 const QUESTION_MAX = 1000;
@@ -180,13 +179,7 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
                 <Box sx={{ mt: 1 }}>
                   <Markdown text={answer.answer_text} />
                 </Box>
-                {answer.page_refs.length > 0 && (
-                  <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", mt: 1 }} role="group" aria-label="Kaynak slaytlar">
-                    {answer.page_refs.map((page) => (
-                      <Chip key={page} size="small" color="primary" variant="outlined" label={`Slayt ${page}`} />
-                    ))}
-                  </Stack>
-                )}
+                <SourceSlides pages={answer.page_refs} />
               </>
             )}
             <NewAnswer
