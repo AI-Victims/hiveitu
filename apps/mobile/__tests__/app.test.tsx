@@ -59,7 +59,7 @@ const TAB_ICONS = {
   İlanlar: ["bullhorn-outline", "bullhorn"],
   Bildirimler: ["bell-outline", "bell"],
 } as const;
-const light = themeFor("light").colors;
+const light = themeFor("kehribar-light").colors;
 
 // tokenStore modül düzeyinde tekil (bellek önbelleği); her test onu kendisi ayarlar.
 beforeEach(async () => {
@@ -163,7 +163,7 @@ test("seçili sekmede dolu ikon ve ana renk, diğerlerinde çizgi ikon ve ikinci
   await renderRouter(APP_DIR);
   await screen.findByRole("button", { name: "Keşfet" });
 
-  expect(await visibleIcon("Keşfet")).toEqual({ name: "compass", color: light.textPrimary });
+  expect(await visibleIcon("Keşfet")).toEqual({ name: "compass", color: light.primary });
   for (const title of ["Dersler", "İlanlar", "Bildirimler"] as const) {
     expect(await visibleIcon(title)).toEqual({ name: TAB_ICONS[title][0], color: light.textSecondary });
   }
@@ -171,7 +171,7 @@ test("seçili sekmede dolu ikon ve ana renk, diğerlerinde çizgi ikon ve ikinci
   await fireEvent.press(screen.getByRole("button", { name: "Bildirimler" }));
 
   await waitFor(() => expect(screen).toHavePathname("/notifications"));
-  expect(await visibleIcon("Bildirimler")).toEqual({ name: "bell", color: light.textPrimary });
+  expect(await visibleIcon("Bildirimler")).toEqual({ name: "bell", color: light.primary });
   expect(await visibleIcon("Keşfet")).toEqual({ name: "compass-outline", color: light.textSecondary });
 });
 
@@ -278,22 +278,26 @@ test("tümünü okundu işaretleyince sekme rozeti kalkar", async () => {
   expect(screen.queryByRole("button", { name: /Bildirimler, \d+ okunmamış/ })).toBeNull();
 });
 
-test("üst çubuktaki avatar yan menüyü açar; menüde profil bilgisi ve bağlantılar var", async () => {
+test("sol üstte profil düğmesi yok; sağdaki hızlı geçiş profili ve bağlantıları gösterir", async () => {
   await signedInBefore();
   await renderRouter(APP_DIR);
   expect(await screen.findByRole("header", { name: "Keşfet" })).toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: "Menüyü aç" })).toBeNull();
 
-  await fireEvent.press(screen.getByRole("button", { name: "Menüyü aç" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Hızlı geçiş menüsünü aç" }));
 
-  expect(await screen.findByTestId("side-drawer")).toBeOnTheScreen();
+  expect(await screen.findByTestId("quick-access-sheet")).toBeOnTheScreen();
   expect(await screen.findByText("@ayse")).toBeOnTheScreen();
   expect(screen.getAllByText("Ayşe Yılmaz").length).toBeGreaterThan(0);
-  expect(await screen.findByText("3")).toBeOnTheScreen();
+  expect(await screen.findByLabelText("3 rozet, 2 topluluk")).toBeOnTheScreen();
   expect(screen.getByText(/Rozet$/)).toBeOnTheScreen();
   // Web'deki sol menüyle aynı sıra (#370); mobilde sayfası olmayanlar ve Hesabım yok.
-  expect(screen.getAllByRole("link").map((link) => link.props.accessibilityLabel)).toEqual([
+  const links = screen
+    .getAllByRole("link")
+    .filter((link) => link.props.accessibilityLabel !== "Hızlı geçiş menüsünü kapat");
+  expect(links.map((link) => link.props.accessibilityLabel)).toEqual([
     "Etkinlikler",
-    "Ders Kataloğu",
+    "Dersler",
     "İlanlar",
     "Bildirimler",
     "Çalışma Grupları",
@@ -309,81 +313,112 @@ test("üst çubuktaki avatar yan menüyü açar; menüde profil bilgisi ve bağl
   await fireEvent.press(screen.getByRole("link", { name: "Profil" }));
 
   await waitFor(() => expect(screen).toHavePathname("/profile"));
-  await waitFor(() => expect(screen.queryByTestId("side-drawer")).toBeNull());
+  await waitFor(() => expect(screen.queryByTestId("quick-access-sheet")).toBeNull());
 });
 
-test("yan menüdeki ders bağlantıları Dersler sekmesini ilgili bölümle açar (#370)", async () => {
+test("hızlı geçişteki ders bağlantıları Dersler sekmesini ilgili bölümle açar (#370)", async () => {
   await signedInBefore();
   await renderRouter(APP_DIR);
-  await fireEvent.press(await screen.findByRole("button", { name: "Menüyü aç" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Hızlı geçiş menüsünü aç" }));
   await fireEvent.press(await screen.findByRole("link", { name: "Slayt Asistanı" }));
 
   await waitFor(() => expect(screen).toHavePathname("/courses"));
   expect(screen).toHaveSearchParams(expect.objectContaining({ section: "slides" }));
 });
 
-test("yan menüde Çıkış yap kırmızıdır (#370)", async () => {
+test("hızlı geçişte Çıkış yap kırmızıdır (#370)", async () => {
   await signedInBefore();
   await renderRouter(APP_DIR);
-  await fireEvent.press(await screen.findByRole("button", { name: "Menüyü aç" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Hızlı geçiş menüsünü aç" }));
   const signOut = await screen.findByRole("button", { name: "Çıkış yap" });
   expect(within(signOut).getByText("Çıkış yap")).toHaveStyle({
-    color: themeFor("light").colors.error,
+    color: themeFor("kehribar-light").colors.error,
   });
 });
 
-test("arka plana dokununca yan menü kapanır", async () => {
+test("dışarı dokununca hızlı geçiş paneli kapanır", async () => {
   await signedInBefore();
   await renderRouter(APP_DIR);
-  await fireEvent.press(await screen.findByRole("button", { name: "Menüyü aç" }));
-  expect(await screen.findByTestId("side-drawer")).toBeOnTheScreen();
+  await fireEvent.press(await screen.findByRole("button", { name: "Hızlı geçiş menüsünü aç" }));
+  expect(await screen.findByTestId("quick-access-sheet")).toBeOnTheScreen();
 
-  // Menü açıkken ekran okuyucu yalnızca menüyü görür (accessibilityViewIsModal); katman gizlidir.
+  // Panel açıkken ekran okuyucu yalnızca paneli görür (accessibilityViewIsModal); katman gizlidir.
   await fireEvent.press(
-    screen.getByRole("button", { name: "Menüyü kapat", includeHiddenElements: true }),
-  );
-
-  await waitFor(() => expect(screen.queryByTestId("side-drawer")).toBeNull());
-  expect(screen).toHavePathname("/");
-});
-
-test("Görünüm'den koyu mod ve koyu tema seçilir; renkler değişir ve seçim saklanır", async () => {
-  await signedInBefore();
-  await renderRouter(APP_DIR);
-  await fireEvent.press(await screen.findByRole("button", { name: "Menüyü aç" }));
-  await fireEvent.press(await screen.findByRole("button", { name: "Tema seç" }));
-
-  expect(await screen.findByRole("header", { name: "Görünüm" })).toBeOnTheScreen();
-  expect(screen.getByRole("radio", { name: "Cihaz ayarını kullan" })).toBeChecked();
-  expect(screen.getByRole("radio", { name: "Lacivert" })).toBeChecked();
-
-  await fireEvent.press(screen.getByRole("radio", { name: "Açık" }));
-
-  expect(screen.getByRole("radio", { name: "Açık" })).toBeChecked();
-  expect((await visibleIcon("Keşfet")).color).toBe(themeFor("dim").colors.textPrimary);
-  await waitFor(() =>
-    expect(JSON.parse(mockItems.get(THEME_PREFERENCE_KEY) ?? "null")).toEqual({
-      mode: "dark",
-      darkVariant: "dim",
+    screen.getByRole("button", {
+      name: "Hızlı geçiş menüsünü dışarıdan kapat",
+      includeHiddenElements: true,
     }),
   );
 
-  await fireEvent.press(screen.getByRole("radio", { name: "Siyah" }));
-  expect((await visibleIcon("Keşfet")).color).toBe(themeFor("dark").colors.textPrimary);
+  await waitFor(() => expect(screen.queryByTestId("quick-access-sheet")).toBeNull());
+  expect(screen).toHavePathname("/");
+});
 
-  await fireEvent.press(screen.getByRole("radio", { name: "Kapalı" }));
-  expect((await visibleIcon("Keşfet")).color).toBe(light.textPrimary);
+test("Görünüm'den koyu mod ve renk teması seçilir; renkler değişir ve seçim saklanır", async () => {
+  await signedInBefore();
+  await renderRouter(APP_DIR);
+  await fireEvent.press(await screen.findByRole("button", { name: "Hızlı geçiş menüsünü aç" }));
+
+  expect(await screen.findByRole("header", { name: "Hızlı geçiş" })).toBeOnTheScreen();
+  expect(screen.getByRole("switch", { name: "Koyu mod" })).not.toBeChecked();
+  expect(screen.getByRole("radio", { name: "Kehribar" })).toBeChecked();
+  for (const label of ["Taş", "Vişne", "Çivit"]) {
+    expect(screen.getByRole("radio", { name: label })).toBeOnTheScreen();
+  }
+  expect(screen.queryByRole("radio", { name: "Adaçayı" })).toBeNull();
+  expect(screen.queryByText("Kehribar")).toBeNull();
+
+  await fireEvent(screen.getByRole("switch", { name: "Koyu mod" }), "valueChange", true);
+
+  expect(screen.getByRole("switch", { name: "Koyu mod" })).toBeChecked();
+  expect((await visibleIcon("Keşfet")).color).toBe(themeFor("kehribar-dark").colors.primary);
+  await waitFor(() =>
+    expect(JSON.parse(mockItems.get(THEME_PREFERENCE_KEY) ?? "null")).toEqual({
+      mode: "dark",
+      palette: "kehribar",
+    }),
+  );
+
+  await fireEvent.press(screen.getByRole("radio", { name: "Vişne" }));
+  expect((await visibleIcon("Keşfet")).color).toBe(themeFor("visne-dark").colors.primary);
+  await waitFor(() =>
+    expect(JSON.parse(mockItems.get(THEME_PREFERENCE_KEY) ?? "null")).toEqual({
+      mode: "dark",
+      palette: "visne",
+    }),
+  );
+
+  await fireEvent(screen.getByRole("switch", { name: "Koyu mod" }), "valueChange", false);
+  expect((await visibleIcon("Keşfet")).color).toBe(themeFor("visne-light").colors.primary);
 });
 
 test("saklanan görünüm tercihi açılışta uygulanır", async () => {
-  mockItems.set(THEME_PREFERENCE_KEY, JSON.stringify({ mode: "dark", darkVariant: "dark" }));
+  mockItems.set(THEME_PREFERENCE_KEY, JSON.stringify({ mode: "dark", palette: "arduvaz" }));
   await signedInBefore();
   await renderRouter(APP_DIR);
   await screen.findByRole("button", { name: "Keşfet" });
 
   await waitFor(() =>
-    expect(visibleIconNow("Keşfet").color).toBe(themeFor("dark").colors.textPrimary),
+    expect(visibleIconNow("Keşfet").color).toBe(themeFor("arduvaz-dark").colors.primary),
   );
+});
+
+test("sağ üstteki hızlı geçiş paneli bölümleri ve paylaşılan görünüm kontrollerini gösterir", async () => {
+  await signedInBefore();
+  await renderRouter(APP_DIR);
+  await screen.findByRole("header", { name: "Keşfet" });
+
+  await fireEvent.press(screen.getByRole("button", { name: "Hızlı geçiş menüsünü aç" }));
+
+  expect(await screen.findByRole("header", { name: "Hızlı geçiş" })).toBeOnTheScreen();
+  expect(screen.getByRole("link", { name: "Etkinlikler" })).toBeSelected();
+  expect(screen.getByRole("link", { name: "Dersler" })).not.toBeSelected();
+  expect(screen.getByRole("button", { name: "Tüm ayarlar" })).toBeOnTheScreen();
+  expect(screen.getByRole("switch", { name: "Koyu mod" })).toBeOnTheScreen();
+  expect(screen.getByRole("radio", { name: "Vişne" })).toBeOnTheScreen();
+
+  await fireEvent(screen.getByRole("switch", { name: "Koyu mod" }), "valueChange", true);
+  expect((await visibleIcon("Keşfet")).color).toBe(themeFor("kehribar-dark").colors.primary);
 });
 
 test("menüyü açan sol kenar şeridi yalnızca sekmelerin kök ekranlarında var", async () => {

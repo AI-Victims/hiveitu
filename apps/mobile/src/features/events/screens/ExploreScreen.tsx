@@ -146,37 +146,40 @@ export default function ExploreScreen() {
     const selectedEvents = selected ? (byLocation.get(selected.id) ?? []) : [];
     content = (
       <View style={styles.fill}>
-        <CampusMap
-          locations={locations.data ?? []}
-          eventsByLocation={byLocation}
-          selectedId={selectedId}
-          onSelect={setSelectedId}
-        />
-        <Pressable
-          style={({ pressed }) => [styles.pickerButton, pressed && styles.pressed]}
-          accessibilityRole="button"
-          accessibilityLabel="Lokasyon seçin"
-          accessibilityHint={selected ? `Seçili: ${selected.name}` : undefined}
-          onPress={() => setPickerOpen(true)}
-        >
-          <MaterialCommunityIcons
-            name="map-marker-outline"
-            size={18}
-            style={{ color: theme.colors.textPrimary }}
-            accessibilityElementsHidden
-            importantForAccessibility="no"
+        <View style={styles.mapArea}>
+          <CampusMap
+            locations={locations.data ?? []}
+            eventsByLocation={byLocation}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
           />
-          <Text style={styles.pickerButtonText} numberOfLines={1}>
-            {selected ? selected.name : "Lokasyon seçin"}
-          </Text>
-          <MaterialCommunityIcons
-            name="chevron-down"
-            size={18}
-            style={{ color: theme.colors.textSecondary }}
-            accessibilityElementsHidden
-            importantForAccessibility="no"
-          />
-        </Pressable>
+          <Pressable
+            style={({ pressed }) => [styles.pickerButton, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Lokasyon seçin"
+            accessibilityHint={selected ? `Seçili: ${selected.name}` : undefined}
+            onPress={() => setPickerOpen(true)}
+          >
+            <MaterialCommunityIcons
+              name="map-marker-outline"
+              size={18}
+              style={{ color: theme.colors.textPrimary }}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            />
+            <Text style={styles.pickerButtonText} numberOfLines={1}>
+              {selected ? selected.name : "Lokasyon seçin"}
+            </Text>
+            <MaterialCommunityIcons
+              name="chevron-down"
+              size={18}
+              style={{ color: theme.colors.textSecondary }}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            />
+          </Pressable>
+          <ComposeButton />
+        </View>
         <LocationPicker
           visible={pickerOpen}
           locations={locations.data ?? []}
@@ -188,7 +191,7 @@ export default function ExploreScreen() {
           }}
           onClose={() => setPickerOpen(false)}
         />
-        <View style={styles.panel}>
+        <View style={[styles.panel, !selected && styles.panelCompact]}>
           {selected ? (
             <>
               <View style={styles.panelHeader}>
@@ -208,7 +211,7 @@ export default function ExploreScreen() {
               )}
             </>
           ) : (
-            <Text style={styles.emptyText}>
+            <Text style={[styles.emptyText, styles.instructions]} numberOfLines={2}>
               Etkinliklerini görmek için haritada bir yere dokunun ya da yukarıdan lokasyon seçin.
             </Text>
           )}
@@ -286,7 +289,7 @@ export default function ExploreScreen() {
         ) : null}
       </View>
       {content}
-      <ComposeButton />
+      {view === "map" && !failed && !loading ? null : <ComposeButton />}
     </SafeAreaView>
   );
 }
@@ -336,6 +339,9 @@ const useStyles = createStyles((theme) =>
     fill: {
       flex: 1,
     },
+    mapArea: {
+      flex: 1,
+    },
     header: {
       paddingHorizontal: theme.spacing[4],
       paddingTop: theme.spacing[2],
@@ -382,7 +388,7 @@ const useStyles = createStyles((theme) =>
       borderColor: theme.colors.border,
       backgroundColor: theme.colors.background,
       elevation: 3,
-      shadowColor: "#000",
+      shadowColor: theme.colors.shadow,
       shadowOpacity: 0.15,
       shadowRadius: 6,
       shadowOffset: { width: 0, height: 2 },
@@ -402,6 +408,10 @@ const useStyles = createStyles((theme) =>
       backgroundColor: theme.colors.surface,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.colors.border,
+    },
+    panelCompact: {
+      paddingTop: theme.spacing[2],
+      paddingBottom: theme.spacing[2],
     },
     panelHeader: {
       flexDirection: "row",
@@ -446,6 +456,9 @@ const useStyles = createStyles((theme) =>
       color: theme.colors.textSecondary,
       fontSize: theme.fontSize.md,
       textAlign: "center",
+    },
+    instructions: {
+      fontSize: theme.fontSize.sm,
     },
     errorText: {
       color: theme.colors.error,

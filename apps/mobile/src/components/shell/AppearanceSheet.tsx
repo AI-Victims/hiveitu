@@ -1,30 +1,18 @@
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import type { DarkVariant, ThemeMode } from "@/lib/themePreference";
-import { createStyles, useTheme, useThemePreference } from "@/theme";
+import { createStyles, useTheme } from "@/theme";
 
-const MODES: { value: ThemeMode; label: string }[] = [
-  { value: "light", label: "Kapalı" },
-  { value: "dark", label: "Açık" },
-  { value: "system", label: "Cihaz ayarını kullan" },
-];
-
-const VARIANTS: { value: DarkVariant; label: string; hint: string }[] = [
-  { value: "dim", label: "Lacivert", hint: "İTÜ lacivertine çalan koyu ton" },
-  { value: "dark", label: "Siyah", hint: "Tam siyah, OLED ekranda pil dostu" },
-];
+import { AppearanceControls } from "./AppearanceControls";
 
 /**
- * Görünüm penceresi (#362): X'teki "Görünüm" ayarı gibi koyu modu (kapalı / açık / cihaz) ve
- * koyu temayı (lacivert / siyah) seçtirir. Seçim hemen uygulanır ve cihazda saklanır.
+ * Görünüm penceresi (#362): açık/koyu mod anahtarı ve isimsiz dört renk paleti kutusu.
+ * Seçim hemen uygulanır ve cihazda saklanır.
  */
 export function AppearanceSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const styles = useStyles();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { preference, setPreference } = useThemePreference();
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -43,33 +31,7 @@ export function AppearanceSheet({ visible, onClose }: { visible: boolean; onClos
           <Text style={styles.title} accessibilityRole="header">
             Görünüm
           </Text>
-
-          <Text style={styles.sectionTitle}>Koyu mod</Text>
-          <View accessibilityRole="radiogroup">
-            {MODES.map(({ value, label }) => (
-              <Option
-                key={value}
-                label={label}
-                selected={preference.mode === value}
-                onPress={() => setPreference({ ...preference, mode: value })}
-              />
-            ))}
-          </View>
-
-          <View style={styles.divider} />
-          <Text style={styles.sectionTitle}>Koyu tema</Text>
-          <View accessibilityRole="radiogroup">
-            {VARIANTS.map(({ value, label, hint }) => (
-              <Option
-                key={value}
-                label={label}
-                hint={hint}
-                selected={preference.darkVariant === value}
-                onPress={() => setPreference({ ...preference, darkVariant: value })}
-              />
-            ))}
-          </View>
-
+          <AppearanceControls />
           <Pressable
             style={styles.done}
             accessibilityRole="button"
@@ -81,43 +43,6 @@ export function AppearanceSheet({ visible, onClose }: { visible: boolean; onClos
         </View>
       </View>
     </Modal>
-  );
-}
-
-function Option({
-  label,
-  hint,
-  selected,
-  onPress,
-}: {
-  label: string;
-  hint?: string;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  const styles = useStyles();
-  const theme = useTheme();
-  return (
-    <Pressable
-      style={styles.option}
-      accessibilityRole="radio"
-      accessibilityLabel={label}
-      accessibilityHint={hint}
-      accessibilityState={{ checked: selected }}
-      onPress={onPress}
-    >
-      <View style={styles.optionText}>
-        <Text style={styles.optionLabel}>{label}</Text>
-        {hint ? <Text style={styles.optionHint}>{hint}</Text> : null}
-      </View>
-      <MaterialCommunityIcons
-        name={selected ? "radiobox-marked" : "radiobox-blank"}
-        size={24}
-        style={{ color: selected ? theme.colors.primary : theme.colors.textSecondary }}
-        accessibilityElementsHidden
-        importantForAccessibility="no"
-      />
-    </Pressable>
   );
 }
 
@@ -154,33 +79,6 @@ const useStyles = createStyles((theme) =>
       fontWeight: theme.fontWeight.bold,
       textAlign: "center",
       marginBottom: theme.spacing[3],
-    },
-    sectionTitle: {
-      color: theme.colors.textSecondary,
-      fontSize: theme.fontSize.sm,
-      fontWeight: theme.fontWeight.semibold,
-      marginTop: theme.spacing[2],
-      marginBottom: theme.spacing[1],
-    },
-    divider: {
-      height: StyleSheet.hairlineWidth,
-      backgroundColor: theme.colors.border,
-      marginVertical: theme.spacing[2],
-    },
-    option: {
-      minHeight: theme.minTouchTarget + theme.spacing[1],
-      flexDirection: "row",
-      alignItems: "center",
-      gap: theme.spacing[3],
-    },
-    optionText: { flex: 1 },
-    optionLabel: {
-      color: theme.colors.textPrimary,
-      fontSize: theme.fontSize.md,
-    },
-    optionHint: {
-      color: theme.colors.textSecondary,
-      fontSize: theme.fontSize.xs,
     },
     done: {
       minHeight: theme.minTouchTarget,

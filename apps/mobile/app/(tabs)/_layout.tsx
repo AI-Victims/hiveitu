@@ -12,8 +12,9 @@ type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
 /**
  * Sekme sırası, Türkçe başlıklar ve ikonlar (#362, X tarzı). `name` = `app/(tabs)/` altındaki
- * route dosyası. Seçili sekmede dolu, diğerlerinde çizgi ikon kullanılır; sekme çubuğunda yazı
- * yoktur. Profil sekme çubuğunda değil, üst çubuktaki avatarla açılan yan menüdedir.
+ * route dosyası. Seçili sekmede dolu ikon ve tema vurgu rengi kullanılır; her ikonun altında
+ * kısa Türkçe etiketi durur. Profil sekme çubuğunda değil, üst çubuktaki avatarla açılan yan
+ * menüdedir.
  */
 const TABS: { name: string; title: string; icon: IconName; activeIcon: IconName }[] = [
   { name: "index", title: "Keşfet", icon: "compass-outline", activeIcon: "compass" },
@@ -46,14 +47,17 @@ export default function TabsLayout() {
         screenOptions={({ route }) => ({
           headerShown: !STACK_TABS.has(route.name),
           header: ({ options }) => <AppHeader title={options.title ?? ""} />,
-          tabBarShowLabel: false,
+          tabBarShowLabel: true,
+          tabBarLabelPosition: "below-icon",
+          tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
+          tabBarItemStyle: { minHeight: theme.minTouchTarget },
           // Sekmeler arası yumuşak geçiş ve dalga efekti olmayan düğme (#366).
           animation: "shift",
           tabBarButton: (props) => <TabBarButton {...props} />,
-          tabBarActiveTintColor: theme.colors.textPrimary,
+          tabBarActiveTintColor: theme.colors.primary,
           tabBarInactiveTintColor: theme.colors.textSecondary,
           tabBarStyle: {
-            minHeight: theme.minTouchTarget,
+            minHeight: 60,
             backgroundColor: theme.colors.background,
             borderTopColor: theme.colors.border,
           },

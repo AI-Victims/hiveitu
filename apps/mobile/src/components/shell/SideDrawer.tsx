@@ -44,7 +44,7 @@ export const DRAWER_LINKS: {
 }[] = [
   { label: "Etkinlikler", icon: "calendar-blank-outline", pathname: "/" },
   {
-    label: "Ders Kataloğu",
+    label: "Dersler",
     icon: "school-outline",
     pathname: "/courses",
     section: "catalog",
@@ -365,21 +365,6 @@ function DrawerContent({ onClose }: { onClose: () => void }) {
         </Text>
       </Pressable>
 
-      <View style={styles.spacer} />
-      <Pressable
-        style={styles.themeButton}
-        accessibilityRole="button"
-        accessibilityLabel="Tema seç"
-        onPress={openAppearance}
-      >
-        <MaterialCommunityIcons
-          name="weather-night"
-          size={24}
-          style={{ color: theme.colors.textPrimary }}
-          accessibilityElementsHidden
-          importantForAccessibility="no"
-        />
-      </Pressable>
     </View>
   );
 }
@@ -477,13 +462,6 @@ const useStyles = createStyles((theme) =>
     smallLinkText: {
       color: theme.colors.textPrimary,
       fontSize: theme.fontSize.md,
-    },
-    spacer: { flex: 1 },
-    themeButton: {
-      width: theme.minTouchTarget,
-      height: theme.minTouchTarget,
-      justifyContent: "center",
-      marginBottom: theme.spacing[2],
     },
   }),
 );
