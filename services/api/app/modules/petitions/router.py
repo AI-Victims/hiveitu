@@ -69,9 +69,9 @@ def create_petition(
     "kullanılamıyorsa 503 `LLM_UNAVAILABLE`; dilekçe elle yazılabilir. Yanıt ~60 sn sürebilir.",
 )
 def draft_petition(
-    payload: PetitionDraftIn, _: CurrentUser = Depends(_students), db: Session = Depends(get_db)
+    payload: PetitionDraftIn, user: CurrentUser = Depends(_students), db: Session = Depends(get_db)
 ) -> PetitionDraftOut:
-    return drafts.draft_petition(db, payload)
+    return drafts.draft_petition(db, payload, user_id=user.id, roles=user.roles)
 
 
 @router.get(

@@ -9,6 +9,7 @@ döner (#247).
 
 import logging
 import re
+from collections.abc import Collection
 from functools import lru_cache
 from pathlib import Path
 
@@ -16,7 +17,8 @@ from pydantic import ConfigDict, ValidationError
 from sqlalchemy.orm import Session
 
 from app.core.llm import LLMResult, LLMSlots, LLMUnavailableError, StopReason, get_llm_service
-from app.modules.ai_usage.public import budget_exhausted, record_usage
+from app.modules.ai_usage.public import budget_exhausted, ensure_within_user_limit, record_usage
+from app.modules.users.public import Role
 
 from . import service
 from .models import PetitionType
@@ -49,8 +51,14 @@ class _Reply(PetitionDraftOut):
     model_config = ConfigDict(strict=True, extra="forbid")
 
 
-def draft_petition(db: Session, payload: PetitionDraftIn) -> PetitionDraftOut:
-    """Dilekçe taslağı üretir; hiçbir şey saklamaz (kullanım kaydı hariç, NFR-12)."""
+def draft_petition(
+    db: Session, payload: PetitionDraftIn, *, user_id: int, roles: Collection[Role]
+) -> PetitionDraftOut:
+    """Dilekçe taslağı üretir; hiçbir şey saklamaz (kullanım kaydı hariç, NFR-12).
+
+    Bütçe kalmışsa isteyenin günlük AI hakkına bakılır (#364): doluysa 429
+    `AI_USER_LIMIT_REACHED`; yöneticiler sınırsız.
+    """
     if payload.type == PetitionType.UNOFFERED_COURSE:
         # Yayımlanamayacak bir taslak için AI çağrılmaz.
         service.ensure_code_is_free(db, payload.course_code)
@@ -58,13 +66,16 @@ def draft_petition(db: Session, payload: PetitionDraftIn) -> PetitionDraftOut:
     else:
         course = service.require_active_course(db, payload.course_id)
         course_id, code, name = course.id, course.code, course.name
-    # Geçersiz istek bütçe dolu olsa da 404/409 alır; bütçe ancak AI çağrılacaksa sorulur.
-    exhausted = budget_exhausted(db)
-    # Okuma transaction'ı biter: AI çağrısı sırasında veritabanı bağlantısı tutulmaz.
-    db.rollback()
-    if exhausted:
-        logger.warning("Dilekçe taslağı reddedildi: aylık AI bütçesi doldu")
-        raise LLMUnavailableError()
+    # Geçersiz istek bütçe ya da kullanıcı hakkı dolu olsa da 404/409 alır; ikisi de ancak AI
+    # çağrılacaksa sorulur. Önce aylık bütçe (503), sonra kullanıcı hakkı (429).
+    try:
+        if budget_exhausted(db):
+            logger.warning("Dilekçe taslağı reddedildi: aylık AI bütçesi doldu")
+            raise LLMUnavailableError()
+        ensure_within_user_limit(db, user_id, roles)
+    finally:
+        # Okuma transaction'ı biter: AI çağrısı sırasında veritabanı bağlantısı tutulmaz.
+        db.rollback()
 
     result = _ask(*_build_prompt(payload.type, code, name, payload.reason))
 
@@ -76,6 +87,7 @@ def draft_petition(db: Session, payload: PetitionDraftIn) -> PetitionDraftOut:
         operation="draft",
         subject_type=None if course_id is None else "course",
         subject_id=course_id,
+        user_id=user_id,
     )
     db.commit()
 
