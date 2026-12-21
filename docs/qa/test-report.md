@@ -163,6 +163,7 @@ UTC, testçi M-05). Test edilen commit `/health`'e göre `08d40c8`, betiğin com
 - **Ayrı koşulacak:** MT-US17-01 (ders listesi CSV yükleme) bu koşuda atlandı (`--skip-us17-01`); ayrı bir zaman
   diliminde `--only-us17-01` ile koşulur.
 - Yerel provada `fake` AI yüzünden çalıştırılamayan MT-US16-04 (otomatik moderasyon) burada geçti (3/3).
+- MT-US08/09 prod regresyonu: #360 deploy sonrası Hamza koşacak ⏳
 
 ### 4.4 Web ve mobil manuel senaryolar
 
@@ -239,6 +240,46 @@ Set boyutları: asistan 54 soru (37 kapsam içi, 10 kapsam dışı, 7 benzer), m
 Asistan puanlarını Hamza ve Yusuf birbirinden bağımsız verdi. Puanlayıcı uyuşması 106 hücrenin 101'inde (%95,3,
 Cohen's kappa 0,84); 5 farklı hücre ikisinin ortak kararıyla çözüldü. Moderasyon etiketlerini Hamza ve Furkan
 verdi.
+
+#### #358 slayt asistanı (Haiku 5.5, yerel koşular, PR #360)
+
+Soru komutları (`[slayt N]`, `[basit]`, `[ai]`, `[yeni]`) ve prompt v2 yerelde, Claude Haiku 5.5 ile ölçüldü.
+Kaynak: [PR #360](https://github.com/AI-Victims/hiveitu/pull/360) açıklaması. Sonuç dosyaları repo dışındadır.
+
+**54 soru (#36 seti, r2)**
+
+| Ölçüm | Sonuç | Not |
+|---|---|---|
+| Doğru cevap | 33/37 (%89,2) | NFR-05 (en az %80) karşılandı |
+| Doğru sayfa | 37/37 | — |
+| Kapsam dışı ("dokümanda yok") | 10/10 | — |
+| Önbellekten yeniden kullanım | 9/21 | — |
+
+Puanlayıcılar Hamza ve Yusuf; 4 hücrede farklıydılar, hepsi birlikte karara bağlandı.
+
+**Soru komutları (r5, 31 istek)**
+
+| Ölçüm | Sonuç |
+|---|---|
+| Asıl cevap slayta sadık | 27/27 |
+| `[basit]`: yeni bilgi eklemiyor | 8/8 |
+| `[ai]` bölümü: doğru | 16/16 |
+| `[ai]` bölümü: konuyla ilgili | 16/16 |
+| `[ai]` bölümü: slaytla çelişmiyor | 16/16 |
+| `[ai]` bölümü: başlık | 16/16 |
+| `[ai]` bölümü: slaytı temel alıyor | 16/16 |
+| `[ai]` bölümü: soruyu doğrudan cevaplıyor | 12/13 |
+
+Puanlayıcılar 10 hücrede farklıydı, hepsi karara bağlandı.
+
+**Sınırlamalar**
+
+- a03'te `[ai]` bölümü kapsam dışı listesini vermedi, "kesin söyleyemem" dedi (`[ai]` bölümü: soruyu doğrudan
+  cevaplıyor 12/13).
+- PDF parçaları bazen madde ortasından bölünüyor (asst-006, a03).
+
+> **Bulgu (önem: orta, prod ölçümü bekleniyor):** `[ai]` cevapları yerelde 11 sn'ye kadar sürdü (r5'te en uzun
+> 11,06 sn); bu NFR-04'ün 10 sn sınırını aşabiliyor. Ölçüm yerel; prod'daki süre ölçülmedi.
 
 ### 6.2 Performans, güvenlik, kullanılabilirlik ve saha
 
