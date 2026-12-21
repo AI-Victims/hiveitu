@@ -26,7 +26,7 @@ describe("petitions errors", () => {
     ["PETITION_ALREADY_SIGNED", 409, "zaten imzaladınız"],
     ["UNAUTHORIZED", 401, "giriş yapmalısınız"],
     ["FORBIDDEN", 403, "yalnızca öğrenci"],
-    ["AI_USER_LIMIT_REACHED", 429, "Bugünkü AI kullanım hakkın doldu. Hakkın her gün saat 03:00'te (Türkiye saati) yenilenir."],
+    ["AI_USER_LIMIT_REACHED", 429, "Bugünkü AI kullanım hakkınız doldu. Hakkınız her gün saat 03:00'te (Türkiye saati) yenilenir."],
   ])("%s kodunu Türkçe mesaja çevirir", (code, status, text) => {
     const err = toApiError(body(code), res(status));
     expect(err).toBeInstanceOf(PetitionApiError);

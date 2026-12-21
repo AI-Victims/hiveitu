@@ -27,7 +27,7 @@ from app.modules.users.public import Role, create_user
 
 NOW = datetime(2026, 12, 15, 12, 0, 0)
 LIMIT_MESSAGE = (
-    "Bugünkü AI kullanım hakkın doldu. Hakkın her gün saat 03:00'te (Türkiye saati) yenilenir."
+    "Bugünkü AI kullanım hakkınız doldu. Hakkınız her gün saat 03:00'te (Türkiye saati) yenilenir."
 )
 STUDENT = frozenset({Role.STUDENT})
 _emails = count(1)
