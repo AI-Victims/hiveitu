@@ -16,6 +16,7 @@ import {
   theme,
   themeFor,
   ThemeProvider,
+  type AppTheme,
   useTheme,
   useThemePreference,
   withAppFont,
@@ -77,18 +78,12 @@ test("createStyles tablosundaki yazılar uygulama fontunu kullanır", async () =
 });
 
 test("her şemanın renkleri @hiveitu/tokens'taki şemadan gelir", () => {
-  for (const scheme of [
-    "kehribar-light",
-    "kehribar-dark",
-    "adacayi-light",
-    "adacayi-dark",
-    "arduvaz-light",
-    "arduvaz-dark",
-    "kiremit-light",
-    "kiremit-dark",
-  ] as const) {
-    expect(themeFor(scheme).colors).toEqual(colorSchemes[scheme]);
-    expect(themeFor(scheme).isDark).toBe(scheme.endsWith("-dark"));
+  for (const palette of colorPaletteNames) {
+    for (const mode of ["light", "dark"] as const) {
+      const scheme = `${palette}-${mode}` as keyof typeof colorSchemes;
+      expect(themeFor(scheme).colors).toEqual(colorSchemes[scheme]);
+      expect(themeFor(scheme).isDark).toBe(mode === "dark");
+    }
   }
 });
 
@@ -142,6 +137,12 @@ describe("parseThemePreference", () => {
     });
   });
 
+  test("büyük metin tercihini okur", () => {
+    expect(
+      parseThemePreference('{"mode":"dark","palette":"visne","largeText":true}'),
+    ).toEqual({ mode: "dark", palette: "visne", largeText: true });
+  });
+
   test("boş, bozuk ya da bilinmeyen değerler varsayılana döner", () => {
     expect(parseThemePreference(null)).toEqual(DEFAULT_THEME_PREFERENCE);
     expect(parseThemePreference("{bozuk")).toEqual(DEFAULT_THEME_PREFERENCE);
@@ -174,10 +175,16 @@ function Probe() {
   return (
     <>
       <Text testID="scheme">{t.scheme}</Text>
+      <Text testID="font-size">{t.fontSize.md}</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Koyu arduvaz"
         onPress={() => setPreference({ mode: "dark", palette: "arduvaz" })}
+      />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Büyük metni aç"
+        onPress={() => setPreference({ mode: "light", palette: "kehribar", largeText: true })}
       />
     </>
   );
@@ -255,11 +262,27 @@ describe("ThemeProvider", () => {
     expect(screen.getByTestId("scheme")).toHaveTextContent("arduvaz-dark");
     expect(store.saved()).toEqual({ mode: "dark", palette: "arduvaz" });
   });
+
+  test("büyük metin tercihi token yazı boyutlarını büyütüp saklar", async () => {
+    const store = memoryStore();
+    await render(
+      <ThemeProvider store={store}>
+        <Probe />
+      </ThemeProvider>,
+    );
+    await waitFor(() => expect(store.load).toHaveBeenCalled());
+    expect(screen.getByTestId("font-size")).toHaveTextContent(String(theme.fontSize.md));
+
+    await fireEvent.press(screen.getByRole("button", { name: "Büyük metni aç" }));
+
+    expect(screen.getByTestId("font-size")).toHaveTextContent(String(Math.round(theme.fontSize.md * 1.15)));
+    expect(store.saved()).toEqual({ mode: "light", palette: "kehribar", largeText: true });
+  });
 });
 
 describe("createStyles", () => {
   test("stil tablosu şemaya göre üretilir ve her şema için bir kez oluşturulur", async () => {
-    const factory = jest.fn((t: ReturnType<typeof themeFor>) => ({ color: t.colors.textPrimary }));
+    const factory = jest.fn((t: AppTheme) => ({ color: t.colors.textPrimary }));
     const useStyles = createStyles(factory);
     function Styled() {
       return <Text testID="color">{useStyles().color}</Text>;
@@ -279,5 +302,39 @@ describe("createStyles", () => {
       </ThemeProvider>,
     );
     expect(factory).toHaveBeenCalledTimes(1);
+  });
+
+  test("büyük metin değişince ölçeklenmiş stiller yeniden oluşturulur", async () => {
+    const factory = jest.fn((t: AppTheme) => ({ fontSize: t.fontSize.md }));
+    const useStyles = createStyles(factory);
+    function Styled() {
+      const { setPreference } = useThemePreference();
+      return (
+        <>
+          <Text testID="scaled-font-size">{useStyles().fontSize}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Büyük metni aç"
+            onPress={() => setPreference({ mode: "light", palette: "kehribar", largeText: true })}
+          />
+        </>
+      );
+    }
+
+    const store = memoryStore();
+    await render(
+      <ThemeProvider store={store}>
+        <Styled />
+      </ThemeProvider>,
+    );
+    await waitFor(() => expect(store.load).toHaveBeenCalled());
+    expect(screen.getByTestId("scaled-font-size")).toHaveTextContent(String(theme.fontSize.md));
+
+    await fireEvent.press(screen.getByRole("button", { name: "Büyük metni aç" }));
+
+    expect(screen.getByTestId("scaled-font-size")).toHaveTextContent(
+      String(Math.round(theme.fontSize.md * 1.15)),
+    );
+    expect(factory).toHaveBeenCalledTimes(2);
   });
 });

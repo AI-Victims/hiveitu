@@ -2,11 +2,11 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { router, usePathname, type Href } from "expo-router";
 import {
   Alert,
-  Linking,
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from "react-native";
@@ -14,16 +14,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useSignOut } from "@/features/auth";
 import { useMe, useProfile } from "@/features/profile";
-import { createStyles, useTheme } from "@/theme";
+import { createStyles, useTheme, useThemePreference } from "@/theme";
 
 import { Avatar } from "../Avatar";
 import { AppearanceControls } from "./AppearanceControls";
 import { useCurrentCourseSection } from "./currentCourseSection";
-import { DRAWER_LINKS, handleOf } from "./SideDrawer";
+import { handleOf, QUICK_ACCESS_LINKS, type QuickAccessLink } from "./quickAccessLinks";
 
-type DrawerLink = (typeof DRAWER_LINKS)[number];
-
-function targetOf(link: DrawerLink): Href {
+function targetOf(link: QuickAccessLink): Href {
   return link.section
     ? {
         pathname: link.pathname,
@@ -32,7 +30,7 @@ function targetOf(link: DrawerLink): Href {
     : link.pathname;
 }
 
-function activeOf(link: DrawerLink, pathname: string, courseSection: string | null): boolean {
+function activeOf(link: QuickAccessLink, pathname: string, courseSection: string | null): boolean {
   if (link.section) return pathname === "/courses" && courseSection === link.section;
   if (link.pathname === "/listings") return pathname.startsWith("/listings");
   return pathname === link.pathname;
@@ -40,7 +38,7 @@ function activeOf(link: DrawerLink, pathname: string, courseSection: string | nu
 
 /**
  * Sağ üstteki hızlı geçiş bottom sheet'i: bölümlere tek dokunuş, paylaşılan görünüm
- * kontrolleri, cihaz erişilebilirlik ayarları ve profil/ayarlar kısayolu.
+ * kontrolleri ve büyük metin tercihi. Profil, navigasyon listesinde tek kez görünür.
  */
 export function QuickAccessSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const styles = useStyles();
@@ -48,6 +46,7 @@ export function QuickAccessSheet({ visible, onClose }: { visible: boolean; onClo
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const courseSection = useCurrentCourseSection();
+  const { preference, setPreference } = useThemePreference();
   const me = useMe();
   const profile = useProfile(me.data?.id);
   const signOut = useSignOut();
@@ -141,9 +140,9 @@ export function QuickAccessSheet({ visible, onClose }: { visible: boolean; onClo
             ) : null}
 
             <Text style={styles.sectionTitle}>Bölümler</Text>
-            {DRAWER_LINKS.map((link) => {
+            {QUICK_ACCESS_LINKS.map((link) => {
               const active = activeOf(link, pathname, courseSection);
-              const color = active ? theme.colors.primary : theme.colors.textPrimary;
+              const iconColor = active ? theme.colors.primaryContrast : theme.colors.textSecondary;
               return (
                 <Pressable
                   key={link.label}
@@ -156,7 +155,7 @@ export function QuickAccessSheet({ visible, onClose }: { visible: boolean; onClo
                   <MaterialCommunityIcons
                     name={link.icon}
                     size={22}
-                    style={{ color }}
+                    style={{ color: iconColor }}
                     accessibilityElementsHidden
                     importantForAccessibility="no"
                   />
@@ -164,7 +163,7 @@ export function QuickAccessSheet({ visible, onClose }: { visible: boolean; onClo
                     style={[
                       styles.linkText,
                       active && styles.linkTextActive,
-                      active && { color: theme.colors.primary },
+                      { color: active ? theme.colors.primaryContrast : theme.colors.textPrimary },
                     ]}
                   >
                     {link.label}
@@ -179,40 +178,21 @@ export function QuickAccessSheet({ visible, onClose }: { visible: boolean; onClo
 
             <View style={styles.divider} />
             <Text style={styles.sectionTitle}>Erişilebilirlik</Text>
-            <Pressable
-              style={styles.rowButton}
-              accessibilityRole="button"
-              accessibilityLabel="Cihaz erişilebilirlik ayarları"
-              onPress={() => void Linking.openSettings()}
-            >
-              <MaterialCommunityIcons
-                name="wheelchair-accessibility"
-                size={22}
-                style={{ color: theme.colors.textPrimary }}
-                accessibilityElementsHidden
-                importantForAccessibility="no"
-              />
+            <View style={styles.rowButton}>
               <View style={styles.rowText}>
-                <Text style={styles.rowTitle}>Yazı boyutu ve kontrast</Text>
-                <Text style={styles.rowHint}>Cihaz erişilebilirlik ayarlarını aç</Text>
+                <Text style={styles.rowTitle}>Büyük metin</Text>
+                <Text style={styles.rowHint}>Uygulama içi metinleri büyüt</Text>
               </View>
-            </Pressable>
-
-            <Pressable
-              style={styles.settingsButton}
-              accessibilityRole="button"
-              accessibilityLabel="Tüm ayarlar"
-              onPress={() => go("/profile")}
-            >
-              <MaterialCommunityIcons
-                name="cog-outline"
-                size={20}
-                style={{ color: theme.colors.primary }}
-                accessibilityElementsHidden
-                importantForAccessibility="no"
+              <Switch
+                value={preference.largeText === true}
+                onValueChange={(largeText) => setPreference({ ...preference, largeText })}
+                accessibilityLabel="Büyük metin"
+                trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
+                thumbColor={preference.largeText ? theme.colors.primaryContrast : theme.colors.surface}
+                ios_backgroundColor={theme.colors.border}
               />
-              <Text style={styles.settingsText}>Tüm ayarlar</Text>
-            </Pressable>
+            </View>
+
             <Pressable
               style={styles.signOutButton}
               accessibilityRole="button"
@@ -329,7 +309,7 @@ const useStyles = createStyles((theme) =>
       marginBottom: 2,
     },
     linkActive: {
-      backgroundColor: theme.colors.surfaceElevated,
+      backgroundColor: theme.colors.primary,
     },
     linkText: {
       color: theme.colors.textPrimary,
@@ -362,22 +342,6 @@ const useStyles = createStyles((theme) =>
     rowHint: {
       color: theme.colors.textSecondary,
       fontSize: theme.fontSize.sm,
-    },
-    settingsButton: {
-      minHeight: theme.minTouchTarget,
-      marginTop: theme.spacing[2],
-      borderRadius: theme.minTouchTarget / 2,
-      borderWidth: 2,
-      borderColor: theme.colors.primary,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: theme.spacing[2],
-    },
-    settingsText: {
-      color: theme.colors.primary,
-      fontSize: theme.fontSize.md,
-      fontWeight: theme.fontWeight.bold,
     },
     signOutButton: {
       minHeight: theme.minTouchTarget,

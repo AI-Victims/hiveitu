@@ -1,7 +1,6 @@
 import type { UnauthorizedReason } from "@hiveitu/shared";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { act, fireEvent, renderRouter, screen, waitFor, within } from "expo-router/testing-library";
-import { router } from "expo-router";
 import { StyleSheet } from "react-native";
 
 import { createQueryClient } from "../src/lib/queryClient";
@@ -413,29 +412,16 @@ test("sağ üstteki hızlı geçiş paneli bölümleri ve paylaşılan görünü
   expect(await screen.findByRole("header", { name: "Hızlı geçiş" })).toBeOnTheScreen();
   expect(screen.getByRole("link", { name: "Etkinlikler" })).toBeSelected();
   expect(screen.getByRole("link", { name: "Dersler" })).not.toBeSelected();
-  expect(screen.getByRole("button", { name: "Tüm ayarlar" })).toBeOnTheScreen();
+  expect(screen.getByRole("link", { name: "Profil" })).toBeOnTheScreen();
   expect(screen.getByRole("switch", { name: "Koyu mod" })).toBeOnTheScreen();
   expect(screen.getByRole("radio", { name: "Vişne" })).toBeOnTheScreen();
+  expect(screen.getByRole("switch", { name: "Büyük metin" })).toBeOnTheScreen();
 
   await fireEvent(screen.getByRole("switch", { name: "Koyu mod" }), "valueChange", true);
   expect((await visibleIcon("Keşfet")).color).toBe(themeFor("kehribar-dark").colors.primary);
-});
 
-test("menüyü açan sol kenar şeridi yalnızca sekmelerin kök ekranlarında var", async () => {
-  await signedInBefore();
-  await renderRouter(APP_DIR);
-  await screen.findByRole("button", { name: "Keşfet" });
-  expect(screen.getByTestId("drawer-edge")).toBeOnTheScreen();
-
-  await act(async () => {
-    router.push("/profile/badges");
+  await fireEvent(screen.getByRole("switch", { name: "Büyük metin" }), "valueChange", true);
+  await waitFor(() => {
+    expect(JSON.parse(mockItems.get(THEME_PREFERENCE_KEY) ?? "{}")).toMatchObject({ largeText: true });
   });
-  await waitFor(() => expect(screen).toHavePathname("/profile/badges"));
-  expect(screen.queryByTestId("drawer-edge")).toBeNull();
-
-  await act(async () => {
-    router.navigate("/listings");
-  });
-  await waitFor(() => expect(screen).toHavePathname("/listings"));
-  expect(screen.getByTestId("drawer-edge")).toBeOnTheScreen();
 });

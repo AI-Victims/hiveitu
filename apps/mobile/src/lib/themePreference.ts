@@ -17,6 +17,8 @@ export interface ThemePreference {
   mode: ThemeMode;
   /** Seçilen renk paleti; açık/koyu şema moda göre seçilir. */
   palette: ThemePaletteName;
+  /** Uygulama içi metin ölçüsünü büyütür; eski kayıtlarda varsayılan kapalıdır. */
+  largeText?: boolean;
 }
 
 export const THEME_PREFERENCE_KEY = "hiveitu.themePreference";
@@ -33,7 +35,7 @@ export function parseThemePreference(raw: string | null): ThemePreference {
   if (!raw) return DEFAULT_THEME_PREFERENCE;
   try {
     const value = JSON.parse(raw) as Partial<ThemePreference>;
-    return {
+    const preference: ThemePreference = {
       mode: MODES.includes(value.mode as ThemeMode)
         ? (value.mode as ThemeMode)
         : DEFAULT_THEME_PREFERENCE.mode,
@@ -41,6 +43,8 @@ export function parseThemePreference(raw: string | null): ThemePreference {
         ? (value.palette as ThemePaletteName)
         : DEFAULT_THEME_PREFERENCE.palette,
     };
+    if (typeof value.largeText === "boolean") preference.largeText = value.largeText;
+    return preference;
   } catch {
     return DEFAULT_THEME_PREFERENCE;
   }

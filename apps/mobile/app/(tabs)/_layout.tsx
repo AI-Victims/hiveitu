@@ -13,8 +13,7 @@ type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 /**
  * Sekme sırası, Türkçe başlıklar ve ikonlar (#362, X tarzı). `name` = `app/(tabs)/` altındaki
  * route dosyası. Seçili sekmede dolu ikon ve tema vurgu rengi kullanılır; her ikonun altında
- * kısa Türkçe etiketi durur. Profil sekme çubuğunda değil, üst çubuktaki avatarla açılan yan
- * menüdedir.
+ * kısa Türkçe etiketi durur. Profil sekme çubuğunda değil, sağ üstteki hızlı geçiş panelindedir.
  */
 const TABS: { name: string; title: string; icon: IconName; activeIcon: IconName }[] = [
   { name: "index", title: "Keşfet", icon: "compass-outline", activeIcon: "compass" },
