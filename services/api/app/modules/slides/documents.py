@@ -683,8 +683,10 @@ def ask(
         if result.stop_reason == StopReason.MAX_TOKENS:
             raise AnswerTooLongError(used_ai=commands.ai)  # #358
         raise LLMUnavailableError()
-    if not use_cache:
-        return result  # cevap ve soru vektörü saklanmaz
+    if not use_cache or not result.cacheable:
+        # `[yeni]` ya da AI bölümü ayrılamayan `[ai]` cevabı (#358): gösterilir; cevap ve soru
+        # vektörü saklanmaz, paylaşılan sorulara girmez. Kullanım kaydı yukarıda yazıldı.
+        return result
     stored = qcache.store_answer(
         db,
         document_id=document_id,

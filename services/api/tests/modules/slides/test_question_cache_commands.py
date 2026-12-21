@@ -26,7 +26,12 @@ PAGE_UDP = "UDP bağlantısız iletişim"
 Q = "TCP el sıkışması nasıl yapılır"
 # Q ile benzerlik (kelime torbası): 5 / sqrt(5 * 6) ≈ 0.91; aynı slaytı (2) getirir.
 Q_SIMILAR = "TCP el sıkışması nasıl yapılır acaba"
-REPLY = "TCP üç yollu el sıkışma kullanır [Slayt #2]."
+# AI bölümü başlıklı: `[ai]` cevabı başlıksızsa saklanmaz (PR #360 incelemesi), komutsuz ve
+# `[basit]` cevaplarda bölüm atılır. Böylece her komutlu cevap saklanır ve önbellek test edilir.
+REPLY = (
+    "TCP üç yollu el sıkışma kullanır [Slayt #2].\n\n"
+    "### AI açıklaması (slaytta yok)\n\nTelefonda 'alo' demek gibidir."
+)
 
 
 class SpyQuestionVectors:

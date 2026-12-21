@@ -370,6 +370,10 @@ class AnswerResult:
     # LLM yanıtının nasıl bittiği (#247). END değilse cevap gösterilmez ve saklanmaz; kararı
     # kullanım kaydından sonra `documents.ask` verir. LLM çağrılmadıysa END.
     stop_reason: StopReason = StopReason.END
+    # #358: False ise cevap gösterilir ama önbelleğe, vektör deposuna ve paylaşılan sorulara
+    # girmez (`[yeni]` cevabı gibi). `[ai]` istenip AI bölümünün başlığı tanınmadığında olur:
+    # AI metni asıl cevaptan ayrılamaz (PR #360 incelemesi).
+    cacheable: bool = True
 
 
 @lru_cache
@@ -463,7 +467,8 @@ def answer(
     Komutlar (#358): `[ai]` cevabın altında `AI_SECTION_HEADING` başlıklı ayrı bölüm ister ve
     `MAX_ANSWER_TOKENS_AI` verir. Bölümdeki `[Slayt #S]` referansları silinir ve `page_refs`'e
     girmez; "bulunamadı" kontrolü yalnızca asıl kısma bakar, asıl kısım boşsa cevap "bulunamadı"
-    sayılır (`[ai]` olsun olmasın). `[ai]` yokken gelen bölüm atılır.
+    sayılır (`[ai]` olsun olmasın). `[ai]` yokken gelen bölüm atılır; `[ai]` varken başlık
+    tanınmazsa cevap bölünmeden döner ve `cacheable` False olur.
     `[slayt N]` + soru cevapsızsa `slide_not_covered_answer` döner.
     """
     not_covered = NOT_COVERED_ANSWER
@@ -502,6 +507,7 @@ def answer(
             is_not_covered=True,
             **usage,
         )
+    cacheable = True
     if extra is not None and not wants_ai:
         # İstenmeyen AI bölümü gösterilmez. Soru ve cevap metni loglanmaz.
         logger.warning(
@@ -511,8 +517,10 @@ def answer(
         )
         extra = None
     elif extra is None and wants_ai:
-        # Başlık bulunamazsa cevap bugünkü gibi bölünmeden saklanır; yalnızca iz bırakılır.
-        # Soru ve cevap metni loglanmaz.
+        # Başlık bulunamazsa AI metni asıl cevaptan ayrılamaz: cevap bölünmeden gösterilir ama
+        # saklanmaz (`cacheable`), slayta dayanmayan metin paylaşılmasın. Soru ve cevap metni
+        # loglanmaz.
+        cacheable = False
         logger.warning(
             "Slayt cevabında [ai] istendi ama AI bölümü başlığı bulunamadı: "
             "document_id=%s document_version=%s",
@@ -545,5 +553,6 @@ def answer(
         page_refs=page_refs,
         is_not_covered=False,
         citations=_citations(page_refs, (hit.chunk for hit in retrieval.chunks)),
+        cacheable=cacheable,
         **usage,
     )
