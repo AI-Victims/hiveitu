@@ -29,7 +29,9 @@ TOO_LONG = "Cevap çok uzun olduğu için tamamlanamadı. Sorunuzu daraltın."
 TOO_LONG_AI = (
     "Cevap çok uzun olduğu için tamamlanamadı. Sorunuzu daraltın ya da [ai] olmadan tekrar deneyin."
 )
-HEADING = "### AI açıklaması (slaytta yok)"
+# Sunucunun yazdığı başlık; model prompt'taki `###` biçimiyle yazar (PR #360 incelemesi).
+HEADING = "**AI açıklaması (slaytta yok)**"
+MODEL_HEADING = "### AI açıklaması (slaytta yok)"
 
 
 def _long_page(length: int) -> str:
@@ -286,7 +288,7 @@ def test_ai_section_is_separate_and_its_refs_are_not_page_refs(
 ) -> None:
     fake_llm.reply = (
         "TCP üç yollu el sıkışma kullanır [Slayt #2].\n\n"
-        f"{HEADING}\n\nTelefonda 'alo', 'alo', 'duydum' demek gibidir [Slayt #3]."
+        f"{MODEL_HEADING}\n\nTelefonda 'alo', 'alo', 'duydum' demek gibidir [Slayt #3]."
     )
 
     response = _ask(as_member, document["id"], f"[ai] {QUESTION}")
@@ -306,7 +308,7 @@ def test_ai_reply_with_empty_main_part_is_stored_like_a_not_covered_reply(
     """Asıl kısım boşsa (başlık en başta) komutsuz "bulunamadı" cevabıyla aynı yoldan saklanır."""
     fake_llm.reply = NOT_COVERED
     plain = _ask(as_member, document["id"], QUESTION)
-    fake_llm.reply = f"{HEADING}\n\nTelefonda 'alo' demek gibidir [Slayt #2]."
+    fake_llm.reply = f"{MODEL_HEADING}\n\nTelefonda 'alo' demek gibidir [Slayt #2]."
 
     response = _ask(as_member, document["id"], f"[ai] {QUESTION}")
 
@@ -323,6 +325,42 @@ def test_ai_reply_with_empty_main_part_is_stored_like_a_not_covered_reply(
     for row in (plain_row, ai_row):
         assert (row.answer_text, row.page_refs, row.is_not_covered) == (NOT_COVERED, [], True)
     assert ai_row.question_norm.startswith("komut:")
+
+
+def test_ai_reply_with_unrecognised_heading_is_shown_but_not_stored_or_shared(
+    db, as_member, document, fake_llm, store, course_id
+) -> None:
+    """[ai] istendi ama başlık tanınmadıysa AI metni asıl cevaptan ayrılamaz: cevap gösterilir,
+    önbelleğe ve vektör deposuna yazılmaz, paylaşılan sorulara girmez (PR #360 incelemesi)."""
+    reply = (
+        "TCP üç yollu el sıkışma kullanır [Slayt #2].\n\n"
+        "### AI açıklaması – slaytta yok\n\nTelefonda 'alo' demek gibidir."
+    )
+    fake_llm.reply = reply
+
+    response = _ask(as_member, document["id"], f"[ai] {QUESTION}")
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["answer_text"] == reply
+    assert body["page_refs"] == [2]
+    assert body["is_not_covered"] is False
+    assert body["qa_id"] is None
+    assert body["answer_version"] is None
+    assert _rows(db, document["id"]) == []
+    assert store.question_vectors()._items.get(course_id, {}) == {}
+    (usage,) = _usage(db)  # AI çağrısı yine kaydedilir
+    assert (usage.module, usage.operation) == ("slides", "answer")
+    assert (usage.subject_type, usage.subject_id) == ("document", document["id"])
+    shared = as_member.get(f"{API}/documents/{document['id']}/questions")
+    assert shared.status_code == 200, shared.text
+    assert shared.json()["items"] == []
+
+    fake_llm.reply = REPLY
+    again = _ask(as_member, document["id"], f"[ai] {QUESTION}")
+
+    assert again.json()["answer_text"] == REPLY  # önbellekten dönmedi, AI yeniden çağrıldı
+    assert fake_llm.calls == 2
 
 
 def test_without_ai_no_section_is_asked_for(as_member, document, prompts) -> None:

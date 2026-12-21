@@ -582,4 +582,81 @@ describe("AskPage commands (#358)", () => {
     fireEvent.click(info);
     expect(await screen.findByText(NEW_ANSWER_INFO)).toBeTruthy();
   });
+
+  // PR #360 incelemesi: komut eklenince soru 1000 karakteri (QUESTION_MAX) aşmamalı; sunucu 422 verir.
+  it("disables a command button when adding it would exceed 1000 characters", async () => {
+    withDocs(doc(5));
+    renderSlides(PATH);
+    const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
+
+    await type("a".repeat(1000));
+    expect(button("[slayt N]").disabled).toBe(true);
+    expect(button("[basit]").disabled).toBe(true);
+    expect(button("[ai]").disabled).toBe(true);
+
+    await type("a".repeat(994)); // [basit] → 1002, [ai] → 999, [slayt 1] → 1004
+    expect(button("[basit]").disabled).toBe(true);
+    expect(button("[ai]").disabled).toBe(false);
+    expect(button("[slayt N]").disabled).toBe(true);
+
+    await type("a".repeat(990)); // [slayt 1] → 1000, [basit] → 998
+    expect(button("[slayt N]").disabled).toBe(false);
+    expect(button("[basit]").disabled).toBe(false);
+
+    // Komut zaten soruda: eklenmez, uzunluk değişmez.
+    await type(`${"a".repeat(995)} [ai]`);
+    expect(button("[ai]").disabled).toBe(false);
+    expect(button("[basit]").disabled).toBe(true);
+  });
+
+  it("does not add [slayt N] when the chosen number would exceed 1000 characters", async () => {
+    withDocs(doc(5));
+    renderSlides(PATH);
+    const input = await type("a".repeat(990)); // [slayt 9] → 1000, [slayt 10] → 1001
+
+    fireEvent.click(screen.getByRole("button", { name: "[slayt N]" }));
+    const number = await screen.findByLabelText("Slayt numarası");
+    const confirm = () => screen.getByRole("button", { name: "Tamam" }) as HTMLButtonElement;
+    fireEvent.change(number, { target: { value: "10" } });
+    expect(confirm().disabled).toBe(true);
+    expect(screen.getByText("Soru çok uzun, komut eklenemez.")).toBeTruthy();
+
+    fireEvent.change(number, { target: { value: "9" } });
+    expect(confirm().disabled).toBe(false);
+    fireEvent.click(confirm());
+    await waitFor(() => expect(input.value).toBe(`[slayt 9] ${"a".repeat(990)}`));
+  });
+
+  it("disables a new answer when [yeni] would exceed 1000 characters", async () => {
+    withDocs(doc(5));
+    vi.mocked(api.POST).mockResolvedValue(ok(answer) as never);
+    renderSlides(PATH);
+
+    const questions = [
+      "a".repeat(993), // [yeni] → 1000
+      "b".repeat(994), // [yeni] → 1001
+      `[yeni] ${"c".repeat(993)}`, // zaten [yeni] var
+    ];
+    for (const [index, question] of questions.entries()) {
+      await ask(question);
+      await waitFor(() =>
+        expect(screen.getAllByRole("button", { name: "Yeni cevap üret" })).toHaveLength(index + 1),
+      );
+    }
+
+    const links = screen.getAllByRole("button", { name: "Yeni cevap üret" }) as HTMLButtonElement[];
+    expect(links.map((link) => link.disabled)).toEqual([false, true, false]);
+  });
+
+  it("labels the slide badges under the answer as source slides", async () => {
+    withDocs(doc(5));
+    vi.mocked(api.POST).mockResolvedValue(ok(answer) as never);
+    renderSlides(PATH);
+    await ask("TCP nedir?");
+
+    const group = await screen.findByRole("group", { name: "Kaynak slaytlar" });
+    const label = screen.getByText("Kaynak slaytlar:");
+    expect(group.contains(label)).toBe(true);
+    expect(group.firstElementChild).toBe(label);
+  });
 });

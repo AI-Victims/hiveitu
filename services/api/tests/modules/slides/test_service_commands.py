@@ -15,7 +15,10 @@ from app.modules.slides.commands import parse_commands
 from app.modules.slides.vector_store import ScoredChunk
 
 NOT_COVERED = "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı."
-HEADING = "### AI açıklaması (slaytta yok)"
+# Sunucunun yazdığı başlık (web kalın yazıyı gösterir, `###`'ı göstermez; PR #360 incelemesi).
+HEADING = "**AI açıklaması (slaytta yok)**"
+# Prompt'un modelden istediği başlık.
+MODEL_HEADING = "### AI açıklaması (slaytta yok)"
 
 
 def _hit(slide: int, text: str) -> ScoredChunk:
@@ -246,7 +249,7 @@ def test_ai_asks_for_a_labelled_section_and_raises_max_tokens() -> None:
 
     (call,) = llm.calls
     before_question = call["prompt"].split("<soru>", 1)[0]
-    assert HEADING in before_question
+    assert MODEL_HEADING in before_question
     assert call["max_tokens"] == service.MAX_ANSWER_TOKENS_AI == 8192
     assert service.MAX_ANSWER_TOKENS == 4096
 
@@ -432,8 +435,97 @@ def test_not_covered_main_part_drops_the_ai_section() -> None:
     assert result.answer_text == NOT_COVERED
 
 
+# --- Sunucunun yazdığı başlık biçimi ve başlıksız [ai] cevabı (PR #360, 21 Aralık incelemesi) ----
+def test_server_heading_is_bold_not_a_markdown_heading() -> None:
+    """Web'in Markdown bileşeni `###` tanımıyor, kalın yazıyı tanıyor."""
+    assert service.AI_SECTION_HEADING == HEADING
+    assert not service.AI_SECTION_HEADING.startswith("#")
+
+
+def test_split_recognises_the_server_heading_itself() -> None:
+    """Saklanan cevap yeniden bölünürse sunucunun kendi başlığı da tanınır."""
+    main, extra = service._split_ai_section(
+        f"Asıl [Slayt #3].\n\n{service.AI_SECTION_HEADING}\n\nEk açıklama."
+    )
+
+    assert main.strip() == "Asıl [Slayt #3]."
+    assert extra is not None
+    assert extra.strip() == "Ek açıklama."
+
+
+def test_model_heading_is_rewritten_to_the_server_heading() -> None:
+    llm = FakeLLM(f"Asıl [Slayt #3].\n\n{MODEL_HEADING}\n\nEk açıklama.")
+
+    result = service.answer(
+        "Garantör nedir?",
+        _retrieval(_hit(3, "Garantör")),
+        llm=llm,
+        commands=parse_commands("[ai] Garantör nedir?"),
+    )
+
+    assert result.answer_text == f"Asıl [Slayt #3].\n\n{HEADING}\n\nEk açıklama."
+    assert "###" not in result.answer_text
+    assert result.cacheable is True
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "### AI açıklaması",
+        "### AI açıklaması – slaytta yok",
+        "### AI açıklaması (slaytta yok) ###",
+    ],
+)
+def test_ai_requested_but_heading_not_recognised_is_shown_but_not_cacheable(
+    heading: str,
+) -> None:
+    text = f"Asıl [Slayt #3].\n\n{heading}\n\nEk açıklama."
+
+    result = service.answer(
+        "Garantör nedir?",
+        _retrieval(_hit(3, "Garantör")),
+        llm=FakeLLM(text),
+        commands=parse_commands("[ai] Garantör nedir?"),
+    )
+
+    assert result.answer_text == text  # kullanıcıya gösterilir
+    assert result.is_not_covered is False
+    assert result.page_refs == [3]
+    assert result.cacheable is False
+
+
+@pytest.mark.parametrize(
+    ("reply", "raw"),
+    [
+        (f"Asıl [Slayt #3].\n\n{MODEL_HEADING}\n\nEk.", "[ai] Garantör nedir?"),
+        ("Asıl [Slayt #3].", "Garantör nedir?"),
+        ("Asıl [Slayt #3].", "[basit] Garantör nedir?"),
+        (f"Asıl [Slayt #3].\n\n{MODEL_HEADING}\n\nUydurma.", "Garantör nedir?"),
+        (NOT_COVERED, "[ai] Garantör nedir?"),
+    ],
+)
+def test_other_answers_stay_cacheable(reply: str, raw: str) -> None:
+    result = service.answer(
+        "Garantör nedir?",
+        _retrieval(_hit(3, "Garantör")),
+        llm=FakeLLM(reply),
+        commands=parse_commands(raw),
+    )
+
+    assert result.cacheable is True
+
+
+def test_answers_without_llm_call_are_cacheable() -> None:
+    result = service.answer(
+        "Garantör nedir?", _retrieval(), commands=parse_commands("[ai] Garantör nedir?")
+    )
+
+    assert result.is_not_covered
+    assert result.cacheable is True
+
+
 # Model cevabın tamamını AI başlığının altına yazarsa asıl kısım boş kalır (PR #360 incelemesi).
-HEADING_FIRST = f"  \n{HEADING}\n\nGarantör, borcu üstlenen kişidir [Slayt #3]."
+HEADING_FIRST = f"  \n{MODEL_HEADING}\n\nGarantör, borcu üstlenen kişidir [Slayt #3]."
 
 
 def test_empty_main_part_with_ai_is_not_covered_and_drops_the_section() -> None:
@@ -451,6 +543,7 @@ def test_empty_main_part_with_ai_is_not_covered_and_drops_the_section() -> None:
     assert result.page_refs == []
     assert result.citations == []
     assert HEADING not in result.answer_text
+    assert MODEL_HEADING not in result.answer_text
     assert (result.provider, result.input_tokens, result.output_tokens) == ("fake", 120, 30)
     assert result.stop_reason == StopReason.END
 
