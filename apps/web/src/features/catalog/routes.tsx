@@ -9,7 +9,7 @@ const routes: FeatureRoute[] = [
   {
     path: "courses",
     element: <CatalogPage />,
-    navLabel: "Ders Kataloğu",
+    navLabel: "Dersler",
     navIcon: SchoolOutlined,
     navIconActive: School,
     navOrder: 20,

@@ -21,6 +21,35 @@ export function extractDepartmentCode(courseCode: string): string | null {
   return code ? code.toLocaleUpperCase("tr-TR") : null;
 }
 
+/**
+ * Arama karşılaştırması için Türkçe karakterleri, büyük/küçük harfi ve boşluk/noktalama
+ * farklarını eşitler: "blg101" ve "BLG 101E" aynı biçime gelir.
+ */
+export function normalizeSearchText(value: string): string {
+  return value
+    .replace(/[ıİI]/g, "i")
+    .replace(/[şŞ]/g, "s")
+    .replace(/[ğĞ]/g, "g")
+    .replace(/[üÜ]/g, "u")
+    .replace(/[öÖ]/g, "o")
+    .replace(/[çÇ]/g, "c")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+export function matchesCourseSearch(
+  course: components["schemas"]["CourseSummaryOut"],
+  query: string,
+): boolean {
+  const needle = normalizeSearchText(query);
+  if (!needle) return true;
+  return [course.code, course.name, ...course.instructors].some((value) =>
+    normalizeSearchText(value).includes(needle),
+  );
+}
+
 export function listDepartmentCodes(
   courses: readonly components["schemas"]["CourseSummaryOut"][],
 ): string[] {

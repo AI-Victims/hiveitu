@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../../app/api";
 import { hasSession } from "../../auth";
 import type { CourseDetail } from "../api";
-import { CourseDetailPage } from "./CourseDetailPage";
+import { CourseDetailContent, CourseDetailPage } from "./CourseDetailPage";
 
 vi.mock("../../../app/api", () => ({
   api: {
@@ -102,11 +102,43 @@ describe("CourseDetailPage", () => {
     expect(screen.getByText("Yazılım Mühendisliği")).toBeTruthy();
     expect(screen.getByText("2026–2027 Bahar")).toBeTruthy();
     expect(screen.getByText("14 öğrenci almak istiyor")).toBeTruthy();
-    expect(screen.getByText("Ayşe Yılmaz (CRN: 21345)")).toBeTruthy();
+    expect(screen.getByLabelText("Ayşe Yılmaz (CRN: 21345)")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "21345 CRN'sini kopyala" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Çalışma Grupları" }).getAttribute("href")).toBe(
+      "/study-groups?courseId=1",
+    );
+    expect(screen.getByRole("link", { name: "Slayt Asistanı" }).getAttribute("href")).toBe(
+      "/slides/courses/1",
+    );
     expect(screen.getByText("9 öğrenci")).toBeTruthy();
     expect(
       screen.getByText(/Eğitmen tercihi yalnızca sayaçtır; puanlama veya yorum içermez/),
     ).toBeTruthy();
+  });
+
+  it("copies CRN from the detail panel with inline feedback without selecting the section", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    vi.mocked(api.GET).mockResolvedValue({
+      data: DETAIL_NOT_IN_LIST,
+      response: { status: 200, ok: true },
+    } as never);
+
+    renderDetail("/courses/1");
+
+    const copyButton = await screen.findByRole("button", {
+      name: "21345 CRN'sini kopyala",
+    });
+    fireEvent.click(copyButton);
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("21345"));
+    expect(await screen.findByText("Kopyalandı")).toBeTruthy();
+    expect(
+      (screen.getByLabelText("Ayşe Yılmaz (CRN: 21345)") as HTMLInputElement).checked,
+    ).toBe(false);
   });
 
   it.each([
@@ -162,7 +194,7 @@ describe("CourseDetailPage", () => {
     });
 
     expect(
-      await screen.findByText("Ders 'almak istiyorum' listenize eklendi."),
+      await screen.findByText("Ders listenize eklendi."),
     ).toBeTruthy();
   });
 
@@ -254,9 +286,56 @@ describe("CourseDetailPage", () => {
         { params: { path: { course_id: 1 } } },
       );
     });
-    expect(
-      await screen.findByText("Ders 'almak istiyorum' listenizden çıkarıldı."),
-    ).toBeTruthy();
+    expect(await screen.findByText("Ders listenizden çıkarıldı.")).toBeTruthy();
+  });
+
+  it("clears removal feedback when the selected course changes in master-detail", async () => {
+    const secondCourse: CourseDetail = {
+      ...DETAIL_NOT_IN_LIST,
+      id: 2,
+      code: "MAT 103",
+      name: "Matematik I",
+    };
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+    vi.mocked(api.GET).mockImplementation((async (
+      _path: string,
+      init?: { params?: { path?: { course_id?: number } } },
+    ) => {
+      const id = init?.params?.path?.course_id;
+      return {
+        data: id === 2 ? secondCourse : DETAIL_IN_LIST,
+        response: { status: 200, ok: true },
+      };
+    }) as never);
+    vi.mocked(api.DELETE).mockResolvedValue({
+      data: undefined,
+      error: undefined,
+      response: { status: 204, ok: true },
+    } as never);
+
+    function renderSelected(courseId: number) {
+      return (
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter>
+            <CourseDetailContent courseIdOverride={courseId} />
+          </MemoryRouter>
+        </QueryClientProvider>
+      );
+    }
+
+    const view = render(renderSelected(1));
+    expect(await screen.findByText("BLG 411E")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Listemden çıkar" }));
+    expect(await screen.findByText("Ders listenizden çıkarıldı.")).toBeTruthy();
+
+    view.rerender(renderSelected(2));
+    expect(await screen.findByText("MAT 103")).toBeTruthy();
+    expect(screen.queryByText("Ders listenizden çıkarıldı.")).toBeNull();
   });
 
   it("displays 422 SECTION_INVALID and 403 FORBIDDEN errors", async () => {

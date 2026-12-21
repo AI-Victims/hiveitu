@@ -7,7 +7,7 @@ describe("catalog routes", () => {
     expect(routes).toHaveLength(2);
     expect(routes[0]).toMatchObject({
       path: "courses",
-      navLabel: "Ders Kataloğu",
+      navLabel: "Dersler",
       embed: true,
     });
     expect(routes[1]).toMatchObject({

@@ -105,8 +105,20 @@ export function StudyGroupsPage({ client = api }: StudyGroupsPageProps) {
     return listedCommunities;
   }, [listedCommunities, deepLinkedCommunityQuery.data]);
 
+  // Ders detayından gelen bağlantı: kullanıcının o derse ait topluluğu varsa onu önceden seçer.
+  const rawCourseParam = searchParams.get("courseId");
+  const parsedCourseParam = rawCourseParam ? Number(rawCourseParam) : null;
+  const validCourseParam =
+    parsedCourseParam !== null && Number.isInteger(parsedCourseParam) && parsedCourseParam > 0
+      ? parsedCourseParam
+      : null;
+  const courseCommunityId =
+    validCourseParam !== null
+      ? communities.find((community) => community.course_id === validCourseParam)?.id
+      : undefined;
+
   const selectedCommunityId =
-    validCommunityParam ?? communities[0]?.id ?? null;
+    validCommunityParam ?? courseCommunityId ?? communities[0]?.id ?? null;
 
   const invitationsQuery = useMyInvitations(client);
   const invitations = useMemo(
@@ -144,6 +156,7 @@ export function StudyGroupsPage({ client = api }: StudyGroupsPageProps) {
     } else {
       nextParams.delete("communityId");
     }
+    nextParams.delete("courseId");
     setSearchParams(nextParams, { replace: true });
   }
 

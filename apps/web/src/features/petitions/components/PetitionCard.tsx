@@ -1,4 +1,4 @@
-import { Box, Button, Card, CardContent, Chip, Link, Stack, Typography } from "@mui/material";
+import { Box, Button, Card, CardContent, Link, Stack, Typography } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 
 import { PETITION_TYPE_LABELS, type Petition } from "../api";
@@ -18,11 +18,7 @@ export function PetitionCard({ petition, detailPath, busy, onSign, onWithdraw }:
   return (
     <Card variant="outlined" component="article" aria-labelledby={`petition-${petition.id}`}>
       <CardContent>
-        <Stack spacing={1}>
-          <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", rowGap: 1 }}>
-            <Chip size="small" label={PETITION_TYPE_LABELS[petition.type]} />
-            <Chip size="small" variant="outlined" label={petition.course_code} />
-          </Stack>
+        <Stack spacing={1.5}>
           <Typography
             id={`petition-${petition.id}`}
             variant="subtitle1"
@@ -33,7 +29,23 @@ export function PetitionCard({ petition, detailPath, busy, onSign, onWithdraw }:
               {petition.title}
             </Link>
           </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{
+              overflowWrap: "anywhere",
+              fontSize: 14,
+              lineHeight: 1.35,
+              fontVariantNumeric: "tabular-nums",
+            }}
+          >
+            {petition.course_code} / {PETITION_TYPE_LABELS[petition.type]}
+          </Typography>
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ overflowWrap: "anywhere", fontSize: 13, lineHeight: 1.3 }}
+          >
             {petition.course_name} · {petition.creator.full_name}
           </Typography>
           <Box
