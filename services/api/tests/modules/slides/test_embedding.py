@@ -137,8 +137,12 @@ def test_cpu_limit_falls_back_to_the_cpu_count(
     assert embedding.cpu_limit() == 1
 
 
+@pytest.mark.parametrize("configured", [None, ""])
 def test_model_is_loaded_with_the_cpu_limit(
-    fake_sentence_transformers, cpu_max: Path, monkeypatch: pytest.MonkeyPatch
+    fake_sentence_transformers,
+    cpu_max: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    configured: str | None,
 ) -> None:
     """OpenMP değişkeni kütüphane yüklenirken okunur: modelden önce ayarlanmış olmalı."""
     seen: list[str | None] = []
@@ -150,6 +154,8 @@ def test_model_is_loaded_with_the_cpu_limit(
 
     monkeypatch.setattr(fake_sentence_transformers, "__init__", record)
     monkeypatch.delenv("OMP_NUM_THREADS")
+    if configured is not None:  # panelde boş bırakılmış değişken tanımsız sayılır
+        monkeypatch.setenv("OMP_NUM_THREADS", configured)
     cpu_max.write_text("300000 100000\n", encoding="utf-8")
 
     SentenceTransformerEmbedder("m").embed(["a"])

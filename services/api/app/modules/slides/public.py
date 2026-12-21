@@ -7,6 +7,9 @@ Soru önbelleği (#41) bu fonksiyonları kullanır. Üyelik kontrolü (FR-27) ç
     result = answer(question, retrieval)   # LLMUnavailableError yükselebilir (NFR-09)
     delete_document_vectors(course_id=..., document_id=...)
 
+`get_embedder()` süreç boyunca tek olan embedder'dır; `app/jobs.py` modeli açılışta bununla ısıtır
+(#376).
+
 `retrieval.slide_numbers` ADR-0006 §4.3'teki sayfa kontrolü için LLM çağırmadan kullanılabilir.
 
 Moderasyon bildirilen cevabın metnini, sürümünü ve dersini `get_reportable_answers` ile okur
@@ -30,6 +33,7 @@ from .service import (
     answer,
     delete_answer_vector,
     delete_document_vectors,
+    get_embedder,
     index_document,
     retrieve,
 )
@@ -43,6 +47,7 @@ __all__ = [
     "answer",
     "delete_answer_vector",
     "delete_document_vectors",
+    "get_embedder",
     "get_reportable_answers",
     "index_document",
     "remove_answer",

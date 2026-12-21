@@ -1,4 +1,4 @@
-"""API sürecindeki periyodik işler (ADR-0012 §2.7, ADR-0013 §3.6).
+"""API sürecindeki periyodik işler (ADR-0012 §2.7, ADR-0013 §3.6) ve model ısıtması (#376).
 
 Her iş, FastAPI `lifespan`'inde başlayıp biten bir `asyncio` döngüsüdür: önce aralığı bekler, sonra
 işi ayrı bir iş parçacığında çalıştırır. Deploy sırasında eski ve yeni sürüm kısa süre birlikte
@@ -10,10 +10,12 @@ işi ayrı bir iş parçacığında çalıştırır. Deploy sırasında eski ve 
 import asyncio
 import logging
 import threading
+import time
 import traceback
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from importlib.util import find_spec
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -22,6 +24,7 @@ from app.core.config import Settings, get_settings
 from app.db.session import get_sessionmaker
 from app.modules.auth.public import delete_finished_sessions
 from app.modules.moderation.public import retry_checks_once
+from app.modules.slides.public import get_embedder
 
 logger = logging.getLogger(__name__)
 
@@ -92,13 +95,40 @@ async def _loop(job: PeriodicJob, should_stop: ShouldStop) -> None:
             )
 
 
+def _warmup_enabled(settings: Settings) -> bool:
+    """Arka plan işleri kapalıysa (test, yerel) ya da `[ai]` extra'sı yoksa (CI) ısıtma yapılmaz."""
+    return settings.periodic_jobs_enabled and find_spec("sentence_transformers") is not None
+
+
+async def _warm_up_embedder() -> None:
+    """Embedding modelini bir kez yükler; deploy sonrası ilk soru yüklemeyi beklemesin (NFR-04).
+
+    Hata ölümcül değildir: model yüklenmemiş kalır, ilk soru yüklemeyi yeniden dener.
+    """
+    started = time.monotonic()
+    try:
+        await asyncio.to_thread(get_embedder().embed, ["ısınma"])
+    except Exception as exc:
+        logger.error(
+            "Embedding modeli ısıtılamadı: error=%s at=%s",
+            type(exc).__name__,
+            _error_location(exc),
+        )
+    else:
+        logger.info("Embedding modeli hazır: seconds=%.1f", time.monotonic() - started)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     stopping = threading.Event()
+    settings = get_settings()
     tasks = [
         asyncio.create_task(_loop(job, stopping.is_set), name=job.name)
-        for job in periodic_jobs(get_settings())
+        for job in periodic_jobs(settings)
     ]
+    if _warmup_enabled(settings):
+        # Beklenmez: healthcheck model yüklenirken de yanıt verir.
+        tasks.append(asyncio.create_task(_warm_up_embedder(), name="embedding_warmup"))
     try:
         yield
     finally:
