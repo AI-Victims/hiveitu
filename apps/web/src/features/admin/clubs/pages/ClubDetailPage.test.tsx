@@ -89,7 +89,7 @@ describe("representatives", () => {
     const list = await representatives();
     const row = within(list).getByRole("listitem", { name: "Ayşe Yılmaz" });
     expect(within(row).getByText("ayse@itu.edu.tr")).toBeTruthy();
-    expect(calls(api.GET, REPS)[0].params?.path).toEqual({ club_id: 5 });
+    expect(calls(api.GET, REPS)[0]?.params?.path).toEqual({ club_id: 5 });
     expect(screen.getByRole("heading", { level: 1, name: "Kulüp #5" })).toBeTruthy();
   });
 
@@ -122,7 +122,7 @@ describe("assign", () => {
       name: "Temsilci yap",
     }));
     expect(await screen.findByText("Mehmet Kaya temsilci olarak atandı.")).toBeTruthy();
-    expect(calls(api.PUT, REP)[0].params?.path).toEqual({ club_id: 5, user_id: 3 });
+    expect(calls(api.PUT, REP)[0]?.params?.path).toEqual({ club_id: 5, user_id: 3 });
     expect(calls(api.GET, USERS).at(-1)?.params?.query?.q).toBe("mehmet");
     await waitFor(() => expect(calls(api.GET, REPS).length).toBeGreaterThan(1));
   });
@@ -184,7 +184,7 @@ describe("revoke", () => {
     expect(api.DELETE).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Geri al" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(calls(api.DELETE, REP)[0].params?.path).toEqual({ club_id: 5, user_id: 2 });
+    expect(calls(api.DELETE, REP)[0]?.params?.path).toEqual({ club_id: 5, user_id: 2 });
     await waitFor(() => expect(calls(api.GET, REPS).length).toBeGreaterThan(1));
   });
 

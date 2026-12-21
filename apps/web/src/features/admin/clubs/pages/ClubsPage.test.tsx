@@ -117,7 +117,7 @@ describe("create club", () => {
     fireEvent.change(NAME(), { target: { value: "  Dağcılık Kulübü " } });
     fireEvent.click(CREATE_BUTTON());
     expect(await screen.findByText("“Dağcılık Kulübü” kulübü oluşturuldu.")).toBeTruthy();
-    expect(calls(api.POST, CREATE)[0].body).toEqual({ name: "Dağcılık Kulübü" });
+    expect(calls(api.POST, CREATE)[0]?.body).toEqual({ name: "Dağcılık Kulübü" });
     await waitFor(() => expect(calls(api.GET, CLUBS).length).toBeGreaterThan(1));
     expect((NAME() as HTMLInputElement).value).toBe("");
   });

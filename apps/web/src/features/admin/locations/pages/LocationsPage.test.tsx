@@ -130,7 +130,7 @@ describe("access", () => {
   it("is admin-only in the menu and never in embed mode", () => {
     expect(routes).toHaveLength(1);
     expect(routes[0]).toMatchObject({ path: "admin/locations", navLabel: "Kampüs noktaları", navRoles: ["admin"] });
-    expect(routes[0].embed).toBeFalsy();
+    expect(routes[0]?.embed).toBeFalsy();
   });
 });
 
@@ -168,7 +168,7 @@ describe("create", () => {
     fillValid(dialog);
     fireEvent.click(save(dialog));
     expect(await screen.findByText("“Merkez Yemekhane” eklendi.")).toBeTruthy();
-    expect(calls(api.POST, CREATE)[0].body).toEqual({
+    expect(calls(api.POST, CREATE)[0]?.body).toEqual({
       code: "merkez-yemekhane",
       name: "Merkez Yemekhane",
       category: "dining",
@@ -198,7 +198,7 @@ describe("create", () => {
     expect(within(dialog).queryByText(RADIUS_TEXT)).toBeNull();
     fireEvent.click(save(dialog));
     await waitFor(() => expect(calls(api.POST, CREATE)).toHaveLength(1));
-    expect((calls(api.POST, CREATE)[0].body as { checkin_radius_m: number }).checkin_radius_m).toBe(expected);
+    expect((calls(api.POST, CREATE)[0]?.body as { checkin_radius_m: number }).checkin_radius_m).toBe(expected);
   });
 
   it("rejects an invalid code and out-of-range coordinates", async () => {
@@ -257,8 +257,8 @@ describe("edit", () => {
     fireEvent.click(save(dialog));
     expect(await screen.findByText("“Mustafa İnan Kütüphanesi” güncellendi.")).toBeTruthy();
     const [request] = calls(api.PATCH, ONE);
-    expect(request.params?.path).toEqual({ location_id: 7 });
-    expect(request.body).toEqual({ checkin_radius_m: 500 });
+    expect(request?.params?.path).toEqual({ location_id: 7 });
+    expect(request?.body).toEqual({ checkin_radius_m: 500 });
   });
 
   it("rejects an out-of-range radius when editing", async () => {
@@ -299,7 +299,7 @@ describe("remove", () => {
     expect(api.DELETE).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Kaldır" }));
     expect(await screen.findByText("“Mustafa İnan Kütüphanesi” kaldırıldı.")).toBeTruthy();
-    expect(calls(api.DELETE, ONE)[0].params?.path).toEqual({ location_id: 7 });
+    expect(calls(api.DELETE, ONE)[0]?.params?.path).toEqual({ location_id: 7 });
     await waitFor(() => expect(calls(api.GET, LIST).length).toBeGreaterThan(1));
   });
 
