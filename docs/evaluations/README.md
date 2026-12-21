@@ -267,6 +267,13 @@ python -m tests.evaluation.pilot_similarity --documents <PDF klasörü> --out ..
 
 [21 Aralık sonucu](results/2026-12-21-pilot/pilot_report.md): 40 benzer sorudan 7'si (%18) 0.90'ı ve sayfa kontrolünü geçti. 10 benzeyen ama farklı sorudan 2'si de geçti (pil-041, pil-043), bunlar olası yanlış yeniden kullanımdır.
 
+**Yeniden kullanım puanlaması:** Eşiği ve sayfa kontrolünü geçen 9 çift (7 benzer, 2 farklı) `results/2026-12-21-pilot/reuse_grades_TEMPLATE.csv` dosyasındadır. Yeni AI çağrısı yapılmaz: dönecek cevap, eşleşen asıl sorunun 16 Aralık ölçümündeki kayıtlı cevabıdır (`reused_answer`, `reused_page_refs`). İki kişi birbirinin dosyasına bakmadan kendi kopyasını doldurur: `reuse_grades_hamza.csv` ve `reuse_grades_ikinci.csv`. Dosya `;` ile ayrılmış UTF-8 CSV'dir, Excel'de **"CSV UTF-8"** olarak kaydedilir.
+
+| Sütun | Soru |
+|---|---|
+| `reuse_ok` | Kayıtlı cevap yeni soruyu doğru ve yeterli cevaplıyor mu? `evet` / `hayır` |
+| `note` | İsteğe bağlı açıklama |
+
 ### Puanlama
 
 İki kişi (Hamza ve Yusuf) birbirinin dosyasına bakmadan puanlar.

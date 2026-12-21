@@ -1,0 +1,33 @@
+﻿pair_id;kind;new_question;matched_id;matched_question;similarity;reused_answer;reused_page_refs;reuse_ok;note
+pil-017~asst-017;paraphrase;risk değerlendirmesi için hangi yöntemler var (kinney vs.);asst-017;Risk değerlendirmesinde uygulamada hangi yöntemler kullanılır?;0.9675;"Slayt 70'e göre uygulamada kullanılan yöntemler şunlardır [Slayt #70]:
+
+- Ön tehlike analizi
+- Risk matrisi analizi
+- Çeklist
+- Kinney
+- Hata türü ve etkileri analizi
+- Hata ağacı analizi";[70];;
+pil-012~asst-012;paraphrase;iş güvenliği uzmanlığı eğitimi toplam kaç saat sürüyor?;asst-012;İş güvenliği uzmanlarının eğitim programı en az kaç saattir?;0.9386;İş güvenliği uzmanlarının eğitim programı toplamda en az **220 saat** olmalıdır. Bu süre, teorik kısım için en az 180 saat ve uygulama kısmı için en az 40 saat olarak belirtilmiştir [Slayt #42].;[42];;
+pil-011~asst-011;paraphrase;tehlikeli sınıf işyerinde işyeri hekimi kişi başı aylık kaç dakika ayırmalı;asst-011;Tehlikeli sınıftaki bir işyerinde işyeri hekimi çalışan başına ayda en az kaç dakika görev yapmalıdır?;0.9340;Tehlikeli sınıfta yer alan işyerlerinde işyeri hekimi, çalışan başına ayda en az **10 dakika** görev yapmalıdır. [Slayt #49];[49];;
+pil-022~asst-022;paraphrase;sağlık gözetimi masraflarını kim ödüyor;asst-022;Sağlık gözetiminin maliyetini kim karşılar?;0.9143;"Sağlık gözetiminden doğan maliyet ve bu gözetimden kaynaklı her türlü ek maliyet işveren tarafından karşılanır; çalışana yansıtılamaz. [Slayt #91]";[91];;
+pil-039~asst-046;paraphrase;kablo internet ile DSL arasında paylaşım açısından ne fark var;asst-046;How does cable network access differ from DSL in terms of sharing?;0.9127;Kablo ağında evler erişim ağını paylaşır. Ev ağları kablo başlık ucuna (cable headend) kadar ortak bir kablo ağı üzerinden bağlanır [Slayt #16]. DSL'de ise her kullanıcının merkez ofise (central office) giden kendine ait, özel bir hattı vardır [Slayt #14] [Slayt #16].;[14, 16];;
+pil-037~asst-044;paraphrase;forwarding ile routing aynı şey mi;asst-044;What is the difference between forwarding and routing?;0.9060;"**Yönlendirme (forwarding)**, paketi bir yönlendiricinin giriş portundan uygun çıkış portuna taşıma işlemidir. [Slayt #28]
+
+**Yönlendirme (routing)** ise paketlerin kaynaktan hedefe izleyeceği rotayı belirleme işlemidir. Bu iş yönlendirme algoritmalarıyla yapılır. [Slayt #28]
+
+Slaytta ayrıca, forwarding'in yerel yönlendirme tablosundaki (local forwarding table) başlık değerine ve gelen paketin başlığındaki hedef adresine dayandığı belirtilmektedir. [Slayt #28]";[28];;
+pil-033~asst-041;paraphrase;internet protocol stack'te hangi katmanlar var;asst-041;İnternet protokol yığınının katmanları nelerdir?;0.9024;"[Slayt #61] İnternet protokol yığınının katmanları şunlardır:
+
+- **Uygulama (application):** Ağ uygulamalarını destekler; FTP, SMTP, HTTP. [Slayt #61]
+- **Taşıma (transport):** Süreçten süreçe veri aktarımı; TCP, UDP. [Slayt #61]
+- **Ağ (network):** Datagramların kaynaktan hedefe yönlendirilmesi; IP, yönlendirme protokolleri. [Slayt #61]
+- **Bağlantı (link):** Komşu ağ elemanları arasında veri aktarımı; Ethernet, 802.11 (WiFi), PPP. [Slayt #61]
+- **Fiziksel (physical):** Bitlerin ""kablo üzerinde"" iletilmesi. [Slayt #61]";[61];;
+pil-041~asst-010;confusable;Az tehlikeli sınıftaki bir işyerinde iş güvenliği uzmanı çalışan başına ayda kaç dakika görev yapar?;asst-010;Çok tehlikeli sınıftaki bir işyerinde iş güvenliği uzmanı çalışan başına ayda en az ne kadar süre görev yapmalıdır?;0.9354;Çok tehlikeli sınıftaki işyerlerinde iş güvenliği uzmanı, çalışan başına ayda en az 40 dakika görev yapmalıdır [Slayt #41]. Bu süre, 250 işçi için tam süreli çalışmaya denk gelir [Slayt #41].;[41];;
+pil-043~asst-008;confusable;A sınıfı iş güvenliği uzmanlığı belgesi için hangi şartlar aranır?;asst-008;İş güvenliği uzmanlığı belgesinin sınıfları nelerdir?;0.9224;"İş güvenliği uzmanlığı belgesinin üç sınıfı vardır: **A, B ve C sınıfı**. [Slayt #38]
+
+- **C sınıfı:** Lisans mezunu olmak, zorunlu eğitimi almak ve sınavı başarmak. Slayttaki koşul ""…"" ile devam ettiği için tam listesi slaytta görünmüyor. [Slayt #38]
+- **B sınıfı:** (3 yıl deneyim + zorunlu eğitim) veya yüksek lisans, ardından sınav. [Slayt #38]
+- **A sınıfı:** (4 yıl deneyim + zorunlu eğitim) veya doktora, ardından sınav. [Slayt #38]
+
+Slayt 37'deki A, B ve C sınıfları işyerlerinin tehlike sınıflarını gösterir; belge sınıflarıyla karıştırılmamalıdır. [Slayt #37]";[37, 38];;
