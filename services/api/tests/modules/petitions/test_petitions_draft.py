@@ -560,7 +560,9 @@ def test_contract_of_the_draft_endpoint(openapi_schema) -> None:
 
     operation = spec["paths"][DRAFT]["post"]
     assert operation["operationId"] == "petitions_draft_petition"
-    assert set(operation["responses"]) == {"200", "401", "403", "404", "409", "422", "503"}
+    assert set(operation["responses"]) == {"200", "401", "403", "404", "409", "422", "429", "503"}
+    assert "`AI_USER_LIMIT_REACHED`" in operation["description"]
+    assert "`Retry-After`" in operation["description"]
     schemas = spec["components"]["schemas"]
     assert schemas["PetitionDraftIn"]["required"] == ["type", "reason"]
     assert schemas["PetitionDraftOut"]["required"] == ["title", "body"]

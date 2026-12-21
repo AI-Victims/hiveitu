@@ -227,3 +227,12 @@ def test_used_up_budget_stays_503_when_the_limit_is_also_full(
     assert response.status_code == 503, response.text
     assert response.json()["error"]["code"] == "LLM_UNAVAILABLE"
     assert fake_llm.calls == 0
+
+
+# --- Sözleşme (#414) ------------------------------------------------------------------------------
+def test_openapi_documents_the_limit(openapi_schema) -> None:
+    operation = openapi_schema["paths"][f"{API}/documents/{{document_id}}/questions"]["post"]
+
+    assert set(operation["responses"]) == {"200", "401", "403", "404", "422", "429", "503"}
+    assert "`AI_USER_LIMIT_REACHED`" in operation["description"]
+    assert "`Retry-After`" in operation["description"]
