@@ -173,7 +173,7 @@ These notes record codes and choices made while implementing reports, the queue 
     4. **Setting:** `AI_USER_DAILY_TOKEN_LIMIT`. Empty or `0` means no limit; it is not required in prod (suggested first value 60000).
     5. **Exemption:** only the `admin` role is unlimited. Moderators and demo accounts are limited like other users.
     6. **When the limit is reached:** `429 AI_USER_LIMIT_REACHED` (ADR-0008 envelope) with a Turkish message, a `Retry-After` header and `details.retry_after_seconds`, the seconds until the next UTC midnight. The limit counts as reached when the day's total equals it, as for the monthly budget.
-    7. **Showing the remaining allowance** is left until after the freeze. The `429` and its code are added to the OpenAPI document then, together with that endpoint; until then the contract does not change.
+    7. **Showing the remaining allowance** was added in #403 (PR #404): `GET /api/v1/ai-usage/me` returns the user's daily limit, usage, remaining tokens and renewal time. The `429 AI_USER_LIMIT_REACHED` response is documented in OpenAPI for the slide question and petition draft endpoints (#414).
     8. **The monthly budget** is unchanged.
 
     **Order of checks** (slide answer and petition draft): `404`/`403`/`422` → stored answer or "not in the slides" → monthly budget (`503 LLM_UNAVAILABLE`, Section 3.4) → daily user limit (`429`) → AI call. A stored answer is therefore served even when the limit is reached (NFR-09), and a used-up budget still returns `503`.
