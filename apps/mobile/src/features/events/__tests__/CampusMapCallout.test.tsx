@@ -25,7 +25,7 @@ jest.mock("react-native-maps", () => {
 const LOCATION: CampusLocation = {
   id: 1,
   code: "merkezi-derslik-a",
-  name: "Merkezî Derslik A",
+  name: "Merkezi Derslik A",
   category: "academic",
   latitude: 41.105,
   longitude: 29.024,
@@ -47,7 +47,7 @@ test("iğnelerde yerel bilgi balonu yok: arkadaki iğnelere dokunmayı engelleme
     expect(props.title).toBeUndefined();
     expect(props.description).toBeUndefined();
     // Bilgi ekran okuyucuya yine verilir.
-    expect(props.accessibilityLabel).toEqual(expect.stringContaining("Merkezî Derslik A"));
+    expect(props.accessibilityLabel).toEqual(expect.stringContaining("Merkezi Derslik A"));
   }
 });
 
