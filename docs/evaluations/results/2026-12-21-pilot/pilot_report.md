@@ -97,3 +97,20 @@ Benzeyen ama farklı soruda eşiği geçen her satır büyük olasılıkla yanl�
 | pil-050 | confusable | asst-038: In the store-and-forward example with L = 7.5 Mbits and R = 1.5 Mbps, what is the one-hop transmission delay? | store-and-forward'da kaynaktan hedefe toplam gecikme nasıl hesaplanır | 0,555 | **asst-037** | 0,750 | geçti | hayır |
 
 En yakın aday asıl sorudan farklıysa kalın yazılır.
+
+## Puanlama sonucu ve sınırlılıklar
+
+Bu bölüm puanlamadan sonra elle eklendi. Sayılar [`reuse_grades_hamza.csv`](reuse_grades_hamza.csv) ve bu raporun JSON'undan hesaplandı. Puanlama kuralı: [README, kural B](../../README.md#ön-deneme-daha-büyük-benzer-soru-seti-305).
+
+- 0,90 eşiğinde ve sayfa kontrolünden sonra 9 yeniden kullanım var. 7 benzer sorunun 7'si `evet` aldı. 2 farklı soru: pil-041 hayır, pil-043 evet. Toplam **1/9 yanlış**. 16 Aralık ölçümündeki 2 hatasız kullanımla birlikte 1/11 (%9,1).
+- Tek taraflı %95 üst sınır (Clopper–Pearson): 1/9 için %42,9, 1/11 için %36,4. NFR-13 (≤ %5) ne kanıtlandı ne çürütüldü.
+- Bulgu: tek bir ayrıntıda (tehlike sınıfı) farklılaşan bir soru, eşiği ve sayfa kontrolünü geçip başka bir sorunun cevabını aldı (pil-041 → asst-010). Hatasız durumda 59 yeniden kullanım gerekirdi; tek hatayla ≈93 gerekiyor. Ön denemedeki geçme oranıyla (%17,5) bu ≈481 ek benzer soru demek (65 hedefi için bile 320). Bu ölçüm yapılmadı.
+
+**Sınırlılıklar**
+
+- (a) Tek puanlayıcı var (Hamza). #305'in "iki kişi bağımsız puanladı" kabul kriteri ve Gereksinim Belirtimi'ndeki "iki ekip üyesi anlaşırsa doğru" notu karşılanmadı.
+- (b) Örnek küçük.
+- (c) Farklı soruların oranı (50 sorudan 10'u) yapay; gerçek kullanımda ne sıklıkla geldikleri bilinmiyor.
+- (d) Taslak sorular yalnızca asıl sorularla karşılaştırıldı, birbirleriyle değil.
+- (e) Dönen cevaplar 16 Aralık ölçümünde kayıtlı cevaplar; yeni AI çağrısı yapılmadı.
+- (f) Bazı farklı soruların cevabı PDF'te doğrulanmadı (pil-045, 048–050). Bunlar eşiği geçmediği için puanlamaya girmedi.

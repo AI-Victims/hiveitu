@@ -267,12 +267,16 @@ python -m tests.evaluation.pilot_similarity --documents <PDF klasörü> --out ..
 
 [21 Aralık sonucu](results/2026-12-21-pilot/pilot_report.md): 40 benzer sorudan 7'si (%18) 0.90'ı ve sayfa kontrolünü geçti. 10 benzeyen ama farklı sorudan 2'si de geçti (pil-041, pil-043), bunlar olası yanlış yeniden kullanımdır.
 
-**Yeniden kullanım puanlaması:** Eşiği ve sayfa kontrolünü geçen 9 çift (7 benzer, 2 farklı) `results/2026-12-21-pilot/reuse_grades_TEMPLATE.csv` dosyasındadır. Yeni AI çağrısı yapılmaz: dönecek cevap, eşleşen asıl sorunun 16 Aralık ölçümündeki kayıtlı cevabıdır (`reused_answer`, `reused_page_refs`). İki kişi birbirinin dosyasına bakmadan kendi kopyasını doldurur: `reuse_grades_hamza.csv` ve `reuse_grades_ikinci.csv`. Dosya `;` ile ayrılmış UTF-8 CSV'dir, Excel'de **"CSV UTF-8"** olarak kaydedilir.
+**Yeniden kullanım puanlaması:** Eşiği ve sayfa kontrolünü geçen 9 çift (7 benzer, 2 farklı) `results/2026-12-21-pilot/reuse_grades_TEMPLATE.csv` dosyasındadır. Yeni AI çağrısı yapılmaz: dönecek cevap, eşleşen asıl sorunun 16 Aralık ölçümündeki kayıtlı cevabıdır (`reused_answer`, `reused_page_refs`). Puanlayıcı kendi kopyasını doldurur: `reuse_grades_hamza.csv` (ikinci puanlama yapılmadı). Dosya `;` ile ayrılmış UTF-8 CSV'dir, Excel'de **"CSV UTF-8"** olarak kaydedilir.
 
 | Sütun | Soru |
 |---|---|
 | `reuse_ok` | Kayıtlı cevap yeni soruyu doğru ve yeterli cevaplıyor mu? `evet` / `hayır` |
 | `note` | İsteğe bağlı açıklama |
+
+**Puanlama kuralı (kural B):** Dönen cevabın aslı zaten eksik ya da yanlışsa `reuse_ok` eşleştirmeye göre verilir. Cevap yeni soruyu asıl soru kadar iyi karşılıyorsa `evet` yazılır ve asıl cevabın eksiği `note`'a not edilir. `hayır` yalnızca yeni soru farklı bir şey istiyorsa ve cevap ona uymuyorsa verilir. Kalite hatası NFR-05'te sayılır, burada ikinci kez sayılmaz.
+
+Yalnızca Hamza puanladı, ikinci puanlama yapılmadı. Sonuç ve sınırlılıklar: [ön deneme raporu](results/2026-12-21-pilot/pilot_report.md#puanlama-sonucu-ve-sınırlılıklar).
 
 ### Puanlama
 
