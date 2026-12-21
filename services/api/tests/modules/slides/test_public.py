@@ -13,6 +13,7 @@ def test_public_api_exports() -> None:
         "answer",
         "delete_answer_vector",
         "delete_document_vectors",
+        "get_embedder",
         "get_reportable_answers",
         "index_document",
         "remove_answer",

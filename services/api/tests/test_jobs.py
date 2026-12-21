@@ -240,3 +240,90 @@ def test_shutdown_stops_the_running_job_and_the_loop(monkeypatch: pytest.MonkeyP
 def test_app_starts_and_stops_without_jobs() -> None:
     with TestClient(create_app()) as client:
         assert client.get("/api/v1/health").status_code == 200
+
+
+# --- Embedding modelini açılışta ısıtma (#376) ---------------------------------------------------
+class _Embedder:
+    def __init__(self, embed: Callable[[], object] = lambda: None) -> None:
+        self.calls: list[list[str]] = []
+        self._embed = embed
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        self.calls.append(texts)
+        self._embed()
+        return [[1.0] for _ in texts]
+
+
+@pytest.fixture
+def enabled(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Prod gibi: işler açık, `[ai]` extra'sı kurulu. Periyodik işlerin kendisi çalışmaz."""
+    settings = _settings(periodic_jobs_enabled=True)
+    monkeypatch.setattr(jobs, "get_settings", lambda: settings)
+    monkeypatch.setattr(jobs, "periodic_jobs", lambda _settings: [])
+    monkeypatch.setattr(jobs, "find_spec", lambda _name: object())
+
+
+@pytest.mark.usefixtures("enabled")
+def test_model_is_warmed_up_once_at_startup(monkeypatch: pytest.MonkeyPatch) -> None:
+    embedder = _Embedder()
+    monkeypatch.setattr(jobs, "get_embedder", lambda: embedder)
+
+    with TestClient(create_app()):
+        _wait_until(lambda: bool(embedder.calls))
+        time.sleep(0.05)
+
+    assert len(embedder.calls) == 1
+
+
+@pytest.mark.usefixtures("enabled")
+def test_startup_does_not_wait_for_the_warmup(monkeypatch: pytest.MonkeyPatch) -> None:
+    release = threading.Event()
+    embedder = _Embedder(lambda: release.wait(timeout=10))
+    monkeypatch.setattr(jobs, "get_embedder", lambda: embedder)
+
+    with TestClient(create_app()) as client:
+        try:
+            _wait_until(lambda: bool(embedder.calls))
+            assert client.get("/api/v1/health").status_code == 200
+            assert not release.is_set()
+        finally:
+            release.set()
+
+
+@pytest.mark.usefixtures("enabled")
+def test_failed_warmup_is_logged_and_the_app_stays_up(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def fail() -> None:
+        raise OSError("gizli metin")
+
+    embedder = _Embedder(fail)
+    monkeypatch.setattr(jobs, "get_embedder", lambda: embedder)
+
+    with caplog.at_level(logging.DEBUG, logger="app"), TestClient(create_app()) as client:
+        _wait_until(lambda: "ısıtılamadı" in caplog.text)
+        assert client.get("/api/v1/health").status_code == 200
+
+    [record] = [r for r in caplog.records if "ısıtılamadı" in r.getMessage()]
+    assert record.levelno == logging.ERROR
+    assert "OSError" in record.getMessage()
+    assert "gizli metin" not in caplog.text
+
+
+@pytest.mark.usefixtures("enabled")
+@pytest.mark.parametrize("missing", ["setting", "extra"])
+def test_no_warmup_when_disabled_or_without_the_ai_extra(
+    monkeypatch: pytest.MonkeyPatch, missing: str
+) -> None:
+    embedder = _Embedder()
+    monkeypatch.setattr(jobs, "get_embedder", lambda: embedder)
+    if missing == "setting":
+        monkeypatch.setattr(jobs, "get_settings", lambda: _settings(periodic_jobs_enabled=False))
+    else:
+        monkeypatch.setattr(jobs, "find_spec", lambda _name: None)
+
+    with TestClient(create_app()) as client:
+        assert client.get("/api/v1/health").status_code == 200
+        time.sleep(0.1)
+
+    assert embedder.calls == []
