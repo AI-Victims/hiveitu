@@ -53,6 +53,13 @@ const searchBox = () =>
 const inviteButton = () =>
   screen.getByRole<HTMLButtonElement>("button", { name: "Davet et" });
 
+/** `index` sırasındaki öneri; yoksa test burada düşer. */
+function optionAt(index: number): HTMLElement {
+  const option = screen.getAllByRole("option")[index];
+  if (!option) throw new Error(`Öneri yok: ${index}`);
+  return option;
+}
+
 function type(text: string) {
   fireEvent.change(searchBox(), { target: { value: text } });
 }
@@ -121,7 +128,7 @@ describe("InviteMemberForm", () => {
     await search("ali v");
 
     expect(GET).toHaveBeenCalledTimes(1);
-    expect(GET.mock.calls[0][1].params.query.q).toBe("ali v");
+    expect(GET.mock.calls[0]?.[1].params.query.q).toBe("ali v");
   });
 
   it("invites the selected person, clears the box and marks them as invited", async () => {
@@ -139,7 +146,7 @@ describe("InviteMemberForm", () => {
 
     // Sunucu `ı`/`i` eşler; istemci sonuçları yeniden süzmemeli.
     await search("isil");
-    fireEvent.click(screen.getAllByRole("option", { name: "Işıl Ak" })[1]);
+    fireEvent.click(optionAt(1));
     expect(searchBox().value).toBe("Işıl Ak");
 
     // Seçilen ad kutuya yazılınca yeni arama yapılmaz.
@@ -153,7 +160,7 @@ describe("InviteMemberForm", () => {
     expect(inviteButton().disabled).toBe(true);
 
     await search("isil");
-    const [first, second] = screen.getAllByRole("option");
+    const [first, second] = [optionAt(0), optionAt(1)];
     expect(first.getAttribute("aria-disabled")).toBe("false");
     expect(second.getAttribute("aria-disabled")).toBe("true");
     expect(within(second).getByText("Davet edildi")).toBeTruthy();
@@ -171,6 +178,19 @@ describe("InviteMemberForm", () => {
 
     type("Ali Vel");
     expect(searchBox().value).toBe("Ali Vel");
+    expect(inviteButton().disabled).toBe(true);
+  });
+
+  it("clears the selected person with the clear button", async () => {
+    const { GET } = renderForm();
+    GET.mockResolvedValue(
+      okResponse({ items: [makeCommunityMember(301, "Ali Veli")], next_cursor: null }),
+    );
+
+    await search("ali");
+    fireEvent.click(screen.getByRole("option", { name: "Ali Veli" }));
+    fireEvent.click(screen.getByLabelText("Temizle"));
+    expect(searchBox().value).toBe("");
     expect(inviteButton().disabled).toBe(true);
   });
 
@@ -209,7 +229,7 @@ describe("InviteMemberForm", () => {
     );
 
     await search("yılmaz");
-    const [self, member, other] = screen.getAllByRole("option");
+    const [self, member, other] = [optionAt(0), optionAt(1), optionAt(2)];
     expect(within(self).getByText("Siz")).toBeTruthy();
     expect(self.getAttribute("aria-disabled")).toBe("true");
     expect(within(member).getByText("Zaten üye")).toBeTruthy();

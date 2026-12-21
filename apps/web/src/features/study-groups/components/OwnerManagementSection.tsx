@@ -6,15 +6,17 @@ import {
   Divider,
   Paper,
   Stack,
-  TextField,
   Typography,
 } from "@mui/material";
-import { useState } from "react";
 
-import type { StudyGroupJoinRequest } from "../api";
+import type { StudyGroup, StudyGroupJoinRequest, StudyGroupsApi } from "../api";
 import { formatDateTime } from "../messages";
+import { InviteMemberForm } from "./InviteMemberForm";
 
 interface OwnerManagementSectionProps {
+  group: StudyGroup;
+  memberIds: ReadonlySet<number>;
+  client?: StudyGroupsApi;
   joinRequests: readonly StudyGroupJoinRequest[];
   isLoadingRequests: boolean;
   requestsError?: string | null;
@@ -33,6 +35,9 @@ interface OwnerManagementSectionProps {
 }
 
 export function OwnerManagementSection({
+  group,
+  memberIds,
+  client,
   joinRequests,
   isLoadingRequests,
   requestsError,
@@ -46,24 +51,6 @@ export function OwnerManagementSection({
   isInviting,
   inviteFeedback,
 }: OwnerManagementSectionProps) {
-  const [userIdInput, setUserIdInput] = useState("");
-  const [inviteFieldError, setInviteFieldError] = useState<string | null>(null);
-
-  async function handleInviteSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const trimmed = userIdInput.trim();
-    const parsed = Number(trimmed);
-    if (!trimmed || !Number.isInteger(parsed) || parsed <= 0) {
-      setInviteFieldError("Geçerli bir pozitif kullanıcı ID'si girin.");
-      return;
-    }
-    setInviteFieldError(null);
-    const ok = await onInvite(parsed);
-    if (ok !== false) {
-      setUserIdInput("");
-    }
-  }
-
   return (
     <Stack spacing={2} data-testid="owner-management-section">
       <Paper variant="outlined" sx={{ p: 2 }}>
@@ -151,46 +138,15 @@ export function OwnerManagementSection({
         </Stack>
       </Paper>
 
-      <Paper variant="outlined" sx={{ p: 2 }}>
-        <Stack component="form" spacing={1.5} onSubmit={handleInviteSubmit} noValidate>
-          <Typography variant="h6" component="h2">
-            Üye Davet Et
-          </Typography>
-          {inviteFeedback ? (
-            <Alert severity={inviteFeedback.severity}>
-              {inviteFeedback.message}
-            </Alert>
-          ) : null}
-          <Stack
-            direction={{ xs: "column", sm: "row" }}
-            spacing={1.5}
-            alignItems={{ xs: "stretch", sm: "flex-start" }}
-          >
-            <TextField
-              label="Kullanıcı ID"
-              type="number"
-              value={userIdInput}
-              onChange={(event) => setUserIdInput(event.target.value)}
-              error={Boolean(inviteFieldError)}
-              helperText={
-                inviteFieldError ??
-                "Davet edilecek topluluk üyesinin sayısal kullanıcı kimliği"
-              }
-              inputProps={{ min: 1, step: 1 }}
-              fullWidth
-              disabled={isInviting}
-            />
-            <Button
-              type="submit"
-              variant="contained"
-              disabled={isInviting}
-              sx={{ flexShrink: 0 }}
-            >
-              {isInviting ? "Gönderiliyor…" : "Davet gönder"}
-            </Button>
-          </Stack>
-        </Stack>
-      </Paper>
+      <InviteMemberForm
+        client={client}
+        communityId={group.community_id}
+        ownerId={group.owner.id}
+        memberIds={memberIds}
+        onInvite={onInvite}
+        isInviting={isInviting}
+        feedback={inviteFeedback}
+      />
     </Stack>
   );
 }

@@ -24,11 +24,16 @@ export type CommunityMember = components["schemas"]["CommunityMemberOut"];
 
 export type StudyGroupsApi = Pick<typeof api, "GET" | "POST" | "PUT" | "DELETE">;
 
+export const COMMUNITY_MEMBER_SEARCH_LIMIT = 20;
+export const COMMUNITY_MEMBER_SEARCH_MIN_LENGTH = 2;
+
 export const studyGroupKeys = {
   all: ["study-groups"] as const,
   communities: ["study-groups", "communities"] as const,
   community: (communityId: number) =>
     ["study-groups", "community-detail", communityId] as const,
+  communityMembers: (communityId: number, q: string) =>
+    ["study-groups", "community-members", communityId, q] as const,
   mine: ["study-groups", "mine"] as const,
   invitations: ["study-groups", "invitations"] as const,
   byCommunityPrefix: ["study-groups", "by-community"] as const,
@@ -60,6 +65,24 @@ export async function getCommunity(
     "/api/v1/communities/{community_id}",
     {
       params: { path: { community_id: communityId } },
+    },
+  );
+  if (data === undefined) throw toApiError(error, response);
+  return data;
+}
+
+export async function searchCommunityMembers(
+  client: StudyGroupsApi = api,
+  communityId: number,
+  q: string,
+) {
+  const { data, error, response } = await client.GET(
+    "/api/v1/communities/{community_id}/members",
+    {
+      params: {
+        path: { community_id: communityId },
+        query: { q, limit: COMMUNITY_MEMBER_SEARCH_LIMIT },
+      },
     },
   );
   if (data === undefined) throw toApiError(error, response);
@@ -364,6 +387,18 @@ export function useCommunity(
     queryKey: studyGroupKeys.community(communityId ?? 0),
     enabled: communityId !== null && communityId > 0,
     queryFn: () => getCommunity(client, communityId as number),
+  });
+}
+
+export function useCommunityMemberSearch(
+  communityId: number,
+  q: string,
+  client: StudyGroupsApi = api,
+) {
+  return useQuery({
+    queryKey: studyGroupKeys.communityMembers(communityId, q),
+    enabled: q.length >= COMMUNITY_MEMBER_SEARCH_MIN_LENGTH,
+    queryFn: () => searchCommunityMembers(client, communityId, q),
   });
 }
 
