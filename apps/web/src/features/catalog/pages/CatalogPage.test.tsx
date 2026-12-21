@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../../../app/api";
 import { hasSession } from "../../auth";
-import type { CoursePage, MyDemandPage, Term } from "../api";
+import type { CourseDetail, CoursePage, MyDemandPage, Term } from "../api";
 import { CatalogPage } from "./CatalogPage";
 
 vi.mock("../../../app/api", () => ({
@@ -103,10 +103,22 @@ function renderCatalog(initialEntry = "/courses") {
   );
 }
 
+const COURSE_DETAIL: CourseDetail = {
+  id: 1,
+  code: "BLG 411E",
+  name: "Yazılım Mühendisliği",
+  term: TERM,
+  sections: [{ crn: "21345", instructor: "Ayşe Yılmaz" }],
+  demand_count: 14,
+  instructor_preferences: [{ instructor: "Ayşe Yılmaz", count: 14 }],
+  my_demand: null,
+};
+
 function mockDefaultGet(overrides?: {
   courses?: (query?: Record<string, unknown>) => unknown;
   demands?: () => unknown;
   term?: () => unknown;
+  detail?: () => unknown;
 }) {
   vi.mocked(api.GET).mockImplementation((async (
     path: string,
@@ -136,6 +148,14 @@ function mockDefaultGet(overrides?: {
         }
       );
     }
+    if (path === "/api/v1/courses/{course_id}") {
+      return (
+        overrides?.detail?.() ?? {
+          data: COURSE_DETAIL,
+          response: { status: 200, ok: true },
+        }
+      );
+    }
     throw new Error(`Unexpected GET ${path}`);
   }) as never);
 }
@@ -143,6 +163,7 @@ function mockDefaultGet(overrides?: {
 afterEach(cleanup);
 beforeEach(() => {
   vi.clearAllMocks();
+  window.localStorage.clear();
   vi.mocked(hasSession).mockReturnValue(true);
 });
 
@@ -174,8 +195,79 @@ describe("CatalogPage", () => {
     expect(screen.getByText("BLG 411E")).toBeTruthy();
     expect(screen.getByText("Yazılım Mühendisliği")).toBeTruthy();
     expect(screen.getByText(/Ayşe Yılmaz, Mehmet Demir/)).toBeTruthy();
-    expect(screen.getByText(/· 14 talep/)).toBeTruthy();
-    expect(screen.getByText(/· Listemde/)).toBeTruthy();
+    expect(screen.getByText(/14 talep/)).toBeTruthy();
+    expect(screen.getByText(/Listemde/)).toBeTruthy();
+  });
+
+  it("opens course detail in a bottom sheet on compact viewports", async () => {
+    mockDefaultGet();
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes("max-width"),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    try {
+      renderCatalog("/courses");
+      await screen.findByText("BLG 411E");
+
+      fireEvent.click(
+        screen.getByRole("link", {
+          name: "BLG 411E Yazılım Mühendisliği, 14 talep, listemde",
+        }),
+      );
+
+      expect(await screen.findByRole("button", { name: "Kapat" })).toBeTruthy();
+      expect(await screen.findByRole("heading", { name: "Yazılım Mühendisliği" })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Kapat" }));
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Kapat" })).toBeNull());
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+
+  it("collapses the desktop detail panel with the icon-only back control and reopens on card click", async () => {
+    mockDefaultGet();
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes("min-width"),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    try {
+      renderCatalog("/courses");
+      expect(await screen.findByText("BLG 411E")).toBeTruthy();
+
+      const aside = await screen.findByRole("complementary", { name: "Ders detayı" });
+      const collapse = within(aside).getByRole("button", { name: "Ders detayını kapat" });
+      expect(within(aside).queryByRole("link", { name: "Ders kataloğuna dön" })).toBeNull();
+
+      fireEvent.click(collapse);
+      await waitFor(() =>
+        expect(screen.queryByRole("complementary", { name: "Ders detayı" })).toBeNull(),
+      );
+
+      fireEvent.click(
+        screen.getByRole("link", {
+          name: "BLG 411E Yazılım Mühendisliği, 14 talep, listemde",
+        }),
+      );
+      expect(
+        await screen.findByRole("complementary", { name: "Ders detayı" }),
+      ).toBeTruthy();
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
   });
 
   it("searches courses by code or name via q parameter", async () => {
@@ -336,6 +428,188 @@ describe("CatalogPage", () => {
     expect(screen.queryByRole("button", { name: "Tekrar dene" })).toBeNull();
   });
 
+  it("passes Turkish search queries to the API, keeps filters clearable, and remembers recent queries", async () => {
+    mockDefaultGet({
+      courses: (query) => ({
+        data: {
+          items: query?.q === "yazilim" ? [FIRST_PAGE.items[0]!] : FIRST_PAGE.items,
+          next_cursor: null,
+        },
+        response: { status: 200, ok: true },
+      }),
+    });
+    renderCatalog("/courses");
+    expect(await screen.findByText("MAT 103")).toBeTruthy();
+
+    const searchInput = screen.getByLabelText("Ders kodu veya adı ara") as HTMLInputElement;
+    fireEvent.change(searchInput, { target: { value: "yazilim" } });
+    expect(await screen.findByText("BLG 411E")).toBeTruthy();
+    expect(screen.queryByText("MAT 103")).toBeNull();
+    await waitFor(() => {
+      expect(api.GET).toHaveBeenCalledWith("/api/v1/courses", {
+        params: { query: { q: "yazilim", limit: 20 } },
+      });
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Aramayı temizle" }));
+    fireEvent.click(screen.getByRole("button", { name: "MAT" }));
+    expect(screen.getByText("Aktif: MAT")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Temizle" }));
+    expect(screen.queryByText("Aktif: MAT")).toBeNull();
+    expect(screen.getByText("MAT 103")).toBeTruthy();
+
+    fireEvent.focus(searchInput);
+    fireEvent.change(searchInput, { target: { value: "blg101" } });
+    fireEvent.keyDown(searchInput, { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: "Aramayı temizle" }));
+    fireEvent.focus(searchInput);
+    const recent = screen.getByRole("button", { name: "blg101" });
+    fireEvent.click(recent);
+    expect(searchInput.value).toBe("blg101");
+
+    searchInput.blur();
+    fireEvent.keyDown(window, { key: "/" });
+    expect(document.activeElement).toBe(searchInput);
+  });
+
+  it("undoes a quick add by removing only the newly added course", async () => {
+    mockDefaultGet({
+      detail: () => ({
+        data: { ...COURSE_DETAIL, my_demand: { crn: null, instructor: null } },
+        response: { status: 200, ok: true },
+      }),
+    });
+    vi.mocked(api.PUT).mockResolvedValueOnce({
+      data: {
+        course_id: 2,
+        code: "MAT 103",
+        name: "Matematik I",
+        is_active: true,
+        crn: null,
+        instructor: null,
+        demand_count: 1,
+      },
+      response: { status: 200, ok: true },
+    } as never);
+    vi.mocked(api.DELETE).mockResolvedValueOnce({
+      data: undefined,
+      error: undefined,
+      response: { status: 204, ok: true },
+    } as never);
+
+    renderCatalog("/courses");
+    await screen.findByText("MAT 103");
+    fireEvent.click(screen.getByRole("button", { name: "Almak istiyorum" }));
+    expect(await screen.findByText("Ders listenize eklendi.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Geri al" }));
+
+    await waitFor(() => {
+      expect(api.DELETE).toHaveBeenCalledWith("/api/v1/courses/{course_id}/demand", {
+        params: { path: { course_id: 2 } },
+      });
+    });
+    expect(await screen.findByText("Geri alındı.")).toBeTruthy();
+  });
+
+  it("undoes a removal with the original selected CRN", async () => {
+    mockDefaultGet();
+    vi.mocked(api.DELETE).mockResolvedValueOnce({
+      data: undefined,
+      error: undefined,
+      response: { status: 204, ok: true },
+    } as never);
+    vi.mocked(api.PUT).mockResolvedValueOnce({
+      data: MY_DEMANDS_PAGE.items[0],
+      response: { status: 200, ok: true },
+    } as never);
+
+    renderCatalog("/courses");
+    fireEvent.click(screen.getByRole("tab", { name: /^Listem/ }));
+    expect(await screen.findByText("BLG 411E")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Listemden çıkar" }));
+    expect(await screen.findByText("Ders listenizden çıkarıldı.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Geri al" }));
+
+    await waitFor(() => {
+      expect(api.PUT).toHaveBeenCalledWith("/api/v1/courses/{course_id}/demand", {
+        params: { path: { course_id: 1 } },
+        body: { crn: "21345" },
+      });
+    });
+    expect(await screen.findByText("Geri alındı.")).toBeTruthy();
+  });
+
+  it("does not undo a quick add if the course acquired a CRN afterwards", async () => {
+    let changedSinceAdd = false;
+    const laterDemand = {
+      course_id: 2,
+      code: "MAT 103",
+      name: "Matematik I",
+      is_active: true,
+      crn: "30002",
+      instructor: "Mehmet Demir",
+      demand_count: 1,
+    };
+    mockDefaultGet({
+      demands: () => ({
+        data: {
+          items: changedSinceAdd ? [...MY_DEMANDS_PAGE.items, laterDemand] : MY_DEMANDS_PAGE.items,
+          next_cursor: null,
+        },
+        response: { status: 200, ok: true },
+      }),
+      detail: () => ({
+        data: { ...COURSE_DETAIL, my_demand: { crn: "30002", instructor: "Mehmet Demir" } },
+        response: { status: 200, ok: true },
+      }),
+    });
+    vi.mocked(api.PUT).mockImplementation((async () => {
+      changedSinceAdd = true;
+      return {
+        data: { ...laterDemand, crn: null, instructor: null },
+        response: { status: 200, ok: true },
+      };
+    }) as never);
+
+    renderCatalog("/courses");
+    await screen.findByText("MAT 103");
+    fireEvent.click(screen.getByRole("button", { name: "Almak istiyorum" }));
+    expect(await screen.findByText("Ders listenize eklendi.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Geri al" }));
+
+    expect(await screen.findByText("Ders tercihi değiştiği için ekleme geri alınmadı.")).toBeTruthy();
+    expect(api.DELETE).not.toHaveBeenCalled();
+  });
+
+  it("shows an error when the undo request fails", async () => {
+    mockDefaultGet();
+    vi.mocked(api.DELETE).mockResolvedValueOnce({
+      data: undefined,
+      error: undefined,
+      response: { status: 204, ok: true },
+    } as never);
+    vi.mocked(api.PUT).mockResolvedValueOnce({
+      error: {
+        error: {
+          code: "INTERNAL_ERROR",
+          message: "Geri yükleme başarısız.",
+          details: {},
+        },
+      },
+      response: { status: 500, ok: false },
+    } as never);
+
+    renderCatalog("/courses");
+    fireEvent.click(screen.getByRole("tab", { name: /^Listem/ }));
+    expect(await screen.findByText("BLG 411E")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Listemden çıkar" }));
+    expect(await screen.findByText("Ders listenizden çıkarıldı.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Geri al" }));
+
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toMatch(/Geri yükleme başarısız|Geri alma işlemi başarısız/);
+  });
+
   it("shows active and inactive courses on Listem tab and removes inactive demand", async () => {
     mockDefaultGet({
       demands: () => ({
@@ -366,14 +640,16 @@ describe("CatalogPage", () => {
     renderCatalog("/courses");
     expect(await screen.findByText("BLG 411E")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("tab", { name: "Listem" }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Listem/ }));
 
     expect(await screen.findByText("END 201")).toBeTruthy();
     expect(screen.getByText("Pasif ders")).toBeTruthy();
-    const detailLinks = screen.getAllByRole("link", {
-      name: "Detay ve eğitmenler",
-    });
-    expect(detailLinks).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: "Detay ve eğitmenler" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Detay ve eğitmenler" })).toBeNull();
+    const activeCard = screen.getByRole("link", { name: "BLG 411E Yazılım Mühendisliği" });
+    expect(activeCard.getAttribute("href")).toBe("/courses/1");
+    expect(screen.getByText("Ayşe Yılmaz")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "21345 CRN'sini kopyala" })).toBeTruthy();
 
     const removeButtons = screen.getAllByRole("button", {
       name: "Listemden çıkar",
@@ -407,7 +683,7 @@ describe("CatalogPage", () => {
       screen.queryByRole("button", { name: "Yalnızca listemdekiler" }),
     ).toBeNull();
 
-    fireEvent.click(screen.getByRole("tab", { name: "Listem" }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Listem/ }));
     expect(
       await screen.findByText(
         "Bu işlem yalnızca öğrenci hesapları için kullanılabilir.",

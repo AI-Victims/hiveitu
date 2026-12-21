@@ -10,6 +10,7 @@ import {
   filterCourses,
   isEmbedPath,
   listDepartmentCodes,
+  normalizeSearchText,
 } from "./filters";
 
 const sampleCourses: CourseSummary[] = [
@@ -101,5 +102,14 @@ describe("catalog filters and route helpers", () => {
     expect(courseCommunityPath("/embed/courses/7", 7)).toBe(
       "/embed/courses/7/community",
     );
+  });
+
+  it("normalizes Turkish letters, case, spaces, and punctuation for recent-search identity", () => {
+    expect(normalizeSearchText("BLG 101E")).toBe("blg101e");
+    expect(normalizeSearchText("IŞIK İĞDE")).toBe("isikigde");
+    expect(normalizeSearchText("Yılmaz")).toBe("yilmaz");
+    expect(normalizeSearchText("Mühendisliği")).toBe("muhendisligi");
+    expect(normalizeSearchText("ÇEV 201")).toBe("cev201");
+    expect(normalizeSearchText("+")).toBe("");
   });
 });

@@ -1,6 +1,8 @@
-import AddCircleOutline from "@mui/icons-material/AddCircleOutline";
-import CheckCircle from "@mui/icons-material/CheckCircle";
+import Bookmark from "@mui/icons-material/Bookmark";
+import BookmarkBorder from "@mui/icons-material/BookmarkBorder";
 import { Box, ButtonBase, IconButton, Stack, Typography } from "@mui/material";
+import { alpha } from "@mui/material/styles";
+import type { MouseEvent } from "react";
 import { Link as RouterLink } from "react-router-dom";
 
 import type { CourseSummary } from "../api";
@@ -13,12 +15,14 @@ interface CourseRowProps {
   isMutating: boolean;
   onAddDemand: (courseId: number) => void;
   onRemoveDemand: (courseId: number) => void;
+  /** Mobil görünümde kart tıklanınca detay bottom sheet'ini açar. */
+  onOpen?: (event: MouseEvent<HTMLElement>) => void;
 }
 
 /**
- * Katalogdaki ders satırı (#372): X'teki gibi ince ve sade. Üstte kod ve küçük talep sayısı, altında
- * ad; sağda listeye ekle/çıkar düğmesi. Eğitmenler geniş ekranda adın altında, telefonda yalnızca
- * detay sayfasında.
+ * Katalogdaki kompakt ders kartı: tamamı tıklanabilir, sağ üstte tek bir kaydet/kaldır
+ * düğmesi vardır. Çerçeve yerine yüzey tonu ve aralık kullanılır; CRN/sayaçlar tabular-nums
+ * hizasındadır.
  */
 export function CourseRow({
   course,
@@ -28,99 +32,158 @@ export function CourseRow({
   isMutating,
   onAddDemand,
   onRemoveDemand,
+  onOpen,
 }: CourseRowProps) {
+  const instructorText =
+    course.instructors.length > 2
+      ? `${course.instructors.slice(0, 2).join(", ")} (+${course.instructors.length - 2} eğitmen)`
+      : course.instructors.join(", ");
+
   return (
     <Box
       component="li"
       sx={{
-        display: "flex",
-        alignItems: "center",
-        gap: 1,
-        pr: 1,
-        borderBottom: 1,
-        borderColor: "divider",
-        "&:last-of-type": { borderBottom: 0 },
+        position: "relative",
+        borderRadius: 2,
+        bgcolor: "action.hover",
+        overflow: "hidden",
+        borderTop: "1px solid",
+        borderTopColor: (theme) =>
+          theme.palette.mode === "dark" ? alpha(theme.palette.text.primary, 0.07) : "transparent",
+        "&:hover": { bgcolor: "action.selected" },
       }}
     >
       <ButtonBase
         component={RouterLink}
         to={detailPath}
+        onClick={onOpen}
         aria-label={`${course.code} ${course.name}, ${course.demand_count} talep${
           inMyList ? ", listemde" : ""
         }`}
         sx={{
-          flex: 1,
+          display: "block",
+          width: "100%",
           minWidth: 0,
-          justifyContent: "flex-start",
           textAlign: "left",
-          px: 2,
+          px: 1.75,
           py: 1.25,
-          "&:hover": { bgcolor: "action.hover" },
+          pr: 8,
+          color: "text.primary",
+          "&:hover": { bgcolor: "transparent" },
         }}
       >
-        <Stack spacing={0.25} sx={{ minWidth: 0 }} aria-hidden>
-          <Typography variant="body2" color="text.secondary" noWrap>
-            <Box
+        <Stack spacing={0.5} sx={{ minWidth: 0 }} aria-hidden>
+          <Stack
+            direction="row"
+            spacing={0.75}
+            alignItems="center"
+            sx={{ minWidth: 0 }}
+          >
+            <Typography
               component="span"
-              sx={{ color: "primary.main", fontWeight: 700 }}
+              sx={{
+                color: "primary.main",
+                fontWeight: 700,
+                fontSize: 14,
+                fontVariantNumeric: "tabular-nums",
+              }}
             >
               {course.code}
-            </Box>
-            {` · ${course.demand_count} talep`}
+            </Typography>
             {inMyList ? (
-              <Box component="span" sx={{ color: "success.main" }}>
-                {" · Listemde"}
+              <Box
+                component="span"
+                sx={(theme) => ({
+                  borderRadius: 999,
+                  px: 0.75,
+                  py: 0.125,
+                  fontSize: 11,
+                  fontWeight: 600,
+                  whiteSpace: "nowrap",
+                  color: "success.main",
+                  bgcolor: alpha(theme.palette.success.main, 0.14),
+                })}
+              >
+                Listemde
               </Box>
             ) : null}
-          </Typography>
+          </Stack>
+
           <Typography
-            variant="body1"
             component="span"
             sx={{
               fontWeight: 600,
-              display: "-webkit-box",
-              WebkitLineClamp: 2,
-              WebkitBoxOrient: "vertical",
+              fontSize: 15,
+              lineHeight: 1.3,
               overflow: "hidden",
-              overflowWrap: "anywhere",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
             }}
           >
             {course.name}
           </Typography>
-          {course.instructors.length > 0 ? (
+
+          {instructorText ? (
             <Typography
-              variant="body2"
+              component="span"
               color="text.secondary"
               noWrap
-              sx={{ display: { xs: "none", sm: "block" } }}
+              sx={{ fontSize: 13, lineHeight: 1.3 }}
             >
-              {course.instructors.join(", ")}
+              {instructorText}
             </Typography>
           ) : null}
         </Stack>
       </ButtonBase>
 
+      <Box
+        component="span"
+        aria-hidden
+        sx={{
+          position: "absolute",
+          top: 48,
+          right: 4,
+          width: 44,
+          textAlign: "center",
+          color: "text.secondary",
+          fontSize: 11,
+          lineHeight: 1.2,
+          fontVariantNumeric: "tabular-nums",
+          pointerEvents: "none",
+        }}
+      >
+        {course.demand_count} talep
+      </Box>
+
       {canManageDemand ? (
-        inMyList ? (
-          <IconButton
-            aria-label="Listemden çıkar"
-            color="primary"
-            disabled={isMutating}
-            onClick={() => onRemoveDemand(course.id)}
-            sx={{ width: 44, height: 44 }}
-          >
-            <CheckCircle />
-          </IconButton>
-        ) : (
-          <IconButton
-            aria-label="Almak istiyorum"
-            disabled={isMutating}
-            onClick={() => onAddDemand(course.id)}
-            sx={{ width: 44, height: 44, color: "text.secondary" }}
-          >
-            <AddCircleOutline />
-          </IconButton>
-        )
+        <IconButton
+          aria-label={inMyList ? "Listemden çıkar" : "Almak istiyorum"}
+          aria-pressed={inMyList}
+          disabled={isMutating}
+          onClick={(event) => {
+            event.stopPropagation();
+            if (inMyList) onRemoveDemand(course.id);
+            else onAddDemand(course.id);
+          }}
+          sx={{
+            position: "absolute",
+            top: 4,
+            right: 4,
+            zIndex: 1,
+            width: 44,
+            height: 44,
+            color: inMyList ? "primary.main" : "text.secondary",
+            transition: "transform 140ms ease, color 140ms ease",
+            "&:hover": { bgcolor: "action.hover" },
+            "&:active": { transform: "scale(0.9)" },
+            "@media (prefers-reduced-motion: reduce)": {
+              transition: "none",
+              "&:active": { transform: "none" },
+            },
+          }}
+        >
+          {inMyList ? <Bookmark fontSize="small" /> : <BookmarkBorder fontSize="small" />}
+        </IconButton>
       ) : null}
     </Box>
   );

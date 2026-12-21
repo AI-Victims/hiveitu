@@ -21,6 +21,24 @@ export function extractDepartmentCode(courseCode: string): string | null {
   return code ? code.toLocaleUpperCase("tr-TR") : null;
 }
 
+/**
+ * Son arama çiplerini Türkçe karakter, büyük/küçük harf ve boşluk/punctuation farklarını
+ * yok sayarak tekilleştirir. Ders araması asıl olarak API'nin normalize edilmiş `q` parametresini kullanır.
+ */
+export function normalizeSearchText(value: string): string {
+  return value
+    .replace(/[ıİI]/g, "i")
+    .replace(/[şŞ]/g, "s")
+    .replace(/[ğĞ]/g, "g")
+    .replace(/[üÜ]/g, "u")
+    .replace(/[öÖ]/g, "o")
+    .replace(/[çÇ]/g, "c")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]/g, "");
+}
+
 export function listDepartmentCodes(
   courses: readonly components["schemas"]["CourseSummaryOut"][],
 ): string[] {

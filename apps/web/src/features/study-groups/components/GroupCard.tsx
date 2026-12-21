@@ -2,7 +2,6 @@ import {
   Button,
   Card,
   CardContent,
-  Chip,
   Link,
   Stack,
   Typography,
@@ -43,12 +42,13 @@ export function GroupCard({
   onDeclineInvitation,
 }: GroupCardProps) {
   const detailPath = studyGroupDetailPath(basePath, group.id);
+  const hasGroupDetailAction = group.my_status === "owner" || group.my_status === "member";
   const statusBadge =
     group.my_status === "none" ? null : STATUS_BADGE[group.my_status];
 
   return (
     <Card variant="outlined" data-testid={`group-card-${group.id}`}>
-      <CardContent>
+      <CardContent sx={{ p: 1.5 }}>
         <Stack spacing={1.5}>
           <Stack
             direction={{ xs: "column", sm: "row" }}
@@ -65,18 +65,37 @@ export function GroupCard({
             >
               {group.name}
             </Link>
-            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-              <Chip
-                size="small"
-                label={group.visibility === "public" ? "Açık" : "Özel"}
-                variant="outlined"
-              />
+            <Stack direction="row" spacing={0.75} alignItems="center" useFlexGap flexWrap="wrap">
+              <Typography
+                component="span"
+                sx={{
+                  fontSize: 13,
+                  fontWeight: 500,
+                  color: "text.secondary",
+                }}
+              >
+                {group.visibility === "public" ? "Açık" : "Özel"}
+              </Typography>
               {statusBadge ? (
-                <Chip
-                  size="small"
-                  label={statusBadge.label}
-                  color={statusBadge.color}
-                />
+                <>
+                  <Typography
+                    component="span"
+                    aria-hidden
+                    sx={{ color: "text.secondary", fontSize: 13, lineHeight: 1 }}
+                  >
+                    ·
+                  </Typography>
+                  <Typography
+                    component="span"
+                    sx={{
+                      fontSize: 13,
+                      fontWeight: 600,
+                      color: `${statusBadge.color}.main`,
+                    }}
+                  >
+                    {statusBadge.label}
+                  </Typography>
+                </>
               ) : null}
             </Stack>
           </Stack>
@@ -98,12 +117,28 @@ export function GroupCard({
           <Stack
             direction={{ xs: "column", sm: "row" }}
             spacing={1}
-            alignItems={{ xs: "stretch", sm: "center" }}
+            alignItems={{
+              xs: hasGroupDetailAction ? "flex-end" : "stretch",
+              sm: "center",
+            }}
+            justifyContent={hasGroupDetailAction ? "flex-end" : "flex-start"}
             flexWrap="wrap"
             useFlexGap
           >
             {group.my_status === "owner" || group.my_status === "member" ? (
-              <Button component={RouterLink} to={detailPath} variant="contained">
+              <Button
+                component={RouterLink}
+                to={detailPath}
+                variant="contained"
+                size="small"
+                sx={{
+                  minHeight: 36,
+                  px: 2,
+                  borderRadius: 1,
+                  fontSize: 14,
+                  fontWeight: 600,
+                }}
+              >
                 Gruba git
               </Button>
             ) : null}
