@@ -1,11 +1,14 @@
 import { QueryClient } from "@tanstack/react-query";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   PetitionApiError,
   courseSearchOptions,
   createPetition,
   draftPetition,
+  fetchPetitionPdf,
+  parseContentDispositionFilename,
+  saveBlob,
   petitionKeys,
   petitionDetailOptions,
   petitionListOptions,
@@ -181,5 +184,86 @@ describe("petitions api", () => {
     expect(queryClient.getQueryState(petitionKeys.list(null))?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(petitionKeys.list("new_section"))?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(["courses", "search", "blg"])?.isInvalidated).toBe(false);
+  });
+});
+
+describe("petition pdf", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const pdfBlob = new Blob(["%PDF-1.4"], { type: "application/pdf" });
+
+  it("PDF'i blob olarak ister ve dosya adını Content-Disposition'dan alır", async () => {
+    const GET = vi.fn().mockResolvedValue({
+      data: pdfBlob,
+      response: new Response(null, {
+        status: 200,
+        headers: { "Content-Disposition": 'attachment; filename="dilekce-5.pdf"' },
+      }),
+    });
+
+    const result = await fetchPetitionPdf(fakeClient({ GET }), 5);
+
+    expect(GET).toHaveBeenCalledWith("/api/v1/petitions/{petition_id}/pdf", {
+      params: { path: { petition_id: 5 } },
+      parseAs: "blob",
+    });
+    expect(result).toEqual({ blob: pdfBlob, filename: "dilekce-5.pdf" });
+  });
+
+  it("başlık yoksa dosya adı dilekce-<id>.pdf olur", async () => {
+    const GET = vi.fn().mockResolvedValue({ data: pdfBlob, response: response(200) });
+
+    const result = await fetchPetitionPdf(fakeClient({ GET }), 9);
+
+    expect(result.filename).toBe("dilekce-9.pdf");
+  });
+
+  it.each([
+    ['attachment; filename="a b.pdf"', "a b.pdf"],
+    ["attachment; filename=a.pdf", "a.pdf"],
+    ["attachment; filename*=UTF-8''dilek%C3%A7e.pdf", "dilekçe.pdf"],
+    ['attachment; filename="x.pdf"; filename*=UTF-8\'\'y.pdf', "y.pdf"],
+    ["attachment", null],
+    [null, null],
+  ])("Content-Disposition %s → %s", (header, expected) => {
+    expect(parseContentDispositionFilename(header)).toBe(expected);
+  });
+
+  it.each([
+    [403, "PETITION_NOT_CREATOR"],
+    [404, "PETITION_NOT_FOUND"],
+    [422, "VALIDATION_ERROR"],
+  ])("%i hatasında PetitionApiError fırlatır", async (status, code) => {
+    const GET = vi.fn().mockResolvedValue({
+      error: { error: { code, message: "x" } },
+      response: response(status),
+    });
+
+    await expect(fetchPetitionPdf(fakeClient({ GET }), 1)).rejects.toMatchObject({ status, code });
+  });
+
+  it("ağ hatasını olduğu gibi (TypeError) yukarı verir", async () => {
+    const GET = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+
+    await expect(fetchPetitionPdf(fakeClient({ GET }), 1)).rejects.toBeInstanceOf(TypeError);
+  });
+
+  it("saveBlob blob URL'si oluşturur, bağlantıyı tıklar ve URL'yi serbest bırakır", () => {
+    const click = vi.fn();
+    const link = { href: "", download: "", rel: "", click, remove: vi.fn() };
+    vi.stubGlobal("document", {
+      createElement: vi.fn().mockReturnValue(link),
+      body: { appendChild: vi.fn() },
+    });
+    const createObjectURL = vi.fn().mockReturnValue("blob:pdf-1");
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", { createObjectURL, revokeObjectURL });
+
+    saveBlob(pdfBlob, "dilekce-5.pdf");
+
+    expect(createObjectURL).toHaveBeenCalledWith(pdfBlob);
+    expect(link).toMatchObject({ href: "blob:pdf-1", download: "dilekce-5.pdf" });
+    expect(click).toHaveBeenCalledOnce();
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:pdf-1");
   });
 });

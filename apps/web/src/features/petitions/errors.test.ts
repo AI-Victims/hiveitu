@@ -5,6 +5,7 @@ import {
   PetitionApiError,
   errorStatus,
   getErrorMessage,
+  getPdfErrorMessage,
   isNotFound,
   isUnauthorized,
   toApiError,
@@ -61,5 +62,22 @@ describe("petitions errors", () => {
   it("ağ hatasında bağlantı mesajı gösterir", () => {
     expect(getErrorMessage(new TypeError("Failed to fetch"))).toBe(NETWORK_ERROR_MESSAGE);
     expect(getErrorMessage(null, "yedek")).toBe("yedek");
+  });
+});
+
+describe("getPdfErrorMessage", () => {
+  const msgs = [403, 404, 409, 422].map((status) =>
+    getPdfErrorMessage(new PetitionApiError("x", status, null)),
+  );
+
+  it("403, 404, 409/422 ve ağ hatası için ayrı Türkçe mesaj verir", () => {
+    const network = getPdfErrorMessage(new TypeError("Failed to fetch"));
+
+    expect(msgs[0]).toContain("yalnızca dilekçeyi açan kişi");
+    expect(msgs[1]).toContain("bulunamadı");
+    expect(msgs[2]).toBe(msgs[3]);
+    expect(msgs[2]).toContain("oluşturulamadı");
+    expect(network).toBe(NETWORK_ERROR_MESSAGE);
+    expect(new Set([msgs[0], msgs[1], msgs[2], network]).size).toBe(4);
   });
 });

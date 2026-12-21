@@ -113,6 +113,64 @@ export async function withdrawSignature(client: PetitionsApi, petitionId: number
   if (!response.ok) throw toApiError(error, response);
 }
 
+const PDF_FILENAME_FALLBACK = (petitionId: number) => `dilekce-${petitionId}.pdf`;
+
+/** `Content-Disposition` başlığından dosya adı (`filename*` önce); yoksa `null`. */
+export function parseContentDispositionFilename(header: string | null): string | null {
+  if (!header) return null;
+  const encoded = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)/.exec(header);
+  if (encoded?.[1]) {
+    try {
+      const name = decodeURIComponent(encoded[1].trim());
+      if (name) return name;
+    } catch {
+      // Bozuk kodlama: düz `filename`'e düş.
+    }
+  }
+  const plain = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/.exec(header);
+  const name = (plain?.[1] ?? plain?.[2] ?? "").trim();
+  return name === "" ? null : name;
+}
+
+export interface PetitionPdf {
+  blob: Blob;
+  filename: string;
+}
+
+/** Dilekçenin PDF'ini auth başlığıyla alır (FR-16); yalnızca dilekçeyi açan kişi indirir. */
+export async function fetchPetitionPdf(
+  client: PetitionsApi,
+  petitionId: number,
+): Promise<PetitionPdf> {
+  const { data, error, response } = await client.GET("/api/v1/petitions/{petition_id}/pdf", {
+    params: { path: { petition_id: petitionId } },
+    parseAs: "blob",
+  });
+  if (data === undefined || !response.ok) throw toApiError(error, response);
+  return {
+    blob: data as unknown as Blob,
+    filename:
+      parseContentDispositionFilename(response.headers.get("Content-Disposition")) ??
+      PDF_FILENAME_FALLBACK(petitionId),
+  };
+}
+
+/** Blob'u geçici bir bağlantıyla tarayıcıya indirtir ve bağlantıyı hemen serbest bırakır. */
+export function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  try {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.rel = "noopener";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 /** İmza, geri çekme ve yeni dilekçeden sonra tüm dilekçe listeleri tazelenir. */
 export function refreshPetitions(queryClient: QueryClient) {
   return queryClient.invalidateQueries({ queryKey: petitionKeys.all });
@@ -141,6 +199,27 @@ export function useCreatePetition() {
 export function usePetitionDraft() {
   return useMutation({
     mutationFn: (body: PetitionDraftIn) => draftPetition(api, body),
+  });
+}
+
+export function useCurrentUserId() {
+  return useQuery({
+    queryKey: ["users", "me", "petitions"] as const,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error, response } = await api.GET("/api/v1/users/me");
+      if (data === undefined) throw toApiError(error, response);
+      return data.id;
+    },
+  });
+}
+
+export function usePetitionPdfDownload() {
+  return useMutation({
+    mutationFn: async (petitionId: number) => {
+      const { blob, filename } = await fetchPetitionPdf(api, petitionId);
+      saveBlob(blob, filename);
+    },
   });
 }
 
