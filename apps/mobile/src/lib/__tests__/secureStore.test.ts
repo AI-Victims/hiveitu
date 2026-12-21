@@ -176,12 +176,12 @@ test("tercih deposu gizli olmayan tercihleri saklar ama token anahtarlarına dok
 
 test("görünüm tercihi saklanır ve yeniden okunur; okuma hatasında varsayılan döner (#362)", async () => {
   expect(THEME_PREFERENCE_KEY).toMatch(/^[A-Za-z0-9._-]+$/);
-  await themePreferenceStore.save({ mode: "dark", darkVariant: "dark" });
-  await expect(themePreferenceStore.load()).resolves.toEqual({ mode: "dark", darkVariant: "dark" });
+  await themePreferenceStore.save({ mode: "dark", palette: "arduvaz" });
+  await expect(themePreferenceStore.load()).resolves.toEqual({ mode: "dark", palette: "arduvaz" });
 
   getItemAsync.mockRejectedValueOnce(new Error("keychain"));
-  await expect(themePreferenceStore.load()).resolves.toEqual({ mode: "system", darkVariant: "dim" });
+  await expect(themePreferenceStore.load()).resolves.toEqual({ mode: "system", palette: "kehribar" });
 
   setItemAsync.mockRejectedValueOnce(new Error("keychain"));
-  await expect(themePreferenceStore.save({ mode: "light", darkVariant: "dim" })).resolves.toBeUndefined();
+  await expect(themePreferenceStore.save({ mode: "light", palette: "adacayi" })).resolves.toBeUndefined();
 });

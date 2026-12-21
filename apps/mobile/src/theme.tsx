@@ -2,11 +2,11 @@
  * `@hiveitu/tokens` değerlerinin React Native'e tek eşleme noktası. Ekranlar renk, boşluk ve
  * yazı değerlerini buradan alır; sabit değer yazılmaz.
  *
- * Renkler kullanıcının seçtiği şemaya göre değişir (#362): açık, lacivert (`dim`) ya da tam
- * siyah (`dark`). Bu yüzden renkler `theme` sabitinde değil, `useTheme()` ile okunur. Stil
- * tabloları `createStyles(t => StyleSheet.create(...))` ile tanımlanır; her şema için bir kez
- * oluşturulur ve önbellekte tutulur. Tablodaki yazı stillerine uygulama fontu otomatik eklenir
- * (`withAppFont`).
+ * Renkler kullanıcının seçtiği 12 palet ve moda göre değişir (#362). Bileşenler renkleri ve yazı
+ * token'larını `useTheme()` üzerinden alır; büyük metin tercihi aynı token'ları ölçekler. Stil
+ * tabloları `createStyles(t => StyleSheet.create(...))` ile tanımlanır; her şema
+ * için bir kez oluşturulur ve önbellekte tutulur. Tablodaki yazı stillerine uygulama fontu
+ * otomatik eklenir (`withAppFont`).
  */
 import {
   colorSchemes,
@@ -102,7 +102,14 @@ export const theme = {
   /** Dokunma hedefi alt sınırı (apps/mobile/AGENTS.md). */
   minTouchTarget: 44,
   scrimOpacity,
+  textScale: 1,
 } as const;
+
+function scaleFontSizes(fontSizes: typeof typography.fontSize, scale: number) {
+  return Object.fromEntries(
+    Object.entries(fontSizes).map(([name, value]) => [name, Math.round(value * scale)]),
+  ) as typeof typography.fontSize;
+}
 
 export interface AppTheme {
   scheme: ColorSchemeName;
@@ -114,12 +121,13 @@ export interface AppTheme {
   fontFamily: typeof theme.fontFamily;
   minTouchTarget: typeof theme.minTouchTarget;
   scrimOpacity: typeof theme.scrimOpacity;
+  textScale: number;
 }
 
 const themes = Object.fromEntries(
   (Object.keys(colorSchemes) as ColorSchemeName[]).map((scheme) => [
     scheme,
-    { ...theme, scheme, isDark: scheme !== "light", colors: colorSchemes[scheme] },
+    { ...theme, scheme, isDark: scheme.endsWith("-dark"), colors: colorSchemes[scheme] },
   ]),
 ) as Record<ColorSchemeName, AppTheme>;
 
@@ -134,11 +142,11 @@ export function resolveScheme(
   system: string | null | undefined,
 ): ColorSchemeName {
   const dark = preference.mode === "dark" || (preference.mode === "system" && system === "dark");
-  return dark ? preference.darkVariant : "light";
+  return `${preference.palette}-${dark ? "dark" : "light"}`;
 }
 
-// Sağlayıcı yoksa (tek ekran testleri) açık tema kullanılır.
-const ThemeContext = createContext<AppTheme>(themes.light);
+// Sağlayıcı yoksa (tek ekran testleri) varsayılan açık tema kullanılır.
+const ThemeContext = createContext<AppTheme>(themes["kehribar-light"]);
 
 interface PreferenceContextValue {
   preference: ThemePreference;
@@ -198,6 +206,16 @@ export function ThemeProvider({ children, store = themePreferenceStore }: ThemeP
   );
 
   const scheme = resolveScheme(preference, system);
+  const baseTheme = themes[scheme];
+  const currentTheme = useMemo(() => {
+    if (!preference.largeText) return baseTheme;
+    const textScale = 1.15;
+    return {
+      ...baseTheme,
+      fontSize: scaleFontSizes(baseTheme.fontSize, textScale),
+      textScale,
+    };
+  }, [baseTheme, preference.largeText]);
   const preferenceValue = useMemo(
     () => ({ preference, setPreference, ready }),
     [preference, setPreference, ready],
@@ -205,7 +223,7 @@ export function ThemeProvider({ children, store = themePreferenceStore }: ThemeP
 
   return (
     <PreferenceContext.Provider value={preferenceValue}>
-      <ThemeContext.Provider value={themes[scheme]}>{children}</ThemeContext.Provider>
+      <ThemeContext.Provider value={currentTheme}>{children}</ThemeContext.Provider>
     </PreferenceContext.Provider>
   );
 }
@@ -219,13 +237,14 @@ export function ThemeProvider({ children, store = themePreferenceStore }: ThemeP
  * ```
  */
 export function createStyles<T>(factory: (t: AppTheme) => T): () => T {
-  const cache = new Map<ColorSchemeName, T>();
+  const cache = new Map<string, T>();
   return function useStyles() {
     const t = useTheme();
-    let styles = cache.get(t.scheme);
+    const cacheKey = `${t.scheme}:${t.textScale}`;
+    let styles = cache.get(cacheKey);
     if (!styles) {
       styles = withAppFont(factory(t));
-      cache.set(t.scheme, styles);
+      cache.set(cacheKey, styles);
     }
     return styles;
   };

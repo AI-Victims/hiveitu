@@ -85,7 +85,7 @@ test("web sayfası uygulamanın temasıyla açılır (#366)", async () => {
   mockClient.POST.mockResolvedValueOnce(handoffOk("kod-1"));
   await renderScreen();
   // Sağlayıcı olmadan açık tema etkindir; betik sayfa yüklenmeden önce şemayı yazar.
-  expect(webView().injectedJavaScriptBeforeContentLoaded).toBe(embedSchemeScript("light"));
+  expect(webView().injectedJavaScriptBeforeContentLoaded).toBe(embedSchemeScript("kehribar-light"));
 });
 
 test("sayfa yüklenince tema betiği yeniden gönderilir (Android)", async () => {
@@ -94,7 +94,7 @@ test("sayfa yüklenince tema betiği yeniden gönderilir (Android)", async () =>
   mockInjectJavaScript.mockClear();
 
   await act(async () => webView().onLoadEnd?.());
-  expect(mockInjectJavaScript).toHaveBeenCalledWith(embedSchemeScript("light"));
+  expect(mockInjectJavaScript).toHaveBeenCalledWith(embedSchemeScript("kehribar-light"));
 });
 
 test("oturum açılana kadar bölümler kilitli; sonra bölüm değişimi yeni handoff istemez", async () => {

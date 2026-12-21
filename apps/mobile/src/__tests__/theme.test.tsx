@@ -1,4 +1,4 @@
-import { colorSchemes, spacing, typography } from "@hiveitu/tokens";
+import { colorPaletteNames, colorSchemes, spacing, typography } from "@hiveitu/tokens";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { Pressable, StyleSheet, Text, useColorScheme } from "react-native";
 
@@ -16,6 +16,7 @@ import {
   theme,
   themeFor,
   ThemeProvider,
+  type AppTheme,
   useTheme,
   useThemePreference,
   withAppFont,
@@ -77,9 +78,12 @@ test("createStyles tablosundaki yazılar uygulama fontunu kullanır", async () =
 });
 
 test("her şemanın renkleri @hiveitu/tokens'taki şemadan gelir", () => {
-  for (const scheme of ["light", "dark", "dim"] as const) {
-    expect(themeFor(scheme).colors).toEqual(colorSchemes[scheme]);
-    expect(themeFor(scheme).isDark).toBe(scheme !== "light");
+  for (const palette of colorPaletteNames) {
+    for (const mode of ["light", "dark"] as const) {
+      const scheme = `${palette}-${mode}` as keyof typeof colorSchemes;
+      expect(themeFor(scheme).colors).toEqual(colorSchemes[scheme]);
+      expect(themeFor(scheme).isDark).toBe(mode === "dark");
+    }
   }
 });
 
@@ -97,46 +101,59 @@ test("dokunma hedefi en az 44pt'dir", () => {
 });
 
 describe("resolveScheme", () => {
-  const pref = (mode: ThemePreference["mode"], darkVariant: ThemePreference["darkVariant"]) => ({
+  const pref = (mode: ThemePreference["mode"], palette: ThemePreference["palette"]) => ({
     mode,
-    darkVariant,
+    palette,
   });
 
   test("açık mod cihaz koyu olsa da açık şemadır", () => {
-    expect(resolveScheme(pref("light", "dark"), "dark")).toBe("light");
+    expect(resolveScheme(pref("light", "arduvaz"), "dark")).toBe("arduvaz-light");
   });
 
-  test("koyu mod seçili koyu temayı kullanır", () => {
-    expect(resolveScheme(pref("dark", "dim"), "light")).toBe("dim");
-    expect(resolveScheme(pref("dark", "dark"), "light")).toBe("dark");
+  test("her palet açık ve koyu modda bağımsız çözülür", () => {
+    for (const palette of colorPaletteNames) {
+      expect(resolveScheme({ mode: "light", palette }, "dark")).toBe(`${palette}-light`);
+      expect(resolveScheme({ mode: "dark", palette }, "light")).toBe(`${palette}-dark`);
+    }
+  });
+
+  test("koyu mod seçili paletin koyu şemasını kullanır", () => {
+    expect(resolveScheme(pref("dark", "kehribar"), "light")).toBe("kehribar-dark");
+    expect(resolveScheme(pref("dark", "adacayi"), "light")).toBe("adacayi-dark");
   });
 
   test("cihaz ayarı izlenirken cihazın modu belirler", () => {
-    expect(resolveScheme(pref("system", "dark"), "dark")).toBe("dark");
-    expect(resolveScheme(pref("system", "dark"), "light")).toBe("light");
-    expect(resolveScheme(pref("system", "dim"), null)).toBe("light");
+    expect(resolveScheme(pref("system", "arduvaz"), "dark")).toBe("arduvaz-dark");
+    expect(resolveScheme(pref("system", "arduvaz"), "light")).toBe("arduvaz-light");
+    expect(resolveScheme(pref("system", "kiremit"), null)).toBe("kiremit-light");
   });
 });
 
 describe("parseThemePreference", () => {
   test("geçerli değeri okur", () => {
-    expect(parseThemePreference('{"mode":"dark","darkVariant":"dark"}')).toEqual({
+    expect(parseThemePreference('{"mode":"dark","palette":"arduvaz"}')).toEqual({
       mode: "dark",
-      darkVariant: "dark",
+      palette: "arduvaz",
     });
+  });
+
+  test("büyük metin tercihini okur", () => {
+    expect(
+      parseThemePreference('{"mode":"dark","palette":"visne","largeText":true}'),
+    ).toEqual({ mode: "dark", palette: "visne", largeText: true });
   });
 
   test("boş, bozuk ya da bilinmeyen değerler varsayılana döner", () => {
     expect(parseThemePreference(null)).toEqual(DEFAULT_THEME_PREFERENCE);
     expect(parseThemePreference("{bozuk")).toEqual(DEFAULT_THEME_PREFERENCE);
-    expect(parseThemePreference('{"mode":"mor","darkVariant":"dark"}')).toEqual({
+    expect(parseThemePreference('{"mode":"mor","palette":"dark"}')).toEqual({
       mode: "system",
-      darkVariant: "dark",
+      palette: "kehribar",
     });
   });
 
-  test("varsayılan: cihaz ayarını izle, koyu tema lacivert", () => {
-    expect(DEFAULT_THEME_PREFERENCE).toEqual({ mode: "system", darkVariant: "dim" });
+  test("varsayılan: cihaz ayarını izle, koyu tema Kehribar", () => {
+    expect(DEFAULT_THEME_PREFERENCE).toEqual({ mode: "system", palette: "kehribar" });
   });
 });
 
@@ -158,10 +175,16 @@ function Probe() {
   return (
     <>
       <Text testID="scheme">{t.scheme}</Text>
+      <Text testID="font-size">{t.fontSize.md}</Text>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Koyu lacivert"
-        onPress={() => setPreference({ mode: "dark", darkVariant: "dim" })}
+        accessibilityLabel="Koyu arduvaz"
+        onPress={() => setPreference({ mode: "dark", palette: "arduvaz" })}
+      />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Büyük metni aç"
+        onPress={() => setPreference({ mode: "light", palette: "kehribar", largeText: true })}
       />
     </>
   );
@@ -170,21 +193,21 @@ function Probe() {
 describe("ThemeProvider", () => {
   beforeEach(() => mockColorScheme.mockReturnValue("light"));
 
-  test("sağlayıcı yoksa açık tema kullanılır", async () => {
+  test("sağlayıcı yoksa varsayılan açık tema kullanılır", async () => {
     await render(<Probe />);
-    expect(screen.getByTestId("scheme")).toHaveTextContent("light");
+    expect(screen.getByTestId("scheme")).toHaveTextContent("kehribar-light");
   });
 
   test("saklanan tercihi açılışta uygular", async () => {
     await render(
-      <ThemeProvider store={memoryStore({ mode: "dark", darkVariant: "dark" })}>
+      <ThemeProvider store={memoryStore({ mode: "dark", palette: "arduvaz" })}>
         <Probe />
       </ThemeProvider>,
     );
-    await waitFor(() => expect(screen.getByTestId("scheme")).toHaveTextContent("dark"));
+    await waitFor(() => expect(screen.getByTestId("scheme")).toHaveTextContent("arduvaz-dark"));
   });
 
-  test("cihaz koyu moddayken varsayılan tercih lacivert temayı seçer", async () => {
+  test("cihaz koyu moddayken varsayılan tercih Kehribar koyu şemasını seçer", async () => {
     mockColorScheme.mockReturnValue("dark");
     const store = memoryStore();
     await render(
@@ -193,7 +216,7 @@ describe("ThemeProvider", () => {
       </ThemeProvider>,
     );
     await waitFor(() => expect(store.load).toHaveBeenCalled());
-    expect(screen.getByTestId("scheme")).toHaveTextContent("dim");
+    expect(screen.getByTestId("scheme")).toHaveTextContent("kehribar-dark");
   });
 
   test("saklanan tercih okunana kadar hazır değil; okununca hazır ve tercih uygulanmış", async () => {
@@ -216,13 +239,13 @@ describe("ThemeProvider", () => {
         <ReadyProbe />
       </ThemeProvider>,
     );
-    expect(screen.getByTestId("ready")).toHaveTextContent("false:light");
+    expect(screen.getByTestId("ready")).toHaveTextContent("false:kehribar-light");
 
     await act(async () => {
-      resolveLoad({ mode: "dark", darkVariant: "dark" });
+      resolveLoad({ mode: "dark", palette: "arduvaz" });
     });
 
-    expect(screen.getByTestId("ready")).toHaveTextContent("true:dark");
+    expect(screen.getByTestId("ready")).toHaveTextContent("true:arduvaz-dark");
   });
 
   test("seçim hemen uygulanır ve saklanır", async () => {
@@ -234,16 +257,32 @@ describe("ThemeProvider", () => {
     );
     await waitFor(() => expect(store.load).toHaveBeenCalled());
 
-    await fireEvent.press(screen.getByRole("button", { name: "Koyu lacivert" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Koyu arduvaz" }));
 
-    expect(screen.getByTestId("scheme")).toHaveTextContent("dim");
-    expect(store.saved()).toEqual({ mode: "dark", darkVariant: "dim" });
+    expect(screen.getByTestId("scheme")).toHaveTextContent("arduvaz-dark");
+    expect(store.saved()).toEqual({ mode: "dark", palette: "arduvaz" });
+  });
+
+  test("büyük metin tercihi token yazı boyutlarını büyütüp saklar", async () => {
+    const store = memoryStore();
+    await render(
+      <ThemeProvider store={store}>
+        <Probe />
+      </ThemeProvider>,
+    );
+    await waitFor(() => expect(store.load).toHaveBeenCalled());
+    expect(screen.getByTestId("font-size")).toHaveTextContent(String(theme.fontSize.md));
+
+    await fireEvent.press(screen.getByRole("button", { name: "Büyük metni aç" }));
+
+    expect(screen.getByTestId("font-size")).toHaveTextContent(String(Math.round(theme.fontSize.md * 1.15)));
+    expect(store.saved()).toEqual({ mode: "light", palette: "kehribar", largeText: true });
   });
 });
 
 describe("createStyles", () => {
   test("stil tablosu şemaya göre üretilir ve her şema için bir kez oluşturulur", async () => {
-    const factory = jest.fn((t: ReturnType<typeof themeFor>) => ({ color: t.colors.textPrimary }));
+    const factory = jest.fn((t: AppTheme) => ({ color: t.colors.textPrimary }));
     const useStyles = createStyles(factory);
     function Styled() {
       return <Text testID="color">{useStyles().color}</Text>;
@@ -255,7 +294,7 @@ describe("createStyles", () => {
       </ThemeProvider>,
     );
     await waitFor(() => expect(store.load).toHaveBeenCalled());
-    expect(screen.getByTestId("color")).toHaveTextContent(colorSchemes.light.textPrimary);
+    expect(screen.getByTestId("color")).toHaveTextContent(colorSchemes["kehribar-light"].textPrimary);
 
     await view.rerender(
       <ThemeProvider store={store}>
@@ -263,5 +302,39 @@ describe("createStyles", () => {
       </ThemeProvider>,
     );
     expect(factory).toHaveBeenCalledTimes(1);
+  });
+
+  test("büyük metin değişince ölçeklenmiş stiller yeniden oluşturulur", async () => {
+    const factory = jest.fn((t: AppTheme) => ({ fontSize: t.fontSize.md }));
+    const useStyles = createStyles(factory);
+    function Styled() {
+      const { setPreference } = useThemePreference();
+      return (
+        <>
+          <Text testID="scaled-font-size">{useStyles().fontSize}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Büyük metni aç"
+            onPress={() => setPreference({ mode: "light", palette: "kehribar", largeText: true })}
+          />
+        </>
+      );
+    }
+
+    const store = memoryStore();
+    await render(
+      <ThemeProvider store={store}>
+        <Styled />
+      </ThemeProvider>,
+    );
+    await waitFor(() => expect(store.load).toHaveBeenCalled());
+    expect(screen.getByTestId("scaled-font-size")).toHaveTextContent(String(theme.fontSize.md));
+
+    await fireEvent.press(screen.getByRole("button", { name: "Büyük metni aç" }));
+
+    expect(screen.getByTestId("scaled-font-size")).toHaveTextContent(
+      String(Math.round(theme.fontSize.md * 1.15)),
+    );
+    expect(factory).toHaveBeenCalledTimes(2);
   });
 });
