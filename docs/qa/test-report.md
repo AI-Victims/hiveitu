@@ -266,16 +266,18 @@ yok), MySQL 8.4, boş ve ayrı `hiveitu_load` veritabanı, `LLM_PRIMARY_PROVIDER
 
 | Senaryo | İstek | p50 (ms) | p95 (ms) | p99 (ms) | NFR-03 (p95 ≤ 500 ms) |
 |---|---|---|---|---|---|
-| Katalog listesi | 3530 | 174,9 | 405,3 | 540,2 | Karşılandı |
-| Katalog araması | 3528 | 173,4 | 400,4 | 568,9 | Karşılandı |
-| Ders ayrıntısı | 3525 | 166,2 | 390,0 | 561,5 | Karşılandı |
-| Dilekçe listesi | 3521 | 176,3 | 400,0 | 590,7 | Karşılandı |
+| Katalog listesi | 3530 | 174,9 | 405,3 | 540,2 | Yerelde ön ölçüm: karşılandı; kesin değil |
+| Katalog araması | 3528 | 173,4 | 400,4 | 568,9 | Yerelde ön ölçüm: karşılandı; kesin değil |
+| Ders ayrıntısı | 3525 | 166,2 | 390,0 | 561,5 | Yerelde ön ölçüm: karşılandı; kesin değil |
+| Dilekçe listesi | 3521 | 176,3 | 400,0 | 590,7 | Yerelde ön ölçüm: karşılandı; kesin değil |
 | `GET /health` | 3524 | 24,9 | 46,6 | 143,8 | — (sayfa değil) |
 | `POST /auth/login` | 3517 (50 başarılı, 3467 429) | 458,8 | 744,2 | 978,3 | — (yalnızca ilk 50 istek ölçülür) |
 
 Kademelere göre liste ve ayrıntı uçlarının p95 değeri (ms): 10 kullanıcıda 51–59, 25 kullanıcıda 147–161, 50
 kullanıcıda 390–405. Toplam hız her kademede yaklaşık 350–370 istek/sn; kullanıcı sayısı arttıkça gecikme artıyor,
 verim artmıyor (tek süreç doygun). 50 kullanıcıda p95 değerleri eşiğin yaklaşık %80'inde.
+
+**Not (NFR-03).** Yusuf'un yerel ölçümünde (50 kullanıcı, 25 sn) p95 1,2–1,4 sn; makineye bağlı. Railway üzerinde tekrar ölçülecek.
 
 **Giriş ucu.** IP başına 5 dakikada 50 giriş sınırı (`limits.py`) yük altında da çalıştı: her kademede ilk 50 giriş
 başarılı, kalanı 429 döndü. Bu yüzden giriş gecikmesi yalnızca bu 50 istek için ölçülebildi; giriş için NFR hedefi
