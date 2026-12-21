@@ -20,6 +20,7 @@ export type StudyGroupJoinRequest = components["schemas"]["GroupJoinRequestOut"]
 export type StudyGroupMessage = components["schemas"]["GroupMessageOut"];
 export type StudyGroupMessagePage = components["schemas"]["GroupMessagePage"];
 export type Community = components["schemas"]["CommunityOut"];
+export type CommunityMember = components["schemas"]["CommunityMemberOut"];
 
 export type StudyGroupsApi = Pick<typeof api, "GET" | "POST" | "PUT" | "DELETE">;
 

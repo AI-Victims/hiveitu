@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createMockStudyGroupsClient,
   errorResponse,
+  makeCommunityMember,
   makeGroup,
   makeJoinRequest,
   makeMember,
@@ -179,6 +180,7 @@ describe("StudyGroupDetailPage", () => {
     const mock = createMockStudyGroupsClient();
     const ownerGroup = makeGroup({
       id: 10,
+      community_id: 7,
       visibility: "private",
       my_status: "owner",
       owner: { id: 100, full_name: "Ayşe Yılmaz" },
@@ -202,6 +204,15 @@ describe("StudyGroupDetailPage", () => {
       }
       if (path === "/api/v1/study-groups/{group_id}/join-requests") {
         return okResponse({ items: joinRequests, next_cursor: null });
+      }
+      if (path === "/api/v1/communities/{community_id}/members") {
+        return okResponse({
+          items: [
+            makeCommunityMember(200, "Zeynep Kaya"),
+            makeCommunityMember(999, "Zeynep Su"),
+          ],
+          next_cursor: null,
+        });
       }
       if (path === "/api/v1/study-groups/{group_id}/messages") {
         return okResponse({
@@ -256,13 +267,31 @@ describe("StudyGroupDetailPage", () => {
       await screen.findByText("Bu katılma isteği zaten yanıtlandı."),
     ).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText("Kullanıcı ID"), {
-      target: { value: "999" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Davet gönder" }));
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "Topluluk üyesi ara" }),
+      { target: { value: "zeynep" } },
+    );
+    const candidate = await screen.findByRole("option", { name: "Zeynep Su" });
+    expect(mock.GET).toHaveBeenCalledWith(
+      "/api/v1/communities/{community_id}/members",
+      {
+        params: { path: { community_id: 7 }, query: { q: "zeynep", limit: 20 } },
+      },
+    );
+    expect(
+      screen
+        .getByRole("option", { name: /Zeynep Kaya/ })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
+    fireEvent.click(candidate);
+    fireEvent.click(screen.getByRole("button", { name: "Davet et" }));
     expect(
       await screen.findByText("Yalnızca topluluğun üyeleri bu işlemi yapabilir."),
     ).toBeTruthy();
+    expect(mock.POST).toHaveBeenCalledWith(
+      "/api/v1/study-groups/{group_id}/invitations",
+      { params: { path: { group_id: 10 } }, body: { user_id: 999 } },
+    );
 
     const memberRow = await screen.findByTestId("member-row-200");
     fireEvent.click(within(memberRow).getByRole("button", { name: "Çıkar" }));
