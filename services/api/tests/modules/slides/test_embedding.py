@@ -144,15 +144,18 @@ def test_model_is_loaded_with_the_cpu_limit(
     monkeypatch: pytest.MonkeyPatch,
     configured: str | None,
 ) -> None:
-    """OpenMP değişkeni kütüphane yüklenirken okunur: modelden önce ayarlanmış olmalı."""
+    """OpenMP değişkeni kütüphane yüklenirken okunur: import'tan önce ayarlanmış olmalı."""
     seen: list[str | None] = []
-    init = fake_sentence_transformers.__init__
 
-    def record(self: _FakeModel, name: str) -> None:
+    def on_import(name: str) -> type[_FakeModel]:
+        if name != "SentenceTransformer":
+            raise AttributeError(name)
         seen.append(os.environ.get("OMP_NUM_THREADS"))
-        init(self, name)
+        return fake_sentence_transformers
 
-    monkeypatch.setattr(fake_sentence_transformers, "__init__", record)
+    module = types.ModuleType("sentence_transformers")
+    module.__getattr__ = on_import  # `from ... import SentenceTransformer` anında çağrılır
+    monkeypatch.setitem(sys.modules, "sentence_transformers", module)
     monkeypatch.delenv("OMP_NUM_THREADS")
     if configured is not None:  # panelde boş bırakılmış değişken tanımsız sayılır
         monkeypatch.setenv("OMP_NUM_THREADS", configured)
