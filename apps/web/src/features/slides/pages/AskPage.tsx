@@ -62,6 +62,11 @@ function withFresh(question: string): string {
   return FRESH.test(question) ? question : `[yeni] ${question}`;
 }
 
+/** Komut eklenmiş soru sunucunun sınırına sığıyor mu? Sunucu baştaki/sondaki boşluğu saymaz. */
+function fits(text: string): boolean {
+  return text.trim().length <= QUESTION_MAX;
+}
+
 export function AskPage() {
   const params = useParams();
   const courseId = parseId(params.courseId);
@@ -184,7 +189,10 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
                 )}
               </>
             )}
-            <NewAnswer disabled={ask.isPending} onClick={() => send(withFresh(asked), false)} />
+            <NewAnswer
+              disabled={ask.isPending || !fits(withFresh(asked))}
+              onClick={() => send(withFresh(asked), false)}
+            />
           </Paper>
         ))}
       </Stack>
@@ -204,6 +212,7 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
           fullWidth
         />
         <CommandBar
+          question={question}
           pageCount={document.page_count}
           disabled={ask.isPending}
           onCommand={(command) => {
@@ -236,13 +245,18 @@ function AskScreen({ courseId, documentId }: { courseId: number; documentId: num
   );
 }
 
-/** Soru kutusunun altındaki komut düğmeleri ve ipucu (#358). `[yeni]` burada yok. */
+/**
+ * Soru kutusunun altındaki komut düğmeleri ve ipucu (#358). `[yeni]` burada yok. Eklenince soru
+ * `QUESTION_MAX`'ı aşacak komut devre dışıdır.
+ */
 function CommandBar({
+  question,
   pageCount,
   disabled,
   onCommand,
   onSlide,
 }: {
+  question: string;
   pageCount: number;
   disabled: boolean;
   onCommand: (command: FormatCommand) => void;
@@ -252,7 +266,8 @@ function CommandBar({
   const [value, setValue] = useState("");
   const slide = /^[0-9]+$/.test(value) ? Number(value) : null;
   const tooLarge = slide !== null && slide > pageCount;
-  const valid = slide !== null && slide >= 1 && !tooLarge;
+  const tooLong = slide !== null && slide >= 1 && !tooLarge && !fits(withSlide(question, slide));
+  const valid = slide !== null && slide >= 1 && !tooLarge && !tooLong;
   const close = () => {
     setOpen(false);
     setValue("");
@@ -266,13 +281,31 @@ function CommandBar({
   return (
     <Box>
       <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }} role="group" aria-label="Soru komutları">
-        <Button variant="outlined" size="small" sx={{ minHeight: 44 }} disabled={disabled} onClick={() => setOpen(true)}>
+        <Button
+          variant="outlined"
+          size="small"
+          sx={{ minHeight: 44 }}
+          disabled={disabled || !fits(withSlide(question, 1))}
+          onClick={() => setOpen(true)}
+        >
           [slayt N]
         </Button>
-        <Button variant="outlined" size="small" sx={{ minHeight: 44 }} disabled={disabled} onClick={() => onCommand(SIMPLE)}>
+        <Button
+          variant="outlined"
+          size="small"
+          sx={{ minHeight: 44 }}
+          disabled={disabled || !fits(withCommand(question, SIMPLE))}
+          onClick={() => onCommand(SIMPLE)}
+        >
           {SIMPLE}
         </Button>
-        <Button variant="outlined" size="small" sx={{ minHeight: 44 }} disabled={disabled} onClick={() => onCommand(AI)}>
+        <Button
+          variant="outlined"
+          size="small"
+          sx={{ minHeight: 44 }}
+          disabled={disabled || !fits(withCommand(question, AI))}
+          onClick={() => onCommand(AI)}
+        >
           {AI}
         </Button>
       </Stack>
@@ -298,8 +331,14 @@ function CommandBar({
               label="Slayt numarası"
               value={value}
               onChange={(event) => setValue(event.target.value.trim())}
-              error={tooLarge}
-              helperText={tooLarge ? `Bu dokümanda ${pageCount} slayt var.` : `1–${pageCount}`}
+              error={tooLarge || tooLong}
+              helperText={
+                tooLarge
+                  ? `Bu dokümanda ${pageCount} slayt var.`
+                  : tooLong
+                    ? "Soru çok uzun, komut eklenemez."
+                    : `1–${pageCount}`
+              }
               slotProps={{ htmlInput: { inputMode: "numeric", pattern: "[0-9]*" } }}
               autoFocus
               fullWidth
