@@ -136,6 +136,11 @@ export function AppearanceControls({ idPrefix = "appearance" }: { idPrefix?: str
                   minWidth: 0,
                   position: "relative",
                   "& .MuiFormControlLabel-label": { flex: 1, minWidth: 0 },
+                  "&:focus-within .MuiFormControlLabel-label > .MuiBox-root": {
+                    outline: "2px solid",
+                    outlineColor: "primary.main",
+                    outlineOffset: 2,
+                  },
                 }}
               />
             );

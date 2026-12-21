@@ -70,20 +70,42 @@
               dark: ["rgb(24, 22, 19)", "rgb(238, 233, 224)"],
             },
           };
-          var palette = palettes[pref.palette] ? pref.palette : "kehribar";
+          var embeddedScheme = window.__HIVEITU_EMBED_SCHEME__;
+          var legacySchemes = {
+            light: ["kehribar", "light"],
+            dark: ["kehribar", "dark"],
+            dim: ["arduvaz", "dark"],
+          };
+          var palette;
           var dark;
-          if (pref.mode === "dark" || pref.mode === "light") {
-            dark = pref.mode === "dark";
-          } else {
-            dark =
-              window.matchMedia &&
-              window.matchMedia("(prefers-color-scheme: dark)").matches;
+          var embeddedLegacy =
+            typeof embeddedScheme === "string" ? legacySchemes[embeddedScheme] : null;
+          if (embeddedLegacy) {
+            palette = embeddedLegacy[0];
+            dark = embeddedLegacy[1] === "dark";
+          } else if (typeof embeddedScheme === "string") {
+            var match = /^([a-z]+)-(light|dark)$/.exec(embeddedScheme);
+            if (match && palettes[match[1]]) {
+              palette = match[1];
+              dark = match[2] === "dark";
+            }
+          }
+          if (!palette) {
+            palette = palettes[pref.palette] ? pref.palette : "kehribar";
+            if (pref.mode === "dark" || pref.mode === "light") {
+              dark = pref.mode === "dark";
+            } else {
+              dark =
+                window.matchMedia &&
+                window.matchMedia("(prefers-color-scheme: dark)").matches;
+            }
           }
           var pair = palettes[palette][dark ? "dark" : "light"];
           var root = document.documentElement;
           root.style.backgroundColor = pair[0];
           root.style.color = pair[1];
           root.style.colorScheme = dark ? "dark" : "light";
+          root.dataset.theme = palette + (dark ? "-dark" : "-light");
           root.dataset.themeMode = dark ? "dark" : "light";
           root.style.setProperty("--hive-background", pair[0]);
           root.style.setProperty("--hive-text-primary", pair[1]);

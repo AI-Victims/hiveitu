@@ -17,7 +17,7 @@ const allNavItems = navItemsOf(featureRoutes);
  * Uygulama kabuğu (HOT), X web düzeni (#363):
  * - Masaüstü (≥ md): solda ikonlu dikey menü, ortada içerik sütunu; geniş ekranda (≥ lg, oturum
  *   açıkken) sağda "Bugün" ve "Son bildirimler" sütunu (#367).
- * - Dar ekran: üstte avatar + logo, altta ikonlu sekmeler, sağ altta "+" ve soldan açılan menü.
+ * - Dar ekran: ortada logo, sağ üstte hızlı geçiş düğmesi, altta etiketli sekmeler ve sağ altta "+".
  * Menü öğeleri feature'ların `routes.tsx` dosyalarından gelir (`navLabel`, `navIcon`, `navOrder`).
  */
 export function AppShell() {

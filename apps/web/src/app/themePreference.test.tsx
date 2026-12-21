@@ -1,6 +1,9 @@
 /* @vitest-environment jsdom */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { ThemeProvider, Typography, useTheme } from "@mui/material";
-import { colorPaletteNames, colorSchemes } from "@hiveitu/tokens";
+import { colorPaletteNames, colorPalettes, colorSchemes } from "@hiveitu/tokens";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -12,9 +15,23 @@ import {
   EMBED_SCHEME_EVENT,
   EMBED_SCHEME_GLOBAL,
   parseThemePreference,
+  readEmbedScheme,
   resolveScheme,
   THEME_PREFERENCE_KEY,
 } from "./themePreference";
+
+describe("index.html first-paint theme bootstrap", () => {
+  it("keeps every bootstrap palette background and text in sync with shared tokens", () => {
+    const html = readFileSync(resolve(process.cwd(), "index.html"), "utf8");
+    for (const name of colorPaletteNames) {
+      for (const mode of ["light", "dark"] as const) {
+        expect(html).toContain(colorPalettes[name][mode].background);
+        expect(html).toContain(colorPalettes[name][mode].textPrimary);
+      }
+    }
+    expect(html).toContain("window.__HIVEITU_EMBED_SCHEME__");
+  });
+});
 
 describe("createAppTheme (#363)", () => {
   it.each([
@@ -152,6 +169,16 @@ describe("mobil WebView teması (#366)", () => {
   afterEach(() => {
     delete win[EMBED_SCHEME_GLOBAL];
     cleanup();
+  });
+
+  it.each([
+    ["light", "kehribar-light"],
+    ["dark", "kehribar-dark"],
+    ["dim", "arduvaz-dark"],
+    ["kehribar-dark", "kehribar-dark"],
+  ])("eski ve yeni embed şemalarını tanır: %s → %s", (legacy, expected) => {
+    win[EMBED_SCHEME_GLOBAL] = legacy;
+    expect(readEmbedScheme()).toBe(expected);
   });
 
   it("uygulamanın yazdığı şema web tercihinin önüne geçer", () => {

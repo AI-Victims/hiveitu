@@ -51,6 +51,7 @@ export function QuickAccessDrawer({
 }) {
   const { pathname, search } = useLocation();
   const { largeText, setLargeText } = useThemePreference();
+  const isEmbedMode = pathname === "/embed" || pathname.startsWith("/embed/");
   const onMyList = pathname === "/courses" && new URLSearchParams(search).get("tab") === "mine";
 
   const entries = items
@@ -90,6 +91,7 @@ export function QuickAccessDrawer({
       open={open}
       onClose={onClose}
       anchor="bottom"
+      aria-labelledby="quick-access-title"
       slotProps={{
         paper: {
           sx: {
@@ -197,7 +199,7 @@ export function QuickAccessDrawer({
                     borderRadius: 2,
                     mb: 0.5,
                     gap: 1.5,
-                    color: entry.active ? "primary.main" : "text.primary",
+                    color: "text.primary",
                     fontWeight: entry.active ? 700 : 500,
                     bgcolor: entry.active
                       ? (theme) => theme.palette.action.selected
@@ -206,7 +208,9 @@ export function QuickAccessDrawer({
                   }}
                 >
                   {Icon ? (
-                    <ListItemIcon sx={{ minWidth: 0, color: "inherit" }}>
+                    <ListItemIcon
+                      sx={{ minWidth: 0, color: entry.active ? "primary.main" : "text.secondary" }}
+                    >
                       <Icon fontSize="small" aria-hidden />
                     </ListItemIcon>
                   ) : null}
@@ -228,11 +232,15 @@ export function QuickAccessDrawer({
             })}
           </List>
 
-          <Divider sx={{ my: 2 }} />
-          <Typography variant="overline" color="text.secondary">
-            Görünüm
-          </Typography>
-          <AppearanceControls idPrefix="quick" />
+          {!isEmbedMode ? (
+            <>
+              <Divider sx={{ my: 2 }} />
+              <Typography variant="overline" color="text.secondary">
+                Görünüm
+              </Typography>
+              <AppearanceControls idPrefix="quick" />
+            </>
+          ) : null}
 
           <Divider sx={{ my: 2 }} />
           <Typography

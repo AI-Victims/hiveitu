@@ -8,8 +8,8 @@ import {
 } from "@hiveitu/tokens";
 
 /**
- * Seçilen renk şemasından (#363) MUI teması üretir: Kehribar, Adaçayı, Arduvaz ve Kiremit
- * paletlerinin açık/koyu şemaları (`kehribar-light`, `kiremit-dark` …). Renkler yalnızca
+ * Seçilen renk şemasından (#363) MUI teması üretir: 12 paletin açık/koyu şemaları
+ * (`kehribar-light`, `civit-dark` …). Renkler yalnızca
  * `@hiveitu/tokens`'tan gelir.
  */
 /** Token rengini verilen saydamlıkla rgba() biçimine çevirir. */

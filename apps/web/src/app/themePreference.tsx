@@ -20,9 +20,10 @@ import {
 import { createAppTheme } from "./theme";
 
 /**
- * Görünüm tercihi (#363), mobildekiyle aynı: koyu mod kapalı / açık / cihaz ayarını izle ve
- * seçilen renk paleti (Kehribar / Adaçayı / Arduvaz / Kiremit). Tarayıcıda `localStorage`'da
- * saklanır.
+ * Görünüm tercihi: Koyu/Açık anahtarı ve `colorPalettes` içindeki 12 tema paleti.
+ * Seçim tarayıcıda `localStorage`'da saklanır; görünüm seçicisinde yalnızca dört palet gösterilir.
+ * Kullanıcı isteğiyle mod seçimi switch'tir; `system` saklanan eski tercihler için desteklenir,
+ * ancak yeni seçim kontrolünde ayrıca sunulmaz.
  */
 
 export type ThemeMode = "system" | "light" | "dark";
@@ -99,11 +100,18 @@ export function applyThemeCssVariables(
 export const EMBED_SCHEME_GLOBAL = "__HIVEITU_EMBED_SCHEME__";
 export const EMBED_SCHEME_EVENT = "hiveitu:embed-scheme";
 
+const LEGACY_EMBED_SCHEMES: Record<string, ColorSchemeName> = {
+  light: "kehribar-light",
+  dark: "kehribar-dark",
+  dim: "arduvaz-dark",
+};
+
 export function readEmbedScheme(): ColorSchemeName | null {
   const value = (window as unknown as Record<string, unknown>)[EMBED_SCHEME_GLOBAL];
-  return (colorSchemeNames as readonly unknown[]).includes(value)
-    ? (value as ColorSchemeName)
-    : null;
+  if ((colorSchemeNames as readonly unknown[]).includes(value)) {
+    return value as ColorSchemeName;
+  }
+  return typeof value === "string" ? (LEGACY_EMBED_SCHEMES[value] ?? null) : null;
 }
 
 function loadPreference(): ThemePreference {
