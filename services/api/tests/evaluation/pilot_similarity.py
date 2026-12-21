@@ -9,7 +9,8 @@
 - Kayıtlı sorular: asıl setin asıl soruları (kapsam içi ve dışı), cevabı ölçülmüş olanlar. Taslak
   soruları birbirleriyle eşleşmez; gerçek ölçümde önbellekten dönmeyen benzer soru da kayda geçer,
   yani bu sayı biraz az çıkar.
-- Benzerlik uygulamanın gömme modeli ve soru önbelleği vektörleriyle hesaplanır (ADR-0006 §4.3).
+- Benzerlik uygulamanın gömme modeliyle, soru önbelleğinin kosinüs benzerliği olarak hesaplanır
+  (ADR-0006 §4.3).
 - `--documents` verilirse sayfa kontrolü de yapılır: yeni sorunun yerel slayt araması ile kayıtlı
   cevabın sayfaları (`--answers`, ör. 16 Aralık ölçümü) karşılaştırılır. Slaytlar yalnızca yerelde
   indekslenir, hiçbir yere gönderilmez; rapora slayt metni ve cevap yazılmaz.
@@ -22,7 +23,7 @@ import math
 import sys
 from collections import Counter
 from collections.abc import Iterator
-from contextlib import AbstractContextManager
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -30,10 +31,11 @@ from app.core.config import get_settings
 from app.modules.slides import qcache, service
 from app.modules.slides.chunking import chunk_pages
 from app.modules.slides.documents import Index
+from app.modules.slides.embedding import SentenceTransformerEmbedder
 from app.modules.slides.normalize import normalize_question
 from app.modules.slides.pdf import pages
+from app.modules.slides.vector_store import InMemoryStore
 from tests.evaluation import assistant_report, dataset
-from tests.evaluation.run_assistant import open_index as _open_index
 
 PILOT_DRAFT = dataset.EVALUATIONS_DIR / "assistant_pilot_draft.jsonl"
 DEFAULT_ANSWERS = (
@@ -44,15 +46,25 @@ DRAFT_FIELDS = {"id", "course", "document", "question", "kind", "note"}
 PARAPHRASE, CONFUSABLE = "paraphrase", "confusable"
 PREFIXES = {"paraphrase_of:": PARAPHRASE, "confusable_with:": CONFUSABLE}
 THRESHOLDS = (0.85, 0.88, 0.90, 0.92, 0.95)
-BUCKETS = (0.80, 0.85, 0.90, 0.95)  # < 0,80 · 0,80–0,85 · … · ≥ 0,95
+BUCKETS = (0.80, 0.85, 0.90, 0.95)
+BUCKET_LABELS = (
+    f"<{BUCKETS[0]:.2f}",
+    *(f"{low:.2f}-{high:.2f}" for low, high in zip(BUCKETS, BUCKETS[1:], strict=False)),
+    f">={BUCKETS[-1]:.2f}",
+)  # < 0,80 · 0,80–0,85 · 0,85–0,90 · 0,90–0,95 · ≥ 0,95
 Z90 = 1.6449  # iki yanlı %90 güven aralığı
 DEFAULT_TARGET = 65  # #305: 59 + tampon
 _VERSION = 1
 
 
 def open_index() -> AbstractContextManager[Index]:
-    """Gerçek gömme modeli ve geçici Chroma (testlerde sahtesiyle değiştirilir)."""
-    return _open_index()
+    """Uygulamanın gömme modeli; vektörler bellekte (testlerde sahte model).
+
+    Chroma yerine `InMemoryStore`: aynı kosinüs benzerliğini yaklaşık değil kesin hesaplar, slayt
+    metni diske yazılmaz. Geçici klasördeki Chroma bu toplu kullanımda aralıklı olarak "Nothing
+    found on disk" hatası verdi (21 Aralık).
+    """
+    return nullcontext(Index(embedder=SentenceTransformerEmbedder(), store=InMemoryStore()))
 
 
 # ---------------------------------------------------------------------------
@@ -161,8 +173,7 @@ def _summary(rows: list[dict], kind: str) -> dict:
     reusable = [row for row in chosen if row["page_check"] is not False]
 
     def bucket(value: float) -> str:
-        lower = max((b for b in BUCKETS if value >= b), default=None)
-        return f"<{BUCKETS[0]:.2f}" if lower is None else f">={lower:.2f}"
+        return BUCKET_LABELS[sum(value >= b for b in BUCKETS)]
 
     return {
         "asked": len(chosen),
@@ -171,7 +182,8 @@ def _summary(rows: list[dict], kind: str) -> dict:
         "by_threshold": {
             f"{t:.2f}": sum(row["similarity"] >= t for row in reusable) for t in THRESHOLDS
         },
-        "buckets": dict(sorted(Counter(bucket(row["similarity"]) for row in chosen).items())),
+        "buckets": dict.fromkeys(BUCKET_LABELS, 0)
+        | Counter(bucket(r["similarity"]) for r in chosen),
     }
 
 
@@ -386,10 +398,9 @@ def _markdown(report: dict) -> Iterator[str]:
     yield ""
     yield "| Aralık | Benzer | Benzeyen ama farklı |"
     yield "|---|---|---|"
-    for key in sorted({*paraphrases["buckets"], *confusables["buckets"]}):
-        shown = key.replace(">=", "≥ ").replace("<", "< ").replace(".", ",")
-        counts = (paraphrases["buckets"].get(key, 0), confusables["buckets"].get(key, 0))
-        yield f"| {shown} | {counts[0]} | {counts[1]} |"
+    for key in BUCKET_LABELS:
+        shown = key.replace(">=", "≥ ").replace("<", "< ").replace("-", "–").replace(".", ",")
+        yield f"| {shown} | {paraphrases['buckets'][key]} | {confusables['buckets'][key]} |"
     yield ""
     yield f"## Set boyutu (hedef: {threshold} eşiğinde en az {plan['target']} yeniden kullanım)"
     yield ""

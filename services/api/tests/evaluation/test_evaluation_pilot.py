@@ -225,6 +225,9 @@ def test_summary_counts_by_kind_and_threshold(files: dict[str, Path]) -> None:
         row["reused"] for row in result["rows"] if row["kind"] == "paraphrase"
     )
     assert set(paraphrases["by_threshold"]) == {f"{t:.2f}" for t in pilot_similarity.THRESHOLDS}
+    assert list(paraphrases["buckets"]) == list(pilot_similarity.BUCKET_LABELS)
+    assert sum(paraphrases["buckets"].values()) == 3
+    assert paraphrases["buckets"][">=0.95"] == 1  # pil-001, benzerlik 1,0
     assert result["threshold"] == pytest.approx(0.90)
 
 
