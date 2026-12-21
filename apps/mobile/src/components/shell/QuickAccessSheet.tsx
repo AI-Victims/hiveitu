@@ -186,7 +186,7 @@ export function QuickAccessSheet({ visible, onClose }: { visible: boolean; onClo
               onPress={() => void Linking.openSettings()}
             >
               <MaterialCommunityIcons
-                name="accessibility"
+                name="wheelchair-accessibility"
                 size={22}
                 style={{ color: theme.colors.textPrimary }}
                 accessibilityElementsHidden
