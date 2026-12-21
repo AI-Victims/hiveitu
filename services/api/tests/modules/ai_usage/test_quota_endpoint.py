@@ -150,7 +150,7 @@ def test_other_roles_see_their_limit(db: Session, actor: Actor, role: Role) -> N
     assert _me(client)["remaining"] == LIMIT - 10
 
 
-def test_anonymous_is_401(client: TestClient) -> None:
+def test_anonymous_is_401(db: Session, client: TestClient) -> None:  # noqa: ARG001
     response = client.get(URL)
 
     assert response.status_code == 401

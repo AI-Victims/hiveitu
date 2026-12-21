@@ -155,7 +155,8 @@ class AIUserLimitReachedError(AppError):
     default_code = "AI_USER_LIMIT_REACHED"
     # Sınır UTC gece yarısı yenilenir; Türkiye yıl boyu UTC+3 olduğu için bu saat 03:00'tür.
     default_message = (
-        "Bugünkü AI kullanım hakkın doldu. Hakkın her gün saat 03:00'te (Türkiye saati) yenilenir."
+        "Bugünkü AI kullanım hakkınız doldu. Hakkınız her gün saat 03:00'te (Türkiye saati) "
+        "yenilenir."
     )
 
     def __init__(self, retry_after_seconds: int) -> None:
@@ -190,7 +191,34 @@ def user_daily_limit(db: Session) -> int | None:  # noqa: ARG001
     `petitions_settings` gibi bir satır okunur; satır yoksa ortam değeri geçerli kalır. `db` bunun
     için şimdiden alınıyor.
     """
-    return get_settings().ai_user_daily_token_limit
+    # 0'ı Settings zaten `None` yapar; burada yine de "sınır yok" sayılır (savunma).
+    return get_settings().ai_user_daily_token_limit or None
+
+
+@dataclass(frozen=True)
+class DailyQuota:
+    """Kullanıcının bugünkü (UTC) hakkı (#403). `limit`/`remaining` `None`: sınır yok."""
+
+    limit: int | None
+    used: int
+    remaining: int | None
+    resets_at: datetime  # bir sonraki UTC gece yarısı, `tzinfo=UTC`
+
+
+def user_daily_quota(db: Session, user_id: int, roles: Collection[Role]) -> DailyQuota:
+    """Bugünkü kullanım, sınır ve kalan hak; sınır kontrolü de bunu kullanır (iki yer aynı sayıyı
+    verir). Sınır tanımsızsa ya da kullanıcı yöneticiyse `limit` ve `remaining` `None`'dır.
+    """
+    now = _now()
+    limit = None if Role.ADMIN in roles else user_daily_limit(db)
+    used = user_daily_usage(db, user_id, day=now.date())
+    next_day = datetime(now.year, now.month, now.day) + timedelta(days=1)
+    return DailyQuota(
+        limit=limit,
+        used=used,
+        remaining=None if limit is None else max(limit - used, 0),
+        resets_at=next_day.replace(tzinfo=UTC),
+    )
 
 
 def ensure_within_user_limit(db: Session, user_id: int, roles: Collection[Role]) -> None:
@@ -199,13 +227,10 @@ def ensure_within_user_limit(db: Session, user_id: int, roles: Collection[Role])
     AI çağrısından önce, istek hataları (404/403/422) ve aylık bütçeden sonra çağrılır. Okuma
     transaction'ını çağıran bitirir. Tam sınırda dolu sayılır (`budget_exhausted` gibi).
     """
-    if Role.ADMIN in roles:
+    if Role.ADMIN in roles or user_daily_limit(db) is None:
+        return  # sorgusuz kısa yol; `user_daily_quota` da burada `remaining=None` verir
+    quota = user_daily_quota(db, user_id, roles)
+    if quota.remaining is None or quota.remaining > 0:
         return
-    limit = user_daily_limit(db)
-    if limit is None:
-        return
-    now = _now()
-    if user_daily_usage(db, user_id, day=now.date()) < limit:
-        return
-    next_day = datetime(now.year, now.month, now.day) + timedelta(days=1)
-    raise AIUserLimitReachedError(int((next_day - now).total_seconds()))
+    now = _now().replace(tzinfo=UTC)
+    raise AIUserLimitReachedError(int((quota.resets_at - now).total_seconds()))

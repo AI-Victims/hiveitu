@@ -10,26 +10,32 @@
 - `ensure_within_user_limit(db, user_id, roles)`: kullanıcının bugünkü (UTC) hakkı doldu mu? Slayt
   cevabı ve dilekçe taslağı AI'ı çağırmadan önce, bütçe kontrolünden sonra sorar; doluysa
   `AIUserLimitReachedError` (429 `AI_USER_LIMIT_REACHED`). Yöneticiler sınırsız (#364).
+- `user_daily_quota(db, user_id, roles)`: bugünkü sınır, kullanım, kalan hak ve yenilenme anı
+  (`DailyQuota`); `GET /api/v1/ai-usage/me` ve sınır kontrolü aynı hesabı kullanır (#403).
 - `record_usage(..., user_id=...)`: kimin için; moderasyon içeriğin sahibini yazar ama sınıra
   sayılmaz.
 """
 
 from .service import (
     AIUserLimitReachedError,
+    DailyQuota,
     UsageTotal,
     budget_exhausted,
     ensure_within_user_limit,
     monthly_usage,
     record_usage,
+    user_daily_quota,
     user_daily_usage,
 )
 
 __all__ = [
     "AIUserLimitReachedError",
+    "DailyQuota",
     "UsageTotal",
     "budget_exhausted",
     "ensure_within_user_limit",
     "monthly_usage",
     "record_usage",
+    "user_daily_quota",
     "user_daily_usage",
 ]
