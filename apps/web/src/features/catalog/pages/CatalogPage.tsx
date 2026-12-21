@@ -498,8 +498,9 @@ function CatalogContent({ searchDebounceMs = 250 }: CatalogPageProps) {
             component="h1"
             sx={{
               position: "absolute",
-              width: 1,
-              height: 1,
+              // Sayı değil metin: sx'te `1` = %100 (#410).
+              width: "1px",
+              height: "1px",
               overflow: "hidden",
               clip: "rect(0 0 0 0)",
               whiteSpace: "nowrap",

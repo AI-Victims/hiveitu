@@ -169,7 +169,12 @@ describe("CourseDetailPage", () => {
     fireEvent.click(copyButton);
 
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("21345"));
-    expect((await screen.findByRole("status")).textContent).toBe("Kopyalandı");
+    const status = await screen.findByRole("status");
+    expect(status.textContent).toBe("Kopyalandı");
+    // Yalnızca ekran okuyucu için: 1 px'lik kutu, sayfayı taşırmaz (#410).
+    expect(getComputedStyle(status).width).toBe("1px");
+    expect(getComputedStyle(status).height).toBe("1px");
+    expect(getComputedStyle(status).margin).toBe("-1px");
     expect(
       (screen.getByLabelText("Ayşe Yılmaz (CRN: 21345)") as HTMLInputElement).checked,
     ).toBe(false);

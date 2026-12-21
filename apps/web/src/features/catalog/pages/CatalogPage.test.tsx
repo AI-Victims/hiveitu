@@ -199,6 +199,18 @@ describe("CatalogPage", () => {
     expect(screen.getByText(/Listemde/)).toBeTruthy();
   });
 
+  // MUI sx'te 1 = %100: başlık sayfa genişliğinde bir kutu olup 360 px'te yatay taşma yapıyordu.
+  it("keeps the visually hidden heading 1px wide so the page does not overflow (#410)", async () => {
+    mockDefaultGet();
+    renderCatalog();
+
+    const heading = getComputedStyle(await screen.findByRole("heading", { level: 1, name: "Dersler" }));
+
+    expect(heading.position).toBe("absolute");
+    expect(heading.width).toBe("1px");
+    expect(heading.height).toBe("1px");
+  });
+
   it("opens course detail in a bottom sheet on compact viewports", async () => {
     mockDefaultGet();
     const originalMatchMedia = window.matchMedia;
