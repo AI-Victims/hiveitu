@@ -253,6 +253,20 @@ PowerShell'de `export X=y` yerine `$env:X="y"` yazılır; iş bitince `Remove-It
 
 > **Sınırlama:** 7 benzer soru %5'lik bir hedefi kanıtlamaya yetmez. Hepsi önbellekten dönse bile tek yanlış %14 eder; hiç yanlış çıkmazsa da gerçek oran %95 güvenle ancak %35'in altındadır. Seçilen eşik geçicidir.
 
+### Ön deneme: daha büyük benzer soru seti (#305)
+
+Set büyütülmeden önce, benzer soruların ne kadarının 0.90'ı geçtiği AI çağırmadan ölçülür.
+
+- `assistant_pilot_draft.jsonl` asıl setin parçası değildir. Alanlar: `id, course, document, question, kind, note`. `kind` alanı iki değer alır: `paraphrase_of:<id>`, yani aynı şeyi soran soru, ya da `confusable_with:<id>`, yani benzeyen ama farklı şey soran soru. Soruları AI taslak olarak yazdı, Hamza her satırı onayladı. Son sette `confusable_with` soruları `in_scope` olur ve `note` alanına `confusable_with:asst-x` yazılır; `note` alanında "PDF'te doğrulanacak" yazanların cevabı önce PDF'te doğrulanır.
+- Taslak sorular, 16 Aralık ölçümünün cevabı ölçülmüş asıl sorularıyla, aynı dokümanda ve uygulamanın gömme modeliyle karşılaştırılır. `--documents` verilirse sayfa kontrolü de yapılır: yerel slayt araması, kayıtlı cevabın sayfalarıyla karşılaştırılır. Puanlama yapılmaz.
+
+```bash
+cd services/api
+python -m tests.evaluation.pilot_similarity --documents <PDF klasörü> --out ../../docs/evaluations/results/<tarih>-pilot
+```
+
+[21 Aralık sonucu](results/2026-12-21-pilot/pilot_report.md): 40 benzer sorudan 7'si (%18) 0.90'ı ve sayfa kontrolünü geçti. 10 benzeyen ama farklı sorudan 2'si de geçti (pil-041, pil-043), bunlar olası yanlış yeniden kullanımdır.
+
 ### Puanlama
 
 İki kişi (Hamza ve Yusuf) birbirinin dosyasına bakmadan puanlar.
