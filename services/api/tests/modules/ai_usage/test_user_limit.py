@@ -26,6 +26,9 @@ from app.modules.users.models import User
 from app.modules.users.public import Role, create_user
 
 NOW = datetime(2026, 12, 15, 12, 0, 0)
+LIMIT_MESSAGE = (
+    "Bugünkü AI kullanım hakkın doldu. Hakkın her gün saat 03:00'te (Türkiye saati) yenilenir."
+)
 STUDENT = frozenset({Role.STUDENT})
 _emails = count(1)
 
@@ -204,4 +207,4 @@ def test_error_says_when_the_next_utc_day_starts(
     assert (error.status_code, error.code) == (429, "AI_USER_LIMIT_REACHED")
     assert error.details == {"retry_after_seconds": seconds}
     assert error.headers == {"Retry-After": str(seconds)}
-    assert "yapay zekâ kullanım hakkın doldu" in error.message
+    assert error.message == LIMIT_MESSAGE

@@ -153,7 +153,10 @@ class AIUserLimitReachedError(AppError):
 
     status_code = 429
     default_code = "AI_USER_LIMIT_REACHED"
-    default_message = "Bugünkü yapay zekâ kullanım hakkın doldu. Yarın yeniden deneyebilirsin."
+    # Sınır UTC gece yarısı yenilenir; Türkiye yıl boyu UTC+3 olduğu için bu saat 03:00'tür.
+    default_message = (
+        "Bugünkü AI kullanım hakkın doldu. Hakkın her gün saat 03:00'te (Türkiye saati) yenilenir."
+    )
 
     def __init__(self, retry_after_seconds: int) -> None:
         super().__init__(

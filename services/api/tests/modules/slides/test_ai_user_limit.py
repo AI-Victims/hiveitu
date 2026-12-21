@@ -26,6 +26,9 @@ API = "/api/v1/slides"
 QUESTION = "TCP el sıkışması nasıl yapılır?"
 NOT_COVERED_QUESTION = "Fotosentez hangi organelde olur"
 LIMIT = 100
+LIMIT_MESSAGE = (
+    "Bugünkü AI kullanım hakkın doldu. Hakkın her gün saat 03:00'te (Türkiye saati) yenilenir."
+)
 NOW = datetime(2026, 12, 15, 23, 0, 0)  # gün dönümüne 3600 sn
 
 
@@ -69,7 +72,7 @@ def _assert_limit_reached(response) -> None:
     assert error["code"] == "AI_USER_LIMIT_REACHED"
     assert error["details"] == {"retry_after_seconds": 3600}
     assert response.headers["Retry-After"] == "3600"
-    assert "yapay zekâ kullanım hakkın doldu" in error["message"]
+    assert error["message"] == LIMIT_MESSAGE
 
 
 # --- Başarılı yol ---------------------------------------------------------------------------------
