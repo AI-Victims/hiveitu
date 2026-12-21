@@ -1,6 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, renderRouter, screen, waitFor, within } from "expo-router/testing-library";
 import type { ReactNode } from "react";
+import { StyleSheet } from "react-native";
+
+import { COMPOSE_BUTTON_CLEARANCE } from "@/components/ComposeButton";
 
 import type { CampusEvent, CampusLocation } from "../api";
 import ExploreScreen from "../screens/ExploreScreen";
@@ -199,6 +202,22 @@ test("pine dokununca o lokasyonun etkinlikleri altta listelenir", async () => {
   expect(screen.queryByText("Kod Gecesi")).toBeNull();
 });
 
+test("lokasyon panelinde haritadaki '+' düğmesi için boşluk ayrılmaz; liste kesilmesin (#392)", async () => {
+  serve();
+  await renderScreen();
+
+  await fireEvent.press(await screen.findByLabelText("Mustafa İnan Kütüphanesi, 2 etkinlik"));
+  await screen.findByText("Kod Gecesi");
+  // Liste panelin alt kenarına kadar iner.
+  expect(panelPaddingBottom()).toBe(0);
+
+  await fireEvent.press(screen.getByLabelText("İTÜ Stadyumu, etkinlik yok"));
+  await screen.findByText("Bu lokasyonda yaklaşan etkinlik yok.");
+  // Boş durum metninin altında küçük bir pay kalır ama düğme boşluğu değil.
+  expect(panelPaddingBottom()).toBeGreaterThan(0);
+  expect(panelPaddingBottom()).toBeLessThan(COMPOSE_BUTTON_CLEARANCE / 2);
+});
+
 test("seçili lokasyonun kartında o lokasyon için check-in düğmesi görünür (FR-34)", async () => {
   serve();
   await renderScreen();
@@ -344,6 +363,11 @@ test("etkinlikler alınamazsa hata ve 'Tekrar dene' gösterilir", async () => {
 
   expect(await screen.findByLabelText("Mustafa İnan Kütüphanesi, 2 etkinlik")).toBeOnTheScreen();
 });
+
+function panelPaddingBottom(): number {
+  const style = StyleSheet.flatten(screen.getByTestId("location-panel").props.style);
+  return Number(style.paddingBottom ?? 0);
+}
 
 function eventsCalls(): Query[] {
   return mockClient.GET.mock.calls

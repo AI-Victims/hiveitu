@@ -191,7 +191,7 @@ export default function ExploreScreen() {
           }}
           onClose={() => setPickerOpen(false)}
         />
-        <View style={[styles.panel, !selected && styles.panelCompact]}>
+        <View testID="location-panel" style={[styles.panel, !selected && styles.panelCompact]}>
           {selected ? (
             <>
               <View style={styles.panelHeader}>

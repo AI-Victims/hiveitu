@@ -1,13 +1,20 @@
-import { render } from "@testing-library/react-native";
+import { render, waitFor } from "@testing-library/react-native";
+
+import type { ThemePreferenceStore } from "@/lib/themePreference";
+import { ThemeProvider } from "@/theme";
 
 import type { CampusEvent, CampusLocation } from "../api";
 import { CampusMap } from "../components/CampusMap";
 
-// Her Marker'a verilen özellikler kaydedilir; gerçek harita testte yok.
+// Haritaya ve her Marker'a verilen özellikler kaydedilir; gerçek harita testte yok.
 const mockMarkerProps: Record<string, unknown>[] = [];
+const mockMapProps: Record<string, unknown>[] = [];
 jest.mock("react-native-maps", () => {
   const { View } = jest.requireActual<typeof import("react-native")>("react-native");
-  const MapView = ({ children }: { children?: unknown }) => children as never;
+  const MapView = (props: Record<string, unknown>) => {
+    mockMapProps.push(props);
+    return props.children as never;
+  };
   const Marker = (props: Record<string, unknown>) => {
     mockMarkerProps.push(props);
     return <View testID={props.testID as string} />;
@@ -43,3 +50,25 @@ test("iğnelerde yerel bilgi balonu yok: arkadaki iğnelere dokunmayı engelleme
     expect(props.accessibilityLabel).toEqual(expect.stringContaining("Merkezî Derslik A"));
   }
 });
+
+test.each(["dark", "light"] as const)(
+  "harita telefonun değil uygulamanın görünüm seçimine uyar: %s (#392)",
+  async (mode) => {
+    mockMapProps.length = 0;
+    const store: ThemePreferenceStore = {
+      load: async () => ({ mode, palette: "civit" }),
+      save: async () => undefined,
+    };
+    await render(
+      <ThemeProvider store={store}>
+        <CampusMap
+          locations={[LOCATION]}
+          eventsByLocation={new Map()}
+          selectedId={null}
+          onSelect={() => undefined}
+        />
+      </ThemeProvider>,
+    );
+    await waitFor(() => expect(mockMapProps.at(-1)?.userInterfaceStyle).toBe(mode));
+  },
+);
