@@ -676,7 +676,7 @@ def check_h(api: Api, rg: Any) -> None:
                 name,
                 "4xx, iç ayrıntı yok",
                 f"istek hatası: {type(exc).__name__}",
-                True,
+                False,
             )
             continue
         leak = LEAK.search(r.text)
