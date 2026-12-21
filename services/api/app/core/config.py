@@ -99,6 +99,10 @@ class Settings(BaseSettings):
     # NFR-12 bütçesi USD (20 USD/ay); token karşılığı ekip kararıyla Railway'e girilecek.
     # Kullanım `ai_usage.public.monthly_usage` ile ölçülür (#124).
     ai_monthly_token_budget: int | None = Field(None, ge=1)
+    # Bir kullanıcının bir UTC gününde slayt cevabı ve dilekçe taslağı için harcayabileceği
+    # input + output token (#364). Dolunca 429 `AI_USER_LIMIT_REACHED`; yöneticiler sınırsız,
+    # moderasyon sayılmaz. Boş ya da 0: sınır yok (`None`). Aylık bütçenin yerine geçmez.
+    ai_user_daily_token_limit: int | None = Field(None, ge=0)
 
     # --- Build bilgisi (#88) ---
     # Çalışan imajın commit SHA'sı; `/api/v1/health` döndürür, `deploy.yml` deploy sonrası bekler.
@@ -109,11 +113,22 @@ class Settings(BaseSettings):
     git_sha: str | None = None
     railway_git_commit_sha: str | None = None
 
-    @field_validator("petition_signature_threshold", "ai_monthly_token_budget", mode="before")
+    @field_validator(
+        "petition_signature_threshold",
+        "ai_monthly_token_budget",
+        "ai_user_daily_token_limit",
+        mode="before",
+    )
     @classmethod
     def _empty_value_is_unset(cls, value: object) -> object:
         # `.env.example`'daki boş satır (ör. `PETITION_SIGNATURE_THRESHOLD=`) boş metin gelir.
         return None if isinstance(value, str) and not value.strip() else value
+
+    @field_validator("ai_user_daily_token_limit")
+    @classmethod
+    def _zero_limit_is_unset(cls, value: int | None) -> int | None:
+        # 0 da "sınır yok": kullanan kod yalnızca `None`'a bakar.
+        return value or None
 
     @model_validator(mode="after")
     def _resolve_git_sha(self) -> "Settings":
