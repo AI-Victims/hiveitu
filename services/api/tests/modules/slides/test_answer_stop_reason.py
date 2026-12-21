@@ -1,8 +1,9 @@
 """#247 (karar A): yarım ya da reddedilmiş AI cevabı gösterilmez ve saklanmaz.
 
 `stop_reason` `END` değilse kullanım kaydı yine yazılır (çağrı yapıldı ve ödendi, NFR-12), cevap
-önbelleğe (qcache) ve soru vektörü depoya yazılmaz, istek 503 `LLM_UNAVAILABLE` alır. Öğrenci
-tekrar sorabilir; o zaman AI yeniden çağrılır.
+önbelleğe (qcache) ve soru vektörü depoya yazılmaz. Reddedilen ya da bilinmeyen sebeple biten
+cevap 503 `LLM_UNAVAILABLE`, token sınırına takılan cevap 422 `ANSWER_TOO_LONG` alır (#358).
+Öğrenci tekrar sorabilir; o zaman AI yeniden çağrılır.
 """
 
 import logging
@@ -20,6 +21,9 @@ API = "/api/v1/slides"
 QUESTION = "TCP el sıkışması nasıl yapılır?"
 ANSWER = "TCP üç yollu el sıkışma kullanır [Slayt #2]."
 NOT_END = [StopReason.MAX_TOKENS, StopReason.REFUSAL, StopReason.OTHER]
+# #358: MAX_TOKENS artık 422 ANSWER_TOO_LONG; 503 bekleyen testler yalnızca bu ikisiyle.
+UNAVAILABLE = [StopReason.REFUSAL, StopReason.OTHER]
+TOO_LONG = "Cevap çok uzun olduğu için tamamlanamadı. Sorunuzu daraltın."
 
 
 @pytest.fixture
@@ -51,7 +55,7 @@ def _question_vectors(store, course_id: int) -> dict:
     return store.question_vectors()._items.get(course_id, {})
 
 
-@pytest.mark.parametrize("reason", NOT_END)
+@pytest.mark.parametrize("reason", UNAVAILABLE)
 def test_unfinished_answer_returns_503(as_member, document, fake_llm, reason) -> None:
     fake_llm.stop_reason = reason
 
@@ -59,6 +63,17 @@ def test_unfinished_answer_returns_503(as_member, document, fake_llm, reason) ->
 
     assert response.status_code == 503, response.text
     assert response.json()["error"]["code"] == "LLM_UNAVAILABLE"
+    assert fake_llm.calls == 1
+
+
+def test_answer_cut_at_max_tokens_returns_answer_too_long(as_member, document, fake_llm) -> None:
+    fake_llm.stop_reason = StopReason.MAX_TOKENS
+
+    response = _ask(as_member, document["id"])
+
+    assert response.status_code == 422, response.text
+    assert response.json()["error"]["code"] == "ANSWER_TOO_LONG"
+    assert response.json()["error"]["message"] == TOO_LONG
     assert fake_llm.calls == 1
 
 
@@ -86,7 +101,7 @@ def test_unfinished_answer_is_not_cached(
     assert _question_vectors(store, course_id) == {}
 
 
-@pytest.mark.parametrize("reason", NOT_END)
+@pytest.mark.parametrize("reason", UNAVAILABLE)
 def test_question_with_only_punctuation_is_also_refused(
     db, as_member, document, embedder, fake_llm, monkeypatch, reason
 ) -> None:
@@ -110,10 +125,46 @@ def test_question_with_only_punctuation_is_also_refused(
     assert len(_usage(db)) == 1
 
 
-@pytest.mark.parametrize("reason", NOT_END)
+def test_question_with_only_punctuation_cut_at_max_tokens_is_answer_too_long(
+    db, as_member, document, embedder, fake_llm, monkeypatch
+) -> None:
+    real_embed = embedder.embed
+    monkeypatch.setattr(
+        embedder,
+        "embed",
+        lambda texts: real_embed([t if normalize_question(t) else QUESTION for t in texts]),
+    )
+    fake_llm.stop_reason = StopReason.MAX_TOKENS
+
+    response = _ask(as_member, document["id"], "?")
+
+    assert response.status_code == 422, response.text
+    assert response.json()["error"]["code"] == "ANSWER_TOO_LONG"
+    assert fake_llm.calls == 1
+    assert len(_usage(db)) == 1
+
+
+@pytest.mark.parametrize("reason", UNAVAILABLE)
 def test_asking_again_calls_the_ai_again(db, as_member, document, fake_llm, reason) -> None:
     fake_llm.stop_reason = reason
     assert _ask(as_member, document["id"]).status_code == 503
+
+    fake_llm.stop_reason = StopReason.END
+    response = _ask(as_member, document["id"])
+
+    assert response.status_code == 200, response.text
+    assert fake_llm.calls == 2
+    assert len(_usage(db)) == 2
+    assert _stored_answers(db, document["id"]) == 1
+
+
+def test_asking_again_after_answer_too_long_calls_the_ai_again(
+    db, as_member, document, fake_llm
+) -> None:
+    fake_llm.stop_reason = StopReason.MAX_TOKENS
+    first = _ask(as_member, document["id"])
+    assert first.status_code == 422, first.text
+    assert first.json()["error"]["code"] == "ANSWER_TOO_LONG"
 
     fake_llm.stop_reason = StopReason.END
     response = _ask(as_member, document["id"])

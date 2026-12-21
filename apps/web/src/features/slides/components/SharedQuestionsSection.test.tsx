@@ -56,6 +56,18 @@ afterEach(() => {
 });
 
 describe("SharedQuestionsSection", () => {
+  it("labels the slide badges under a shared answer as source slides", async () => {
+    vi.mocked(api.GET).mockResolvedValueOnce(ok({ items: [makeQuestion()], next_cursor: null }));
+
+    renderSection();
+
+    const group = await screen.findByRole("group", { name: "Kaynak slaytlar" });
+    const label = screen.getByText("Kaynak slaytlar:");
+    expect(group.contains(label)).toBe(true);
+    expect(group.firstElementChild).toBe(label);
+    expect(group.textContent).toContain("Slayt 12");
+  });
+
   it("lists current questions first, keeps stale versions collapsed, marks removed answers and reports an answer", async () => {
     vi.mocked(api.GET).mockResolvedValueOnce(
       ok({

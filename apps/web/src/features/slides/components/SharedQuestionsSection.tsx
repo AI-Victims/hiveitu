@@ -19,7 +19,7 @@ import { type Question, useDocumentQuestions, useReportAnswerMutation } from "..
 import { REPORT_MESSAGES, SlidesApiError, errorCode, errorMessage, retryPages } from "../errors";
 import { Markdown } from "./Markdown";
 import { ReportAnswerDialog } from "./ReportAnswerDialog";
-import { LoadMore, RetryAlert, wrapText } from "./common";
+import { LoadMore, RetryAlert, SourceSlides, wrapText } from "./common";
 
 function questionAnswer(question: Question) {
   if (question.is_removed) {
@@ -42,20 +42,7 @@ function questionAnswer(question: Question) {
       <Box sx={{ mt: 0.5 }}>
         <Markdown text={question.answer_text ?? ""} />
       </Box>
-      {question.page_refs.length > 0 && (
-        <Stack
-          direction="row"
-          spacing={1}
-          useFlexGap
-          sx={{ flexWrap: "wrap", mt: 1 }}
-          role="group"
-          aria-label="Kaynak slaytlar"
-        >
-          {question.page_refs.map((page) => (
-            <Chip key={page} size="small" color="primary" variant="outlined" label={`Slayt ${page}`} />
-          ))}
-        </Stack>
-      )}
+      <SourceSlides pages={question.page_refs} />
     </>
   );
 }

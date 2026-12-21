@@ -12,6 +12,13 @@ modül) belirler. Kilit kuralları (#98, #101'deki MySQL sorunları yüzünden):
   Sayfa kontrolünü geçen ilk aday exact ile aynı atomik `UPDATE` ile sayılır.
 - **Miss yazımı:** önce doküman satırı `FOR SHARE` ile okunur (eşzamanlı değiştirmeyle sıra
   kurulur), sonra tek `INSERT … ON DUPLICATE KEY UPDATE`, sonra satır `FOR UPDATE` ile okunur.
+
+Komut imzası (#358): komutlu sorunun `question_norm`'u `komut:<imza>|<norm>` biçimindedir ve
+`question_hash` bu metnin özetidir. Komutsuz soru öneksiz kalır; prod'daki eski satırlar da
+öneksizdir ve komutsuz sayılır. `normalize_question` `P*` kategorilerini siler: `:` (`Po`) her
+zaman silindiği için öneksiz bir norm `komut:` ile başlayamaz, bu yüzden önekli ve öneksiz
+anahtarlar çakışamaz. `|` (`Sm`) normalize metinde kalabilir; imza `|` içermediği için önekteki
+ilk `|` imzayı soru metninden güvenle ayırır. Migration gerekmez.
 """
 
 from collections.abc import Collection
@@ -22,6 +29,22 @@ from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.orm import Session
 
 from .models import CourseDocument, DocumentQA, utcnow
+
+COMMAND_PREFIX = "komut:"
+
+
+def keyed_norm(signature: str, question_norm: str) -> str:
+    """Önbellek anahtarına giren metin: komutsuz soruda `question_norm`'un aynısı (#358)."""
+    if not signature:
+        return question_norm
+    return f"{COMMAND_PREFIX}{signature}|{question_norm}"
+
+
+def signature_of(stored_norm: str) -> str:
+    """Saklı `question_norm`'dan komut imzası; öneksiz (komutsuz ya da eski) satırda boş."""
+    if not stored_norm.startswith(COMMAND_PREFIX):
+        return ""
+    return stored_norm[len(COMMAND_PREFIX) :].split("|", 1)[0]
 
 
 @dataclass(frozen=True)
@@ -150,11 +173,14 @@ def reuse_similar(
     threshold: float,
     slide_numbers: list[int],
     min_overlap: int,
+    command_signature: str = "",
 ) -> SimilarHit | None:
     """Benzer isabet (FR-24, ADR-0006 §4.3): eşiği (≥) ve sayfa kontrolünü geçen ilk aday.
 
     `candidates` vektör deposundan `(qa_id, benzerlik)`; `slide_numbers` yeni sorunun getirdiği
-    slaytlar (boşsa soru kapsam dışı). Adaylar benzerliğe göre (yüksekten) denenir.
+    slaytlar (boşsa soru kapsam dışı). Adaylar benzerliğe göre (yüksekten) denenir. Adayın imzası
+    (`question_norm` öneki) `command_signature`'dan farklıysa aday kullanılmaz (#358): depoda
+    yanlış imzalı kalmış vektör böylece elenir.
     """
     passing = sorted((c for c in candidates if c[1] >= threshold), key=lambda c: c[1], reverse=True)
     if not passing:
@@ -162,7 +188,12 @@ def reuse_similar(
     rows = {
         row.qa_id: row
         for row in db.execute(
-            select(DocumentQA.qa_id, DocumentQA.page_refs, DocumentQA.is_not_covered).where(
+            select(
+                DocumentQA.qa_id,
+                DocumentQA.page_refs,
+                DocumentQA.is_not_covered,
+                DocumentQA.question_norm,
+            ).where(
                 DocumentQA.qa_id.in_([qa_id for qa_id, _ in passing]),
                 DocumentQA.document_id == document_id,
                 DocumentQA.document_version == document_version,
@@ -174,6 +205,8 @@ def reuse_similar(
         row = rows.get(qa_id)
         if row is None:
             continue  # sızan vektör: satır yok, başka doküman/sürüm, kaldırılmış ya da eskimiş
+        if signature_of(row.question_norm) != command_signature:
+            continue  # başka komut imzası (#358)
         if not _pages_match(
             page_refs=list(row.page_refs),
             is_not_covered=row.is_not_covered,

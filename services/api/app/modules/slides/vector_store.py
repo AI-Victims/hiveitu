@@ -8,6 +8,12 @@ Soru önbelleği vektörleri (#41, ADR-0006 §2) ayrı koleksiyondadır (`qcache
 bir `DocumentQA` satırına bir vektör, id = `qa_id`. Her parça deposu kendi soru vektörü deposunu
 verir (`question_vectors()`): Chroma'da aynı istemci, bellekte aynı örnek. Böylece parça deposunu
 sahtesiyle değiştiren bir test soru vektörlerini de bellekte tutar.
+
+Komut imzası (#358): komutlu sorunun vektörü metadata'da `command_signature` taşır. Komutsuz
+vektörlerde bu alan yazılmaz; prod'daki eski vektörlerde de yoktur. Alanı olmayan vektör boş
+imzalı (komutsuz) sayılır. Komutlu sorgu imzayla süzülür (alanı olmayan vektör eşitliği
+sağlamaz); komutsuz sorgu depoda süzülemez (alan yokluğu sorgulanamaz), bu yüzden
+`QUESTION_OVERFETCH` katı aday istenir ve imzalılar okunan metadata'ya göre atılır.
 """
 
 import math
@@ -18,6 +24,10 @@ from typing import Any, Protocol
 from app.core.config import get_settings
 
 from .chunking import Chunk
+
+SIGNATURE_KEY = "command_signature"
+# Komutsuz soru sorgusunda istenen aday sayısı `k`'nın bu katıdır (komutlu adaylar atılır).
+QUESTION_OVERFETCH = 4
 
 
 @dataclass(frozen=True)
@@ -37,8 +47,12 @@ class VectorStore(Protocol):
         document_id: int,
         document_version: int,
         k: int,
+        slide_number: int | None = None,
     ) -> list[ScoredChunk]:
-        """En benzer `k` parça, benzerliği yüksekten düşüğe."""
+        """En benzer `k` parça, benzerliği yüksekten düşüğe.
+
+        `slide_number` verilirse yalnızca o slaytın parçaları (#358, `[slayt N]`).
+        """
         ...
 
     def delete(
@@ -86,7 +100,10 @@ class QuestionCacheVectors(Protocol):
         *,
         document_id: int,
         document_version: int,
-    ) -> None: ...
+        command_signature: str = "",
+    ) -> None:
+        """`command_signature` boşsa metadata'ya yazılmaz (eski vektörlerle aynı biçim)."""
+        ...
 
     def query(
         self,
@@ -96,8 +113,13 @@ class QuestionCacheVectors(Protocol):
         document_id: int,
         document_version: int,
         k: int,
+        command_signature: str | None = None,
     ) -> list[tuple[int, float]]:
-        """Dokümanın bu sürümündeki en benzer `k` soru: `(qa_id, benzerlik)`, yüksekten düşüğe."""
+        """Dokümanın bu sürümündeki en benzer `k` soru: `(qa_id, benzerlik)`, yüksekten düşüğe.
+
+        `command_signature` verilirse yalnızca o imzalı sorular döner; `""` imzasız (komutsuz)
+        soruları, alanı olmayan eski vektörler dahil, seçer. `None` imzaya bakmaz.
+        """
         ...
 
     def delete(
@@ -174,12 +196,14 @@ class InMemoryStore:
         document_id: int,
         document_version: int,
         k: int,
+        slide_number: int | None = None,
     ) -> list[ScoredChunk]:
         hits = [
             ScoredChunk(chunk, _cosine(vector, stored))
             for chunk, stored in self._items.get(course_id, {}).values()
             if chunk.metadata["document_id"] == document_id
             and chunk.metadata["document_version"] == document_version
+            and (slide_number is None or chunk.slide_number == slide_number)
         ]
         hits.sort(key=lambda h: h.similarity, reverse=True)
         return hits[:k]
@@ -228,8 +252,8 @@ class InMemoryQuestionVectors:
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        # course_id → qa_id → (vektör, document_id, document_version)
-        self._items: dict[int, dict[int, tuple[list[float], int, int]]] = {}
+        # course_id → qa_id → (vektör, document_id, document_version, imza; alan yoksa None)
+        self._items: dict[int, dict[int, tuple[list[float], int, int, str | None]]] = {}
 
     def upsert(
         self,
@@ -239,9 +263,16 @@ class InMemoryQuestionVectors:
         *,
         document_id: int,
         document_version: int,
+        command_signature: str = "",
     ) -> None:
+        signature = command_signature or None  # Chroma gibi: boş imza yazılmaz
         with self._lock:
-            self._items.setdefault(course_id, {})[qa_id] = (vector, document_id, document_version)
+            self._items.setdefault(course_id, {})[qa_id] = (
+                vector,
+                document_id,
+                document_version,
+                signature,
+            )
 
     def query(
         self,
@@ -251,13 +282,16 @@ class InMemoryQuestionVectors:
         document_id: int,
         document_version: int,
         k: int,
+        command_signature: str | None = None,
     ) -> list[tuple[int, float]]:
         with self._lock:
             items = list(self._items.get(course_id, {}).items())
         hits = [
             (qa_id, _cosine(vector, stored))
-            for qa_id, (stored, doc, version) in items
-            if doc == document_id and version == document_version
+            for qa_id, (stored, doc, version, signature) in items
+            if doc == document_id
+            and version == document_version
+            and (command_signature is None or (signature or "") == command_signature)
         ]
         hits.sort(key=lambda h: h[1], reverse=True)
         return hits[:k]
@@ -273,7 +307,7 @@ class InMemoryQuestionVectors:
         _check_question_delete_args(qa_id, document_id, older_than_version)
         with self._lock:
             items = self._items.get(course_id, {})
-            for key, (_, doc, version) in list(items.items()):
+            for key, (_, doc, version, _signature) in list(items.items()):
                 if qa_id is not None:
                     matches = key == qa_id
                 else:
@@ -331,11 +365,18 @@ class ChromaStore:
         document_id: int,
         document_version: int,
         k: int,
+        slide_number: int | None = None,
     ) -> list[ScoredChunk]:
+        filters: list[dict[str, Any]] = [
+            {"document_id": document_id},
+            {"document_version": document_version},
+        ]
+        if slide_number is not None:
+            filters.append({"slide_number": slide_number})
         result = self._collection(course_id).query(
             query_embeddings=[vector],
             n_results=k,
-            where={"$and": [{"document_id": document_id}, {"document_version": document_version}]},
+            where={"$and": filters},
             include=["documents", "metadatas", "distances"],
         )
         rows = zip(
@@ -410,11 +451,16 @@ class ChromaQuestionVectors:
         *,
         document_id: int,
         document_version: int,
+        command_signature: str = "",
     ) -> None:
+        metadata: dict[str, Any] = {
+            "document_id": document_id,
+            "document_version": document_version,
+        }
+        if command_signature:
+            metadata[SIGNATURE_KEY] = command_signature
         self._collection(course_id).upsert(
-            ids=[str(qa_id)],
-            embeddings=[vector],
-            metadatas=[{"document_id": document_id, "document_version": document_version}],
+            ids=[str(qa_id)], embeddings=[vector], metadatas=[metadata]
         )
 
     def query(
@@ -425,11 +471,35 @@ class ChromaQuestionVectors:
         document_id: int,
         document_version: int,
         k: int,
+        command_signature: str | None = None,
     ) -> list[tuple[int, float]]:
+        filters: list[dict[str, Any]] = [
+            {"document_id": document_id},
+            {"document_version": document_version},
+        ]
+        if command_signature:
+            filters.append({SIGNATURE_KEY: command_signature})
+        if command_signature == "":
+            # Alanı olmayan vektör sorgulanamaz: fazla aday alınır, imzalılar burada atılır.
+            result = self._collection(course_id).query(
+                query_embeddings=[vector],
+                n_results=k * QUESTION_OVERFETCH,
+                where={"$and": filters},
+                include=["distances", "metadatas"],
+            )
+            rows = zip(
+                result["ids"][0], result["distances"][0], result["metadatas"][0], strict=True
+            )
+            unsigned = [
+                (int(qa_id), 1.0 - distance)
+                for qa_id, distance, meta in rows
+                if not (meta or {}).get(SIGNATURE_KEY)
+            ]
+            return unsigned[:k]
         result = self._collection(course_id).query(
             query_embeddings=[vector],
             n_results=k,
-            where={"$and": [{"document_id": document_id}, {"document_version": document_version}]},
+            where={"$and": filters},
             include=["distances"],
         )
         return [
