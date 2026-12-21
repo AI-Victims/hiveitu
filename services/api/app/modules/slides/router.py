@@ -241,7 +241,14 @@ def ask_document_question(
     llm: LLM = Depends(get_llm),
 ) -> AnswerOut:
     result = documents.ask(
-        db, user.id, document_id, payload.question, embedder=embedder, store=store, llm=llm
+        db,
+        user.id,
+        document_id,
+        payload.question,
+        embedder=embedder,
+        store=store,
+        llm=llm,
+        roles=user.roles,
     )
     return AnswerOut(
         document_id=result.document_id,
