@@ -21,7 +21,7 @@ Soru komutları (#358, `commands.py`): `[slayt N]`, `[basit]`, `[ai]`, `[yeni]`.
 """
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 
 from sqlalchemy import select, tuple_
@@ -37,9 +37,10 @@ from app.core.pagination import (
     encode_cursor,
     paginate,
 )
-from app.modules.ai_usage.public import budget_exhausted, record_usage
+from app.modules.ai_usage.public import budget_exhausted, ensure_within_user_limit, record_usage
 from app.modules.communities.public import can_moderate, is_member
 from app.modules.courses.public import get_course
+from app.modules.users.public import Role
 
 from . import qcache
 from .chunking import Chunk, chunk_pages
@@ -512,6 +513,7 @@ def ask(
     embedder: Embedder,
     store: VectorStore,
     llm: LLM,
+    roles: Collection[Role] = (),
 ) -> AnswerResult:
     """Açılan dokümanın güncel sürümünden cevap (FR-23–FR-25, ADR-0006 §4).
 
@@ -524,7 +526,9 @@ def ask(
     soru (yalnızca noktalama) önbelleğe bakmadan cevaplanır; cevabı ve vektörü saklanmaz.
 
     Bu ayın AI bütçesi dolduysa (#216) saklı cevaplar ve "slaytlarda yok" cevabı yine döner;
-    LLM gerektiren soru AI çalışmıyormuş gibi 503 alır.
+    LLM gerektiren soru AI çalışmıyormuş gibi 503 alır. Bütçe kalmışsa kullanıcının günlük AI
+    hakkına bakılır (#364, `roles` yönetici istisnası için): doluysa LLM gerektiren soru 429
+    `AI_USER_LIMIT_REACHED` alır; saklı cevaplar ve "slaytlarda yok" cevabı yine döner.
 
     AI yanıtı tamamlanmadıysa (`stop_reason` END değil, #247) kullanım kaydı yazılır, cevap ve
     soru vektörü saklanmaz. Token sınırına takılan cevap 422 `ANSWER_TOO_LONG`, reddedilen ya da
@@ -631,14 +635,16 @@ def ask(
         db.rollback()  # LLM çağrısı sırasında transaction açık kalmasın
 
     if not retrieval.is_not_covered:  # yalnızca LLM çağrılacaksa
-        exhausted = budget_exhausted(db)
-        db.rollback()
-        if exhausted:
-            logger.warning(
-                "Slayt sorusu AI'a gönderilmedi: aylık AI bütçesi doldu document_id=%s",
-                document_id,
-            )
-            raise LLMUnavailableError()
+        try:
+            if budget_exhausted(db):
+                logger.warning(
+                    "Slayt sorusu AI'a gönderilmedi: aylık AI bütçesi doldu document_id=%s",
+                    document_id,
+                )
+                raise LLMUnavailableError()
+            ensure_within_user_limit(db, user_id, roles)  # AIUserLimitReachedError → 429
+        finally:
+            db.rollback()  # LLM çağrısı sırasında transaction açık kalmasın
     # LLMUnavailableError → 503 (NFR-09)
     result = answer(query, retrieval, llm=llm, commands=commands)
     if result.provider is not None:
@@ -668,6 +674,7 @@ def ask(
             operation="answer",
             subject_type="document",
             subject_id=result.document_id,
+            user_id=user_id,
         )
         db.commit()
     if result.stop_reason != StopReason.END:

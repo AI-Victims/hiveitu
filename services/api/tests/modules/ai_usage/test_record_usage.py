@@ -65,9 +65,11 @@ def test_subject_is_optional(db: Session) -> None:
     (row,) = _rows(db)
     assert row.subject_type is None
     assert row.subject_id is None
+    assert row.user_id is None
 
 
-def test_no_prompt_answer_or_user_is_stored() -> None:
+def test_no_prompt_or_answer_is_stored() -> None:
+    """Kullanıcı #364'ten beri saklanır (kullanıcı başına günlük sınır); metinler hâlâ saklanmaz."""
     columns = {column.name for column in AIUsageRecord.__table__.columns}
 
     assert columns == {
@@ -81,6 +83,7 @@ def test_no_prompt_answer_or_user_is_stored() -> None:
         "output_tokens",
         "subject_type",
         "subject_id",
+        "user_id",
     }
 
 

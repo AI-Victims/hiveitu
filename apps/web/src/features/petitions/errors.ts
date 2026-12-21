@@ -23,6 +23,7 @@ const CODE_MESSAGES: Record<string, string> = {
   PETITION_ALREADY_SIGNED: "Bu dilekçeyi zaten imzaladınız.",
   PETITION_NOT_CREATOR: "Bu işlemi yalnızca dilekçeyi açan kişi yapabilir.",
   LLM_UNAVAILABLE: "Yapay zekâ şu an kullanılamıyor.",
+  AI_USER_LIMIT_REACHED: "Bugünkü AI kullanım hakkın doldu. Hakkın her gün saat 03:00'te (Türkiye saati) yenilenir.",
   VALIDATION_ERROR: VALIDATION_MESSAGE,
 };
 
