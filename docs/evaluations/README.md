@@ -253,6 +253,31 @@ PowerShell'de `export X=y` yerine `$env:X="y"` yazılır; iş bitince `Remove-It
 
 > **Sınırlama:** 7 benzer soru %5'lik bir hedefi kanıtlamaya yetmez. Hepsi önbellekten dönse bile tek yanlış %14 eder; hiç yanlış çıkmazsa da gerçek oran %95 güvenle ancak %35'in altındadır. Seçilen eşik geçicidir.
 
+### Ön deneme: daha büyük benzer soru seti (#305)
+
+Set büyütülmeden önce, benzer soruların ne kadarının 0.90'ı geçtiği AI çağırmadan ölçülür.
+
+- `assistant_pilot_draft.jsonl` asıl setin parçası değildir. Alanlar: `id, course, document, question, kind, note`. `kind` alanı iki değer alır: `paraphrase_of:<id>`, yani aynı şeyi soran soru, ya da `confusable_with:<id>`, yani benzeyen ama farklı şey soran soru. Soruları AI taslak olarak yazdı, Hamza her satırı onayladı. Son sette `confusable_with` soruları `in_scope` olur ve `note` alanına `confusable_with:asst-x` yazılır; `note` alanında "PDF'te doğrulanacak" yazanların cevabı önce PDF'te doğrulanır.
+- Taslak sorular, 16 Aralık ölçümünün cevabı ölçülmüş asıl sorularıyla, aynı dokümanda ve uygulamanın gömme modeliyle karşılaştırılır. `--documents` verilirse sayfa kontrolü de yapılır: yerel slayt araması, kayıtlı cevabın sayfalarıyla karşılaştırılır. Puanlama yapılmaz.
+
+```bash
+cd services/api
+python -m tests.evaluation.pilot_similarity --documents <PDF klasörü> --out ../../docs/evaluations/results/<tarih>-pilot
+```
+
+[21 Aralık sonucu](results/2026-12-21-pilot/pilot_report.md): 40 benzer sorudan 7'si (%18) 0.90'ı ve sayfa kontrolünü geçti. 10 benzeyen ama farklı sorudan 2'si de geçti (pil-041, pil-043), bunlar olası yanlış yeniden kullanımdır.
+
+**Yeniden kullanım puanlaması:** Eşiği ve sayfa kontrolünü geçen 9 çift (7 benzer, 2 farklı) `results/2026-12-21-pilot/reuse_grades_TEMPLATE.csv` dosyasındadır. Yeni AI çağrısı yapılmaz: dönecek cevap, eşleşen asıl sorunun 16 Aralık ölçümündeki kayıtlı cevabıdır (`reused_answer`, `reused_page_refs`). Puanlayıcı kendi kopyasını doldurur: `reuse_grades_hamza.csv` (ikinci puanlama yapılmadı). Dosya `;` ile ayrılmış UTF-8 CSV'dir, Excel'de **"CSV UTF-8"** olarak kaydedilir.
+
+| Sütun | Soru |
+|---|---|
+| `reuse_ok` | Kayıtlı cevap yeni soruyu doğru ve yeterli cevaplıyor mu? `evet` / `hayır` |
+| `note` | İsteğe bağlı açıklama |
+
+**Puanlama kuralı (kural B):** Dönen cevabın aslı zaten eksik ya da yanlışsa `reuse_ok` eşleştirmeye göre verilir. Cevap yeni soruyu asıl soru kadar iyi karşılıyorsa `evet` yazılır ve asıl cevabın eksiği `note`'a not edilir. `hayır` yalnızca yeni soru farklı bir şey istiyorsa ve cevap ona uymuyorsa verilir. Kalite hatası NFR-05'te sayılır, burada ikinci kez sayılmaz.
+
+Yalnızca Hamza puanladı, ikinci puanlama yapılmadı. Sonuç ve sınırlılıklar: [ön deneme raporu](results/2026-12-21-pilot/pilot_report.md#puanlama-sonucu-ve-sınırlılıklar).
+
 ### Puanlama
 
 İki kişi (Hamza ve Yusuf) birbirinin dosyasına bakmadan puanlar.
