@@ -448,18 +448,12 @@ export const colorPalettes = {
 
 export type ThemePaletteName = keyof typeof colorPalettes;
 export type ColorSchemeMode = "light" | "dark";
-export type ThemeColorSchemeName = `${ThemePaletteName}-${ColorSchemeMode}`;
-/**
- * @deprecated Geçiş dönemi: eski mobil tüketiciler `light` / `dark` / `dim` adlarını kullanıyor.
- * Yeni kod `ThemeColorSchemeName` (ör. `kehribar-light`) kullanmalı; #387 sonrası kaldırılabilir.
- */
-export type LegacyColorSchemeName = "light" | "dark" | "dim";
-export type ColorSchemeName = ThemeColorSchemeName | LegacyColorSchemeName;
+export type ColorSchemeName = `${ThemePaletteName}-${ColorSchemeMode}`;
 export type SchemeColors = {
   readonly [K in keyof typeof colorPalettes.kehribar.light]: string;
 };
 
-const paletteSchemes = {
+export const colorSchemes = {
   "kehribar-light": colorPalettes.kehribar.light,
   "kehribar-dark": colorPalettes.kehribar.dark,
   "adacayi-light": colorPalettes.adacayi.light,
@@ -484,21 +478,13 @@ const paletteSchemes = {
   "visne-dark": colorPalettes.visne.dark,
   "ceviz-light": colorPalettes.ceviz.light,
   "ceviz-dark": colorPalettes.ceviz.dark,
-} as const satisfies Record<ThemeColorSchemeName, SchemeColors>;
-
-export const colorSchemes = {
-  ...paletteSchemes,
-  // Geçici geriye dönük alias'lar (eski mobil tüketiciler); yeni kod paletteSchemes adlarını kullanır.
-  light: paletteSchemes["kehribar-light"],
-  dark: paletteSchemes["kehribar-dark"],
-  dim: paletteSchemes["arduvaz-dark"],
-} as const;
+} as const satisfies Record<ColorSchemeName, SchemeColors>;
 
 /** Yan menü arkasındaki katmanın saydamlığı (0-1). */
 export const scrimOpacity = 0.4;
 
 export type ColorToken = keyof typeof colors;
-export const colorSchemeNames = Object.keys(paletteSchemes) as ThemeColorSchemeName[];
+export const colorSchemeNames = Object.keys(colorSchemes) as ColorSchemeName[];
 export const colorPaletteNames = Object.keys(colorPalettes) as ThemePaletteName[];
 
 /** Görünüm panelinde sade renk kutucuklarıyla sunulan dört tema. */
