@@ -7,6 +7,7 @@ import { makePetition } from "../testData";
 import { PetitionsPage } from "./PetitionsPage";
 
 const hooks = vi.hoisted(() => ({
+  useCourseSearch: vi.fn(),
   usePetitions: vi.fn(),
   useSignPetition: vi.fn(),
   useWithdrawSignature: vi.fn(),
@@ -34,6 +35,7 @@ function render(path = "/petitions") {
 
 describe("PetitionsPage", () => {
   beforeEach(() => {
+    hooks.useCourseSearch.mockReturnValue({ isError: false, data: undefined });
     hooks.useSignPetition.mockReturnValue(idleMutation());
     hooks.useWithdrawSignature.mockReturnValue(idleMutation());
   });

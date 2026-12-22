@@ -36,11 +36,11 @@ describe("petitions api", () => {
     const GET = vi.fn().mockResolvedValue({ data: page, response: response(200) });
     const queryClient = new QueryClient();
 
-    const result = await queryClient.fetchQuery(
+    const result = await queryClient.fetchInfiniteQuery(
       petitionListOptions(fakeClient({ GET }), "new_section"),
     );
 
-    expect(result).toEqual(page);
+    expect(result.pages).toEqual([page]);
     expect(GET).toHaveBeenCalledWith("/api/v1/petitions", {
       params: { query: { type: "new_section", limit: 50 } },
     });
@@ -53,7 +53,7 @@ describe("petitions api", () => {
     });
     const options = petitionListOptions(fakeClient({ GET }), null);
 
-    await new QueryClient().fetchQuery(options);
+    await new QueryClient().fetchInfiniteQuery(options);
 
     expect(options.queryKey).toEqual(["petitions", "list", "all"]);
     expect(GET.mock.calls[0]?.[1]).toEqual({ params: { query: { type: undefined, limit: 50 } } });
@@ -66,12 +66,36 @@ describe("petitions api", () => {
     });
     const options = petitionListOptions(fakeClient({ GET }), null, 10);
 
-    await new QueryClient().fetchQuery(options);
+    await new QueryClient().fetchInfiniteQuery(options);
 
     expect(options.queryKey).toEqual(["petitions", "list", "all", { courseId: 10 }]);
     expect(GET.mock.calls[0]?.[1]).toEqual({
       params: { query: { type: undefined, limit: 50, course_id: 10 } },
     });
+  });
+
+  it("sonraki sayfayı next_cursor ile ve aynı filtrelerle ister", async () => {
+    const GET = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: { items: [makePetition({ id: 2 })], next_cursor: "c1" },
+        response: response(200),
+      })
+      .mockResolvedValueOnce({
+        data: { items: [makePetition({ id: 1 })], next_cursor: null },
+        response: response(200),
+      });
+
+    const result = await new QueryClient().fetchInfiniteQuery({
+      ...petitionListOptions(fakeClient({ GET }), "new_section", 10),
+      pages: 3,
+    });
+
+    expect(result.pages.flatMap((page) => page.items.map((item) => item.id))).toEqual([2, 1]);
+    expect(GET.mock.calls.map((call) => call[1].params.query)).toEqual([
+      { type: "new_section", limit: 50, course_id: 10 },
+      { type: "new_section", limit: 50, course_id: 10, cursor: "c1" },
+    ]);
   });
 
   it("detayı kimlikle ister; 404'te PetitionApiError fırlatır", async () => {

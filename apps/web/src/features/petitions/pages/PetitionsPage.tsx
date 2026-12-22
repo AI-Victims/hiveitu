@@ -12,12 +12,14 @@ import { useState } from "react";
 import { Link as RouterLink, useSearchParams } from "react-router-dom";
 
 import {
+  type CourseSummary,
   PETITION_TYPE_LABELS,
   type PetitionType,
   usePetitions,
   useSignPetition,
   useWithdrawSignature,
 } from "../api";
+import { CourseSearchField } from "../components/CourseSearchField";
 import { PetitionCard } from "../components/PetitionCard";
 import { QueryErrorAlert } from "../components/QueryErrorAlert";
 import { getErrorMessage } from "../errors";
@@ -50,11 +52,23 @@ export function PetitionsPage() {
   const courseId = parseCourseId(searchParams.get("course_id"));
   const basePath = usePetitionsBasePath();
   const petitions = usePetitions(type, courseId);
+  const [pickedCourse, setPickedCourse] = useState<CourseSummary | null>(null);
   const sign = useSignPetition();
   const withdraw = useWithdrawSignature();
 
   const busyId = sign.isPending ? sign.variables : withdraw.isPending ? withdraw.variables : null;
   const actionError = sign.error ?? withdraw.error;
+
+  // Dersin adı adreste yok: az önce seçilen dersten, sayfa yenilendiyse listeden okunur.
+  const courseCode =
+    pickedCourse?.id === courseId
+      ? pickedCourse?.code
+      : petitions.data?.items.find((petition) => petition.course_id === courseId)?.course_code;
+
+  const pickCourse = (course: CourseSummary | null) => {
+    setPickedCourse(course);
+    setSearchParams(course === null ? {} : { course_id: String(course.id) });
+  };
 
   return (
     <Stack spacing={2} sx={{ width: "100%" }}>
@@ -102,21 +116,25 @@ export function PetitionsPage() {
         ))}
       </Stack>
 
-      {courseId !== null && (
+      {courseId === null ? (
+        <CourseSearchField value={null} onChange={pickCourse} />
+      ) : (
         <Alert
           severity="info"
           action={
             <Button
               color="inherit"
               size="small"
-              onClick={() => setSearchParams({})}
+              onClick={() => pickCourse(null)}
               sx={{ minHeight: 44 }}
             >
               Tümünü göster
             </Button>
           }
         >
-          Yalnızca seçili dersin dilekçeleri gösteriliyor.
+          {courseCode
+            ? `Yalnızca ${courseCode} dersinin dilekçeleri gösteriliyor.`
+            : "Yalnızca seçili dersin dilekçeleri gösteriliyor."}
         </Alert>
       )}
 
@@ -130,7 +148,7 @@ export function PetitionsPage() {
         <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
           <CircularProgress aria-label="Dilekçeler yükleniyor" />
         </Box>
-      ) : petitions.isError ? (
+      ) : petitions.isError && !petitions.data ? (
         <QueryErrorAlert
           error={petitions.error}
           title="Dilekçeler yüklenemedi."
@@ -151,6 +169,33 @@ export function PetitionsPage() {
             />
           ))}
         </Stack>
+      )}
+
+      {/* Yüklenmiş liste varken gelen hata listeyi silmez. */}
+      {petitions.isError && petitions.data && (
+        <QueryErrorAlert
+          error={petitions.error}
+          title={
+            petitions.isFetchNextPageError
+              ? "Dilekçelerin devamı yüklenemedi."
+              : "Dilekçeler yenilenemedi."
+          }
+          onRetry={() =>
+            void (petitions.isFetchNextPageError ? petitions.fetchNextPage() : petitions.refetch())
+          }
+        />
+      )}
+
+      {petitions.hasNextPage && !petitions.isFetchNextPageError && (
+        <Button
+          variant="outlined"
+          // Yenileme sürerken basılırsa yenileme iptal olur ve eski imza sayıları kalırdı.
+          disabled={petitions.isFetching}
+          onClick={() => void petitions.fetchNextPage()}
+          sx={{ alignSelf: "center", minHeight: 44 }}
+        >
+          {petitions.isFetchingNextPage ? "Yükleniyor…" : "Daha fazla yükle"}
+        </Button>
       )}
     </Stack>
   );

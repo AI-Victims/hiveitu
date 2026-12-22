@@ -1,7 +1,10 @@
 import type { components } from "@hiveitu/shared";
 import {
+  type InfiniteData,
   type QueryClient,
+  infiniteQueryOptions,
   queryOptions,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -13,6 +16,7 @@ import { shouldRetry, toApiError } from "./errors";
 export { PetitionApiError } from "./errors";
 
 export type Petition = components["schemas"]["PetitionOut"];
+export type PetitionPage = components["schemas"]["Page_PetitionOut_"];
 export type PetitionType = Petition["type"];
 export type PetitionCreate = components["schemas"]["PetitionCreate"];
 export type PetitionDraftIn = components["schemas"]["PetitionDraftIn"];
@@ -43,22 +47,36 @@ export const courseSearchKey = (q: string) => ["courses", "search", q] as const;
 /** Bugünkü kalan AI hakkı (#403); slayt asistanı da aynı anahtarı kullanır. */
 export const aiQuotaKey = ["ai-usage", "me"] as const;
 
+/** Yüklenen sayfalar tek liste olarak okunur. */
+const joinPages = (data: InfiniteData<PetitionPage>) => ({
+  items: data.pages.flatMap((page) => page.items),
+});
+
 export function petitionListOptions(
   client: PetitionsApi,
   type: PetitionType | null,
   courseId: number | null = null,
 ) {
-  return queryOptions({
+  return infiniteQueryOptions({
     queryKey: petitionKeys.list(type, courseId),
     retry: shouldRetry,
-    queryFn: async () => {
-      const query = { type: type ?? undefined, limit: 50 };
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam }): Promise<PetitionPage> => {
       const { data, error, response } = await client.GET("/api/v1/petitions", {
-        params: { query: courseId === null ? query : { ...query, course_id: courseId } },
+        params: {
+          query: {
+            type: type ?? undefined,
+            limit: 50,
+            ...(courseId === null ? {} : { course_id: courseId }),
+            ...(pageParam === null ? {} : { cursor: pageParam }),
+          },
+        },
       });
       if (data === undefined) throw toApiError(error, response);
       return data;
     },
+    getNextPageParam: (lastPage) => lastPage.next_cursor,
+    select: joinPages,
   });
 }
 
@@ -194,7 +212,7 @@ export function refreshPetitions(queryClient: QueryClient) {
 }
 
 export function usePetitions(type: PetitionType | null, courseId: number | null = null) {
-  return useQuery(petitionListOptions(api, type, courseId));
+  return useInfiniteQuery(petitionListOptions(api, type, courseId));
 }
 
 export function usePetition(petitionId: number) {
