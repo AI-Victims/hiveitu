@@ -1,6 +1,6 @@
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { Alert, Button, CircularProgress, Paper, Stack, Typography } from "@mui/material";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link as RouterLink, useParams } from "react-router-dom";
 
 import { reportContent, useThreadQuery } from "../api";
@@ -16,6 +16,7 @@ export function ThreadPage() {
   const communityId = parseId(params.communityId);
   const threadId = parseId(params.threadId);
   const threadQuery = useThreadQuery(threadId);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportError, setReportError] = useState("");
   const [reporting, setReporting] = useState(false);
@@ -54,7 +55,17 @@ export function ThreadPage() {
 
   return (
     // Yorumlarda okunan yeri `useKeepPosition` korur; tarayıcı ayrıca düzeltmesin.
-    <Stack spacing={2} sx={{ width: "100%", minWidth: 0, py: 2, overflowAnchor: "none" }}>
+    <Stack
+      spacing={2}
+      sx={{
+        width: "100%",
+        minWidth: 0,
+        pt: 2,
+        // Telefonda, sayfa en alttayken kabuğun "+" düğmesi "Yorumu gönder"i örtmesin.
+        pb: prefix === "" ? { xs: 14, md: 2 } : 2,
+        overflowAnchor: "none",
+      }}
+    >
       <Button
         component={RouterLink}
         to={communityPath(prefix, communityId)}
@@ -106,7 +117,14 @@ export function ThreadPage() {
           ) : null}
           <Paper variant="outlined" sx={{ p: 2, minWidth: 0 }}>
             <Stack spacing={1}>
-              <Typography variant="h5" component="h1" fontWeight={700} sx={wrapText}>
+              <Typography
+                ref={titleRef}
+                tabIndex={-1}
+                variant="h5"
+                component="h1"
+                fontWeight={700}
+                sx={{ outline: "none", ...wrapText }}
+              >
                 {threadQuery.data.title}
               </Typography>
               <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", ...wrapText }}>
@@ -137,7 +155,7 @@ export function ThreadPage() {
               </Stack>
             </Stack>
           </Paper>
-          <ThreadComments threadId={threadQuery.data.id} />
+          <ThreadComments key={threadQuery.data.id} threadId={threadQuery.data.id} titleRef={titleRef} />
           {reportOpen ? (
             <ReportContentDialog
               open

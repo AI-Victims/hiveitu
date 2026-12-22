@@ -8,7 +8,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 import { createComment, fetchComments, reportContent, type Comment, type CommentPage } from "../api";
 import { COMMENT_PAGE_SIZE, mergeComments } from "../comments";
@@ -17,6 +17,7 @@ import { ReportContentDialog } from "./ReportContentDialog";
 import { formatDateTime } from "../format";
 import { wrapText } from "../paths";
 import { useKeepPosition } from "./useKeepPosition";
+import { useThreadScroll } from "./useThreadScroll";
 
 export const THREAD_POLL_INTERVAL_MS = 5000;
 const COMMENT_MAX_LENGTH = 5000;
@@ -31,7 +32,14 @@ const screenReaderOnly = {
   whiteSpace: "nowrap",
 } as const;
 
-export function ThreadComments({ threadId }: { threadId: number }) {
+export function ThreadComments({
+  threadId,
+  titleRef,
+}: {
+  threadId: number;
+  /** "Başa git" odağı buraya verir. */
+  titleRef?: RefObject<HTMLElement | null>;
+}) {
   const [comments, setComments] = useState<Comment[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -70,7 +78,13 @@ export function ThreadComments({ threadId }: { threadId: number }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const olderButtonRef = useRef<HTMLButtonElement>(null);
 
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
   useKeepPosition(sectionRef, comments[0]?.id ?? null);
+  const { scrollToBottom, showOwnComment } = useThreadScroll(sectionRef, {
+    ready: !loading && loadError === null,
+    lastId: comments.at(-1)?.id ?? null,
+  });
 
   function showFirstPage(page: CommentPage) {
     const items = mergeComments([], page.items);
@@ -265,6 +279,7 @@ export function ThreadComments({ threadId }: { threadId: number }) {
     try {
       const created = await createComment(threadId, trimmed);
       setComments((prev) => mergeComments(prev, [created]));
+      showOwnComment();
       setBody("");
     } catch (error) {
       setPostError(errorMessage(error, "Yorum gönderilemedi."));
@@ -300,6 +315,16 @@ export function ThreadComments({ threadId }: { threadId: number }) {
     } finally {
       setReporting(false);
     }
+  }
+
+  function goToForm() {
+    scrollToBottom();
+    inputRef.current?.focus({ preventScroll: true });
+  }
+
+  function goToTop() {
+    window.scrollTo(0, 0);
+    titleRef?.current?.focus({ preventScroll: true });
   }
 
   const isOlder = (comment: Comment) => logStartId !== null && comment.id < logStartId;
@@ -364,16 +389,21 @@ export function ThreadComments({ threadId }: { threadId: number }) {
           alignItems={{ xs: "flex-start", sm: "center" }}
           spacing={0.5}
         >
-          <Typography
-            id="comments-title"
-            ref={headingRef}
-            tabIndex={-1}
-            variant="h6"
-            component="h2"
-            sx={{ outline: "none" }}
-          >
-            Yorumlar
-          </Typography>
+          <Stack direction="row" spacing={2} alignItems="center">
+            <Typography
+              id="comments-title"
+              ref={headingRef}
+              tabIndex={-1}
+              variant="h6"
+              component="h2"
+              sx={{ outline: "none" }}
+            >
+              Yorumlar
+            </Typography>
+            <Button onClick={goToForm} sx={{ minHeight: 44 }}>
+              Yorum yaz
+            </Button>
+          </Stack>
           <Typography variant="caption" color="text.secondary">
             5 saniyede bir otomatik yenilenir
           </Typography>
@@ -441,6 +471,7 @@ export function ThreadComments({ threadId }: { threadId: number }) {
             label="Yorum yaz"
             value={body}
             onChange={(event) => setBody(event.target.value)}
+            inputRef={inputRef}
             multiline
             minRows={2}
             slotProps={{ htmlInput: { maxLength: COMMENT_MAX_LENGTH } }}
@@ -449,14 +480,14 @@ export function ThreadComments({ threadId }: { threadId: number }) {
             fullWidth
           />
           {postError ? <Alert severity="error">{postError}</Alert> : null}
-          <Button
-            type="submit"
-            variant="contained"
-            disabled={posting || body.trim() === ""}
-            sx={{ alignSelf: "flex-end" }}
-          >
-            {posting ? <CircularProgress size={20} color="inherit" /> : "Yorumu gönder"}
-          </Button>
+          <Stack direction="row" spacing={2} justifyContent="space-between">
+            <Button onClick={goToTop} sx={{ minHeight: 44 }}>
+              Başa git
+            </Button>
+            <Button type="submit" variant="contained" disabled={posting || body.trim() === ""}>
+              {posting ? <CircularProgress size={20} color="inherit" /> : "Yorumu gönder"}
+            </Button>
+          </Stack>
         </Stack>
       </Stack>
       {reportTarget ? (
