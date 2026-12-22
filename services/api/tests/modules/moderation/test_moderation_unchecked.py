@@ -64,7 +64,7 @@ def put_in_queue(client, check_id: int):
 
 # --- Liste ---------------------------------------------------------------------------------------
 def test_unchecked_content_is_listed_with_its_text(
-    as_moderator, thread, community_id, check_of
+    as_moderator, author, thread, community_id, check_of
 ) -> None:
     assert listed(as_moderator) == {
         "items": [
@@ -73,6 +73,7 @@ def test_unchecked_content_is_listed_with_its_text(
                 "item_type": "thread",
                 "item_id": thread.item_id,
                 "community_id": community_id,
+                "author": {"id": author.id, "full_name": "Yazar Öğrenci", "email": None},
                 "current_text": "Kötü başlık\n\nGövde",
                 "check_started_at": "2026-12-13T10:00:00Z",
                 "invalid_answers": 1,

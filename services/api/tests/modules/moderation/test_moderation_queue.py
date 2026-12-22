@@ -24,7 +24,7 @@ from app.modules.users.public import Role
 
 
 def test_row_shows_the_item_its_reports_and_texts(
-    as_reporter, reporter, as_second, second, as_moderator, community_id, thread, clock
+    as_reporter, reporter, as_second, second, as_moderator, author, community_id, thread, clock
 ) -> None:
     reported(as_reporter, thread, "Hakaret")
     clock.at(60)
@@ -38,6 +38,7 @@ def test_row_shows_the_item_its_reports_and_texts(
         "item_id": thread.item_id,
         "answer_version": None,
         "community_id": community_id,
+        "author": {"id": author.id, "full_name": "Yazar Öğrenci", "email": None},
         "state": "open",
         "report_count": 2,
         "new_report_count": 2,
