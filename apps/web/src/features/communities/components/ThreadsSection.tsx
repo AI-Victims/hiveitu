@@ -2,10 +2,11 @@ import { Alert, Box, Button, CircularProgress, List, ListItem, ListItemButton, L
 import { useState } from "react";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
 
-import { useCreateThreadMutation, useSetPinnedMutation, useThreadsQuery } from "../api";
+import { uniqueItems, useCreateThreadMutation, useSetPinnedMutation, useThreadsQuery } from "../api";
 import { errorMessage, pinErrorMessage } from "../errors";
 import { formatDateTime } from "../format";
 import { threadPath, wrapText } from "../paths";
+import { LoadMore } from "./LoadMore";
 import { PinButton, PinnedChip } from "./PinControls";
 
 const TITLE_MAX = 200;
@@ -49,7 +50,7 @@ export function ThreadsSection({
     }
   }
 
-  const items = threads.data?.items ?? [];
+  const items = uniqueItems(threads.data?.pages);
 
   return (
     <Paper variant="outlined" sx={{ p: 2, minWidth: 0 }} component="section" aria-labelledby="threads-title">
@@ -172,6 +173,7 @@ export function ThreadsSection({
             )}
           </List>
         )}
+        {items.length > 0 ? <LoadMore query={threads} listName="Tartışma Başlıkları" /> : null}
       </Stack>
     </Paper>
   );

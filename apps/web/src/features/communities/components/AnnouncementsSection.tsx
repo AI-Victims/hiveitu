@@ -11,6 +11,7 @@ import {
 import { useState } from "react";
 
 import {
+  uniqueItems,
   useAnnouncementsQuery,
   useCreateAnnouncementMutation,
   useSetPinnedMutation,
@@ -19,6 +20,7 @@ import {
 import { errorMessage, pinErrorMessage } from "../errors";
 import { formatDateTime } from "../format";
 import { wrapText } from "../paths";
+import { LoadMore } from "./LoadMore";
 import { PinButton, PinnedChip } from "./PinControls";
 
 const TITLE_MAX = 200;
@@ -61,8 +63,7 @@ export function AnnouncementsSection({
     }
   }
 
-  const items: Announcement[] =
-    announcements.data?.items ?? [];
+  const items: Announcement[] = uniqueItems(announcements.data?.pages);
 
   return (
     <Paper variant="outlined" sx={{ p: 2, minWidth: 0 }} component="section" aria-labelledby="announcements-title">
@@ -179,6 +180,7 @@ export function AnnouncementsSection({
             ))}
           </Stack>
         )}
+        {items.length > 0 ? <LoadMore query={announcements} listName="Duyurular" /> : null}
       </Stack>
     </Paper>
   );
