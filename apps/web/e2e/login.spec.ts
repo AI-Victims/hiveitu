@@ -17,7 +17,6 @@ test("kullanıcı giriş yapar ve hesabına yönlendirilir", async ({ page }) =>
   expect(await page.evaluate(() => window.localStorage.getItem("hiveitu.access_token"))).toBe(
     "test-access-token",
   );
-  expect(api.unhandled).toEqual([]);
-
   await expectNoHorizontalOverflow(page);
+  expect(api.unhandled).toEqual([]);
 });

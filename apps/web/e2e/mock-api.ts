@@ -1,6 +1,12 @@
 import { expect, type Page, type Route } from "@playwright/test";
+import type { components } from "@hiveitu/shared";
 
-export const TEST_USER = {
+type BadgeCollectionOut = components["schemas"]["BadgeCollectionOut"];
+type ListingOut = components["schemas"]["ListingOut"];
+type RegisterOut = components["schemas"]["RegisterOut"];
+type UserOut = components["schemas"]["UserOut"];
+
+export const TEST_USER: UserOut = {
   id: 1,
   email: "ogrenci@itu.edu.tr",
   email_verified: true,
@@ -50,26 +56,7 @@ const ANSWER = {
   answer_version: 1,
 };
 
-interface MockListing {
-  id: number;
-  category: "sport" | "game" | "other";
-  title: string;
-  description: string;
-  place: string;
-  starts_at: string;
-  capacity: number;
-  participant_count: number;
-  status: "active" | "cancelled";
-  is_removed: boolean;
-  author: { id: number; full_name: string };
-  can_manage: boolean;
-  is_participant: boolean;
-  participants: null;
-  created_at: string;
-  updated_at: string;
-}
-
-const LISTING: MockListing = {
+const LISTING: ListingOut = {
   id: 101,
   category: "sport",
   title: "Tenis maçı",
@@ -88,7 +75,7 @@ const LISTING: MockListing = {
   updated_at: "2030-07-01T10:00:00Z",
 };
 
-const BADGES = {
+const BADGES: BadgeCollectionOut = {
   demo_mode: false,
   visited_count: 2,
   activity_badges: [
@@ -156,7 +143,7 @@ function bodyOf(route: Route): Record<string, unknown> {
 export interface MockState {
   demandAdded: boolean;
   petitionSigned: boolean;
-  createdListing: MockListing | null;
+  createdListing: ListingOut | null;
 }
 
 export interface ApiMock {
@@ -238,7 +225,25 @@ export async function installApiMocks(page: Page): Promise<ApiMock> {
     }
 
     if (method === "POST" && path === "/api/v1/auth/register") {
-      await json(route, 201, { verification_email_sent: true });
+      const body = bodyOf(route);
+      const email = body.email;
+      const fullName = body.full_name;
+      const password = body.password;
+      if (
+        email !== "yeni.ogrenci@itu.edu.tr" ||
+        fullName !== "Yeni Öğrenci" ||
+        password !== "correct-horse"
+      ) {
+        await json(route, 422, {
+          error: { code: "VALIDATION_ERROR", message: "Kayıt alanları beklenen değil." },
+        });
+        return;
+      }
+      const response: RegisterOut = {
+        user: { ...TEST_USER, email, full_name: fullName },
+        verification_email_sent: true,
+      };
+      await json(route, 201, response);
       return;
     }
 
@@ -357,23 +362,40 @@ export async function installApiMocks(page: Page): Promise<ApiMock> {
 
     if (method === "POST" && path === "/api/v1/listings") {
       const body = bodyOf(route);
-      const category =
-        body.category === "game" || body.category === "other" ? body.category : "sport";
-      const created: MockListing = {
+      const title = textOf(body.title).trim();
+      const place = textOf(body.place).trim();
+      const startsAt = textOf(body.starts_at);
+      const category = body.category;
+      const capacity = body.capacity;
+      if (
+        !title ||
+        !place ||
+        !startsAt ||
+        (category !== "sport" && category !== "game" && category !== "other") ||
+        typeof capacity !== "number" ||
+        !Number.isInteger(capacity) ||
+        capacity < 1
+      ) {
+        await json(route, 422, {
+          error: { code: "VALIDATION_ERROR", message: "İlan alanları eksik veya geçersiz." },
+        });
+        return;
+      }
+      const created: ListingOut = {
         id: 202,
         category,
-        title: textOf(body.title).trim() || "Yeni ilan",
+        title,
         description: textOf(body.description).trim(),
-        place: textOf(body.place).trim(),
-        starts_at: textOf(body.starts_at) || LISTING.starts_at,
-        capacity: typeof body.capacity === "number" ? body.capacity : 0,
+        place,
+        starts_at: startsAt,
+        capacity,
         participant_count: 0,
         status: "active",
         is_removed: false,
         author: { id: TEST_USER.id, full_name: TEST_USER.full_name },
         can_manage: true,
         is_participant: false,
-        participants: null,
+        participants: [],
         created_at: "2026-12-23T00:00:00Z",
         updated_at: "2026-12-23T00:00:00Z",
       };

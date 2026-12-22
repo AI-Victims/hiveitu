@@ -13,6 +13,8 @@ test("kullanıcı ilanları görür, yeni ilan oluşturur ve detayına gider", a
   await page.getByRole("link", { name: "Yeni ilan" }).click();
   await expect(page.getByRole("heading", { name: "Yeni ilan oluştur" })).toBeVisible();
 
+  await page.getByLabel("Kategori").click();
+  await page.getByRole("option", { name: "Oyun" }).click();
   await page.getByLabel("Başlık").fill("Bahar turnuvası");
   await page.getByLabel("Yer").fill("İTÜ Stadyumu");
   await page.getByLabel("Başlangıç tarihi ve saati").fill("2030-07-10T16:00");
@@ -22,10 +24,12 @@ test("kullanıcı ilanları görür, yeni ilan oluşturur ve detayına gider", a
 
   await expect(page).toHaveURL(/\/listings\/202$/);
   await expect(page.getByRole("heading", { name: "Bahar turnuvası" })).toBeVisible();
+  await expect(page.getByText("Oyun", { exact: true })).toBeVisible();
   await expect(page.getByText("Açan: Ece Arıkan")).toBeVisible();
   await expect(page.getByText("Yer: İTÜ Stadyumu")).toBeVisible();
+  await expect(page.getByText(/Başlangıç: .*2030.*16:00/)).toBeVisible();
   await expect(page.getByText("Doluluk: 0/3")).toBeVisible();
-  expect(api.unhandled).toEqual([]);
 
   await expectNoHorizontalOverflow(page);
+  expect(api.unhandled).toEqual([]);
 });

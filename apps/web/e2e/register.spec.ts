@@ -19,7 +19,7 @@ test("kullanıcı ITU e-postasıyla kayıt olur ve doğrulama uyarısını gör�
     ),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: /Zaten hesabınız var mı\? Giriş yapın/ })).toBeVisible();
-  expect(api.unhandled).toEqual([]);
 
   await expectNoHorizontalOverflow(page);
+  expect(api.unhandled).toEqual([]);
 });

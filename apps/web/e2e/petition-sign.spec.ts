@@ -17,7 +17,6 @@ test("kullanıcı dilekçeyi imzalar", async ({ page }) => {
   await expect(page.getByText("Siz imzaladınız")).toBeVisible();
   await expect(page.getByText(/8\s+imza/)).toBeVisible();
   await expect(page.getByRole("button", { name: "İmzayı geri çek" })).toBeVisible();
-  expect(api.unhandled).toEqual([]);
-
   await expectNoHorizontalOverflow(page);
+  expect(api.unhandled).toEqual([]);
 });

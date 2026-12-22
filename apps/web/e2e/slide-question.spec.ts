@@ -15,7 +15,6 @@ test("kullanıcı dokümana soru sorar ve kaynak slaytları görür", async ({ p
   await expect(page.getByText("üçlü el sıkışma")).toBeVisible();
   await expect(page.getByText("Slayt 12", { exact: true })).toBeVisible();
   await expect(page.getByText("Slayt 14", { exact: true })).toBeVisible();
-  expect(api.unhandled).toEqual([]);
-
   await expectNoHorizontalOverflow(page);
+  expect(api.unhandled).toEqual([]);
 });

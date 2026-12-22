@@ -17,7 +17,7 @@ test("kullanıcı rozet koleksiyonunu ilerlemeleriyle görür", async ({ page })
   await expect(location.getByText("Kütüphane · Kazanıldı · 12.12.2026")).toBeVisible();
   await expect(location.getByText("Spor · Henüz check-in yapılmadı")).toBeVisible();
   await expect(page.getByRole("button", { name: /check-in/i })).toHaveCount(0);
-  expect(api.unhandled).toEqual([]);
 
   await expectNoHorizontalOverflow(page);
+  expect(api.unhandled).toEqual([]);
 });
