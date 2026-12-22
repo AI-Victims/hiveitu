@@ -32,6 +32,8 @@ export type CommunityMemberPage = components["schemas"]["Page_CommunityMemberOut
 type User = components["schemas"]["UserOut"];
 
 export const MEMBER_PAGE_SIZE = 20;
+/** Tartışma ve duyuru listelerinde bir sayfa. */
+export const LIST_PAGE_SIZE = 50;
 
 export type CommunitiesApi = Pick<typeof api, "GET" | "POST" | "PUT" | "DELETE">;
 
@@ -133,12 +135,16 @@ export function fetchCommunity(
 
 export function fetchAnnouncements(
   communityId: number,
+  cursor?: string,
   client: CommunitiesApi = api,
 ): Promise<AnnouncementPage> {
   return unwrap(
     () =>
       client.GET("/api/v1/communities/{community_id}/announcements", {
-        params: { path: { community_id: communityId }, query: { limit: 50 } },
+        params: {
+          path: { community_id: communityId },
+          query: { limit: LIST_PAGE_SIZE, ...(cursor ? { cursor } : {}) },
+        },
       }) as Promise<Result<AnnouncementPage>>,
     "Duyurular yüklenemedi.",
   );
@@ -187,12 +193,16 @@ export function leaveCommunity(
 
 export function fetchThreads(
   communityId: number,
+  cursor?: string,
   client: CommunitiesApi = api,
 ): Promise<ThreadPage> {
   return unwrap(
     () =>
       client.GET("/api/v1/communities/{community_id}/threads", {
-        params: { path: { community_id: communityId }, query: { limit: 50 } },
+        params: {
+          path: { community_id: communityId },
+          query: { limit: LIST_PAGE_SIZE, ...(cursor ? { cursor } : {}) },
+        },
       }) as Promise<Result<ThreadPage>>,
     "Başlıklar yüklenemedi.",
   );
@@ -382,20 +392,37 @@ export function useCommunityQuery(params: {
   });
 }
 
+/**
+ * Sayfaları tek listede toplar. Sıra istekler arasında değişebilir (son etkinlik, sabitleme) ve bir
+ * öğe iki sayfada gelebilir; sonraki sayfa daha yeni bir yanıttır, oradaki kalır.
+ */
+export function uniqueItems<T extends { id: number }>(pages: { items: T[] }[] | undefined): T[] {
+  const byId = new Map<number, T>();
+  for (const item of pages?.flatMap((page) => page.items) ?? []) {
+    byId.delete(item.id);
+    byId.set(item.id, item);
+  }
+  return [...byId.values()];
+}
+
 export function useAnnouncementsQuery(communityId: number | null) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: communitiesKeys.announcements(communityId ?? 0),
     enabled: communityId !== null && communityId > 0,
-    queryFn: () => fetchAnnouncements(communityId as number),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => fetchAnnouncements(communityId as number, pageParam),
+    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
     retry: shouldRetry,
   });
 }
 
 export function useThreadsQuery(communityId: number | null, enabled: boolean) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: communitiesKeys.threads(communityId ?? 0),
     enabled: enabled && communityId !== null && communityId > 0,
-    queryFn: () => fetchThreads(communityId as number),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => fetchThreads(communityId as number, pageParam),
+    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
     retry: shouldRetry,
   });
 }

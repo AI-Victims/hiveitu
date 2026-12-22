@@ -206,7 +206,7 @@ describe("ThreadComments", () => {
 
     expect(await screen.findByText("Bildirim moderasyon kuyruğuna iletildi.")).toBeTruthy();
     expect(vi.mocked(reportContent)).toHaveBeenCalledWith("comment", 1, "Uygunsuz");
-    const reportedButton = screen.getByRole("button", { name: /Bildirildi/ }) as HTMLButtonElement;
+    const reportedButton = (await screen.findByRole("button", { name: /Bildirildi/ })) as HTMLButtonElement;
     expect(reportedButton.disabled).toBe(true);
   });
 
