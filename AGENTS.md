@@ -28,7 +28,7 @@ Her oturum (yeni kişi, aynı kişinin yeni oturumu, yarım kalan iş) aynı şe
 **Başlangıç → `start-task` skill'ini uygula.** Özetle:
 1. `git fetch origin` · çalışma ağacı temiz mi kontrol et.
 2. Görev belli değilse `python scripts/task.py next` → listeyi kullanıcıya göster, **kullanıcı seçsin**.
-3. `python scripts/task.py start <issue-no>` → sahiplenir, branch açar (veya mevcut branch'ten devam eder), draft PR açar.
+3. `python scripts/task.py start <issue-no>` → sahiplenir, branch açar (veya mevcut branch'ten devam eder). PR açmaz.
 4. `gh issue view <no> --comments` → kabul kriterleri + **son Devir Notu**.
 5. İlgili alanın `AGENTS.md`'sini ve issue'nun bağımlı olduğu PR'ları oku → kısa plan yaz → kullanıcı onaylasın → plan'ı issue'ya yorum olarak ekle.
 
@@ -36,7 +36,7 @@ Her oturum (yeni kişi, aynı kişinin yeni oturumu, yarım kalan iş) aynı şe
 
 **Bitiş → `finish-task` skill'ini uygula.** Özetle:
 1. `git rebase origin/main` → `python scripts/verify.py` **yeşil olmalı**.
-2. Push → PR açıklamasını doldur (AI Kullanım Raporu dahil; token ve inceleme süresini kullanıcıdan iste).
+2. Push → açık PR yoksa `gh pr create --draft` → PR açıklamasını doldur (AI Kullanım Raporu dahil; token ve inceleme süresini kullanıcıdan iste).
 3. İş bittiyse `gh pr ready`; bitmediyse draft kalsın.
 4. **Her durumda** issue'ya Devir Notu yaz (şablon `finish-task` skill'inde). Bir sonraki oturum (sen veya başkası) yalnızca bu nota bakarak devam edebilmeli.
 

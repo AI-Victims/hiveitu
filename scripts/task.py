@@ -10,7 +10,7 @@ Komutlar:
 
   python scripts/task.py start <issue_no> [--worktree]
       Görevi sahiplenir, branch (veya `.worktrees/` altında izole git worktree) açar,
-      issue'yu atar ve Draft PR hazırlar.
+      issue'yu atar. PR AÇMAZ: PR'ı iş push edilince `finish-task` skill'i açar (#94).
 """
 
 import argparse
@@ -262,6 +262,7 @@ def cmd_start(issue_ref: str, use_worktree: bool, force: bool) -> int:
         print(f"✅ İzole worktree oluşturuldu: {wt_dir} ({origin_note})")
     else:
         print(f"✅ Branch hazır: {branch} ({origin_note})")
+    print("ℹ️  PR açılmadı. Açık PR yoksa push'tan sonra: gh pr create --draft")
 
     return 0
 

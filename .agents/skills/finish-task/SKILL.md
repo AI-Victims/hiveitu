@@ -57,7 +57,11 @@ git push --force-with-lease      # rebase sonrası gerekli; ASLA main'e değil
      --total-tokens <toplam_tam_sayi> \
      --review-minutes <dakika>
    ```
-3. `gh pr view --json number,body` ile mevcut PR gövdesini al ve `.github/PULL_REQUEST_TEMPLATE.md` içindeki tüm başlıkları (özellikle `Ölçüm Kaynağı`, `Input + Cache Token`, `Output Token`, `Token Kullanımı (toplam)`) tam sayılarla doldur:
+3. Bu branch'in açık PR'ı yoksa (`gh pr list --head <branch>` boşsa) önce aç; varsa ikincisini açma:
+   ```bash
+   gh pr create --draft --title "<tip>(<modül>): <ne yapıldı> (#<no>)" --body-file .github/PULL_REQUEST_TEMPLATE.md
+   ```
+   Sonra `gh pr view --json number,body` ile PR gövdesini al ve `.github/PULL_REQUEST_TEMPLATE.md` içindeki tüm başlıkları (özellikle `Ölçüm Kaynağı`, `Input + Cache Token`, `Output Token`, `Token Kullanımı (toplam)`) tam sayılarla doldur:
    ```bash
    gh pr edit <pr-no> --body-file pr-body.md
    ```
