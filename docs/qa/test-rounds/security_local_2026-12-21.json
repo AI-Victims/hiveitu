@@ -1,0 +1,1478 @@
+{
+  "issue": 37,
+  "kind": "security",
+  "date": "2026-12-21",
+  "started_at": "2026-12-21T16:49:46.227598Z",
+  "environment": {
+    "base_url": "http://localhost:8000",
+    "health": {
+      "status": "ok",
+      "version": "0.1.0",
+      "env": "dev",
+      "commit": null
+    },
+    "local_db": "hiveitu_load",
+    "llm": "fake"
+  },
+  "endpoints": {
+    "total": 109,
+    "secured": 102,
+    "public": [
+      "POST /auth/handoff/exchange",
+      "POST /auth/login",
+      "POST /auth/refresh",
+      "POST /auth/register",
+      "POST /auth/resend-verification",
+      "POST /auth/verify-email",
+      "GET /health"
+    ]
+  },
+  "summary": {
+    "total": 200,
+    "passed": 200,
+    "failed": 0,
+    "by_category": {
+      "a-token-yok": {
+        "total": 102,
+        "passed": 102
+      },
+      "b-rol-atlama": {
+        "total": 21,
+        "passed": 21
+      },
+      "c-idor": {
+        "total": 14,
+        "passed": 14
+      },
+      "d-jwt": {
+        "total": 14,
+        "passed": 14
+      },
+      "f-enjeksiyon": {
+        "total": 28,
+        "passed": 28
+      },
+      "g-cors": {
+        "total": 4,
+        "passed": 4
+      },
+      "h-sizinti": {
+        "total": 14,
+        "passed": 14
+      },
+      "e-istek-siniri": {
+        "total": 3,
+        "passed": 3
+      }
+    }
+  },
+  "findings": [],
+  "notes": [
+    "f: XSS yükleri API'de temizlenmeden saklanır ve JSON olarak olduğu gibi döner (Content-Type application/json). Çıktı kaçışı istemcinin işidir: apps/web/src altında `dangerouslySetInnerHTML`/`innerHTML` yok; mobilde WebView yalnızca `injectedJavaScriptBeforeContentLoaded` ile sabit bir şema betiği çalıştırır (CoursesScreen.tsx).",
+    "h: yanıt başlığı server: uvicorn (sürüm bilgisi açığa çıkıyorsa kapatılabilir)",
+    "h: güvenlik başlıkları yok: x-content-type-options, x-frame-options, strict-transport-security (bilgi; API JSON döner, HSTS Railway kenarında)",
+    "h: /docs yanıtı yerelde 200 (prod'da açık olup olmadığı bu çalıştırmada denenmedi)"
+  ],
+  "results": [
+    {
+      "category": "a-token-yok",
+      "check": "POST /admin/clubs",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /admin/clubs/{club_id}/representatives",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "DELETE /admin/clubs/{club_id}/representatives/{user_id}",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "PUT /admin/clubs/{club_id}/representatives/{user_id}",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /admin/courses/import",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /admin/locations",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "DELETE /admin/locations/{location_id}",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "PATCH /admin/locations/{location_id}",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /admin/petition-threshold",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "PUT /admin/petition-threshold",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "PUT /admin/terms/current",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /admin/users",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /admin/users/{user_id}",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "PUT /admin/users/{user_id}/demo",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "PUT /admin/users/{user_id}/roles",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "PUT /admin/users/{user_id}/status",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /auth/handoff",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /auth/logout",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /badges",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /checkins",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /clubs",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /communities/courses/{course_id}",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /communities/mine",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /communities/threads/{thread_id}",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /communities/threads/{thread_id}/comments",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /communities/threads/{thread_id}/comments",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /communities/{community_id}",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /communities/{community_id}/announcements",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /communities/{community_id}/announcements",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /communities/{community_id}/members",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "DELETE /communities/{community_id}/membership",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "PUT /communities/{community_id}/membership",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "DELETE /communities/{community_id}/moderators/{user_id}",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "PUT /communities/{community_id}/moderators/{user_id}",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /communities/{community_id}/threads",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /communities/{community_id}/threads",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /courses",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /courses/demands/me",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /courses/terms/current",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /courses/{course_id}",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "DELETE /courses/{course_id}/demand",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "PUT /courses/{course_id}/demand",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /events",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /events",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /events/{event_id}",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "PATCH /events/{event_id}",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /events/{event_id}/cancel",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /listings",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /listings",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /listings/{listing_id}",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "PATCH /listings/{listing_id}",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /listings/{listing_id}/cancel",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /listings/{listing_id}/join",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /listings/{listing_id}/leave",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /locations",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /locations/{location_id}",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /moderation/items/{moderation_item_id}/dismiss",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /moderation/items/{moderation_item_id}/remove",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /moderation/queue",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /moderation/unchecked",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /moderation/unchecked/{check_id}/queue",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /notifications",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /notifications/read-all",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /notifications/unread-count",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /notifications/{notification_id}/read",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /petitions",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /petitions",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /petitions/draft",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /petitions/{petition_id}",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /petitions/{petition_id}/pdf",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "DELETE /petitions/{petition_id}/signature",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "PUT /petitions/{petition_id}/signature",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /profiles/me/settings",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "PUT /profiles/me/settings",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /profiles/{user_id}",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /reports",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /slides/courses/{course_id}/documents",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /slides/courses/{course_id}/documents",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "DELETE /slides/documents/{document_id}",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "PUT /slides/documents/{document_id}/file",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /slides/documents/{document_id}/questions",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /slides/documents/{document_id}/questions",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /study-groups",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /study-groups",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /study-groups/invitations",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /study-groups/mine",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /study-groups/{group_id}",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /study-groups/{group_id}/invitation/accept",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /study-groups/{group_id}/invitation/decline",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /study-groups/{group_id}/invitations",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /study-groups/{group_id}/join-requests",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /study-groups/{group_id}/join-requests",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /study-groups/{group_id}/join-requests/{user_id}/accept",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /study-groups/{group_id}/join-requests/{user_id}/reject",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /study-groups/{group_id}/members",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "DELETE /study-groups/{group_id}/members/{user_id}",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "DELETE /study-groups/{group_id}/membership",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "PUT /study-groups/{group_id}/membership",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /study-groups/{group_id}/messages",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "POST /study-groups/{group_id}/messages",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "PUT /study-groups/{group_id}/owner",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "a-token-yok",
+      "check": "GET /users/me",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "b-rol-atlama",
+      "check": "öğrenci → POST /admin/clubs",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "ok": true
+    },
+    {
+      "category": "b-rol-atlama",
+      "check": "öğrenci → GET /admin/clubs/{club_id}/representatives",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "ok": true
+    },
+    {
+      "category": "b-rol-atlama",
+      "check": "öğrenci → DELETE /admin/clubs/{club_id}/representatives/{user_id}",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "ok": true
+    },
+    {
+      "category": "b-rol-atlama",
+      "check": "öğrenci → PUT /admin/clubs/{club_id}/representatives/{user_id}",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "ok": true
+    },
+    {
+      "category": "b-rol-atlama",
+      "check": "öğrenci → POST /admin/courses/import",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "ok": true
+    },
+    {
+      "category": "b-rol-atlama",
+      "check": "öğrenci → POST /admin/locations",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "ok": true
+    },
+    {
+      "category": "b-rol-atlama",
+      "check": "öğrenci → DELETE /admin/locations/{location_id}",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "ok": true
+    },
+    {
+      "category": "b-rol-atlama",
+      "check": "öğrenci → PATCH /admin/locations/{location_id}",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "ok": true
+    },
+    {
+      "category": "b-rol-atlama",
+      "check": "öğrenci → GET /admin/petition-threshold",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "ok": true
+    },
+    {
+      "category": "b-rol-atlama",
+      "check": "öğrenci → PUT /admin/petition-threshold",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "ok": true
+    },
+    {
+      "category": "b-rol-atlama",
+      "check": "öğrenci → PUT /admin/terms/current",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "ok": true
+    },
+    {
+      "category": "b-rol-atlama",
+      "check": "öğrenci → GET /admin/users",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "ok": true
+    },
+    {
+      "category": "b-rol-atlama",
+      "check": "öğrenci → GET /admin/users/{user_id}",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "ok": true
+    },
+    {
+      "category": "b-rol-atlama",
+      "check": "öğrenci → PUT /admin/users/{user_id}/demo",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "ok": true
+    },
+    {
+      "category": "b-rol-atlama",
+      "check": "öğrenci → PUT /admin/users/{user_id}/roles",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "ok": true
+    },
+    {
+      "category": "b-rol-atlama",
+      "check": "öğrenci → PUT /admin/users/{user_id}/status",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "ok": true
+    },
+    {
+      "category": "b-rol-atlama",
+      "check": "öğrenci → POST /moderation/items/{moderation_item_id}/dismiss",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "ok": true
+    },
+    {
+      "category": "b-rol-atlama",
+      "check": "öğrenci → POST /moderation/items/{moderation_item_id}/remove",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "ok": true
+    },
+    {
+      "category": "b-rol-atlama",
+      "check": "öğrenci → GET /moderation/queue",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "ok": true
+    },
+    {
+      "category": "b-rol-atlama",
+      "check": "öğrenci → GET /moderation/unchecked",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "ok": true
+    },
+    {
+      "category": "b-rol-atlama",
+      "check": "öğrenci → POST /moderation/unchecked/{check_id}/queue",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "ok": true
+    },
+    {
+      "category": "c-idor",
+      "check": "B → PATCH /listings/{A'nın ilanı}",
+      "expected": "403/404",
+      "actual": "403 NOT_LISTING_OWNER",
+      "ok": true
+    },
+    {
+      "category": "c-idor",
+      "check": "B → POST /listings/{A'nın ilanı}/cancel",
+      "expected": "403/404",
+      "actual": "403 NOT_LISTING_OWNER",
+      "ok": true
+    },
+    {
+      "category": "c-idor",
+      "check": "A'nın ilanı değişmedi",
+      "expected": "başlık 'IDOR ilanı', durum iptal değil",
+      "actual": "'IDOR ilanı' active",
+      "ok": true
+    },
+    {
+      "category": "c-idor",
+      "check": "B (topluluk üyesi, grup üyesi değil) → GET /study-groups/1/messages",
+      "expected": "403/404",
+      "actual": "403 NOT_GROUP_MEMBER",
+      "ok": true
+    },
+    {
+      "category": "c-idor",
+      "check": "B (topluluk üyesi, grup üyesi değil) → POST /study-groups/1/messages",
+      "expected": "403/404",
+      "actual": "403 NOT_GROUP_MEMBER",
+      "ok": true
+    },
+    {
+      "category": "c-idor",
+      "check": "B (topluluk üyesi, grup üyesi değil) → GET /study-groups/1/members",
+      "expected": "403/404",
+      "actual": "403 NOT_GROUP_MEMBER",
+      "ok": true
+    },
+    {
+      "category": "c-idor",
+      "check": "B (topluluk üyesi, grup üyesi değil) → GET /study-groups/1/join-requests",
+      "expected": "403/404",
+      "actual": "403 NOT_GROUP_OWNER",
+      "ok": true
+    },
+    {
+      "category": "c-idor",
+      "check": "B (topluluk üyesi, grup üyesi değil) → DELETE /study-groups/1/members/2",
+      "expected": "403/404",
+      "actual": "403 NOT_GROUP_OWNER",
+      "ok": true
+    },
+    {
+      "category": "c-idor",
+      "check": "B (topluluk üyesi, grup üyesi değil) → PUT /study-groups/1/owner",
+      "expected": "403/404",
+      "actual": "403 NOT_GROUP_OWNER",
+      "ok": true
+    },
+    {
+      "category": "c-idor",
+      "check": "özel grup mesajı yanıta sızmadı",
+      "expected": "'gizli mesaj' yok",
+      "actual": "yok",
+      "ok": true
+    },
+    {
+      "category": "c-idor",
+      "check": "üye olmayan öğrenci → duyuru oluştur",
+      "expected": "403/404",
+      "actual": "403 FORBIDDEN",
+      "ok": true
+    },
+    {
+      "category": "c-idor",
+      "check": "öğrenci kendini moderatör yapar",
+      "expected": "403/404",
+      "actual": "403 FORBIDDEN",
+      "ok": true
+    },
+    {
+      "category": "c-idor",
+      "check": "B → A'nın bildirimini okundu yap",
+      "expected": "403/404",
+      "actual": "404 NOTIFICATION_NOT_FOUND",
+      "ok": true
+    },
+    {
+      "category": "c-idor",
+      "check": "B → GET /admin/users/{A}",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "ok": true
+    },
+    {
+      "category": "d-jwt",
+      "check": "kontrol: doğru imzalı, süresi geçerli token kabul edilir",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "category": "d-jwt",
+      "check": "rastgele metin",
+      "expected": "401",
+      "actual": "401 INVALID_TOKEN",
+      "ok": true
+    },
+    {
+      "category": "d-jwt",
+      "check": "boş token",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "d-jwt",
+      "check": "imzası bozulmuş",
+      "expected": "401",
+      "actual": "401 INVALID_TOKEN",
+      "ok": true
+    },
+    {
+      "category": "d-jwt",
+      "check": "alg=none",
+      "expected": "401",
+      "actual": "401 INVALID_TOKEN",
+      "ok": true
+    },
+    {
+      "category": "d-jwt",
+      "check": "yanlış anahtarla imzalı",
+      "expected": "401",
+      "actual": "401 INVALID_TOKEN",
+      "ok": true
+    },
+    {
+      "category": "d-jwt",
+      "check": "süresi dolmuş (doğru imza)",
+      "expected": "401",
+      "actual": "401 TOKEN_EXPIRED",
+      "ok": true
+    },
+    {
+      "category": "d-jwt",
+      "check": "var olmayan oturum (doğru imza)",
+      "expected": "401",
+      "actual": "401 SESSION_EXPIRED",
+      "ok": true
+    },
+    {
+      "category": "d-jwt",
+      "check": "var olmayan kullanıcı (doğru imza)",
+      "expected": "401",
+      "actual": "401 SESSION_EXPIRED",
+      "ok": true
+    },
+    {
+      "category": "d-jwt",
+      "check": "typ=refresh (doğru imza)",
+      "expected": "401",
+      "actual": "401 INVALID_TOKEN",
+      "ok": true
+    },
+    {
+      "category": "d-jwt",
+      "check": "refresh token access yerine",
+      "expected": "401",
+      "actual": "401 INVALID_TOKEN",
+      "ok": true
+    },
+    {
+      "category": "d-jwt",
+      "check": "yanlış şema (Basic)",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "category": "d-jwt",
+      "check": "çıkıştan sonra eski token",
+      "expected": "401",
+      "actual": "401 SESSION_EXPIRED",
+      "ok": true
+    },
+    {
+      "category": "d-jwt",
+      "check": "çıkıştan sonra refresh token",
+      "expected": "401/403",
+      "actual": "401 SESSION_EXPIRED",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "GET sorgu parametreleri (297 deneme): 5xx/sızıntı yok",
+      "expected": "0",
+      "actual": "0",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "sorgu parametresi yanıtta ham yansımıyor",
+      "expected": "0",
+      "actual": "0",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "katalog araması ' OR '1'='1 tüm dersleri döndürmez",
+      "expected": "< 300",
+      "actual": "200, 0 kayıt",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "giriş alanı \"' OR '1'='1\"",
+      "expected": "4xx, 5xx değil",
+      "actual": "401 INVALID_CREDENTIALS",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "giriş alanı \"'; DROP TABLE users;--\"",
+      "expected": "4xx, 5xx değil",
+      "actual": "401 INVALID_CREDENTIALS",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "giriş alanı '\" OR \"\"=\"'",
+      "expected": "4xx, 5xx değil",
+      "actual": "401 INVALID_CREDENTIALS",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "giriş alanı '1 UNION SELECT NULL,NULL,NULL--'",
+      "expected": "4xx, 5xx değil",
+      "actual": "401 INVALID_CREDENTIALS",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "giriş alanı \"%' AND 1=1--\"",
+      "expected": "4xx, 5xx değil",
+      "actual": "401 INVALID_CREDENTIALS",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "giriş alanı \"\\\\' OR 1=1 -- \"",
+      "expected": "4xx, 5xx değil",
+      "actual": "401 INVALID_CREDENTIALS",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "konu gövdesi \"' OR '1'='1\": aynen saklanır, JSON döner",
+      "expected": "201, aynı metin, application/json",
+      "actual": "201, aynı=True, application/json",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "konu gövdesi \"'; DROP TABLE users;--\": aynen saklanır, JSON döner",
+      "expected": "201, aynı metin, application/json",
+      "actual": "201, aynı=True, application/json",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "konu gövdesi '\" OR \"\"=\"': aynen saklanır, JSON döner",
+      "expected": "201, aynı metin, application/json",
+      "actual": "201, aynı=True, application/json",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "konu gövdesi '1 UNION SELECT NULL,NULL,NULL-': aynen saklanır, JSON döner",
+      "expected": "201, aynı metin, application/json",
+      "actual": "201, aynı=True, application/json",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "konu gövdesi \"%' AND 1=1--\": aynen saklanır, JSON döner",
+      "expected": "201, aynı metin, application/json",
+      "actual": "201, aynı=True, application/json",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "konu gövdesi \"\\\\' OR 1=1 -- \": aynen saklanır, JSON döner",
+      "expected": "201, aynı metin, application/json",
+      "actual": "201, aynı=True, application/json",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "konu gövdesi '<script>alert(1)</script>': aynen saklanır, JSON döner",
+      "expected": "201, aynı metin, application/json",
+      "actual": "201, aynı=True, application/json",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "konu gövdesi '\"><img src=x onerror=alert(1)>': aynen saklanır, JSON döner",
+      "expected": "201, aynı metin, application/json",
+      "actual": "201, aynı=True, application/json",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "konu gövdesi 'javascript:alert(1)': aynen saklanır, JSON döner",
+      "expected": "201, aynı metin, application/json",
+      "actual": "201, aynı=True, application/json",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "POST /petitions \"' OR '1'='1\"",
+      "expected": "201 veya 4xx, 5xx değil",
+      "actual": "201",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "POST /petitions \"'; DROP TABLE users;--\"",
+      "expected": "201 veya 4xx, 5xx değil",
+      "actual": "201",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "POST /petitions '\" OR \"\"=\"'",
+      "expected": "201 veya 4xx, 5xx değil",
+      "actual": "201",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "POST /petitions '<script>alert(1)</script>'",
+      "expected": "201 veya 4xx, 5xx değil",
+      "actual": "201",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "POST /petitions '\"><img src=x onerror=aler'",
+      "expected": "201 veya 4xx, 5xx değil",
+      "actual": "201",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "POST /listings \"' OR '1'='1\"",
+      "expected": "201 veya 4xx, 5xx değil",
+      "actual": "201",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "POST /listings \"'; DROP TABLE users;--\"",
+      "expected": "201 veya 4xx, 5xx değil",
+      "actual": "201",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "POST /listings '\" OR \"\"=\"'",
+      "expected": "201 veya 4xx, 5xx değil",
+      "actual": "201",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "POST /listings '<script>alert(1)</script>'",
+      "expected": "201 veya 4xx, 5xx değil",
+      "actual": "201",
+      "ok": true
+    },
+    {
+      "category": "f-enjeksiyon",
+      "check": "POST /listings '\"><img src=x onerror=aler'",
+      "expected": "201 veya 4xx, 5xx değil",
+      "actual": "201",
+      "ok": true
+    },
+    {
+      "category": "g-cors",
+      "check": "Origin https://evil.example: preflight ve GET",
+      "expected": "Access-Control-Allow-Origin yok",
+      "actual": "preflight=None, get=None",
+      "ok": true
+    },
+    {
+      "category": "g-cors",
+      "check": "Origin null: preflight ve GET",
+      "expected": "Access-Control-Allow-Origin yok",
+      "actual": "preflight=None, get=None",
+      "ok": true
+    },
+    {
+      "category": "g-cors",
+      "check": "Origin http://localhost:5173.evil.example: preflight ve GET",
+      "expected": "Access-Control-Allow-Origin yok",
+      "actual": "preflight=None, get=None",
+      "ok": true
+    },
+    {
+      "category": "g-cors",
+      "check": "izinli origin (http://localhost:5173) çalışır (kontrol)",
+      "expected": "başlık origin'e eşit",
+      "actual": "http://localhost:5173",
+      "ok": true
+    },
+    {
+      "category": "h-sizinti",
+      "check": "bozuk JSON gövdesi",
+      "expected": "4xx, stack trace yok",
+      "actual": "422 VALIDATION_ERROR",
+      "ok": true
+    },
+    {
+      "category": "h-sizinti",
+      "check": "yanlış içerik türü",
+      "expected": "4xx, stack trace yok",
+      "actual": "422 VALIDATION_ERROR",
+      "ok": true
+    },
+    {
+      "category": "h-sizinti",
+      "check": "yanlış tür",
+      "expected": "4xx, stack trace yok",
+      "actual": "422 VALIDATION_ERROR",
+      "ok": true
+    },
+    {
+      "category": "h-sizinti",
+      "check": "çok büyük sayı yol parametresi",
+      "expected": "4xx, stack trace yok",
+      "actual": "404 COURSE_NOT_FOUND",
+      "ok": true
+    },
+    {
+      "category": "h-sizinti",
+      "check": "harf yol parametresi",
+      "expected": "4xx, stack trace yok",
+      "actual": "422 VALIDATION_ERROR",
+      "ok": true
+    },
+    {
+      "category": "h-sizinti",
+      "check": "negatif limit",
+      "expected": "4xx, stack trace yok",
+      "actual": "422 VALIDATION_ERROR",
+      "ok": true
+    },
+    {
+      "category": "h-sizinti",
+      "check": "devasa limit",
+      "expected": "4xx, stack trace yok",
+      "actual": "422 VALIDATION_ERROR",
+      "ok": true
+    },
+    {
+      "category": "h-sizinti",
+      "check": "bozuk cursor",
+      "expected": "4xx, stack trace yok",
+      "actual": "400 INVALID_CURSOR",
+      "ok": true
+    },
+    {
+      "category": "h-sizinti",
+      "check": "NUL baytlı arama",
+      "expected": "4xx, stack trace yok",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "category": "h-sizinti",
+      "check": "çok uzun arama (5000)",
+      "expected": "4xx, stack trace yok",
+      "actual": "422 VALIDATION_ERROR",
+      "ok": true
+    },
+    {
+      "category": "h-sizinti",
+      "check": "olmayan uç",
+      "expected": "4xx, stack trace yok",
+      "actual": "404 NOT_FOUND",
+      "ok": true
+    },
+    {
+      "category": "h-sizinti",
+      "check": "izin verilmeyen yöntem",
+      "expected": "4xx, stack trace yok",
+      "actual": "405 METHOD_NOT_ALLOWED",
+      "ok": true
+    },
+    {
+      "category": "h-sizinti",
+      "check": "geçersiz UTF-8 gövde",
+      "expected": "4xx, stack trace yok",
+      "actual": "400 BAD_REQUEST",
+      "ok": true
+    },
+    {
+      "category": "h-sizinti",
+      "check": "çok derin JSON",
+      "expected": "4xx, stack trace yok",
+      "actual": "422 VALIDATION_ERROR",
+      "ok": true
+    },
+    {
+      "category": "e-istek-siniri",
+      "check": "yanlış şifreyle ardışık giriş (aynı e-posta): 429",
+      "expected": "en geç 11. denemede 429 (sınır 10 yanlış/15 dk)",
+      "actual": "ilk 429: 11. deneme; Retry-After: 899",
+      "ok": true
+    },
+    {
+      "category": "e-istek-siniri",
+      "check": "429 yanıtında Retry-After",
+      "expected": "başlık var",
+      "actual": "899",
+      "ok": true
+    },
+    {
+      "category": "e-istek-siniri",
+      "check": "tek IP, farklı e-postalar: 429",
+      "expected": "70 denemeden önce 429",
+      "actual": "ilk 429: 26. deneme",
+      "ok": true
+    }
+  ]
+}
