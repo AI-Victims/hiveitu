@@ -259,7 +259,7 @@ verdi.
 #### #358 slayt asistanı (Haiku 5.5, yerel koşular, PR #360)
 
 Soru komutları (`[slayt N]`, `[basit]`, `[ai]`, `[yeni]`) ve prompt v2 yerelde, Claude Haiku 5.5 ile ölçüldü.
-Kaynak: [PR #360](https://github.com/AI-Victims/hiveitu/pull/360) açıklaması. Sonuç dosyaları repo dışındadır.
+Kaynak: [PR #360](https://github.com/AI-Victims/hiveitu/pull/360) açıklaması. Sonuç dosyaları repo dışındadır. 46/47: r2 sonuç dosyasından, Hamza doğruladı (dosya repo dışında).
 Koşular: r2 19 Aralık, `6d44da3` (rebase sonrası `3ff21fa`, kod aynı); r5 20 Aralık, `ce051da`.
 Puanlayıcıların toplam hücre farkı (14) #358 kapanış notundandır; 4 ve 10 ayrımının ve PDF parçalarının madde
 ortasından bölünmesinin (asst-006, a03) kaynağı puanlama notlarıdır (repo dışında).
