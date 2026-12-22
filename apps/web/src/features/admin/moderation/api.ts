@@ -133,24 +133,50 @@ export function useDismissItem() {
 }
 
 export type BulkAction = "remove" | "dismiss";
-export type BulkResult = { action: BulkAction; done: number; failed: { id: number; error: unknown }[] };
+export type BulkResult = {
+  action: BulkAction;
+  done: number;
+  failed: { id: number; error: unknown }[];
+  /** Ağ ya da oturum hatasından sonra hiç gönderilmeyenler. */
+  skipped: number[];
+};
+type BulkRequest = { action: BulkAction; ids: number[]; onProgress: (finished: number) => void };
 
-/** Öğeleri sırayla işler; biri hata verince diğerleri sürer. Listeler en sonda bir kez yenilenir. */
+/** Sonraki istekler de aynı hatayı alır: bağlantı ya da oturum yok. */
+function stopsBulk(error: unknown): boolean {
+  return error instanceof ModerationApiError && (error.code === NETWORK_ERROR || error.status === 401);
+}
+
+/**
+ * Öğeleri sırayla işler. Bir öğenin hatası diğerlerini durdurmaz; ağ ya da oturum hatası durdurur.
+ * Listeler en sonda bir kez yenilenir.
+ */
 export function useBulkDecision() {
   const refresh = useRefreshLists();
   return useMutation({
-    mutationFn: async ({ action, ids }: { action: BulkAction; ids: number[] }): Promise<BulkResult> => {
+    // Varsayılan kip çevrimdışıyken isteği bekletir ve ekran kilitli kalırdı.
+    networkMode: "always",
+    mutationFn: async ({ action, ids, onProgress }: BulkRequest): Promise<BulkResult> => {
       const failed: BulkResult["failed"] = [];
-      for (const id of ids) {
+      for (const [index, id] of ids.entries()) {
         try {
           await unwrap<QueueItem>(() => (action === "remove" ? removeCall(id) : dismissCall(id)));
         } catch (error) {
           failed.push({ id, error });
+          if (stopsBulk(error)) {
+            const skipped = ids.slice(index + 1);
+            return { action, done: index + 1 - failed.length, failed, skipped };
+          }
         }
+        onProgress(index + 1);
       }
-      return { action, done: ids.length - failed.length, failed };
+      return { action, done: ids.length - failed.length, failed, skipped: [] };
     },
-    onSuccess: refresh,
+    // Durdurulduysa beklenmez: bağlantı yokken yenileme bitmez.
+    onSuccess: ({ failed }) => {
+      const refreshed = refresh();
+      return failed.some(({ error }) => stopsBulk(error)) ? undefined : refreshed;
+    },
   });
 }
 

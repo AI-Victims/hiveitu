@@ -28,7 +28,7 @@ import {
   useRemoveItem,
   useUnchecked,
 } from "../api";
-import { BulkDecision } from "../components/BulkDecision";
+import { BulkDecision, type BulkProgress } from "../components/BulkDecision";
 import { QueueFilters } from "../components/QueueFilters";
 import { QueueItemCard } from "../components/QueueItemCard";
 import { RemoveItemDialog } from "../components/RemoveItemDialog";
@@ -108,16 +108,29 @@ function PagedList<T extends { id: number }>({
 
 const NONE: ReadonlySet<number> = new Set();
 
-/** Ör. "2 öğe reddedildi, 1 öğede işlem yapılamadı. <neden>"; aynı neden bir kez yazılır. */
-function bulkFeedback({ action, done, failed }: BulkResult): Feedback {
+/** Ör. "2 öğe reddedildi, 1 öğede işlem yapılamadı, 3 öğe denenmedi. <neden>"; aynı neden bir kez yazılır. */
+function bulkFeedback({ action, done, failed, skipped }: BulkResult): Feedback {
   const doneText = action === "remove" ? `${done} içerik kaldırıldı` : `${done} öğe reddedildi`;
   if (failed.length === 0) return { severity: "success", text: `${doneText}.` };
-  const failedText = `${failed.length} öğede işlem yapılamadı.`;
+  const parts = [
+    ...(done > 0 ? [doneText] : []),
+    `${failed.length} öğede işlem yapılamadı`,
+    ...(skipped.length > 0 ? [`${skipped.length} öğe denenmedi`] : []),
+  ];
   const reasons = new Set(failed.map(({ error }) => errorMessage(error, "")).filter(Boolean));
-  return { severity: "error", text: [done > 0 ? `${doneText}, ${failedText}` : failedText, ...reasons].join(" ") };
+  return { severity: "error", text: [`${parts.join(", ")}.`, ...reasons].join(" ") };
 }
 
-function QueueTab({ notify, clearFeedback }: { notify: Notify; clearFeedback: () => void }) {
+type QueueTabProps = {
+  notify: Notify;
+  clearFeedback: () => void;
+  /** Süren toplu karar; doluyken sayfadaki seçimler kilitlidir. */
+  progress: BulkProgress | null;
+  onProgress: (progress: BulkProgress | null) => void;
+};
+
+function QueueTab({ notify, clearFeedback, progress, onProgress }: QueueTabProps) {
+  const locked = progress !== null;
   const [filter, setFilter] = useState<StateFilter>("open");
   const [filters, setFilters] = useState<Filters>(loadFilters);
   const [toRemove, setToRemove] = useState<QueueItem | null>(null);
@@ -128,13 +141,14 @@ function QueueTab({ notify, clearFeedback }: { notify: Notify; clearFeedback: ()
   const dismiss = useDismissItem();
   const bulk = useBulkDecision();
   const [selected, setSelected] = useState(NONE);
-  // Yalnızca ekrandaki açık öğeler: yenilenen listeden çıkan öğe seçili sayılmaz.
   const openIds = (query.data?.pages ?? []).flatMap((page) =>
     page.items.filter((item) => item.state === "open").map((item) => item.id),
   );
   const chosen = openIds.filter((id) => selected.has(id));
+  // Yenilenen listeden düşen (ya da artık açık olmayan) öğe seçimden de düşer; geri gelirse seçili olmaz.
+  if (query.data && chosen.length !== selected.size) setSelected(new Set(chosen));
   const isBusy = (id: number) =>
-    bulk.isPending ||
+    locked ||
     (remove.isPending && remove.variables === id) || (dismiss.isPending && dismiss.variables === id);
 
   const onError = (error: unknown) => notify({ severity: "error", text: errorMessage(error, "İşlem yapılamadı.") });
@@ -154,11 +168,20 @@ function QueueTab({ notify, clearFeedback }: { notify: Notify; clearFeedback: ()
   };
 
   const decideAll = async (action: BulkAction) => {
-    const started = selected;
-    const result = await bulk.mutateAsync({ action, ids: chosen });
-    // Bu arada filtre ya da durum değiştiyse seçim sıfırlanmıştır; yeni görünümde seçim yapılmaz.
-    setSelected((current) => (current === started ? new Set(result.failed.map(({ id }) => id)) : current));
-    notify(bulkFeedback(result));
+    const total = chosen.length;
+    clearFeedback();
+    onProgress({ finished: 0, total });
+    try {
+      const result = await bulk.mutateAsync({
+        action,
+        ids: chosen,
+        onProgress: (finished) => onProgress({ finished, total }),
+      });
+      setSelected(new Set([...result.failed.map(({ id }) => id), ...result.skipped]));
+      notify(bulkFeedback(result));
+    } finally {
+      onProgress(null);
+    }
   };
 
   const confirmRemove = (item: QueueItem) => {
@@ -181,6 +204,7 @@ function QueueTab({ notify, clearFeedback }: { notify: Notify; clearFeedback: ()
         exclusive
         size="small"
         color="primary"
+        disabled={locked}
         value={filter}
         onChange={(_, value: StateFilter | null) => {
           if (!value) return;
@@ -197,12 +221,13 @@ function QueueTab({ notify, clearFeedback }: { notify: Notify; clearFeedback: ()
           </ToggleButton>
         ))}
       </ToggleButtonGroup>
-      <QueueFilters filters={filters} state={state} onChange={changeFilters} />
+      <QueueFilters filters={filters} state={state} locked={locked} onChange={changeFilters} />
       {openIds.length > 0 && (
         <BulkDecision
           total={openIds.length}
           selected={chosen.length}
-          busy={bulk.isPending || remove.isPending || dismiss.isPending}
+          busy={remove.isPending || dismiss.isPending}
+          progress={progress}
           onSelectAll={(checked) => setSelected(new Set(checked ? openIds : []))}
           onDecide={(action) => void decideAll(action)}
         />
@@ -261,6 +286,7 @@ export function ModerationPage() {
   const me = useMe();
   const [tab, setTab] = useState<"queue" | "unchecked">("queue");
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [progress, setProgress] = useState<BulkProgress | null>(null);
 
   let body: ReactNode;
   if (me.isPending) body = <Loading />;
@@ -279,15 +305,29 @@ export function ModerationPage() {
           allowScrollButtonsMobile
           aria-label="Moderasyon görünümleri"
         >
-          <Tab value="queue" label="Kuyruk" />
-          <Tab value="unchecked" label="Kontrol edilemeyenler" />
+          <Tab value="queue" label="Kuyruk" disabled={progress !== null} />
+          <Tab value="unchecked" label="Kontrol edilemeyenler" disabled={progress !== null} />
         </Tabs>
         {feedback && (
-          <Alert severity={feedback.severity} onClose={() => setFeedback(null)} sx={wrapText}>
+          <Alert
+            severity={feedback.severity}
+            onClose={() => setFeedback(null)}
+            slotProps={{ closeButton: { sx: { minWidth: 44, minHeight: 44 } } }}
+            sx={wrapText}
+          >
             {feedback.text}
           </Alert>
         )}
-        {tab === "queue" ? <QueueTab notify={setFeedback} clearFeedback={() => setFeedback(null)} /> : <UncheckedTab notify={setFeedback} />}
+        {tab === "queue" ? (
+          <QueueTab
+            notify={setFeedback}
+            clearFeedback={() => setFeedback(null)}
+            progress={progress}
+            onProgress={setProgress}
+          />
+        ) : (
+          <UncheckedTab notify={setFeedback} />
+        )}
       </>
     );
 

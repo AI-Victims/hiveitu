@@ -36,12 +36,14 @@ function Choice<T extends string | number>({
   value,
   options,
   onChange,
+  locked,
   disabledReason,
 }: {
   label: string;
   value: T | null;
   options: { value: T; label: string }[];
   onChange: (value: T | null) => void;
+  locked: boolean;
   disabledReason?: string;
 }) {
   const id = useId();
@@ -52,7 +54,7 @@ function Choice<T extends string | number>({
       fullWidth
       size="small"
       label={label}
-      disabled={Boolean(disabledReason)}
+      disabled={locked || Boolean(disabledReason)}
       helperText={disabledReason}
       value={value ?? ""}
       onChange={(event) =>
@@ -71,9 +73,9 @@ function Choice<T extends string | number>({
   );
 }
 
-type Props = { filters: Filters; state: ItemState | null; onChange: (filters: Filters) => void };
+type Props = { filters: Filters; state: ItemState | null; locked: boolean; onChange: (filters: Filters) => void };
 
-export function QueueFilters({ filters, state, onChange }: Props) {
+export function QueueFilters({ filters, state, locked, onChange }: Props) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const sortId = useId();
@@ -90,6 +92,7 @@ export function QueueFilters({ filters, state, onChange }: Props) {
           select
           size="small"
           label="Sırala"
+          disabled={locked}
           value={filters.sort}
           onChange={(event) =>
             set({ sort: SORT_OPTIONS.find((option) => option.value === event.target.value)?.value ?? NO_FILTERS.sort })
@@ -105,6 +108,7 @@ export function QueueFilters({ filters, state, onChange }: Props) {
         </TextField>
         <Button
           onClick={() => setOpen(!open)}
+          disabled={locked}
           aria-expanded={open}
           aria-controls={open ? panelId : undefined}
           endIcon={open ? <ExpandLess /> : <ExpandMore />}
@@ -114,7 +118,12 @@ export function QueueFilters({ filters, state, onChange }: Props) {
         </Button>
         {/* Bölüm kapalıyken de görünür: hatırlanan bir filtre unutulmasın. */}
         {count > 0 && (
-          <Button color="inherit" onClick={() => onChange({ ...NO_FILTERS, sort: filters.sort })} sx={touch}>
+          <Button
+            color="inherit"
+            disabled={locked}
+            onClick={() => onChange({ ...NO_FILTERS, sort: filters.sort })}
+            sx={touch}
+          >
             Filtreleri temizle
           </Button>
         )}
@@ -123,6 +132,7 @@ export function QueueFilters({ filters, state, onChange }: Props) {
             variant="outlined"
             endIcon={<Close />}
             aria-label={`Topluluk no: ${filters.communityId} filtresini kaldır`}
+            disabled={locked}
             onClick={() => set({ communityId: null })}
             sx={touch}
           >
@@ -139,9 +149,10 @@ export function QueueFilters({ filters, state, onChange }: Props) {
             pt: 1.5,
           }}
         >
-          <Choice label="Tür" value={filters.itemType} options={TYPE_OPTIONS} onChange={(itemType) => set({ itemType })} />
-          <Choice label="Kaynak" value={filters.source} options={SOURCE_OPTIONS} onChange={(source) => set({ source })} />
+          <Choice locked={locked} label="Tür" value={filters.itemType} options={TYPE_OPTIONS} onChange={(itemType) => set({ itemType })} />
+          <Choice locked={locked} label="Kaynak" value={filters.source} options={SOURCE_OPTIONS} onChange={(source) => set({ source })} />
           <Choice
+            locked={locked}
             label="En az yeni bildirim"
             value={filters.minReports}
             options={MIN_REPORTS_OPTIONS}
@@ -149,6 +160,7 @@ export function QueueFilters({ filters, state, onChange }: Props) {
             disabledReason={disabled.minReports}
           />
           <Choice
+            locked={locked}
             label="En az AI puanı"
             value={filters.minAiScore}
             options={MIN_AI_SCORE_OPTIONS}
@@ -158,7 +170,7 @@ export function QueueFilters({ filters, state, onChange }: Props) {
             <FormControlLabel
               label="Yeniden bildirilenler"
               sx={touch}
-              disabled={Boolean(disabled.reopened)}
+              disabled={locked || Boolean(disabled.reopened)}
               control={
                 <Checkbox
                   checked={filters.reopened}

@@ -59,9 +59,23 @@ function AiFlagInfo({ flag }: { flag: AiFlag }): ReactNode {
   );
 }
 
-function CommunityButton({ id, onClick }: { id: number; onClick: (id: number) => void }) {
+function CommunityButton({
+  id,
+  disabled,
+  onClick,
+}: {
+  id: number;
+  disabled: boolean;
+  onClick: (id: number) => void;
+}) {
   return (
-    <Button size="small" title="Bu topluluğa göre süz" onClick={() => onClick(id)} sx={{ minHeight: 44 }}>
+    <Button
+      size="small"
+      title="Bu topluluğa göre süz"
+      disabled={disabled}
+      onClick={() => onClick(id)}
+      sx={{ minHeight: 44 }}
+    >
       Topluluk no: {id}
     </Button>
   );
@@ -98,7 +112,7 @@ export function QueueItemCard({ item, busy, selected, onSelect, onRemove, onDism
             <Chip size="small" color="primary" label={label} />
             <Chip size="small" variant="outlined" label={STATE_LABELS[item.state]} />
             {item.community_id !== null && (
-              <CommunityButton id={item.community_id} onClick={onCommunity} />
+              <CommunityButton id={item.community_id} disabled={busy} onClick={onCommunity} />
             )}
           </Stack>
 
