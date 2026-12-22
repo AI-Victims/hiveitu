@@ -178,5 +178,5 @@ def test_author_is_required_in_the_contract() -> None:
 
     for name in ("QueueItemOut", "UncheckedItemOut"):
         assert "author" in schemas[name]["required"]
-    assert set(schemas["AuthorOut"]["required"]) == {"id", "full_name", "email"}
+    assert set(schemas["ContentAuthorOut"]["required"]) == {"id", "full_name", "email"}
     assert set(schemas["PersonOut"]["properties"]) == {"id", "full_name"}

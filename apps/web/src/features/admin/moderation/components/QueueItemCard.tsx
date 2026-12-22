@@ -3,7 +3,7 @@ import { Box, Button, Card, CardActions, CardContent, Chip, Stack, Typography } 
 import type { ReactNode } from "react";
 
 import type { ItemState, QueueItem } from "../api";
-import { TYPE_LABELS, categoryLabel, formatDate, wrapText } from "./common";
+import { AuthorLine, TYPE_LABELS, categoryLabel, formatDate, wrapText } from "./common";
 
 const STATE_LABELS: Record<ItemState, string> = {
   open: "Açık",
@@ -87,6 +87,8 @@ export function QueueItemCard({ item, busy, onRemove, onDismiss, onCommunity }: 
               <CommunityButton id={item.community_id} onClick={onCommunity} />
             )}
           </Stack>
+
+          <AuthorLine author={item.author} />
 
           {item.current_text !== null ? (
             <TextBlock title="Şu anki metin" text={item.current_text} flags={flagsOfCurrent} />

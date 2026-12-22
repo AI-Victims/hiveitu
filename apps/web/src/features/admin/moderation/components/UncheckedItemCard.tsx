@@ -1,7 +1,7 @@
 import { Button, Card, CardActions, CardContent, Chip, Stack, Typography } from "@mui/material";
 
 import type { UncheckedItem } from "../api";
-import { TYPE_LABELS, formatDate, wrapText } from "./common";
+import { AuthorLine, TYPE_LABELS, formatDate, wrapText } from "./common";
 
 type Props = { item: UncheckedItem; busy: boolean; onQueue: (item: UncheckedItem) => void };
 
@@ -19,6 +19,7 @@ export function UncheckedItemCard({ item, busy, onQueue }: Props) {
               </Typography>
             )}
           </Stack>
+          <AuthorLine author={item.author} />
           <Typography variant="body1" sx={wrapText} color={item.current_text === null ? "text.secondary" : undefined}>
             {item.current_text ?? "İçerik kaldırılmış ya da silinmiş."}
           </Typography>

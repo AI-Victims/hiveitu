@@ -96,6 +96,14 @@ class PersonOut(BaseModel):
     full_name: str
 
 
+class ContentAuthorOut(BaseModel):
+    """İçeriğin sahibi (#422). `PersonOut`'tan ayrı: bildirenin e-postası hiç dönmez."""
+
+    id: int
+    full_name: str
+    email: str | None = Field(description="Yalnızca isteyen admin ise dolu.")
+
+
 class QueueReportOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -133,6 +141,9 @@ class QueueItemOut(BaseModel):
     item_id: int
     answer_version: AnswerVersion
     community_id: int | None
+    author: ContentAuthorOut | None = Field(
+        description="İçeriğin sahibi. Asistan cevabında ve içerik bulunamazsa boş."
+    )
     state: ItemState
     report_count: int = Field(
         description="Öğeyi yalnızca AI işaretlediyse ya da bir moderatör kuyruğa aldıysa 0."
@@ -185,6 +196,9 @@ class UncheckedItemOut(BaseModel):
     item_type: ItemType
     item_id: int
     community_id: int | None
+    author: ContentAuthorOut | None = Field(
+        description="İçeriğin sahibi. Asistan cevabında ve içerik bulunamazsa boş."
+    )
     current_text: str | None = Field(description="İçerik kaldırıldıysa ya da silindiyse boş.")
     check_started_at: UtcDatetime = Field(description="Son denemenin başladığı an.")
     invalid_answers: int = Field(

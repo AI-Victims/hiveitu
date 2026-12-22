@@ -2197,6 +2197,21 @@ export interface components {
              */
             name: string;
         };
+        /**
+         * ContentAuthorOut
+         * @description İçeriğin sahibi (#422). `PersonOut`'tan ayrı: bildirenin e-postası hiç dönmez.
+         */
+        ContentAuthorOut: {
+            /**
+             * Email
+             * @description Yalnızca isteyen admin ise dolu.
+             */
+            email: string | null;
+            /** Full Name */
+            full_name: string;
+            /** Id */
+            id: number;
+        };
         /** CourseDetailOut */
         CourseDetailOut: {
             /** Code */
@@ -3500,6 +3515,8 @@ export interface components {
              * @description Cevabın sürümü; cevap dışındaki türlerde `null`. `POST /reports`'a olduğu gibi gönderilebilir.
              */
             answer_version: number | null;
+            /** @description İçeriğin sahibi. Asistan cevabında ve içerik bulunamazsa boş. */
+            author: components["schemas"]["ContentAuthorOut"] | null;
             /** Community Id */
             community_id: number | null;
             /**
@@ -3783,6 +3800,8 @@ export interface components {
          * @description AI'ın kontrol edemediği ve kuyrukta olmayan içerik (ADR-0013 §6.7).
          */
         UncheckedItemOut: {
+            /** @description İçeriğin sahibi. Asistan cevabında ve içerik bulunamazsa boş. */
+            author: components["schemas"]["ContentAuthorOut"] | null;
             /**
              * Check Started At
              * Format: date-time
