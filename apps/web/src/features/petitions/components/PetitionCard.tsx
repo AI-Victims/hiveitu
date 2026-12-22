@@ -2,6 +2,7 @@ import { Box, Button, Card, CardContent, Link, Stack, Typography } from "@mui/ma
 import { Link as RouterLink } from "react-router-dom";
 
 import { PETITION_TYPE_LABELS, type Petition } from "../api";
+import { SignatureProgress } from "./SignatureProgress";
 
 interface PetitionCardProps {
   petition: Petition;
@@ -53,13 +54,12 @@ export function PetitionCard({ petition, detailPath, busy, onSign, onWithdraw }:
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              gap: 1,
+              rowGap: 1,
+              columnGap: 3, // ilerleme çubuğu düğmeye yapışmasın
               flexWrap: "wrap",
             }}
           >
-            <Typography variant="body2" aria-label={`${petition.signature_count} imza`}>
-              <strong>{petition.signature_count}</strong> imza
-            </Typography>
+            <SignatureProgress petition={petition} compact />
             <Button
               variant={signed ? "outlined" : "contained"}
               disabled={busy}
