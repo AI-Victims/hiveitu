@@ -1,6 +1,6 @@
 import type { components, operations } from "@hiveitu/shared";
 
-import type { ItemType } from "./api";
+import type { ItemState, ItemType } from "./api";
 import { TYPE_LABELS } from "./components/common";
 
 export type QueueSort = components["schemas"]["QueueSort"];
@@ -48,6 +48,23 @@ export const NO_FILTERS: QueueFilters = {
   reopened: false,
   communityId: null,
 };
+
+/** Seçili durumda hiçbir öğeye uyamayan filtreler ve nedeni; `null` durum "Tümü"dür. */
+export function disabledFilters(state: ItemState | null): { minReports?: string; reopened?: string } {
+  const reopened = "Yalnızca açık öğelerde kullanılabilir.";
+  if (state === "dismissed") return { minReports: "Reddedilen öğelerde yeni bildirim olmaz.", reopened };
+  return state === "removed" ? { reopened } : {};
+}
+
+/** İsteğe giden filtreler. Seçimin kendisi değişmez: durum değişince yeniden uygulanır. */
+export function appliedFilters(filters: QueueFilters, state: ItemState | null): QueueFilters {
+  const disabled = disabledFilters(state);
+  return {
+    ...filters,
+    minReports: disabled.minReports ? null : filters.minReports,
+    reopened: !disabled.reopened && filters.reopened,
+  };
+}
 
 /** Sıralama filtre sayılmaz: listeyi daraltmaz. */
 export function activeFilterCount(filters: QueueFilters): number {

@@ -31,7 +31,7 @@ import { RemoveItemDialog } from "../components/RemoveItemDialog";
 import { UncheckedItemCard } from "../components/UncheckedItemCard";
 import { wrapText } from "../components/common";
 import { FORBIDDEN_MESSAGE, errorMessage, isForbidden } from "../errors";
-import { type QueueFilters as Filters, activeFilterCount, loadFilters, saveFilters } from "../filters";
+import { type QueueFilters as Filters, activeFilterCount, appliedFilters, loadFilters, saveFilters } from "../filters";
 
 type Feedback = { severity: "success" | "error"; text: string };
 type Notify = (feedback: Feedback) => void;
@@ -106,7 +106,9 @@ function QueueTab({ notify, clearFeedback }: { notify: Notify; clearFeedback: ()
   const [filter, setFilter] = useState<StateFilter>("open");
   const [filters, setFilters] = useState<Filters>(loadFilters);
   const [toRemove, setToRemove] = useState<QueueItem | null>(null);
-  const query = useQueue(filter === "all" ? null : filter, filters, true);
+  const state = filter === "all" ? null : filter;
+  const applied = appliedFilters(filters, state);
+  const query = useQueue(state, applied, true);
   const remove = useRemoveItem();
   const dismiss = useDismissItem();
   const isBusy = (id: number) =>
@@ -155,11 +157,11 @@ function QueueTab({ notify, clearFeedback }: { notify: Notify; clearFeedback: ()
           </ToggleButton>
         ))}
       </ToggleButtonGroup>
-      <QueueFilters filters={filters} onChange={changeFilters} />
+      <QueueFilters filters={filters} state={state} onChange={changeFilters} />
       <PagedList<QueueItem>
         query={query}
         empty={
-          activeFilterCount(filters) > 0
+          activeFilterCount(applied) > 0
             ? "Seçtiğiniz filtrelere uyan öğe yok. Filtreleri değiştirebilir ya da temizleyebilirsiniz."
             : "Bu filtrede öğe yok."
         }

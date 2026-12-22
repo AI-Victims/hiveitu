@@ -13,6 +13,7 @@ import {
 } from "@mui/material";
 import { useId, useState } from "react";
 
+import type { ItemState } from "../api";
 import {
   MIN_AI_SCORE_OPTIONS,
   MIN_REPORTS_OPTIONS,
@@ -22,6 +23,8 @@ import {
   SOURCE_OPTIONS,
   TYPE_OPTIONS,
   activeFilterCount,
+  appliedFilters,
+  disabledFilters,
 } from "../filters";
 
 /** Telefonda dokunma hedefi (apps/web/AGENTS.md). */
@@ -33,11 +36,13 @@ function Choice<T extends string | number>({
   value,
   options,
   onChange,
+  disabledReason,
 }: {
   label: string;
   value: T | null;
   options: { value: T; label: string }[];
   onChange: (value: T | null) => void;
+  disabledReason?: string;
 }) {
   const id = useId();
   return (
@@ -47,6 +52,8 @@ function Choice<T extends string | number>({
       fullWidth
       size="small"
       label={label}
+      disabled={Boolean(disabledReason)}
+      helperText={disabledReason}
       value={value ?? ""}
       onChange={(event) =>
         onChange(options.find((option) => String(option.value) === event.target.value)?.value ?? null)
@@ -64,14 +71,15 @@ function Choice<T extends string | number>({
   );
 }
 
-type Props = { filters: Filters; onChange: (filters: Filters) => void };
+type Props = { filters: Filters; state: ItemState | null; onChange: (filters: Filters) => void };
 
-export function QueueFilters({ filters, onChange }: Props) {
+export function QueueFilters({ filters, state, onChange }: Props) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const sortId = useId();
   const helpId = useId();
-  const count = activeFilterCount(filters);
+  const count = activeFilterCount(appliedFilters(filters, state));
+  const disabled = disabledFilters(state);
   const set = (change: Partial<Filters>) => onChange({ ...filters, ...change });
 
   return (
@@ -138,6 +146,7 @@ export function QueueFilters({ filters, onChange }: Props) {
             value={filters.minReports}
             options={MIN_REPORTS_OPTIONS}
             onChange={(minReports) => set({ minReports })}
+            disabledReason={disabled.minReports}
           />
           <Choice
             label="En az AI puanı"
@@ -149,6 +158,7 @@ export function QueueFilters({ filters, onChange }: Props) {
             <FormControlLabel
               label="Yeniden bildirilenler"
               sx={touch}
+              disabled={Boolean(disabled.reopened)}
               control={
                 <Checkbox
                   checked={filters.reopened}
@@ -158,7 +168,7 @@ export function QueueFilters({ filters, onChange }: Props) {
               }
             />
             <FormHelperText id={helpId} sx={{ mt: 0 }}>
-              Reddedildikten sonra yeniden bildirilen açık öğeler.
+              {disabled.reopened ?? "Reddedildikten sonra yeniden bildirilen açık öğeler."}
             </FormHelperText>
           </Box>
         </Box>
