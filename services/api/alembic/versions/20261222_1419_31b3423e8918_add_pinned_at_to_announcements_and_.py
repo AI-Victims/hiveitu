@@ -1,7 +1,7 @@
 """add pinned_at to announcements and threads 424
 
 Revision ID: 31b3423e8918
-Revises: 28a57a99d84f
+Revises: 53de55454f9b
 Create Date: 2026-12-22 14:19:56.753925
 
 Kural: Her migration geri alınabilir olmalı (downgrade dolu). CI upgrade → downgrade → upgrade çalıştırır.
@@ -14,7 +14,7 @@ from alembic import op
 
 
 revision: str = '31b3423e8918'
-down_revision: str | None = '28a57a99d84f'
+down_revision: str | None = '53de55454f9b'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
