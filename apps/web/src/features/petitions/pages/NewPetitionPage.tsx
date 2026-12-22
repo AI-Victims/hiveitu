@@ -24,6 +24,7 @@ import {
 } from "../api";
 import { AiQuotaLine } from "../components/AiQuotaLine";
 import { CourseSearchField } from "../components/CourseSearchField";
+import { ExistingPetitionNotice } from "../components/ExistingPetitionNotice";
 import {
   LIMITS,
   apiFeedback,
@@ -150,6 +151,9 @@ export function NewPetitionPage() {
             fullWidth
           />
         </Stack>
+      )}
+      {isCatalogType(form.type) && form.course && (
+        <ExistingPetitionNotice type={form.type} courseId={form.course.id} />
       )}
 
       <TextField
