@@ -26,6 +26,7 @@ import {
 
 /** Telefonda dokunma hedefi (apps/web/AGENTS.md). */
 const touch = { minHeight: 44 } as const;
+const touchSelect = { "& select": { ...touch, boxSizing: "border-box" } } as const;
 
 function Choice<T extends string | number>({
   label,
@@ -50,7 +51,8 @@ function Choice<T extends string | number>({
       onChange={(event) =>
         onChange(options.find((option) => String(option.value) === event.target.value)?.value ?? null)
       }
-      slotProps={{ select: { native: true }, inputLabel: { shrink: true }, input: { sx: touch } }}
+      slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
+      sx={touchSelect}
     >
       <option value="">Tümü</option>
       {options.map((option) => (
@@ -84,7 +86,8 @@ export function QueueFilters({ filters, onChange }: Props) {
           onChange={(event) =>
             set({ sort: SORT_OPTIONS.find((option) => option.value === event.target.value)?.value ?? NO_FILTERS.sort })
           }
-          slotProps={{ select: { native: true }, inputLabel: { shrink: true }, input: { sx: touch } }}
+          slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
+          sx={touchSelect}
         >
           {SORT_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
@@ -124,8 +127,8 @@ export function QueueFilters({ filters, onChange }: Props) {
           sx={{
             display: "grid",
             gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" },
-            gap: 2,
-            pt: 1,
+            gap: 3,
+            pt: 1.5,
           }}
         >
           <Choice label="Tür" value={filters.itemType} options={TYPE_OPTIONS} onChange={(itemType) => set({ itemType })} />
