@@ -6,7 +6,13 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.modules.communities.models import Announcement, CommunityModerator
-from app.modules.users.public import Role, set_user_roles
+from app.modules.users.public import (
+    Role,
+    UserStatus,
+    create_user,
+    set_user_roles,
+    set_user_status,
+)
 
 API = "/api/v1/communities"
 ANNOUNCEMENT = {"title": "Ara sınav tarihi", "body": "Ara sınav 20 Aralık'ta 10.00'da."}
@@ -60,14 +66,62 @@ def test_admin_removes_a_moderator(as_admin, as_moderator, moderator, courses) -
     assert as_moderator.get(f"{API}/{community_id}").json()["can_moderate"] is False
 
 
-def test_only_users_with_the_moderator_role_can_be_assigned(as_admin, student, courses, db) -> None:
+def test_assigning_gives_the_moderator_role_to_a_user_without_it(
+    as_admin, student, client_for, courses, db
+) -> None:
+    """#407: rol önceden verilmek zorunda değil; atama rolü de verir ve kişi moderasyon yapar."""
     community_id = _community_id(as_admin, courses["BLG 101E"])
+    other_id = _community_id(as_admin, courses["MAT 103E"])
 
-    response = as_admin.put(f"{API}/{community_id}/moderators/{student.id}")
+    _assign(as_admin, community_id, student.id)
 
-    assert response.status_code == 422
-    assert response.json()["error"]["code"] == "USER_NOT_MODERATOR"
+    db.refresh(student)
+    assert student.role_set == {Role.STUDENT, Role.COMMUNITY_MODERATOR}
+    as_new_moderator = client_for(student)
+    published = as_new_moderator.post(f"{API}/{community_id}/announcements", json=ANNOUNCEMENT)
+    elsewhere = as_new_moderator.post(f"{API}/{other_id}/announcements", json=ANNOUNCEMENT)
+    assert published.status_code == 201, published.text
+    assert elsewhere.status_code == 403
+
+
+def test_removing_a_moderator_keeps_the_role(as_admin, student, courses, db) -> None:
+    """Rol kaldırılınca atama silinmediği gibi, atama kaldırılınca da rol kalır (#407)."""
+    community_id = _community_id(as_admin, courses["BLG 101E"])
+    _assign(as_admin, community_id, student.id)
+
+    removed = as_admin.delete(f"{API}/{community_id}/moderators/{student.id}")
+
+    assert removed.status_code == 204
     assert _count(db, CommunityModerator) == 0
+    db.refresh(student)
+    assert Role.COMMUNITY_MODERATOR in student.role_set
+
+
+def test_unverified_account_cannot_be_assigned(as_admin, courses, db) -> None:
+    """`/admin` uçlarıyla aynı kural: hesabı adresin sahibi açmamış olabilir."""
+    community_id = _community_id(as_admin, courses["BLG 101E"])
+    unverified = create_user(
+        db, email="dogrulanmamis@itu.edu.tr", full_name="Doğrulanmamış", password_hash="x"
+    )
+    db.commit()
+
+    response = as_admin.put(f"{API}/{community_id}/moderators/{unverified.id}")
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "USER_NOT_VERIFIED"
+    assert _count(db, CommunityModerator) == 0
+    db.refresh(unverified)
+    assert unverified.role_set == {Role.STUDENT}
+
+
+def test_suspended_account_can_be_assigned(as_admin, student, courses, db) -> None:
+    """`/admin` rol uçları gibi: askıdaki hesap giriş yapamaz, atama askı kalkınca işe yarar."""
+    community_id = _community_id(as_admin, courses["BLG 101E"])
+    set_user_status(db, student.id, UserStatus.SUSPENDED)
+
+    _assign(as_admin, community_id, student.id)
+
+    assert _count(db, CommunityModerator) == 1
 
 
 def test_assigning_an_unknown_user_or_community_returns_404(as_admin, courses) -> None:
@@ -90,6 +144,25 @@ def test_moderators_of_an_unknown_community_return_404(
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "COMMUNITY_NOT_FOUND"
+
+
+def test_removing_an_unknown_user_returns_404(as_admin, courses) -> None:
+    community_id = _community_id(as_admin, courses["BLG 101E"])
+
+    response = as_admin.delete(f"{API}/{community_id}/moderators/999999")
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "USER_NOT_FOUND"
+
+
+@pytest.mark.parametrize("method", ["put", "delete"])
+def test_students_cannot_assign_moderators(as_student, student, courses, db, method: str) -> None:
+    community_id = _community_id(as_student, courses["BLG 101E"])
+
+    response = getattr(as_student, method)(f"{API}/{community_id}/moderators/{student.id}")
+
+    assert response.status_code == 403
+    assert _count(db, CommunityModerator) == 0
 
 
 @pytest.mark.parametrize("method", ["put", "delete"])
