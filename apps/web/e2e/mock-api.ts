@@ -240,7 +240,7 @@ export async function installApiMocks(page: Page): Promise<ApiMock> {
         return;
       }
       const response: RegisterOut = {
-        user: { ...TEST_USER, email, full_name: fullName },
+        user: { ...TEST_USER, email, full_name: fullName, email_verified: false },
         verification_email_sent: true,
       };
       await json(route, 201, response);
