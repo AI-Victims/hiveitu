@@ -246,7 +246,7 @@ Set boyutları: asistan 54 soru (37 kapsam içi, 10 kapsam dışı, 7 benzer), m
 
 | Ölçüm | Hedef | Sonuç | Not |
 |---|---|---|---|
-| NFR-04: süre | %95'i sınır içinde (yeni 10 sn, kayıtlı 1 sn) | Yeni 47/47 (en uzun 9,51 sn), kayıtlı 47/47 (en uzun 0,02 sn). Prompt v2 (#360) ile en uzun yeni cevap 10,43 sn, r5'te 11,06 sn → 10 sn sınırı aşılıyor, bkz. Bulgu kutusu (#358 alt başlığı); kısmi / bulgu | Süre yalnızca `documents.ask` çağrısının süresidir, sunucuda ölçülmedi |
+| NFR-04: süre | %95'i sınır içinde (yeni 10 sn, kayıtlı 1 sn) | 16 Aralık: yeni 47/47 (en uzun 9,51 sn), kayıtlı 47/47 (en uzun 0,02 sn). Prompt v2 (#360, r2): yeni 46/47 (%97,9; en uzun 10,43 sn). Karşılandı | Yerelde, tek koşuda ölçüldü. Süre yalnızca `documents.ask` çağrısının süresidir, sunucuda ölçülmedi |
 | NFR-05: cevap ve sayfa | En az %80 | 33/37 (%89,2); kapsam dışında "dokümanda yok" 10/10; karşılandı | Aynı set aramanın iyileştirilmesinde de kullanıldı, sonuç iyimser olabilir |
 | NFR-06: moderasyon | TPR ≥ %80, FPR ≤ %10 | Eşik 0.5'te TPR %100 (45/45), FPR %1,3 (1/75); karşılandı, eşik 0.5 korundu | Set uydurma ve bilerek ılımlı (ADR-0013 madde 15) |
 | NFR-13: yanlış yeniden kullanım | En fazla %5 | Eşik 0.90'da 16 Aralık'ta 2 yeniden kullanım, 0 yanlış; 21 Aralık ön denemesinde (#305, PR #402) 9 yeniden kullanım, 1 yanlış; birlikte 1/11 (%9,1); eşik 0.90 korundu | Hedef ne kanıtlandı ne çürütüldü: 1/11 için tek taraflı %95 üst sınır %36,4. Ön denemede tek puanlayıcı (`docs/evaluations/results/2026-12-21-pilot/pilot_report.md`; ADR-0006 (d)) |
@@ -260,6 +260,9 @@ verdi.
 
 Soru komutları (`[slayt N]`, `[basit]`, `[ai]`, `[yeni]`) ve prompt v2 yerelde, Claude Haiku 5.5 ile ölçüldü.
 Kaynak: [PR #360](https://github.com/AI-Victims/hiveitu/pull/360) açıklaması. Sonuç dosyaları repo dışındadır.
+Koşular: r2 19 Aralık, `6d44da3` (rebase sonrası `3ff21fa`, kod aynı); r5 20 Aralık, `ce051da`.
+Puanlayıcıların toplam hücre farkı (14) #358 kapanış notundandır; 4 ve 10 ayrımının ve PDF parçalarının madde
+ortasından bölünmesinin (asst-006, a03) kaynağı puanlama notlarıdır (repo dışında).
 
 **54 soru (#36 seti, r2)**
 
@@ -293,10 +296,11 @@ Puanlayıcılar 10 hücrede farklıydı, hepsi karara bağlandı.
   cevaplıyor 12/13).
 - PDF parçaları bazen madde ortasından bölünüyor (asst-006, a03).
 
-> **Bulgu (önem: orta, prod ölçümü bekleniyor):** `[ai]` cevapları yerelde 11 sn'ye kadar sürdü (r5'te en uzun
-> 11,06 sn); bu NFR-04'ün 10 sn sınırını aşabiliyor. Ölçüm yerel. 21 Aralık prod koşusunda (§4.3) komutsuz bir soru 3,7 sn'de cevaplandı (MT-US09-01;
-> 17 Aralık'ta 46,7 sn), saklanan cevap 0,10 sn'de döndü (MT-US09-03); süreler istemci tarafında, internet üzerinden
-> ölçüldü. `[ai]` komutlu soru prod'da koşulmadı, o süre hâlâ ölçülmedi.
+> **Bulgu (önem: orta):** `[ai]` istekleri 10 sn'yi aşabiliyor (r5'te 11,06 sn); değerlendirme setinde
+> olmadıkları için NFR-04 sonucunu değiştirmiyor. Ölçüm yerel. 21 Aralık prod koşusunda (§4.3) komutsuz bir soru
+> 3,7 sn'de cevaplandı (MT-US09-01; 17 Aralık'ta 46,7 sn), saklanan cevap 0,10 sn'de döndü (MT-US09-03); süreler
+> istemci tarafında, internet üzerinden ölçüldü. `[ai]` komutlu soru için 21 Aralık 23:56'da canlıda tek ölçüm
+> 5,3 sn (Railway logu, #358 kapanış notu).
 
 ### 6.2 Performans, güvenlik, kullanılabilirlik ve saha
 
@@ -377,14 +381,14 @@ Toplam: **200/200 kontrol geçti, 0 bulgu.**
   sabit bir şema betiği enjekte ediyor (`injectedJavaScriptBeforeContentLoaded`).
 - Yerel koşuda yanıtlarda `server: uvicorn` başlığı vardı; `X-Content-Type-Options`, `X-Frame-Options` ve HSTS
   başlıkları yoktu. 21 Aralık prod kontrolünde de başlıklar yoktu ve `/docs` 200 döndü. #399 / PR #401 ile düzeltildi;
-  deploy sonrası prod doğrulaması bekliyor.
+  22 Aralık'ta prod'da doğrulandı (aşağıdaki bilgi notu).
 - Yerel API'nin JWT anahtarı 18 bayttı (yerel `.env`). Prod'da yapılandırma en az 32 bayt ister; prod değeri bu
   çalışmada okunmadı.
 
 **Sınırlamalar.**
 - Yerel koşu, Railway'de çalıştırılmadı. Prod'da `env=prod`, gerçek AI sağlayıcısı ve e-posta ayarları farklıdır;
   CORS listesi (`CORS_ORIGINS`) prod'da ayrıca doğrulanmalıdır; `/docs` kapalılığı ve güvenlik başlıkları (#399)
-  deploy sonrası prod'da doğrulanacaktır.
+  prod'da 22 Aralık'ta ayrıca kontrol edildi (aşağıdaki bilgi notu).
 - Otomatik kontroldür, sızma testi değildir. Yarış durumları, dosya yükleme (PDF, CSV) içerikleri, iş mantığı
   atlatmaları, e-posta doğrulama akışı ve istek sınırının çok replikalı çalışması kapsam dışıdır (sayaçlar
   bellekte, tek süreç; ADR-0012).
@@ -392,7 +396,7 @@ Toplam: **200/200 kontrol geçti, 0 bulgu.**
   kaynakları (kulüp temsilcisi ve ders yükleme gerektirir) bu koşuda sınanmadı.
 - Her kontrol ilgili uçlara tek bir yetki bağlamı ve tek veri kümesiyle uygulandı.
 
-**Bilgi notu (güvenlik, #37 → #399):** Bulgu: 21 Aralık prod kontrolünde `/docs` 200 döndü ve güvenlik başlıkları yoktu. #399 / PR #401 ile düzeltildi: prod'da `/docs`, `/redoc`, `/openapi.json` kapatılır (404); her yanıta `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, prod'da ayrıca HSTS eklenir; uvicorn `--no-server-header` ile başlar. Testlerle doğrulandı; deploy sonrası prod doğrulaması bekliyor.
+**Bilgi notu (güvenlik, #37 → #399):** Bulgu: 21 Aralık prod kontrolünde `/docs` 200 döndü ve güvenlik başlıkları yoktu. #399 / PR #401 ile düzeltildi: prod'da `/docs`, `/redoc`, `/openapi.json` kapatılır (404); her yanıta `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, prod'da ayrıca HSTS eklenir; uvicorn `--no-server-header` ile başlar. Testlerle doğrulandı. Prod kontrolü (22 Aralık 2026, `/health` commit `b602a4a`, PR #401 merge commit'i): `/docs` 404; `GET /api/v1/health` yanıtında `strict-transport-security: max-age=31536000; includeSubDomains`, `x-content-type-options: nosniff`, `x-frame-options: DENY` var; `server: railway-hikari` (uvicorn değil). `/redoc`, `/openapi.json` ve `Referrer-Policy` prod'da ayrıca kontrol edilmedi.
 
 ## 7. Bulunan Hatalar
 
