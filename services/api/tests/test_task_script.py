@@ -353,3 +353,19 @@ def test_failing_branch_command_ends_with_a_message_not_a_traceback(
     assert task.cmd_start("141", False, False) == 1
 
     assert "[HATA] Branch açılamadı" in capsys.readouterr().err
+
+
+@needs_git
+@pytest.mark.parametrize("worktree", [False, True], ids=["checkout", "worktree"])
+def test_start_says_that_no_pr_was_opened(
+    task: ModuleType,
+    repo: SimpleNamespace,
+    capsys: pytest.CaptureFixture[str],
+    worktree: bool,
+) -> None:
+    """#94: `start` PR açmaz. Bunu yazmazsa agent'lar PR'ın açıldığını varsayıyor."""
+    _start(task, worktree)
+
+    out = capsys.readouterr().out
+    assert "PR açılmadı" in out
+    assert "gh pr create --draft" in out
