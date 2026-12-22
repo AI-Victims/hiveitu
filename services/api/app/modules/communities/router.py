@@ -185,7 +185,7 @@ def list_announcements(
     responses=error_responses(400, 401, 403, 404, 422),
     summary="Topluluğun üyeleri (ada göre, aranabilir)",
     description="Yalnızca üyeler, topluluğun moderatörleri ve adminler. Üye olmayan "
-    "moderatörler listede yer almaz.",
+    "moderatörler burada yer almaz; onlar için `/moderators`.",
 )
 def list_members(
     community_id: int,
@@ -215,6 +215,24 @@ def publish_announcement(
     db: Session = Depends(get_db),
 ) -> AnnouncementOut:
     return service.publish_announcement(db, user, community_id, payload)
+
+
+@router.get(
+    "/{community_id}/moderators",
+    response_model=Page[CommunityMemberOut],
+    responses=error_responses(400, 401, 403, 404, 422),
+    summary="Topluluğun moderatörleri (ada göre)",
+    description="Yalnızca üyeler, topluluğun moderatörleri ve adminler. Topluluğa üye olmayan "
+    "moderatörler de listelenir; `is_moderator` her öğede doğrudur.",
+)
+def list_moderators(
+    community_id: int,
+    params: CursorParams = Depends(),
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Page[CommunityMemberOut]:
+    page = service.list_moderators(db, user, community_id, params)
+    return Page[CommunityMemberOut](items=page.items, next_cursor=page.next_cursor)
 
 
 @router.put(

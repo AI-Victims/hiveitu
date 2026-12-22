@@ -9,7 +9,7 @@ from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, func, select, tuple_, update
+from sqlalchemy import ColumnElement, Select, and_, delete, func, select, tuple_, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, load_only, noload
 
@@ -311,6 +311,14 @@ def remove_moderator(db: Session, community_id: int, user_id: int) -> None:
     db.commit()
 
 
+def _moderates(community_id: int) -> ColumnElement[bool]:
+    """Topluluğa atanmış VE moderatör rolü var (`CommunityModerator` ile `User` birleştirilmiş)."""
+    return and_(
+        CommunityModerator.community_id == community_id,
+        User.roles.any(role=Role.COMMUNITY_MODERATOR.value),
+    )
+
+
 def _moderator_ids(db: Session, community_id: int, user_ids: list[int]) -> set[int]:
     """`user_ids` içinden bu topluluğa atanmış VE moderatör rolü olanlar, tek sorguyla."""
     if not user_ids:
@@ -319,11 +327,7 @@ def _moderator_ids(db: Session, community_id: int, user_ids: list[int]) -> set[i
         db.scalars(
             select(CommunityModerator.user_id)
             .join(User, User.id == CommunityModerator.user_id)
-            .where(
-                CommunityModerator.community_id == community_id,
-                CommunityModerator.user_id.in_(user_ids),
-                User.roles.any(role=Role.COMMUNITY_MODERATOR.value),
-            )
+            .where(_moderates(community_id), CommunityModerator.user_id.in_(user_ids))
         )
     )
 
@@ -389,6 +393,38 @@ def _contains_pattern(text: str) -> str:
     return f"%{text}%"
 
 
+def _listable_users() -> Select[tuple[User]]:
+    """Listelerde görünebilen hesaplar: etkin ve e-postası doğrulanmış."""
+    # Rolleri (`selectin`) ve diğer sütunları (e-posta, şifre özeti) yüklenmez.
+    return (
+        select(User)
+        .options(load_only(User.id, User.full_name), noload(User.roles))
+        .where(User.status == UserStatus.ACTIVE.value, User.email_verified_at.is_not(None))
+    )
+
+
+def list_moderators(
+    db: Session, user: CurrentUser, community_id: int, params: CursorParams
+) -> CursorPage[CommunityMemberOut]:
+    """Topluluğun moderatörleri, ada göre; topluluğa üye olmasalar da (#407). Erişim ve
+    listelenmeyen hesaplar `list_members` ile aynı."""
+    community = _community_or_404(db, community_id)
+    _require_access(db, user, community.id)
+    stmt = (
+        _listable_users()
+        .join(CommunityModerator, CommunityModerator.user_id == User.id)
+        .where(_moderates(community.id))
+    )
+    page = paginate(db, stmt, params, order_by=(User.full_name, User.id), descending=False)
+    return CursorPage(
+        items=[
+            CommunityMemberOut(id=u.id, full_name=u.full_name, is_moderator=True)
+            for u in page.items
+        ],
+        next_cursor=page.next_cursor,
+    )
+
+
 def list_members(
     db: Session, user: CurrentUser, community_id: int, params: CursorParams, q: str | None
 ) -> CursorPage[CommunityMemberOut]:
@@ -397,16 +433,10 @@ def list_members(
     büyük/küçük harf ayırmadan arar."""
     community = _community_or_404(db, community_id)
     _require_access(db, user, community.id)
-    # Üyelerin rolleri (`selectin`) ve diğer sütunları (e-posta, şifre özeti) yüklenmez.
     stmt = (
-        select(User)
-        .options(load_only(User.id, User.full_name), noload(User.roles))
+        _listable_users()
         .join(CommunityMember, CommunityMember.user_id == User.id)
-        .where(
-            CommunityMember.community_id == community.id,
-            User.status == UserStatus.ACTIVE.value,
-            User.email_verified_at.is_not(None),
-        )
+        .where(CommunityMember.community_id == community.id)
     )
     query = " ".join((q or "").split())
     if query:
