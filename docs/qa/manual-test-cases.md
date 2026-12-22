@@ -303,9 +303,9 @@
 #### MT-US02-03 — Admin'in yaptığı rol değişikliği kullanıcının sonraki isteğinde geçerli olur (#101)
 
 - **Ön koşul:** `admin` ve `ogrenci-b` web'de, iki ayrı tarayıcıda giriş yapmış.
-- **Admin ekranı yoksa:** `ogrenci-b`'ye önce `manage_users.py set-roles <email> student community_moderator` ile rol
-  verilir (§7.4, #95). X topluluğunun moderatörlüğü 1. ve 3. adımlarda `PUT` / `DELETE
-  /api/v1/communities/{id}/moderators/{user_id}` ile verilip alınır (#101).
+- **Atama:** `admin`, moderatörü X topluluğunun sayfasındaki üye listesinden atar ve kaldırır (API: `PUT` / `DELETE
+  /api/v1/communities/{id}/moderators/{user_id}`). Atama moderatör rolünü kendisi verir; önce `manage_users.py` ile rol
+  vermek gerekmez (#407). Atamayı kaldırmak rolü geri almaz.
 - **Adımlar:**
   1. `admin` ile `ogrenci-b`'ye X topluluğunun moderatör rolünü ver.
   2. `ogrenci-b`'nin tarayıcısında, çıkış yapmadan X topluluğunu yeniden yükle.
