@@ -18,9 +18,11 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    func,
+    select,
 )
 from sqlalchemy.ext.hybrid import hybrid_property
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.db.base import Base
@@ -99,6 +101,11 @@ class ModerationItem(Base):
     report_count: Mapped[int] = mapped_column(Integer, default=0)
     # Son bildirim; hiç bildirilmemiş öğede AI'ın işaretlediği an.
     last_reported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Son reddetme ve o andaki `report_count` (#422). Reddetme zamanı bilinmeyen eski satırlarda
+    # `dismissed_at` boş, sayı doludur. `server_default`: deploy sırasında eski sürüm bu sütunu
+    # bilmeden satır ekler.
+    dismissed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    dismissed_report_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     removed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Kaldırılan metnin kopyası (§6.4): sonraki değişiklikler kaydı etkilemez.
@@ -115,6 +122,11 @@ class ModerationItem(Base):
     @classmethod
     def _open_rank_expression(cls) -> ColumnElement[int]:
         return (cls.state == ItemState.OPEN).cast(Integer)
+
+    @hybrid_property
+    def new_report_count(self) -> int:
+        """Son reddetmeden sonraki bildirimler; hiç reddedilmemiş öğede hepsi."""
+        return self.report_count - self.dismissed_report_count
 
 
 class ModerationReport(Base):
@@ -201,3 +213,21 @@ class ModerationFlag(Base):
     category: Mapped[str] = mapped_column(String(_TYPE_MAX))
     reason: Mapped[str] = mapped_column(String(REASON_MAX))
     flagged_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+# AI'ın işaretlediği sürümlerin en yüksek puanı; işaret yoksa 0 (#422). `paginate` cursor için
+# değeri nesneden de okur, bu yüzden hybrid değil. `deferred`: yalnızca isteyen sorgu (`undefer`)
+# yükler; kilitli okumalar işaret tablosuna dokunmaz.
+ModerationItem.max_flag_score = column_property(
+    func.coalesce(
+        select(func.max(ModerationFlag.score))
+        .where(
+            ModerationFlag.item_type == ModerationItem.item_type,
+            ModerationFlag.item_id == ModerationItem.item_id,
+        )
+        .correlate_except(ModerationFlag)
+        .scalar_subquery(),
+        0,
+    ),
+    deferred=True,
+)

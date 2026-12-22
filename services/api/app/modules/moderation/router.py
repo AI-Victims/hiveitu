@@ -10,8 +10,16 @@ from app.modules.auth.public import CurrentUser, get_current_user, require_roles
 from app.modules.users.public import Role
 
 from . import service
-from .models import ItemState
-from .schemas import QueueItemOut, ReportIn, ReportOut, UncheckedItemOut
+from .models import ItemState, ItemType
+from .schemas import (
+    INT_MAX,
+    QueueItemOut,
+    QueueSort,
+    QueueSource,
+    ReportIn,
+    ReportOut,
+    UncheckedItemOut,
+)
 
 # Prefix yok: bildirme `/reports`, kuyruk `/moderation/...` altındadır.
 router = APIRouter(tags=["moderation"])
@@ -47,17 +55,58 @@ def create_report(
     summary="Moderasyon kuyruğu",
     description=(
         "Moderatör yalnızca atandığı toplulukların öğelerini, admin hepsini görür. Önce açık "
-        "öğeler, sonra son bildirim zamanı (yeni üstte)."
+        "öğeler, sonra seçilen sıralama; eşitlikte son bildirim zamanı (yeni üstte). Filtreler "
+        "birlikte uygulanır. Cursor yalnızca üretildiği `sort` ile geçerlidir (400 "
+        "`INVALID_CURSOR`)."
     ),
 )
 def list_queue(
     state: ItemState | None = Query(default=None, description="Verilmezse her durum."),
     community_id: int | None = Query(default=None),
+    sort: QueueSort = Query(
+        default=QueueSort.NEWEST,
+        description="`newest`: son bildirim; `reports`: yeni bildirim sayısı; `ai_score`: AI "
+        "işaretlerinin en yüksek puanı.",
+    ),
+    item_type: ItemType | None = Query(default=None),
+    source: QueueSource | None = Query(
+        default=None,
+        description="`reported`: en az bir kez bildirilmiş; `ai`: AI'ın işaretlediği. İkisi "
+        "birden olan öğe ikisinde de çıkar.",
+    ),
+    min_reports: int | None = Query(
+        default=None,
+        ge=1,
+        le=INT_MAX,
+        description="Son reddetmeden sonraki en az bildirim sayısı (`new_report_count`).",
+    ),
+    min_ai_score: float | None = Query(
+        default=None,
+        ge=0,
+        le=1,
+        description="AI işaretlerinin en yüksek puanı en az bu kadar; işareti olmayan öğe 0.",
+    ),
+    reopened: bool = Query(
+        default=False,
+        description="`true`: yalnızca reddedildikten sonra yeniden bildirilmiş açık öğeler.",
+    ),
     params: CursorParams = Depends(),
     user: CurrentUser = Depends(_moderators),
     db: Session = Depends(get_db),
 ) -> Page[QueueItemOut]:
-    page = service.list_queue(db, user, params, state=state, community_id=community_id)
+    page = service.list_queue(
+        db,
+        user,
+        params,
+        state=state,
+        community_id=community_id,
+        sort=sort,
+        item_type=item_type,
+        source=source,
+        min_reports=min_reports,
+        min_ai_score=min_ai_score,
+        reopened=reopened,
+    )
     return Page[QueueItemOut](items=page.items, next_cursor=page.next_cursor)
 
 

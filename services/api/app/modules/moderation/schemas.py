@@ -1,6 +1,7 @@
 """Bildirme ve moderasyon kuyruğu istek/yanıt şemaları (API sözleşmesinin kaynağı)."""
 
 from datetime import UTC, datetime
+from enum import StrEnum
 from typing import Annotated, Self
 
 from pydantic import (
@@ -15,7 +16,7 @@ from pydantic import (
 
 from .models import NO_VERSION, REASON_MAX, ItemState, ItemType
 
-_INT_MAX = 2**31 - 1  # MySQL INT
+INT_MAX = 2**31 - 1  # MySQL INT
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -42,13 +43,28 @@ AnswerVersion = Annotated[
 ]
 
 
+class QueueSort(StrEnum):
+    """Kuyruk sıralaması; açık öğeler her zaman önce gelir (#422)."""
+
+    NEWEST = "newest"
+    REPORTS = "reports"
+    AI_SCORE = "ai_score"
+
+
+class QueueSource(StrEnum):
+    """Öğenin kuyruğa nasıl girdiği; hem bildirilen hem işaretlenen öğe ikisine de uyar."""
+
+    REPORTED = "reported"
+    AI = "ai"
+
+
 class ReportIn(BaseModel):
     item_type: ItemType
-    item_id: int = Field(ge=1, le=_INT_MAX, description="Cevapta `qa_id`.")
+    item_id: int = Field(ge=1, le=INT_MAX, description="Cevapta `qa_id`.")
     answer_version: int | None = Field(
         default=None,
         ge=1,
-        le=_INT_MAX,
+        le=INT_MAX,
         description="Bildirilen cevabın sürümü: `answer` için zorunlu, diğer türlerde verilmez.",
     )
     reason: Annotated[
@@ -78,6 +94,14 @@ class PersonOut(BaseModel):
 
     id: int
     full_name: str
+
+
+class ContentAuthorOut(BaseModel):
+    """İçeriğin sahibi (#422). `PersonOut`'tan ayrı: bildirenin e-postası hiç dönmez."""
+
+    id: int
+    full_name: str
+    email: str | None = Field(description="Yalnızca isteyen admin ise dolu.")
 
 
 class QueueReportOut(BaseModel):
@@ -117,13 +141,23 @@ class QueueItemOut(BaseModel):
     item_id: int
     answer_version: AnswerVersion
     community_id: int | None
+    author: ContentAuthorOut | None = Field(
+        description="İçeriğin sahibi. Asistan cevabında ve içerik bulunamazsa boş."
+    )
     state: ItemState
     report_count: int = Field(
         description="Öğeyi yalnızca AI işaretlediyse ya da bir moderatör kuyruğa aldıysa 0."
     )
+    new_report_count: int = Field(
+        description="Son reddetmeden sonraki bildirimler; hiç reddedilmemiş öğede `report_count`."
+    )
     last_reported_at: UtcDatetime = Field(
         description="Son bildirim; hiç bildirilmemiş öğede AI'ın işaretlediği ya da "
         "moderatörün kuyruğa aldığı an."
+    )
+    dismissed_at: UtcDatetime | None = Field(
+        description="Son reddetme; öğe yeniden açılsa da kalır. Hiç reddedilmediyse ya da zamanı "
+        "bilinmiyorsa boş."
     )
     reports: list[QueueReportOut] = Field(description="Eskiden yeniye.")
     reported_texts: list[ReportedTextOut] = Field(
@@ -162,6 +196,9 @@ class UncheckedItemOut(BaseModel):
     item_type: ItemType
     item_id: int
     community_id: int | None
+    author: ContentAuthorOut | None = Field(
+        description="İçeriğin sahibi. Asistan cevabında ve içerik bulunamazsa boş."
+    )
     current_text: str | None = Field(description="İçerik kaldırıldıysa ya da silindiyse boş.")
     check_started_at: UtcDatetime = Field(description="Son denemenin başladığı an.")
     invalid_answers: int = Field(

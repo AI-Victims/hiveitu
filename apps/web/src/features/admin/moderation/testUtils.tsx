@@ -93,9 +93,12 @@ export function queueItem(overrides: Partial<QueueItem> = {}): QueueItem {
     item_id: 501,
     answer_version: null,
     community_id: 7,
+    author: { id: 21, full_name: "Can Demir", email: null },
     state: "open",
     report_count: 2,
+    new_report_count: 2,
     last_reported_at: "2026-12-10T10:00:00Z",
+    dismissed_at: null,
     reports: [
       {
         reporter: { id: 3, full_name: "Ayşe Yılmaz" },
@@ -129,6 +132,7 @@ export function uncheckedItem(overrides: Partial<UncheckedItem> = {}): Unchecked
     item_type: "thread",
     item_id: 900,
     community_id: 7,
+    author: { id: 21, full_name: "Can Demir", email: null },
     current_text: "Kontrol edilemeyen başlık",
     check_started_at: "2026-12-11T08:00:00Z",
     invalid_answers: 2,

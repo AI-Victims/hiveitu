@@ -1,9 +1,9 @@
-import { Alert, Button, Stack } from "@mui/material";
+import { Alert, Button, Stack, Typography } from "@mui/material";
 import { type ReactNode, useSyncExternalStore } from "react";
 import { Link as RouterLink } from "react-router-dom";
 
 import { hasSession, subscribeAuth } from "../../../auth";
-import type { ItemType } from "../api";
+import type { ItemType, QueueItem } from "../api";
 
 /** Uzun kelimeler 360 px'te yatay kaydırma yaratmasın. */
 export const wrapText = { overflowWrap: "anywhere", wordBreak: "break-word", whiteSpace: "pre-wrap" } as const;
@@ -30,6 +30,16 @@ export function categoryLabel(category: string): string {
 
 export function formatDate(value: string): string {
   return new Date(value).toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" });
+}
+
+/** İçeriğin sahibi. E-postayı sunucu yalnızca yöneticiye gönderir. */
+export function AuthorLine({ author }: { author: QueueItem["author"] }) {
+  if (!author) return null;
+  return (
+    <Typography variant="body2" color="text.secondary" sx={wrapText}>
+      {`Yazan: ${author.full_name}${author.email ? ` · ${author.email}` : ""}`}
+    </Typography>
+  );
 }
 
 /** Oturum yoksa çocukları render etmez; böylece hiçbir istek atılmaz. */

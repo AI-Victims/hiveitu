@@ -151,6 +151,15 @@ class World:
             )
             return [tuple(row) for row in rows]
 
+    def new_reports(self) -> int:
+        """Son reddetmeden sonraki bildirimler (#422)."""
+        with Session(self.engine) as check:
+            return check.scalar(
+                select(ModerationItem.report_count - ModerationItem.dismissed_report_count).where(
+                    ModerationItem.item_id == self.thread_id
+                )
+            )
+
     def report_rows(self) -> int:
         with Session(self.engine) as check:
             return check.scalar(
@@ -258,6 +267,20 @@ def test_report_during_an_uncommitted_dismissal_reopens_the_item(world: World) -
     assert world.outcome == {"ilk": "ok", "ikinci": "ok"}
     assert world.items() == [("open", 2)]
     assert world.report_rows() == 2
+    assert world.new_reports() == 1
+
+
+def test_dismissal_during_an_uncommitted_report_counts_it_as_seen(world: World) -> None:
+    """Reddetme bildirimi bekler ve güncel toplamı yazar; eski sayıyı yazsaydı reddedilmiş öğede
+    yeni bildirim kalırdı (#422)."""
+    world.report_now("bir")
+
+    world.race(world.report("iki"), world.dismiss())
+
+    assert world.outcome == {"ilk": "ok", "ikinci": "ok"}
+    assert world.items() == [("dismissed", 2)]
+    assert world.report_rows() == 2
+    assert world.new_reports() == 0
 
 
 def test_two_removals_send_one_notice(world: World) -> None:

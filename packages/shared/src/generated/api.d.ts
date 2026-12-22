@@ -1064,7 +1064,7 @@ export interface paths {
         };
         /**
          * Moderasyon kuyruğu
-         * @description Moderatör yalnızca atandığı toplulukların öğelerini, admin hepsini görür. Önce açık öğeler, sonra son bildirim zamanı (yeni üstte).
+         * @description Moderatör yalnızca atandığı toplulukların öğelerini, admin hepsini görür. Önce açık öğeler, sonra seçilen sıralama; eşitlikte son bildirim zamanı (yeni üstte). Filtreler birlikte uygulanır. Cursor yalnızca üretildiği `sort` ile geçerlidir (400 `INVALID_CURSOR`).
          */
         get: operations["moderation_list_queue"];
         put?: never;
@@ -2224,6 +2224,21 @@ export interface components {
              * @example Bilgisayar Mühendisliğine Giriş
              */
             name: string;
+        };
+        /**
+         * ContentAuthorOut
+         * @description İçeriğin sahibi (#422). `PersonOut`'tan ayrı: bildirenin e-postası hiç dönmez.
+         */
+        ContentAuthorOut: {
+            /**
+             * Email
+             * @description Yalnızca isteyen admin ise dolu.
+             */
+            email: string | null;
+            /** Full Name */
+            full_name: string;
+            /** Id */
+            id: number;
         };
         /** CourseDetailOut */
         CourseDetailOut: {
@@ -3528,6 +3543,8 @@ export interface components {
              * @description Cevabın sürümü; cevap dışındaki türlerde `null`. `POST /reports`'a olduğu gibi gönderilebilir.
              */
             answer_version: number | null;
+            /** @description İçeriğin sahibi. Asistan cevabında ve içerik bulunamazsa boş. */
+            author: components["schemas"]["ContentAuthorOut"] | null;
             /** Community Id */
             community_id: number | null;
             /**
@@ -3535,6 +3552,11 @@ export interface components {
              * @description Öğe kaldırıldıysa ya da kaynağı (ör. cevabın dokümanı) silindiyse boş.
              */
             current_text: string | null;
+            /**
+             * Dismissed At
+             * @description Son reddetme; öğe yeniden açılsa da kalır. Hiç reddedilmediyse ya da zamanı bilinmiyorsa boş.
+             */
+            dismissed_at: string | null;
             /**
              * Id
              * @description Kaldırma ve reddetme uçlarında kullanılan kimlik.
@@ -3549,6 +3571,11 @@ export interface components {
              * @description Son bildirim; hiç bildirilmemiş öğede AI'ın işaretlediği ya da moderatörün kuyruğa aldığı an.
              */
             last_reported_at: string;
+            /**
+             * New Report Count
+             * @description Son reddetmeden sonraki bildirimler; hiç reddedilmemiş öğede `report_count`.
+             */
+            new_report_count: number;
             /** Removed At */
             removed_at: string | null;
             removed_by: components["schemas"]["PersonOut"] | null;
@@ -3590,6 +3617,18 @@ export interface components {
             reason: string;
             reporter: components["schemas"]["PersonOut"];
         };
+        /**
+         * QueueSort
+         * @description Kuyruk sıralaması; açık öğeler her zaman önce gelir (#422).
+         * @enum {string}
+         */
+        QueueSort: "newest" | "reports" | "ai_score";
+        /**
+         * QueueSource
+         * @description Öğenin kuyruğa nasıl girdiği; hem bildirilen hem işaretlenen öğe ikisine de uyar.
+         * @enum {string}
+         */
+        QueueSource: "reported" | "ai";
         /** RefreshIn */
         RefreshIn: {
             /** Refresh Token */
@@ -3789,6 +3828,8 @@ export interface components {
          * @description AI'ın kontrol edemediği ve kuyrukta olmayan içerik (ADR-0013 §6.7).
          */
         UncheckedItemOut: {
+            /** @description İçeriğin sahibi. Asistan cevabında ve içerik bulunamazsa boş. */
+            author: components["schemas"]["ContentAuthorOut"] | null;
             /**
              * Check Started At
              * Format: date-time
@@ -7718,6 +7759,17 @@ export interface operations {
                 /** @description Verilmezse her durum. */
                 state?: components["schemas"]["ItemState"] | null;
                 community_id?: number | null;
+                /** @description `newest`: son bildirim; `reports`: yeni bildirim sayısı; `ai_score`: AI işaretlerinin en yüksek puanı. */
+                sort?: components["schemas"]["QueueSort"];
+                item_type?: components["schemas"]["ItemType"] | null;
+                /** @description `reported`: en az bir kez bildirilmiş; `ai`: AI'ın işaretlediği. İkisi birden olan öğe ikisinde de çıkar. */
+                source?: components["schemas"]["QueueSource"] | null;
+                /** @description Son reddetmeden sonraki en az bildirim sayısı (`new_report_count`). */
+                min_reports?: number | null;
+                /** @description AI işaretlerinin en yüksek puanı en az bu kadar; işareti olmayan öğe 0. */
+                min_ai_score?: number | null;
+                /** @description `true`: yalnızca reddedildikten sonra yeniden bildirilmiş açık öğeler. */
+                reopened?: boolean;
                 /** @description Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın. */
                 cursor?: string | null;
                 /** @description Sayfa başına öğe sayısı (en fazla 100). */

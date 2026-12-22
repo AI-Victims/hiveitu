@@ -1,9 +1,9 @@
-import { Box, Button, Card, CardActions, CardContent, Chip, Stack, Typography } from "@mui/material";
+import { Box, Button, Card, CardActions, CardContent, Checkbox, Chip, Stack, Typography } from "@mui/material";
 
 import type { ReactNode } from "react";
 
 import type { ItemState, QueueItem } from "../api";
-import { TYPE_LABELS, categoryLabel, formatDate, wrapText } from "./common";
+import { AuthorLine, TYPE_LABELS, categoryLabel, formatDate, wrapText } from "./common";
 
 const STATE_LABELS: Record<ItemState, string> = {
   open: "Açık",
@@ -14,9 +14,23 @@ const STATE_LABELS: Record<ItemState, string> = {
 type Props = {
   item: QueueItem;
   busy: boolean;
+  selected: boolean;
+  onSelect: (item: QueueItem, selected: boolean) => void;
   onRemove: (item: QueueItem) => void;
   onDismiss: (item: QueueItem) => void;
+  onCommunity: (communityId: number) => void;
 };
+
+/** Daha önce reddedilmiş açık öğede toplamın kaçının yeni olduğu da yazılır. */
+function reportCountText(item: QueueItem): string {
+  if (item.report_count === 0) return "Bildirim yok; AI işaretledi ya da bir moderatör kuyruğa aldı.";
+  const total = `${item.report_count} bildirim`;
+  // Bildirimi yokken reddedilen öğede toplam ile yeni sayı eşittir; zamanı bilinmeyen eski
+  // reddetmede ise yalnızca sayılar farklıdır.
+  const dismissedBefore = item.dismissed_at !== null || item.new_report_count !== item.report_count;
+  if (item.state !== "open" || !dismissedBefore) return total;
+  return `${total} · ${item.new_report_count > 0 ? `${item.new_report_count} yeni` : "yeni bildirim yok"}`;
+}
 
 type AiFlag = QueueItem["ai_flags"][number];
 
@@ -45,7 +59,29 @@ function AiFlagInfo({ flag }: { flag: AiFlag }): ReactNode {
   );
 }
 
-export function QueueItemCard({ item, busy, onRemove, onDismiss }: Props) {
+function CommunityButton({
+  id,
+  disabled,
+  onClick,
+}: {
+  id: number;
+  disabled: boolean;
+  onClick: (id: number) => void;
+}) {
+  return (
+    <Button
+      size="small"
+      title="Bu topluluğa göre süz"
+      disabled={disabled}
+      onClick={() => onClick(id)}
+      sx={{ minHeight: 44 }}
+    >
+      Topluluk no: {id}
+    </Button>
+  );
+}
+
+export function QueueItemCard({ item, busy, selected, onSelect, onRemove, onDismiss, onCommunity }: Props) {
   const label = TYPE_LABELS[item.item_type];
   const removed = item.state === "removed";
   const shownText = item.current_text ?? item.removed_text;
@@ -64,14 +100,23 @@ export function QueueItemCard({ item, busy, onRemove, onDismiss }: Props) {
       <CardContent>
         <Stack spacing={1.5}>
           <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
+            {item.state === "open" && (
+              <Checkbox
+                checked={selected}
+                disabled={busy}
+                onChange={(_, checked) => onSelect(item, checked)}
+                slotProps={{ input: { "aria-label": `${label} (kayıt ${item.id}) seç` } }}
+                sx={{ minWidth: 44, minHeight: 44 }}
+              />
+            )}
             <Chip size="small" color="primary" label={label} />
             <Chip size="small" variant="outlined" label={STATE_LABELS[item.state]} />
             {item.community_id !== null && (
-              <Typography variant="caption" color="text.secondary">
-                Topluluk no: {item.community_id}
-              </Typography>
+              <CommunityButton id={item.community_id} disabled={busy} onClick={onCommunity} />
             )}
           </Stack>
+
+          <AuthorLine author={item.author} />
 
           {item.current_text !== null ? (
             <TextBlock title="Şu anki metin" text={item.current_text} flags={flagsOfCurrent} />
@@ -113,10 +158,13 @@ export function QueueItemCard({ item, busy, onRemove, onDismiss }: Props) {
 
           <Box>
             <Typography variant="subtitle2">
-              {item.report_count > 0
-                ? `${item.report_count} bildirim`
-                : "Bildirim yok; AI işaretledi ya da bir moderatör kuyruğa aldı."}
+              {reportCountText(item)}
             </Typography>
+            {item.dismissed_at !== null && (
+              <Typography variant="body2" color="text.secondary">
+                Son reddetme: {formatDate(item.dismissed_at)}
+              </Typography>
+            )}
             {item.reports.length > 0 && (
               <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
                 {item.reports.map((report) => (

@@ -9,17 +9,17 @@ açılmaz ve yazara tek bildirim gider.
 """
 
 from collections import defaultdict
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from sqlalchemy import Select, exists, or_, select, tuple_, update
 from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, undefer
 
-from app.core.errors import ConflictError, ForbiddenError, NotFoundError
-from app.core.pagination import CursorPage, CursorParams, paginate
+from app.core.errors import BadRequestError, ConflictError, ForbiddenError, NotFoundError
+from app.core.pagination import INVALID_CURSOR, CursorPage, CursorParams, paginate
 from app.modules.auth.public import CurrentUser
 from app.modules.communities.public import (
     ensure_community_for_course,
@@ -43,7 +43,7 @@ from app.modules.slides.public import (
     get_reportable_answers,
     remove_answer,
 )
-from app.modules.users.public import Role
+from app.modules.users.public import Role, User
 
 from .models import (
     NO_VERSION,
@@ -57,9 +57,12 @@ from .models import (
 )
 from .schemas import (
     AiFlagOut,
+    ContentAuthorOut,
     PersonOut,
     QueueItemOut,
     QueueReportOut,
+    QueueSort,
+    QueueSource,
     ReportedTextOut,
     ReportIn,
     UncheckedItemOut,
@@ -122,6 +125,32 @@ def _contents(db: Session, item_type: str, item_ids: Collection[int]) -> dict[in
             is_removed=content.is_removed,
         )
         for item_id, content in read(db, item_ids).items()
+    }
+
+
+def _contents_by_type(
+    db: Session, rows: Iterable[ModerationItem | ModerationCheck]
+) -> dict[str, dict[int, _Content]]:
+    ids: dict[str, set[int]] = defaultdict(set)
+    for row in rows:
+        ids[row.item_type].add(row.item_id)
+    return {item_type: _contents(db, item_type, found) for item_type, found in ids.items()}
+
+
+def _authors(
+    db: Session, user: CurrentUser, contents: dict[str, dict[int, _Content]]
+) -> dict[int, ContentAuthorOut]:
+    """İçeriklerin sahipleri, kullanıcı id'siyle; tek sorgu. E-postayı yalnızca admin görür."""
+    ids = {c.author_id for found in contents.values() for c in found.values() if c.author_id}
+    if not ids:
+        return {}
+    sees_email = Role.ADMIN in user.roles
+    rows = db.execute(select(User.id, User.full_name, User.email).where(User.id.in_(ids)))
+    return {
+        row.id: ContentAuthorOut(
+            id=row.id, full_name=row.full_name, email=row.email if sees_email else None
+        )
+        for row in rows
     }
 
 
@@ -268,7 +297,8 @@ def report_item(db: Session, user: CurrentUser, payload: ReportIn) -> Moderation
 # ---------------------------------------------------------------------------
 # Kuyruk (FR-42)
 # ---------------------------------------------------------------------------
-def _queue_outs(db: Session, items: list[ModerationItem]) -> list[QueueItemOut]:
+def _queue_outs(db: Session, user: CurrentUser, items: list[ModerationItem]) -> list[QueueItemOut]:
+    """`user`: yanıtı isteyen; yazarın e-postasını görüp görmeyeceğini belirler."""
     reports: dict[int, list[ModerationReport]] = defaultdict(list)
     for report in db.scalars(
         select(ModerationReport)
@@ -327,11 +357,13 @@ def _queue_outs(db: Session, items: list[ModerationItem]) -> list[QueueItemOut]:
             return {}
         return {"ai_score": check.score, "ai_category": check.category, "ai_reason": check.reason}
 
-    ids_by_type: dict[str, set[int]] = defaultdict(set)
-    for item in items:
-        if item.state != ItemState.REMOVED:
-            ids_by_type[item.item_type].add(item.item_id)
-    contents = {item_type: _contents(db, item_type, ids) for item_type, ids in ids_by_type.items()}
+    # Kaldırılmış öğeler de okunur: metinleri gösterilmez, yazarları gösterilir.
+    contents = _contents_by_type(db, items)
+    authors = _authors(db, user, contents)
+
+    def author(item: ModerationItem) -> ContentAuthorOut | None:
+        content = contents[item.item_type].get(item.item_id)
+        return None if content is None else authors.get(content.author_id)
 
     def current_text(item: ModerationItem) -> str | None:
         if item.state == ItemState.REMOVED:
@@ -348,9 +380,12 @@ def _queue_outs(db: Session, items: list[ModerationItem]) -> list[QueueItemOut]:
             item_id=item.item_id,
             answer_version=item.answer_version,
             community_id=item.community_id,
+            author=author(item),
             state=ItemState(item.state),
             report_count=item.report_count,
+            new_report_count=item.new_report_count,
             last_reported_at=item.last_reported_at,
+            dismissed_at=item.dismissed_at,
             reports=[QueueReportOut.model_validate(r) for r in reports[item.id]],
             reported_texts=texts(item),
             current_text=current_text(item),
@@ -382,6 +417,30 @@ def _only_visible[T](
     return stmt
 
 
+# Açık öğelerden sonraki sıralama anahtarı; `newest`'te yalnızca son bildirim zamanı.
+_SORT_KEYS = {
+    QueueSort.NEWEST: (),
+    QueueSort.REPORTS: (ModerationItem.new_report_count,),
+    QueueSort.AI_SCORE: (ModerationItem.max_flag_score,),
+}
+
+
+def _cursor_prefix(sort: QueueSort) -> str:
+    """Cursor'ın sıralaması. `paginate` yalnızca değerlerin sayısına ve tipine bakar: önek olmasa
+    `reports` cursor'ı `ai_score`'da kabul edilir ve yanlış yerden sürerdi. `newest` öneksizdir."""
+    return "" if sort is QueueSort.NEWEST else f"{sort}."
+
+
+def _own_cursor(params: CursorParams, sort: QueueSort) -> CursorParams:
+    """Cursor'ı öneksiz döner; başka bir sıralamanınsa 400."""
+    if params.cursor is None:
+        return params
+    head, dot, cursor = params.cursor.rpartition(".")
+    if head + dot != _cursor_prefix(sort) or not cursor:
+        raise BadRequestError(INVALID_CURSOR, "Sayfa imleci geçersiz.")
+    return CursorParams(cursor=cursor, limit=params.limit)
+
+
 def list_queue(
     db: Session,
     user: CurrentUser,
@@ -389,18 +448,56 @@ def list_queue(
     *,
     state: ItemState | None,
     community_id: int | None,
+    sort: QueueSort,
+    item_type: ItemType | None,
+    source: QueueSource | None,
+    min_reports: int | None,
+    min_ai_score: float | None,
+    reopened: bool,
 ) -> CursorPage[QueueItemOut]:
-    """Önce açık öğeler, sonra son bildirim zamanı (yeni üstte)."""
+    """Önce açık öğeler, sonra `sort`; eşitlikte son bildirim zamanı (yeni üstte)."""
     stmt = _only_visible(db, user, select(ModerationItem), ModerationItem, community_id)
     if state is not None:
         stmt = stmt.where(ModerationItem.state == state)
+    if item_type is not None:
+        stmt = stmt.where(ModerationItem.item_type == item_type)
+    if source is QueueSource.REPORTED:
+        stmt = stmt.where(ModerationItem.report_count > 0)
+    elif source is QueueSource.AI:
+        stmt = stmt.where(
+            exists().where(
+                ModerationFlag.item_type == ModerationItem.item_type,
+                ModerationFlag.item_id == ModerationItem.item_id,
+            )
+        )
+    if min_reports is not None:
+        stmt = stmt.where(ModerationItem.new_report_count >= min_reports)
+    if min_ai_score is not None:
+        stmt = stmt.where(ModerationItem.max_flag_score >= min_ai_score)
+    if reopened:
+        stmt = stmt.where(
+            ModerationItem.state == ItemState.OPEN,
+            # Zamanı bilinmeyen eski reddetmelerde yalnızca sayı doludur.
+            or_(
+                ModerationItem.dismissed_at.is_not(None), ModerationItem.dismissed_report_count > 0
+            ),
+            ModerationItem.new_report_count > 0,
+        )
+    if sort is QueueSort.AI_SCORE:
+        stmt = stmt.options(undefer(ModerationItem.max_flag_score))
     page = paginate(
         db,
         stmt,
-        params,
-        order_by=(ModerationItem.open_rank, ModerationItem.last_reported_at, ModerationItem.id),
+        _own_cursor(params, sort),
+        order_by=(
+            ModerationItem.open_rank,
+            *_SORT_KEYS[sort],
+            ModerationItem.last_reported_at,
+            ModerationItem.id,
+        ),
     )
-    return CursorPage(items=_queue_outs(db, page.items), next_cursor=page.next_cursor)
+    next_cursor = page.next_cursor and _cursor_prefix(sort) + page.next_cursor
+    return CursorPage(items=_queue_outs(db, user, page.items), next_cursor=next_cursor)
 
 
 # ---------------------------------------------------------------------------
@@ -429,10 +526,12 @@ def list_unchecked(
         order_by=(ModerationCheck.id,),
         descending=False,
     )
-    ids_by_type: dict[str, set[int]] = defaultdict(set)
-    for check in page.items:
-        ids_by_type[check.item_type].add(check.item_id)
-    contents = {item_type: _contents(db, item_type, ids) for item_type, ids in ids_by_type.items()}
+    contents = _contents_by_type(db, page.items)
+    authors = _authors(db, user, contents)
+
+    def author(check: ModerationCheck) -> ContentAuthorOut | None:
+        content = contents[check.item_type].get(check.item_id)
+        return None if content is None else authors.get(content.author_id)
 
     def current_text(check: ModerationCheck) -> str | None:
         content = contents[check.item_type].get(check.item_id)
@@ -444,6 +543,7 @@ def list_unchecked(
             item_type=ItemType(check.item_type),
             item_id=check.item_id,
             community_id=check.community_id,
+            author=author(check),
             current_text=current_text(check),
             check_started_at=check.check_started_at,
             invalid_answers=check.invalid_answers,
@@ -491,7 +591,7 @@ def queue_unchecked(db: Session, user: CurrentUser, check_id: int) -> QueueItemO
         _reopen_if_dismissed(db, ItemType(check.item_type), check.item_id, now=_now())
         db.commit()
         db.refresh(item)
-    return _queue_outs(db, [item])[0]
+    return _queue_outs(db, user, [item])[0]
 
 
 # ---------------------------------------------------------------------------
@@ -556,7 +656,7 @@ def remove_item(db: Session, user: CurrentUser, moderation_item_id: int) -> Queu
     """
     item = _locked_item(db, user, moderation_item_id)
     if item.state == ItemState.REMOVED:
-        return _queue_outs(db, [item])[0]
+        return _queue_outs(db, user, [item])[0]
     text, author_id, removed_answer = _remove_content(db, item)
     item.state = ItemState.REMOVED
     item.removed_by = user.id
@@ -583,14 +683,20 @@ def remove_item(db: Session, user: CurrentUser, moderation_item_id: int) -> Queu
     if removed_answer is not None:
         delete_answer_vector(removed_answer.course_id, removed_answer.qa_id)
     db.refresh(item)
-    return _queue_outs(db, [item])[0]
+    return _queue_outs(db, user, [item])[0]
 
 
 def dismiss_item(db: Session, user: CurrentUser, moderation_item_id: int) -> QueueItemOut:
-    """Bildirimleri reddeder: içerik görünür kalır, öğe açık kuyruktan çıkar."""
+    """Bildirimleri reddeder: içerik görünür kalır, öğe açık kuyruktan çıkar. Zaten reddedilmişse
+    bir şey değişmez."""
     item = _locked_item(db, user, moderation_item_id)
     if item.state == ItemState.REMOVED:
         raise _item_removed()
+    if item.state == ItemState.DISMISSED:
+        return _queue_outs(db, user, [item])[0]
     item.state = ItemState.DISMISSED
+    item.dismissed_at = _now()
+    # Kilit altında okunan toplam: sonraki bildirimler yenidir (#422).
+    item.dismissed_report_count = item.report_count
     db.commit()
-    return _queue_outs(db, [item])[0]
+    return _queue_outs(db, user, [item])[0]
