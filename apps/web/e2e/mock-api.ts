@@ -210,7 +210,8 @@ export async function installApiMocks(page: Page): Promise<ApiMock> {
     }
 
     if (method === "GET" && path === "/api/v1/courses/demands/me") {
-      const items = state.demandAdded ? [demandFor(COURSES[0], state)] : [];
+      const demanded = COURSES.find((course) => course.id === 102);
+      const items = state.demandAdded && demanded ? [demandFor(demanded, state)] : [];
       await json(route, 200, { items, next_cursor: null });
       return;
     }
