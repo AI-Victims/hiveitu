@@ -161,6 +161,71 @@ describe("sorting and filters", () => {
   });
 });
 
+describe("filters that cannot match the chosen state", () => {
+  const minReports = () => screen.getByRole<HTMLSelectElement>("combobox", { name: "En az yeni bildirim" });
+  const reopened = () => screen.getByRole<HTMLInputElement>("checkbox", { name: "Yeniden bildirilenler" });
+  const state = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+  const NO_NEW_REPORTS = "Reddedilen öğelerde yeni bildirim olmaz.";
+  const ONLY_OPEN = "Yalnızca açık öğelerde kullanılabilir.";
+
+  beforeEach(() => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ source: "ai", minReports: 3, reopened: true }));
+  });
+
+  it("turns both off for dismissed items and applies them again afterwards", async () => {
+    await open();
+    openFilters();
+    await lastQuery({ limit: 20, state: "open", source: "ai", min_reports: 3, reopened: true });
+    expect([minReports().disabled, reopened().disabled]).toEqual([false, false]);
+    expect(screen.queryByText(NO_NEW_REPORTS)).toBeNull();
+    expect(screen.queryByText(ONLY_OPEN)).toBeNull();
+
+    state("Reddedilen");
+    await lastQuery({ limit: 20, state: "dismissed", source: "ai" });
+    expect([minReports().disabled, reopened().disabled]).toEqual([true, true]);
+    expect(filtersButton().textContent).toBe("Filtreler (1)");
+    expect(screen.getByText(NO_NEW_REPORTS)).toBeTruthy();
+    expect(screen.getByText(ONLY_OPEN)).toBeTruthy();
+
+    state("Açık");
+    await waitFor(() => expect(filtersButton().textContent).toBe("Filtreler (3)"));
+    expect([minReports().value, reopened().checked]).toEqual(["3", true]);
+    state("Tümü");
+    await lastQuery({ limit: 20, source: "ai", min_reports: 3, reopened: true });
+  });
+
+  it("turns only the reopened filter off for removed items", async () => {
+    await open();
+    openFilters();
+    state("Kaldırılan");
+    await lastQuery({ limit: 20, state: "removed", source: "ai", min_reports: 3 });
+    expect([minReports().disabled, reopened().disabled]).toEqual([false, true]);
+    expect(filtersButton().textContent).toBe("Filtreler (2)");
+    expect(screen.queryByText(NO_NEW_REPORTS)).toBeNull();
+    expect(screen.getByText(ONLY_OPEN)).toBeTruthy();
+  });
+
+  it("keeps the unused choice when another filter changes meanwhile", async () => {
+    await open();
+    openFilters();
+    state("Reddedilen");
+    choose("Kaynak", "Bildirilenler");
+    await lastQuery({ limit: 20, state: "dismissed", source: "reported" });
+    expect(stored()).toMatchObject({ source: "reported", minReports: 3, reopened: true });
+    state("Açık");
+    await lastQuery({ limit: 20, state: "open", source: "reported", min_reports: 3, reopened: true });
+  });
+
+  it("does not blame an unused filter for an empty list", async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ minReports: 3, reopened: true }));
+    await open(() => page([]));
+    state("Reddedilen");
+    expect(await screen.findByText("Bu filtrede öğe yok.")).toBeTruthy();
+    expect(filtersButton().textContent).toBe("Filtreler");
+    expect(screen.queryByRole("button", { name: "Filtreleri temizle" })).toBeNull();
+  });
+});
+
 describe("remembered choice", () => {
   it("is restored on the next visit, without the community and the state", async () => {
     await open();
