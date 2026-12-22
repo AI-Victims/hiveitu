@@ -60,6 +60,8 @@ COMMUNITY_NOT_FOUND = "COMMUNITY_NOT_FOUND"
 COURSE_NOT_FOUND = "COURSE_NOT_FOUND"
 _MYSQL_DUPLICATE_ENTRY = 1062  # ER_DUP_ENTRY: unique ihlali
 THREAD_NOT_FOUND = "THREAD_NOT_FOUND"
+THREAD_REMOVED = "THREAD_REMOVED"
+MAX_PINNED = 3  # topluluk başına, duyuru ve tartışma için ayrı ayrı (#424)
 
 # `next_since` yalnızca bu kadar eski satırları geçer (ADR-0009 §1). Zaman damgası ve id insert
 # anında atanır: transaction'ı geç biten bir yorum, sonra eklenip önce commit edilen bir yorumun
@@ -112,6 +114,19 @@ def _community_or_404(db: Session, community_id: int) -> Community:
     if community is None:
         raise NotFoundError(COMMUNITY_NOT_FOUND, "Topluluk bulunamadı.")
     return community
+
+
+def _lock_community(db: Session, community_id: int, *, share: bool = False) -> None:
+    """Topluluk satırını kilitler (ADR-0014 §3.1: önce üst satır).
+
+    Topluluğa başlık, yorum ya da duyuru yazan `share=True` ile ve kendi satırını yazmadan ÖNCE
+    çağırır; yazanlar birbirini beklemez. Sabitleme (#424) `FOR UPDATE` alır, sonra topluluğun
+    satırlarını kilitler. Yazan önce kendi satırını kilitleseydi, yabancı anahtar yüzünden
+    topluluğu beklerken sabitleme de o satırı bekler ve biri 1213 Deadlock alırdı.
+    """
+    db.execute(
+        select(Community.id).where(Community.id == community_id).with_for_update(read=share)
+    ).all()
 
 
 def _community_of_course(db: Session, course_id: int) -> Community | None:
@@ -353,6 +368,7 @@ def _announcement_out(announcement: Announcement) -> AnnouncementOut:
         body=announcement.body,
         author=AuthorOut(id=announcement.author.id, full_name=announcement.author.full_name),
         created_at=announcement.created_at.replace(tzinfo=UTC),
+        is_pinned=bool(announcement.pin_rank),
     )
 
 
@@ -363,6 +379,7 @@ def publish_announcement(
     community = _community_or_404(db, community_id)
     if not _can_moderate(db, user.roles, user.id, community.id):
         raise ForbiddenError()
+    _lock_community(db, community.id, share=True)
     announcement = Announcement(
         community_id=community.id, author_id=user.id, title=payload.title, body=payload.body
     )
@@ -375,10 +392,16 @@ def publish_announcement(
 def list_announcements(
     db: Session, community_id: int, params: CursorParams
 ) -> CursorPage[AnnouncementOut]:
-    """Topluluğun duyuruları, en yeni üstte. Giriş yapmış herkes görür (FR-09)."""
+    """Topluluğun duyuruları: sabitlenenler önce, sonra en yeni üstte.
+    Giriş yapmış herkes görür (FR-09)."""
     community = _community_or_404(db, community_id)
     stmt = select(Announcement).where(Announcement.community_id == community.id)
-    page = paginate(db, stmt, params, order_by=(Announcement.created_at, Announcement.id))
+    page = paginate(
+        db,
+        stmt,
+        params,
+        order_by=(Announcement.pin_rank, Announcement.created_at, Announcement.id),
+    )
     return CursorPage(
         items=[_announcement_out(a) for a in page.items], next_cursor=page.next_cursor
     )
@@ -468,10 +491,14 @@ def _require_access(db: Session, user: CurrentUser, community_id: int) -> None:
     raise ForbiddenError("COMMUNITY_MEMBERS_ONLY", "Bu içeriği görmek için topluluğa katılın.")
 
 
+def _thread_not_found() -> NotFoundError:
+    return NotFoundError(THREAD_NOT_FOUND, "Başlık bulunamadı.")
+
+
 def _thread_or_404(db: Session, thread_id: int) -> CommunityThread:
     thread = db.get(CommunityThread, thread_id)
     if thread is None:
-        raise NotFoundError(THREAD_NOT_FOUND, "Başlık bulunamadı.")
+        raise _thread_not_found()
     return thread
 
 
@@ -510,6 +537,7 @@ def _thread_outs(db: Session, threads: list[CommunityThread]) -> list[ThreadOut]
             last_activity_at=_utc(t.last_activity_at),
             comment_count=counts.get(t.id, 0),
             is_removed=t.removed_at is not None,
+            is_pinned=bool(t.pin_rank),
         )
         for t in threads
     ]
@@ -518,12 +546,16 @@ def _thread_outs(db: Session, threads: list[CommunityThread]) -> list[ThreadOut]
 def list_threads(
     db: Session, user: CurrentUser, community_id: int, params: CursorParams
 ) -> CursorPage[ThreadOut]:
-    """Topluluğun başlıkları, son etkinlik (açılış ya da son yorum) en üstte."""
+    """Topluluğun başlıkları: sabitlenenler önce, sonra son etkinlik (açılış ya da son yorum)
+    en üstte."""
     community = _community_or_404(db, community_id)
     _require_access(db, user, community.id)
     stmt = select(CommunityThread).where(CommunityThread.community_id == community.id)
     page = paginate(
-        db, stmt, params, order_by=(CommunityThread.last_activity_at, CommunityThread.id)
+        db,
+        stmt,
+        params,
+        order_by=(CommunityThread.pin_rank, CommunityThread.last_activity_at, CommunityThread.id),
     )
     return CursorPage(items=_thread_outs(db, page.items), next_cursor=page.next_cursor)
 
@@ -533,6 +565,7 @@ def create_thread(
 ) -> ThreadOut:
     community = _community_or_404(db, community_id)
     _require_access(db, user, community.id)
+    _lock_community(db, community.id, share=True)
     now = _now()
     thread = CommunityThread(
         community_id=community.id,
@@ -573,6 +606,7 @@ def create_comment(
     db: Session, user: CurrentUser, thread_id: int, payload: CommentCreate
 ) -> CommentOut:
     thread = _accessible_thread(db, user, thread_id)
+    _lock_community(db, thread.community_id, share=True)
     now = _now()
     # Önce başlığı güncelleyen tek UPDATE, sonra yorum (#133):
     # - Başlık satırını baştan özel kilitler. Önce INSERT yapılsaydı, yorumun yabancı anahtarı
@@ -591,7 +625,7 @@ def create_comment(
     ).rowcount
     if not bumped:
         db.rollback()
-        raise ConflictError("THREAD_REMOVED", "Bu başlık kaldırıldı; yorum yazılamaz.")
+        raise ConflictError(THREAD_REMOVED, "Bu başlık kaldırıldı; yorum yazılamaz.")
     comment = ThreadComment(
         thread_id=thread.id, author_id=user.id, body=payload.body, created_at=now, updated_at=now
     )
@@ -680,12 +714,123 @@ def list_comments(
 
 def remove_thread(db: Session, thread_id: int) -> None:
     """Başlığı kaldırır (FR-42, #34). İçerik gizlenir; zaten kaldırılmışsa bir şey değişmez.
-    Yalnızca `flush` yapar: commit çağıranın transaction'ındadır."""
-    thread = _thread_or_404(db, thread_id)
+    Sabitlemesi de düşer (#424). Yalnızca `flush` yapar: commit çağıranın transaction'ındadır."""
+    # Kilitli okuma: istek başındaki görüntüde olmayan bir sabitleme de görülür ve silinir.
+    thread = db.scalars(
+        select(CommunityThread)
+        .where(CommunityThread.id == thread_id)
+        .with_for_update(of=CommunityThread)
+        .execution_options(populate_existing=True)
+    ).first()
+    if thread is None:
+        raise _thread_not_found()
     if thread.removed_at is None:
         thread.removed_at = thread.updated_at = _now()
+        thread.pinned_at = None
         clear_target_title(db, target_type=NotificationTarget.THREAD, target_id=thread.id)
         db.flush()
+
+
+# ---------------------------------------------------------------------------
+# Sabitleme (#424): yalnızca topluluğun moderatörü veya admin
+# ---------------------------------------------------------------------------
+def _pinnable_community(db: Session, user: CurrentUser, community_id: int) -> Community:
+    community = _community_or_404(db, community_id)
+    if not _can_moderate(db, user.roles, user.id, community.id):
+        raise ForbiddenError()
+    return community
+
+
+def _locked_in_community[T: (Announcement, CommunityThread)](
+    db: Session, model: type[T], community_id: int, item_id: int
+) -> T | None:
+    return db.scalars(
+        select(model)
+        .where(model.id == item_id, model.community_id == community_id)
+        .with_for_update(of=model)
+        .execution_options(populate_existing=True)
+    ).first()
+
+
+def _require_free_pin(
+    db: Session, model: type[Announcement] | type[CommunityThread], community_id: int, noun: str
+) -> None:
+    """Sınır doluysa 409. Çağıran topluluğu `FOR UPDATE` ile kilitlemiş olmalı.
+
+    Kilitli okuma: düz okuma isteğin başındaki görüntüyü sayar ve bu arada commit edilen
+    sabitlemeyi görmezdi. Index zorunlu: topluluk tablonun çoğunu oluşturunca MySQL tam taramayı
+    seçer ve başka toplulukların satırlarını da kilitlerdi.
+    """
+    (index,) = (i for i in model.__table__.indexes if i.columns[0].name == "community_id")
+    pinned = db.scalars(
+        select(model.id)
+        .with_hint(model, f"FORCE INDEX ({index.name})", "mysql")
+        .where(model.community_id == community_id, model.pin_rank == 1)
+        .with_for_update()
+    ).all()
+    if len(pinned) >= MAX_PINNED:
+        raise ConflictError(
+            "PIN_LIMIT_REACHED",
+            f"En fazla {MAX_PINNED} {noun} sabitlenebilir. Önce birinin sabitlemesini kaldırın.",
+        )
+
+
+def _announcement_not_found() -> NotFoundError:
+    return NotFoundError("ANNOUNCEMENT_NOT_FOUND", "Duyuru bulunamadı.")
+
+
+def pin_announcement(
+    db: Session, user: CurrentUser, community_id: int, announcement_id: int
+) -> None:
+    """Duyuruyu sabitler; zaten sabitse bir şey değişmez."""
+    community = _pinnable_community(db, user, community_id)
+    _lock_community(db, community.id)
+    announcement = _locked_in_community(db, Announcement, community.id, announcement_id)
+    if announcement is None:
+        raise _announcement_not_found()
+    if announcement.pinned_at is None:
+        _require_free_pin(db, Announcement, community.id, "duyuru")
+        announcement.pinned_at = _now()
+    db.commit()
+
+
+def unpin_announcement(
+    db: Session, user: CurrentUser, community_id: int, announcement_id: int
+) -> None:
+    """Duyurunun sabitlemesini kaldırır; sabit değilse bir şey değişmez."""
+    community = _pinnable_community(db, user, community_id)
+    announcement = _locked_in_community(db, Announcement, community.id, announcement_id)
+    if announcement is None:
+        raise _announcement_not_found()
+    announcement.pinned_at = None
+    db.commit()
+
+
+def pin_thread(db: Session, user: CurrentUser, community_id: int, thread_id: int) -> None:
+    """Başlığı sabitler; zaten sabitse bir şey değişmez. Son etkinlik zamanı değişmez."""
+    community = _pinnable_community(db, user, community_id)
+    _lock_community(db, community.id)
+    thread = _locked_in_community(db, CommunityThread, community.id, thread_id)
+    if thread is None:
+        raise _thread_not_found()
+    if thread.removed_at is not None:
+        raise ConflictError(THREAD_REMOVED, "Bu başlık kaldırıldı; sabitlenemez.")
+    if thread.pinned_at is None:
+        _require_free_pin(db, CommunityThread, community.id, "tartışma")
+        thread.pinned_at = thread.updated_at = _now()
+    db.commit()
+
+
+def unpin_thread(db: Session, user: CurrentUser, community_id: int, thread_id: int) -> None:
+    """Başlığın sabitlemesini kaldırır; sabit değilse bir şey değişmez."""
+    community = _pinnable_community(db, user, community_id)
+    thread = _locked_in_community(db, CommunityThread, community.id, thread_id)
+    if thread is None:
+        raise _thread_not_found()
+    if thread.pinned_at is not None:
+        thread.pinned_at = None
+        thread.updated_at = _now()
+    db.commit()
 
 
 def remove_comment(db: Session, comment_id: int) -> None:

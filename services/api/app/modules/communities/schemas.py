@@ -53,6 +53,7 @@ class AnnouncementOut(BaseModel):
     body: str
     author: AuthorOut
     created_at: datetime
+    is_pinned: bool = Field(description="Sabitlenenler listede önce gelir (#424).")
 
 
 class ThreadCreate(BaseModel):
@@ -76,6 +77,9 @@ class ThreadOut(BaseModel):
     last_activity_at: datetime = Field(description="Açılış ya da son yorum zamanı.")
     comment_count: int = Field(description="Kaldırılmamış yorum sayısı.")
     is_removed: bool
+    is_pinned: bool = Field(
+        description="Sabitlenenler listede önce gelir (#424). Kaldırılan başlıkta `false`."
+    )
 
 
 class CommentCreate(BaseModel):

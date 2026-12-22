@@ -167,7 +167,7 @@ def leave_community(
     "/{community_id}/announcements",
     response_model=Page[AnnouncementOut],
     responses=error_responses(400, 401, 404, 422),
-    summary="Topluluğun duyuruları (en yeni üstte)",
+    summary="Topluluğun duyuruları (sabitlenenler önce, en yeni üstte)",
 )
 def list_announcements(
     community_id: int,
@@ -215,6 +215,77 @@ def publish_announcement(
     db: Session = Depends(get_db),
 ) -> AnnouncementOut:
     return service.publish_announcement(db, user, community_id, payload)
+
+
+@router.put(
+    "/{community_id}/announcements/{announcement_id}/pin",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses=error_responses(401, 403, 404, 409, 422),
+    summary="Duyuruyu sabitle",
+    description="Yalnızca bu topluluğun moderatörü veya admin. Topluluk başına en fazla 3 (`409"
+    " PIN_LIMIT_REACHED`). Zaten sabitse bir şey değişmez.",
+)
+def pin_announcement(
+    community_id: int,
+    announcement_id: int,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    service.pin_announcement(db, user, community_id, announcement_id)
+
+
+@router.delete(
+    "/{community_id}/announcements/{announcement_id}/pin",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses=error_responses(401, 403, 404, 422),
+    summary="Duyurunun sabitlemesini kaldır",
+    description="Yalnızca bu topluluğun moderatörü veya admin. Sabit değilse bir şey değişmez.",
+)
+def unpin_announcement(
+    community_id: int,
+    announcement_id: int,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    service.unpin_announcement(db, user, community_id, announcement_id)
+
+
+@router.put(
+    "/{community_id}/threads/{thread_id}/pin",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses=error_responses(401, 403, 404, 409, 422),
+    summary="Başlığı sabitle",
+    description="Yalnızca bu topluluğun moderatörü veya admin. Topluluk başına en fazla 3 (`409"
+    " PIN_LIMIT_REACHED`); kaldırılmış başlık sabitlenemez (`409 THREAD_REMOVED`). "
+    "Zaten sabitse bir şey değişmez.",
+)
+def pin_thread(
+    community_id: int,
+    thread_id: int,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    service.pin_thread(db, user, community_id, thread_id)
+
+
+@router.delete(
+    "/{community_id}/threads/{thread_id}/pin",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses=error_responses(401, 403, 404, 422),
+    summary="Başlığın sabitlemesini kaldır",
+    description="Yalnızca bu topluluğun moderatörü veya admin. Sabit değilse bir şey değişmez.",
+)
+def unpin_thread(
+    community_id: int,
+    thread_id: int,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    service.unpin_thread(db, user, community_id, thread_id)
 
 
 @router.get(
@@ -275,7 +346,7 @@ def remove_moderator(
     "/{community_id}/threads",
     response_model=Page[ThreadOut],
     responses=error_responses(400, 401, 403, 404, 422),
-    summary="Topluluğun başlıkları (son etkinlik üstte)",
+    summary="Topluluğun başlıkları (sabitlenenler önce, son etkinlik üstte)",
     description="Yalnızca üyeler, topluluğun moderatörleri ve adminler.",
 )
 def list_threads(

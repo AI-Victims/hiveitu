@@ -7,8 +7,19 @@ ders satırı yoktur: `course_id` boştur, kod ve ad toplulukta tutulur.
 
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy import (
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    and_,
+)
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.db.base import Base
 from app.modules.users.public import User
@@ -77,8 +88,20 @@ class Announcement(Base):
     title: Mapped[str] = mapped_column(String(TITLE_MAX))
     body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    # Moderatör sabitlediyse dolu (#424).
+    pinned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     author: Mapped[User] = relationship(lazy="joined")
+
+    @hybrid_property
+    def pin_rank(self) -> int:
+        """Liste sırası: sabitlenenler (1) önce."""
+        return int(self.pinned_at is not None)
+
+    @pin_rank.inplace.expression
+    @classmethod
+    def _pin_rank_expression(cls) -> ColumnElement[int]:
+        return cls.pinned_at.is_not(None).cast(Integer)
 
 
 class CommunityThread(Base):
@@ -102,8 +125,21 @@ class CommunityThread(Base):
     last_activity_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     # Moderatör kaldırdıysa dolu (FR-42); içerik yanıtta gizlenir.
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Moderatör sabitlediyse dolu (#424); kaldırılınca boşalır.
+    pinned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     author: Mapped[User] = relationship(lazy="joined")
+
+    # `removed_at` koşulu: deploy sırasında eski sürüm, sabitlemeyi düşürmeden kaldırabilir.
+    @hybrid_property
+    def pin_rank(self) -> int:
+        """Liste sırası: sabitlenenler (1) önce."""
+        return int(self.pinned_at is not None and self.removed_at is None)
+
+    @pin_rank.inplace.expression
+    @classmethod
+    def _pin_rank_expression(cls) -> ColumnElement[int]:
+        return and_(cls.pinned_at.is_not(None), cls.removed_at.is_(None)).cast(Integer)
 
 
 class ThreadComment(Base):
