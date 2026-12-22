@@ -4,7 +4,8 @@
 - Sabitleme önce topluluğu, sonra öğeleri kilitler. Aynı topluluğa yorum, başlık ve duyuru yazan
   istekler de önce topluluğu kilitler ("parent first"); yoksa `1213` alınırdı.
 - Sabitleme başka topluluğun satırlarını kilitlemez.
-- Kaldırma ile sabitleme çakışınca başlık kaldırılmış ve sabitlenmemiş kalır.
+- Kaldırma ile sabitleme çakışınca başlık kaldırılmış ve sabitlenmemiş kalır. Moderasyon kaldırırken
+  kuyruk satırını da günceller ve bu, topluluğu kilitler: kaldırma da önce topluluğu kilitler.
 
 Testler DB'ye gerçekten yazar ve sonunda toplulukları (satırları onlarla silinir) ve kullanıcıyı
 siler.
@@ -25,9 +26,11 @@ from sqlalchemy.orm import Session
 from app.core.errors import ConflictError
 from app.modules.auth.public import CurrentUser
 from app.modules.communities import service
-from app.modules.communities.models import Announcement, Community, CommunityThread
+from app.modules.communities.models import Announcement, Community, CommunityThread, ThreadComment
 from app.modules.communities.public import ensure_community_for_course, remove_thread
 from app.modules.communities.schemas import AnnouncementCreate, CommentCreate, ThreadCreate
+from app.modules.moderation.models import ItemState, ModerationItem
+from app.modules.moderation.service import remove_item
 from app.modules.users.public import Role, User, create_user, mark_email_verified
 
 MODELS = {"announcement": Announcement, "thread": CommunityThread}
@@ -76,6 +79,34 @@ class World:
         return lambda db: service.publish_announcement(
             db, self.user, self.community_id, announcement
         )
+
+    def reported(self, item_type: str, thread_id: int) -> int:
+        """Başlığı ya da ona yazılmış yeni bir yorumu kuyruğa koyar; kuyruk satırının id'si."""
+        now = datetime(2026, 12, 22, 10)
+        with Session(self.engine) as setup:
+            item_id = thread_id
+            if item_type == "comment":
+                comment = ThreadComment(
+                    thread_id=thread_id,
+                    author_id=self.user.id,
+                    body="Yorum",
+                    created_at=now,
+                    updated_at=now,
+                )
+                setup.add(comment)
+                setup.flush()
+                item_id = comment.id
+            item = ModerationItem(
+                item_type=item_type,
+                item_id=item_id,
+                community_id=self.community_id,
+                state=ItemState.OPEN,
+                report_count=1,
+                last_reported_at=now,
+            )
+            setup.add(item)
+            setup.commit()
+            return item.id
 
     def start(self, name: str, action: Callable[[Session], object], outcome: dict):
         """`action`'ı ayrı bir bağlantı ve thread'de çalıştırır; sonucu `outcome`a koyar."""
@@ -331,3 +362,47 @@ def test_pinning_during_an_uncommitted_removal_is_rejected(world: World) -> None
 
     assert outcome == {"first": "ok", "second": "THREAD_REMOVED"}
     assert world.pinned("thread") == 0
+
+
+removals = pytest.mark.parametrize("item_type", ["thread", "comment"])
+targets = pytest.mark.parametrize("same_thread", [True, False], ids=["same", "other"])
+
+
+def _removal_and_pin(world: World, item_type: str, same_thread: bool):
+    """Moderasyonun kaldırması (kuyruk satırıyla birlikte) ve aynı toplulukta bir sabitleme."""
+    removed, other = world.add("thread", 2)
+    item_id = world.reported(item_type, removed)
+    return (
+        lambda db: remove_item(db, world.user, item_id),
+        world.pin("thread", removed if same_thread else other),
+    )
+
+
+@removals
+@targets
+def test_moderation_removal_while_a_pin_holds_the_community(
+    world: World, item_type: str, same_thread: bool
+) -> None:
+    remove, pin = _removal_and_pin(world, item_type, same_thread)
+
+    outcome = _run_second_while_first_is_paused(world, COMMUNITY_LOCK, pin, remove)
+
+    assert outcome == {"first": "ok", "second": "ok"}
+    # Sabitlenen başlık ardından kaldırıldıysa sabitlemesi düşmüştür.
+    assert world.pinned("thread") == (0 if item_type == "thread" and same_thread else 1)
+
+
+@removals
+@targets
+def test_pinning_while_a_moderation_removal_is_not_committed(
+    world: World, item_type: str, same_thread: bool
+) -> None:
+    remove, pin = _removal_and_pin(world, item_type, same_thread)
+
+    outcome = _run_second_while_first_is_paused(
+        world, (f"UPDATE communities_{item_type}s", "removed_at"), remove, pin
+    )
+
+    rejected = item_type == "thread" and same_thread
+    assert outcome == {"first": "ok", "second": "THREAD_REMOVED" if rejected else "ok"}
+    assert world.pinned("thread") == (0 if rejected else 1)
