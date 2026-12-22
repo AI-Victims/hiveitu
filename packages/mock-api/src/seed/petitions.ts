@@ -17,6 +17,9 @@ export interface SeedPetition {
   created_at: string;
 }
 
+/** Açılmayan ders dilekçelerinde dönen örnek eşik; ulaşılınca topluluk açılmaz. */
+export const SIGNATURE_THRESHOLD = 50;
+
 export const SEED_PETITIONS: readonly SeedPetition[] = [
   {
     id: 501,

@@ -51,8 +51,8 @@ Hepsinin şifresi **`hive-demo`**. Kişiler uydurmadır.
   değilse `is_not_covered: true`.
 
 Hata kodları backend'dekilerle aynıdır (ör. `COURSE_NOT_FOUND`, `PETITION_ALREADY_SIGNED`,
-`COMMUNITY_MEMBERS_ONLY`, `TOKEN_EXPIRED`), ama iş kurallarının tamamı taklit edilmez (dilekçe
-eşiği, moderasyon, AI kontrolü yok).
+`COMMUNITY_MEMBERS_ONLY`, `TOKEN_EXPIRED`), ama iş kurallarının tamamı taklit edilmez
+(eşiğe ulaşan dilekçe için topluluk açılışı, moderasyon ve AI kontrolü yok; imza eşiği sabit 50).
 
 ## Denetim uçları (sözleşmede yok, yalnızca mock)
 

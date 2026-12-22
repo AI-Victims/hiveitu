@@ -23,6 +23,7 @@ import {
   useWithdrawSignature,
 } from "../api";
 import { QueryErrorAlert } from "../components/QueryErrorAlert";
+import { SignatureProgress } from "../components/SignatureProgress";
 import { getErrorMessage, getPdfErrorMessage } from "../errors";
 import { useIsEmbedMode, usePetitionsBasePath } from "../paths";
 
@@ -35,8 +36,8 @@ function parseId(raw: string | undefined): number | null {
 }
 
 /**
- * İmza eşiği öğrenciye açık bir uçta yok (yalnızca yönetici okur). Açılmayan ders dilekçesinde
- * eşiğe ulaşıldığı `community_id` ile anlaşılır; katalog dilekçelerinde eşik kuralı yoktur.
+ * Eşiğe ulaşıldığı imza sayısından değil `community_id`'den anlaşılır: `signature_threshold`
+ * güncel değerdir ve sonradan değişebilir. Katalog dilekçelerinde eşik kuralı yoktur.
  */
 function thresholdText(petition: Petition): string | null {
   if (petition.type !== "unoffered_course") return null;
@@ -142,10 +143,7 @@ function PetitionDetail({ petitionId, prefix }: { petitionId: number; prefix: st
           flexWrap: "wrap",
         }}
       >
-        <Typography aria-live="polite">
-          <strong>{data.signature_count}</strong> imza
-          {signed && " · Siz imzaladınız"}
-        </Typography>
+        <SignatureProgress petition={data} />
         <Button
           variant={signed ? "outlined" : "contained"}
           disabled={busy}

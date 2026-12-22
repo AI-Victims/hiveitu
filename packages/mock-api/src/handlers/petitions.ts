@@ -1,6 +1,6 @@
 /**
  * Dilekçeler ve imzalar (#44; T-04 uçlarını taklit eder). Açan kişi otomatik imzalamaz
- * (#17 karar 1); eşik ve topluluk açılışı mock'ta yoktur.
+ * (#17 karar 1); eşik sabittir (#429), topluluk açılışı mock'ta yoktur.
  */
 import {
   currentUser,
@@ -20,7 +20,7 @@ import {
   type HandlerMap,
   type Schemas,
 } from "../http.ts";
-import type { SeedPetition } from "../seed/petitions.ts";
+import { SIGNATURE_THRESHOLD, type SeedPetition } from "../seed/petitions.ts";
 import { key, nowIso, type Store } from "../store.ts";
 
 const TYPES = ["quota_increase", "new_section", "unoffered_course"] as const;
@@ -42,7 +42,7 @@ function petitionOut(store: Store, petition: SeedPetition, userId: number): Sche
     body: petition.body,
     creator: { id: petition.creator_id, full_name: store.users.get(petition.creator_id)?.full_name ?? "" },
     signature_count: signatureCount(store, petition),
-    signature_threshold: null,
+    signature_threshold: petition.type === "unoffered_course" ? SIGNATURE_THRESHOLD : null,
     my_signature: store.signatures.has(key(userId, petition.id)),
     community_id: petition.community_id,
     created_at: petition.created_at,
