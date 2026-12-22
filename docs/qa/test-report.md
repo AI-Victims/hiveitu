@@ -429,6 +429,8 @@ bu tabloda güncel hâliyle yer alır.
 | R8 | Requirements Specification v1.1 ve Project Plan v1.2 sürümlü raporlardır; repodaki dosya sonradan değişirse tablo eskir | İzlenebilirlik tablosu (§8) FR metnini `docs/RequirementsSpec.md`'den alır; dosya v1.1 tag'inden ayrışırsa FR numaraları kayabilir | Tag'ler `requirements-spec-v1.1` ve `project-plan-v1.2` referans alınır; bölüm numaraları (§2.1, §3.2, §3.4) belirtilir | — |
 | R9 | API regresyonunun yerel provası `fake` AI ile yapıldı | AI'ya bağlı adımlar (ör. MT-US16-04 otomatik moderasyon) yerelde çalıştırılamadı; log kontrolleri yerelde B1 yüzünden kaldı | Resmî koşu 2026-12-17'de Railway'de gerçek sağlayıcıyla yapıldı (§4.3); MT-US16-04 geçti. B1 #252 ile düzeltildi; log kontrolleri Railway loglarında elle yapılır (`regression.md` §3). MT-US17-01 ayrı koşulacak | §4.2, §4.3; PR #251 |
 
+- **Bağımlılık uyarıları (22 Aralık):** GitHub Dependabot'ta 5 açık uyarı var (1 yüksek: `plist`; 4 orta: `minimatch` ×2, `glob` ×2). `pnpm audit` ayrıca `parse5` için bir yüksek uyarı gösteriyor. Etkilenen sürümler mobil uygulamanın jest/Expo test ve derleme araçlarından dolaylı olarak geliyor; Android ve iOS için alınan `expo export` çıktısının kaynak haritalarında bu paketler bulunmadı. Web'de etkilenen sürüm yok; Dependabot API için açık uyarı göstermiyor. 25 Aralık code freeze öncesi regresyon riski nedeniyle paketler yükseltilmedi; yükseltme sürüm sonrasına bırakıldı.
+
 ## 10. AI Kullanımı
 
 > **Veri kaynağı / bekleniyor:** `docs/AI_USAGE_REPORT.md` ve `docs/ai-sessions.json` (son PR'lar merge
