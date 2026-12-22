@@ -602,7 +602,7 @@ export interface paths {
         };
         /**
          * Topluluğun üyeleri (ada göre, aranabilir)
-         * @description Yalnızca üyeler, topluluğun moderatörleri ve adminler. Üye olmayan moderatörler listede yer almaz.
+         * @description Yalnızca üyeler, topluluğun moderatörleri ve adminler. Üye olmayan moderatörler burada yer almaz; onlar için `/moderators`.
          */
         get: operations["communities_list_members"];
         put?: never;
@@ -626,6 +626,26 @@ export interface paths {
         post?: never;
         /** Topluluktan ayrıl */
         delete: operations["communities_leave_community"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{community_id}/moderators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Topluluğun moderatörleri (ada göre)
+         * @description Yalnızca üyeler, topluluğun moderatörleri ve adminler. Topluluğa üye olmayan moderatörler de listelenir; `is_moderator` her öğede doğrudur.
+         */
+        get: operations["communities_list_moderators"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2157,7 +2177,7 @@ export interface components {
         };
         /**
          * CommunityMemberOut
-         * @description Topluluk üyesi (#297, #407). E-posta ve roller açılmaz.
+         * @description Topluluk üyesi ya da moderatörü (#297, #407). E-posta ve roller açılmaz.
          */
         CommunityMemberOut: {
             /**
@@ -6028,6 +6048,78 @@ export interface operations {
             };
             /** @description Bu işlem için giriş yapmalısınız. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    communities_list_moderators: {
+        parameters: {
+            query?: {
+                /** @description Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın. */
+                cursor?: string | null;
+                /** @description Sayfa başına öğe sayısı (en fazla 100). */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                community_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_CommunityMemberOut_"];
+                };
+            };
+            /** @description İstek geçersiz. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
