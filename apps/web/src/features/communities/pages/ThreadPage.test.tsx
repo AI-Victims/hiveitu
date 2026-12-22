@@ -161,7 +161,7 @@ describe("ThreadPage", () => {
     expect(vi.mocked(api.POST)).toHaveBeenCalledWith("/api/v1/reports", {
       body: { item_type: "thread", item_id: 11, reason: "Uygunsuz" },
     });
-    const reportedButton = screen.getByRole("button", { name: "Bildirildi" }) as HTMLButtonElement;
+    const reportedButton = (await screen.findByRole("button", { name: "Bildirildi" })) as HTMLButtonElement;
     expect(reportedButton.disabled).toBe(true);
   });
 
