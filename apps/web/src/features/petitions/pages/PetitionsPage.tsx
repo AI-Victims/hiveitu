@@ -117,7 +117,7 @@ export function PetitionsPage() {
       </Stack>
 
       {courseId === null ? (
-        <CourseSearchField value={null} onChange={pickCourse} />
+        <CourseSearchField value={null} onChange={pickCourse} includeUnoffered />
       ) : (
         <Alert
           severity="info"

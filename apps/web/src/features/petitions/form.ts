@@ -54,15 +54,20 @@ function normalizeCode(raw: string): string {
   return raw.split(/\s+/).filter(Boolean).join(" ").toLocaleUpperCase("tr-TR");
 }
 
+/** Geçerliyse normalize edilmiş ders kodu, değilse `null`. */
+export function validCourseCode(raw: string): string | null {
+  const code = normalizeCode(raw);
+  return COURSE_CODE_RE.test(code) ? code : null;
+}
+
 function validateCourse(form: PetitionFormState): PetitionFormErrors {
   const errors: PetitionFormErrors = {};
   if (isCatalogType(form.type)) {
     if (!form.course) errors.course = "Katalogdan bir ders seçin.";
     return errors;
   }
-  const code = normalizeCode(form.courseCode);
   const name = form.courseName.trim();
-  if (!COURSE_CODE_RE.test(code)) errors.courseCode = "Geçerli bir ders kodu girin (ör. BLG 999E).";
+  if (!validCourseCode(form.courseCode)) errors.courseCode = "Geçerli bir ders kodu girin (ör. BLG 999E).";
   if (!name) errors.courseName = "Ders adı gerekli.";
   else if (name.length > LIMITS.courseName)
     errors.courseName = `En fazla ${LIMITS.courseName} karakter.`;
