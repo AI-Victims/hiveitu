@@ -503,12 +503,14 @@
   2. `ogrenci-b` ile X topluluğunda bir duyuru yayımla.
   3. `admin` ile `ogrenci-b`'nin X moderatörlüğünü kaldır (API: `DELETE …/moderators/{user_id}`).
   4. `ogrenci-b` ile X topluluğunda yeniden duyuru yayımlamayı dene.
-  5. `admin` ile topluluk moderatörü rolü olmayan `ogrenci-c`'yi X'in moderatörü yapmayı dene.
+  5. `admin` ile topluluk moderatörü rolü olmayan `ogrenci-c`'yi X'in moderatörü yap.
+  6. (temizlik) `admin` ile `ogrenci-c`'nin X moderatörlüğünü kaldır, sonra `ogrenci-c`'nin rolünü yeniden yalnızca
+     öğrenci yap (kaldırma rolü geri almaz).
 - **Beklenen sonuç:**
   - 2. adımda duyuru yayımlanır; `ogrenci-a` duyuruyu görür.
   - 4. adımda istek reddedilir (API: 403). 2. adımdaki duyuru yerinde kalır.
-  - 5. adımda istek reddedilir: "Yalnızca topluluk moderatörü rolü olan kullanıcılar atanabilir."
-    (API: 422 `USER_NOT_MODERATOR`).
+  - 5. adımda atama başarılı olur (API: 204) ve `ogrenci-c` topluluk moderatörü rolünü alır (#407).
+  - 6. adımdan sonra `ogrenci-c`'nin tek rolü öğrencidir.
 
 #### MT-US04-08 — Topluluğa iki kez katılmak tek üyelik bırakır (P2, #101)
 
@@ -1518,7 +1520,7 @@ bağlı iş merge edilene kadar "çalıştırılamaz (merge edilmedi)" olarak ka
 | MT-US04-04 | Boş ya da yalnızca boşluk başlık/yorum → 422 `VALIDATION_ERROR`; kayıt oluşmaz. |
 | MT-US04-05 | `DELETE /communities/{id}/membership` → 204; sonra `…/threads` ve `GET /communities/threads/{thread_id}` → 403 `COMMUNITY_MEMBERS_ONLY`. |
 | MT-US04-06 | `admin` ile `POST /communities/{id}/announcements` → 201. |
-| MT-US04-07 | 1. ve 3. adım → 204; 2. adım → 201; 4. adım → 403 `FORBIDDEN`; 5. adım → 422 `USER_NOT_MODERATOR`. |
+| MT-US04-07 | 1. ve 3. adım → 204; 2. adım → 201; 4. adım → 403 `FORBIDDEN`; 5. adım → 204, `ogrenci-c`'nin rollerinde `community_moderator`. 6. adım → `DELETE …/moderators/{user_id}` 204, sonra `PUT /admin/users/{user_id}/roles` (`["student"]`) 200. |
 | MT-US05-01 | `POST /petitions` (`type`, `course_id`, `title`, `body`) → 201, `signature_count: 0`. `GET /petitions?course_id=<Z>` → 200, iki dilekçe listede. |
 | MT-US05-02 | `POST /petitions/draft` (`type`, `course_id`; açılmayan derste `course_code` + `course_name`; `reason`) → 200, `{title, body}` (en fazla ~60 sn). Taslak saklanmaz: `GET /petitions?course_id=<Z>` değişmez. Düzenlenmiş metinle `POST /petitions` (`type`, `course_id`, `title`, `body`) → 201, `body` düzenlenmiş metin. AI yoksa → 503 `LLM_UNAVAILABLE`; olmayan ders → 404 `COURSE_NOT_FOUND`; kullanılmış açılmayan ders kodu → 409 `PETITION_DUPLICATE_COURSE`. |
 | MT-US05-03 | `PUT /petitions/{id}/signature` → 200, `signature_count` +1, `my_signature: true`. Tekrar → 409 `PETITION_ALREADY_SIGNED`, "Bu dilekçeyi zaten imzaladınız."; sayı değişmez. `DELETE /petitions/{id}/signature` → 204; `GET /petitions/{id}` → `signature_count` −1, `my_signature: false`. |
