@@ -192,6 +192,23 @@ def test_two_concurrent_third_pins_keep_the_limit(world: World, kind: str) -> No
     assert world.pinned(kind) == 3
 
 
+@both_kinds
+def test_two_concurrent_pins_do_not_deadlock(world: World, kind: str) -> None:
+    """Birincisi kendi öğesini kilitlemiş, henüz saymamışken ikincisi gelir. Topluluk kilidi
+    olmasa ikincisi de kendi öğesini kilitler ve sayarken ikisi birbirini beklerdi."""
+    one, two = world.add(kind, 2)
+
+    outcome = _run_second_while_first_is_paused(
+        world,
+        (f"FROM communities_{kind}s", "FOR UPDATE"),
+        world.pin(kind, one),
+        world.pin(kind, two),
+    )
+
+    assert outcome == {"first": "ok", "second": "ok"}
+    assert world.pinned(kind) == 2
+
+
 # --- Kilit sırası ------------------------------------------------------------------------------
 WRITERS = {
     "comment": ("thread", ("UPDATE communities_threads",)),
