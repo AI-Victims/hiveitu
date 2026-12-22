@@ -63,6 +63,7 @@ describe("CommunityPage", () => {
       body: "Pazartesi 10.00",
       author: { id: 99, full_name: "Cenk Yılmaz" },
       created_at: "2026-12-10T09:00:00Z",
+      is_pinned: false,
     };
     vi.mocked(api.GET).mockImplementation(async (path: string) => {
       if (path === "/api/v1/communities/courses/{course_id}") {
@@ -124,6 +125,7 @@ describe("CommunityPage", () => {
         body: payload.body,
         author: { id: 5, full_name: "Moderatör" },
         created_at: "2026-12-10T11:00:00Z",
+        is_pinned: false,
       };
       announcements.unshift(created);
       return ok(created);

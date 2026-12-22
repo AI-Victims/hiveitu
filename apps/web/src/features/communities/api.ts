@@ -50,6 +50,8 @@ export const communitiesKeys = {
   memberSearch: (communityId: number, q: string) => ["communities", "members", communityId, q] as const,
   moderators: (communityId: number) => ["communities", "moderators", communityId] as const,
   me: ["communities", "me"] as const,
+  /** Bütün topluluk detayları; `can_moderate` burada gelir. */
+  details: ["communities", "detail"] as const,
 };
 
 export function shouldRetry(failureCount: number, error: unknown): boolean {
@@ -314,6 +316,30 @@ export function setModerator(
   );
 }
 
+/** Listesi sabitlenebilen türler; `communitiesKeys`'teki liste anahtarlarıyla aynı ad. */
+export type PinKind = "announcements" | "threads";
+
+/** Duyuru ya da tartışmayı sabitler veya sabitlemesini kaldırır (#424). */
+export function setPinned(
+  kind: PinKind,
+  communityId: number,
+  itemId: number,
+  pinned: boolean,
+  client: CommunitiesApi = api,
+): Promise<void> {
+  const call = () => {
+    if (kind === "announcements") {
+      const path = "/api/v1/communities/{community_id}/announcements/{announcement_id}/pin" as const;
+      const options = { params: { path: { community_id: communityId, announcement_id: itemId } } };
+      return pinned ? client.PUT(path, options) : client.DELETE(path, options);
+    }
+    const path = "/api/v1/communities/{community_id}/threads/{thread_id}/pin" as const;
+    const options = { params: { path: { community_id: communityId, thread_id: itemId } } };
+    return pinned ? client.PUT(path, options) : client.DELETE(path, options);
+  };
+  return unwrapNoContent(call, pinned ? "Sabitlenemedi." : "Sabitleme kaldırılamadı.");
+}
+
 /** Başlık veya yorumu gerekçesiyle moderasyon kuyruğuna bildirir (FR-40). */
 export function reportContent(
   itemType: "thread" | "comment",
@@ -485,6 +511,27 @@ export function useSetModeratorMutation(communityId: number) {
       if (error instanceof CommunitiesApiError && error.status === 404) {
         invalidateMemberLists(queryClient, communityId);
       }
+    },
+  });
+}
+
+export function useSetPinnedMutation(kind: PinKind, communityId: number) {
+  const queryClient = useQueryClient();
+  const reloadList = () =>
+    queryClient.invalidateQueries({ queryKey: communitiesKeys[kind](communityId) });
+  return useMutation({
+    mutationFn: ({ itemId, pinned }: { itemId: number; pinned: boolean }) =>
+      setPinned(kind, communityId, itemId, pinned),
+    // Beklenir: yeni sıra gelene kadar düğmeler kapalı kalır.
+    onSuccess: reloadList,
+    onError: (error) => {
+      if (!(error instanceof CommunitiesApiError)) return;
+      // Yetki bu arada kalktıysa düğmeler gizlenir.
+      if (error.status === 403) {
+        void queryClient.invalidateQueries({ queryKey: communitiesKeys.details });
+      }
+      // Öğe kaldırılmış ya da başkası sabitlemiş: ekrandaki liste eskidi.
+      if (error.status === 404 || error.status === 409) void reloadList();
     },
   });
 }

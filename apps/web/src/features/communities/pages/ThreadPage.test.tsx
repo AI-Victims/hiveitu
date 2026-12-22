@@ -27,6 +27,7 @@ const thread = {
   last_activity_at: "2026-12-10T10:00:00Z",
   comment_count: 0,
   is_removed: false,
+  is_pinned: false,
 };
 
 function mockThreadGet(threadValue: unknown = thread) {
@@ -79,6 +80,7 @@ describe("ThreadPage", () => {
         last_activity_at: "2026-12-10T10:00:00Z",
         comment_count: 0,
         is_removed: true,
+        is_pinned: false,
       },
       response: { status: 200 } as Response,
     });
@@ -106,6 +108,7 @@ describe("ThreadPage", () => {
       last_activity_at: "2026-12-10T10:00:00Z",
       comment_count: 0,
       is_removed: false,
+      is_pinned: false,
     };
     let threadCalls = 0;
     vi.mocked(api.GET).mockImplementation(async (path: string) => {
@@ -158,7 +161,7 @@ describe("ThreadPage", () => {
     expect(vi.mocked(api.POST)).toHaveBeenCalledWith("/api/v1/reports", {
       body: { item_type: "thread", item_id: 11, reason: "Uygunsuz" },
     });
-    const reportedButton = screen.getByRole("button", { name: "Bildirildi" }) as HTMLButtonElement;
+    const reportedButton = (await screen.findByRole("button", { name: "Bildirildi" })) as HTMLButtonElement;
     expect(reportedButton.disabled).toBe(true);
   });
 

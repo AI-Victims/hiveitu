@@ -137,7 +137,9 @@ describe("Üyeler bölümü: görünürlük", () => {
     await openMembers();
     expect(await screen.findByRole("button", { name: "Moderatör yap: Ayşe Yılmaz" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Moderatörlükten çıkar: Zeynep Kaya" })).toBeTruthy();
-    expect(screen.queryByText("Tartışma Başlıkları")).toBeNull();
+    // #424: üye olmayan yetkili tartışma listesini de görür; ders alanları kapalı kalır.
+    expect(screen.getByText("Tartışma Başlıkları")).toBeTruthy();
+    expect(screen.queryByText("Topluluk Alanları")).toBeNull();
   });
 
   it("shows no buttons to a community moderator", async () => {

@@ -91,6 +91,7 @@ def test_member_opens_a_thread(as_student, student, courses, clock) -> None:
         "last_activity_at": "2026-12-07T10:00:00Z",
         "comment_count": 0,
         "is_removed": False,
+        "is_pinned": False,
     }
     assert as_student.get(f"{API}/threads/{body['id']}").json() == body
 

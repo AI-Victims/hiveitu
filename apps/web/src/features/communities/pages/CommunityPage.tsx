@@ -124,8 +124,9 @@ export function CommunityPage() {
           </Typography>
           {!community.is_member ? (
             <Alert severity="info">
-              Topluluğun adını ve duyurularını görebilirsiniz. Katıldığınızda tartışma başlıkları,
-              ders dokümanları ve çalışma grupları açılır.
+              {community.can_moderate
+                ? "Bu topluluğun üyesi değilsiniz. Katıldığınızda ders dokümanları ve çalışma grupları açılır."
+                : "Topluluğun adını ve duyurularını görebilirsiniz. Katıldığınızda tartışma başlıkları, ders dokümanları ve çalışma grupları açılır."}
             </Alert>
           ) : null}
           {actionError ? <Alert severity="error">{actionError}</Alert> : null}
@@ -159,34 +160,39 @@ export function CommunityPage() {
       ) : null}
 
       {community.is_member ? (
-        <>
-          <Paper variant="outlined" sx={{ p: 2, minWidth: 0 }}>
-            <Stack spacing={1.5}>
-              <Typography variant="h6" component="h2">
-                Topluluk Alanları
-              </Typography>
-              <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-                {community.course_id !== null ? (
-                  <Button
-                    component={RouterLink}
-                    to={slidesCoursePath(prefix, community.course_id)}
-                    variant="outlined"
-                  >
-                    Ders Dokümanları
-                  </Button>
-                ) : null}
+        <Paper variant="outlined" sx={{ p: 2, minWidth: 0 }}>
+          <Stack spacing={1.5}>
+            <Typography variant="h6" component="h2">
+              Topluluk Alanları
+            </Typography>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+              {community.course_id !== null ? (
                 <Button
                   component={RouterLink}
-                  to={studyGroupsPath(prefix, community.id)}
+                  to={slidesCoursePath(prefix, community.course_id)}
                   variant="outlined"
                 >
-                  Çalışma Grupları
+                  Ders Dokümanları
                 </Button>
-              </Stack>
+              ) : null}
+              <Button
+                component={RouterLink}
+                to={studyGroupsPath(prefix, community.id)}
+                variant="outlined"
+              >
+                Çalışma Grupları
+              </Button>
             </Stack>
-          </Paper>
-          <ThreadsSection communityId={community.id} prefix={prefix} />
-        </>
+          </Stack>
+        </Paper>
+      ) : null}
+
+      {community.is_member || community.can_moderate ? (
+        <ThreadsSection
+          communityId={community.id}
+          prefix={prefix}
+          canModerate={community.can_moderate}
+        />
       ) : null}
     </Stack>
   );

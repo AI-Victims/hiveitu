@@ -61,6 +61,7 @@ function threadOut(store: Store, thread: SeedThread): Schemas["ThreadOut"] {
     last_activity_at: comments.at(-1)?.created_at ?? thread.created_at,
     comment_count: comments.length,
     is_removed: false,
+    is_pinned: false,
   };
 }
 
@@ -93,6 +94,7 @@ function announcementOut(store: Store, a: SeedAnnouncement): Schemas["Announceme
     body: a.body,
     author: author(store, a.author_id),
     created_at: a.created_at,
+    is_pinned: false,
   };
 }
 

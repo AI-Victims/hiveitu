@@ -169,6 +169,11 @@
             "title": "Id",
             "type": "integer"
           },
+          "is_pinned": {
+            "description": "Sabitlenenler listede önce gelir (#424).",
+            "title": "Is Pinned",
+            "type": "boolean"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -180,7 +185,8 @@
           "title",
           "body",
           "author",
-          "created_at"
+          "created_at",
+          "is_pinned"
         ],
         "title": "AnnouncementOut",
         "type": "object"
@@ -4457,6 +4463,11 @@
             "title": "Id",
             "type": "integer"
           },
+          "is_pinned": {
+            "description": "Sabitlenenler listede önce gelir (#424). Kaldırılan başlıkta `false`.",
+            "title": "Is Pinned",
+            "type": "boolean"
+          },
           "is_removed": {
             "title": "Is Removed",
             "type": "boolean"
@@ -4488,7 +4499,8 @@
           "created_at",
           "last_activity_at",
           "comment_count",
-          "is_removed"
+          "is_removed",
+          "is_pinned"
         ],
         "title": "ThreadOut",
         "type": "object"
@@ -7455,7 +7467,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Topluluğun duyuruları (en yeni üstte)",
+        "summary": "Topluluğun duyuruları (sabitlenenler önce, en yeni üstte)",
         "tags": [
           "communities"
         ]
@@ -7542,6 +7554,174 @@
           }
         ],
         "summary": "Duyuru yayımla",
+        "tags": [
+          "communities"
+        ]
+      }
+    },
+    "/api/v1/communities/{community_id}/announcements/{announcement_id}/pin": {
+      "delete": {
+        "description": "Yalnızca bu topluluğun moderatörü veya admin. Sabit değilse bir şey değişmez.",
+        "operationId": "communities_unpin_announcement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "community_id",
+            "required": true,
+            "schema": {
+              "title": "Community Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "announcement_id",
+            "required": true,
+            "schema": {
+              "title": "Announcement Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Duyurunun sabitlemesini kaldır",
+        "tags": [
+          "communities"
+        ]
+      },
+      "put": {
+        "description": "Yalnızca bu topluluğun moderatörü veya admin. Topluluk başına en fazla 3 (`409 PIN_LIMIT_REACHED`). Zaten sabitse bir şey değişmez.",
+        "operationId": "communities_pin_announcement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "community_id",
+            "required": true,
+            "schema": {
+              "title": "Community Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "announcement_id",
+            "required": true,
+            "schema": {
+              "title": "Announcement Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "İstek mevcut durumla çakışıyor."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Duyuruyu sabitle",
         "tags": [
           "communities"
         ]
@@ -8223,7 +8403,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Topluluğun başlıkları (son etkinlik üstte)",
+        "summary": "Topluluğun başlıkları (sabitlenenler önce, son etkinlik üstte)",
         "tags": [
           "communities"
         ]
@@ -8309,6 +8489,174 @@
           }
         ],
         "summary": "Başlık aç",
+        "tags": [
+          "communities"
+        ]
+      }
+    },
+    "/api/v1/communities/{community_id}/threads/{thread_id}/pin": {
+      "delete": {
+        "description": "Yalnızca bu topluluğun moderatörü veya admin. Sabit değilse bir şey değişmez.",
+        "operationId": "communities_unpin_thread",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "community_id",
+            "required": true,
+            "schema": {
+              "title": "Community Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "thread_id",
+            "required": true,
+            "schema": {
+              "title": "Thread Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Başlığın sabitlemesini kaldır",
+        "tags": [
+          "communities"
+        ]
+      },
+      "put": {
+        "description": "Yalnızca bu topluluğun moderatörü veya admin. Topluluk başına en fazla 3 (`409 PIN_LIMIT_REACHED`); kaldırılmış başlık sabitlenemez (`409 THREAD_REMOVED`). Zaten sabitse bir şey değişmez.",
+        "operationId": "communities_pin_thread",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "community_id",
+            "required": true,
+            "schema": {
+              "title": "Community Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "thread_id",
+            "required": true,
+            "schema": {
+              "title": "Thread Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "İstek mevcut durumla çakışıyor."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Başlığı sabitle",
         "tags": [
           "communities"
         ]

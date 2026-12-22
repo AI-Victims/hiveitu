@@ -1,18 +1,28 @@
-import { Alert, Button, CircularProgress, List, ListItem, ListItemButton, ListItemText, Paper, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, CircularProgress, List, ListItem, ListItemButton, ListItemText, Paper, Stack, TextField, Typography } from "@mui/material";
 import { useState } from "react";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
 
-import { useCreateThreadMutation, useThreadsQuery } from "../api";
-import { errorMessage } from "../errors";
+import { useCreateThreadMutation, useSetPinnedMutation, useThreadsQuery } from "../api";
+import { errorMessage, pinErrorMessage } from "../errors";
 import { formatDateTime } from "../format";
 import { threadPath, wrapText } from "../paths";
+import { PinButton, PinnedChip } from "./PinControls";
 
 const TITLE_MAX = 200;
 const BODY_MAX = 5000;
 
-export function ThreadsSection({ communityId, prefix }: { communityId: number; prefix: string }) {
+export function ThreadsSection({
+  communityId,
+  prefix,
+  canModerate,
+}: {
+  communityId: number;
+  prefix: string;
+  canModerate: boolean;
+}) {
   const threads = useThreadsQuery(communityId, true);
   const createThread = useCreateThreadMutation(communityId);
+  const pin = useSetPinnedMutation("threads", communityId);
   const navigate = useNavigate();
   const [formOpen, setFormOpen] = useState(false);
   const [title, setTitle] = useState("");
@@ -91,6 +101,8 @@ export function ThreadsSection({ communityId, prefix }: { communityId: number; p
           </Paper>
         ) : null}
 
+        {pin.isError ? <Alert severity="error">{pinErrorMessage(pin.error)}</Alert> : null}
+
         {threads.isPending ? (
           <Stack direction="row" spacing={1} alignItems="center">
             <CircularProgress size={20} />
@@ -108,7 +120,7 @@ export function ThreadsSection({ communityId, prefix }: { communityId: number; p
             {errorMessage(threads.error, "Başlıklar yüklenemedi.")}
           </Alert>
         ) : items.length === 0 ? (
-          <Typography color="text.secondary">Henüz tartışma başlığı yok. İlk başlığı sen açabilirsin.</Typography>
+          <Typography color="text.secondary">Henüz tartışma başlığı yok. İlk başlığı siz açabilirsiniz.</Typography>
         ) : (
           <List disablePadding>
             {items.map((thread) =>
@@ -121,18 +133,41 @@ export function ThreadsSection({ communityId, prefix }: { communityId: number; p
                   />
                 </ListItem>
               ) : (
-                <ListItemButton
+                <ListItem
                   key={thread.id}
                   divider
-                  component={RouterLink}
-                  to={threadPath(prefix, communityId, thread.id)}
+                  disablePadding
+                  sx={{
+                    flexDirection: { xs: "column", sm: "row" },
+                    alignItems: { xs: "flex-start", sm: "center" },
+                  }}
                 >
-                  <ListItemText
-                    primary={thread.title ?? "Başlık"}
-                    secondary={`${thread.author.full_name} · ${thread.comment_count} yorum · Son etkinlik: ${formatDateTime(thread.last_activity_at)}`}
-                    sx={wrapText}
-                  />
-                </ListItemButton>
+                  <ListItemButton
+                    component={RouterLink}
+                    to={threadPath(prefix, communityId, thread.id)}
+                    sx={{ minWidth: 0, width: "100%" }}
+                  >
+                    <ListItemText
+                      primary={
+                        <>
+                          {thread.title ?? "Başlık"} {thread.is_pinned ? <PinnedChip /> : null}
+                        </>
+                      }
+                      secondary={`${thread.author.full_name} · ${thread.comment_count} yorum · Son etkinlik: ${formatDateTime(thread.last_activity_at)}`}
+                      sx={wrapText}
+                    />
+                  </ListItemButton>
+                  {canModerate ? (
+                    <Box sx={{ mx: 1, flexShrink: 0 }}>
+                      <PinButton
+                        title={thread.title ?? "Başlık"}
+                        isPinned={thread.is_pinned}
+                        disabled={pin.isPending}
+                        onClick={() => pin.mutate({ itemId: thread.id, pinned: !thread.is_pinned })}
+                      />
+                    </Box>
+                  ) : null}
+                </ListItem>
               ),
             )}
           </List>

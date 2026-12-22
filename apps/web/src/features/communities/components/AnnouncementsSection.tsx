@@ -13,11 +13,13 @@ import { useState } from "react";
 import {
   useAnnouncementsQuery,
   useCreateAnnouncementMutation,
+  useSetPinnedMutation,
   type Announcement,
 } from "../api";
-import { errorMessage } from "../errors";
+import { errorMessage, pinErrorMessage } from "../errors";
 import { formatDateTime } from "../format";
 import { wrapText } from "../paths";
+import { PinButton, PinnedChip } from "./PinControls";
 
 const TITLE_MAX = 200;
 const BODY_MAX = 5000;
@@ -31,6 +33,7 @@ export function AnnouncementsSection({
 }) {
   const announcements = useAnnouncementsQuery(communityId);
   const createAnnouncement = useCreateAnnouncementMutation(communityId);
+  const pin = useSetPinnedMutation("announcements", communityId);
   const [formOpen, setFormOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -126,6 +129,7 @@ export function AnnouncementsSection({
           </Paper>
         ) : null}
         {notice ? <Alert severity="success">{notice}</Alert> : null}
+        {pin.isError ? <Alert severity="error">{pinErrorMessage(pin.error)}</Alert> : null}
 
         {announcements.isPending ? (
           <Stack direction="row" spacing={1} alignItems="center">
@@ -149,7 +153,8 @@ export function AnnouncementsSection({
           <Stack spacing={1.5}>
             {items.map((announcement) => (
               <Paper key={announcement.id} variant="outlined" sx={{ p: 1.5, minWidth: 0, ...wrapText }}>
-                <Stack spacing={0.5}>
+                <Stack spacing={0.5} alignItems="flex-start">
+                  {announcement.is_pinned ? <PinnedChip /> : null}
                   <Typography variant="subtitle1" component="h3" fontWeight={700} sx={wrapText}>
                     {announcement.title}
                   </Typography>
@@ -159,6 +164,16 @@ export function AnnouncementsSection({
                   <Typography variant="caption" color="text.secondary">
                     {announcement.author.full_name} · {formatDateTime(announcement.created_at)}
                   </Typography>
+                  {canModerate ? (
+                    <PinButton
+                      title={announcement.title}
+                      isPinned={announcement.is_pinned}
+                      disabled={pin.isPending}
+                      onClick={() =>
+                        pin.mutate({ itemId: announcement.id, pinned: !announcement.is_pinned })
+                      }
+                    />
+                  ) : null}
                 </Stack>
               </Paper>
             ))}
