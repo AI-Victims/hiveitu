@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { installApiMocks, signIn } from "./mock-api";
+import { expectNoHorizontalOverflow, installApiMocks, signIn } from "./mock-api";
 
 test.use({ viewport: { width: 1024, height: 768 } });
 
@@ -22,4 +22,6 @@ test("kullanıcı ders arar ve 'Almak istiyorum' listesine ekler", async ({ page
   await expect(row.getByRole("button", { name: "Listemden çıkar" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Listem (1)" })).toBeVisible();
   expect(api.unhandled).toEqual([]);
+
+  await expectNoHorizontalOverflow(page);
 });

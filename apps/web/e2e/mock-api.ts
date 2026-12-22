@@ -179,6 +179,16 @@ export async function installApiMocks(page: Page): Promise<ApiMock> {
       return;
     }
 
+    if (method === "GET" && path === "/api/v1/ai-usage/me") {
+      await json(route, 200, {
+        limit: 60000,
+        used: 0,
+        remaining: 60000,
+        resets_at: "2026-12-31T21:00:00Z",
+      });
+      return;
+    }
+
     if (method === "GET" && (path === "/api/v1/notifications" || path === "/api/v1/events")) {
       await json(route, 200, { items: [], next_cursor: null });
       return;
