@@ -1,4 +1,4 @@
-import { Box, Button, Card, CardActions, CardContent, Chip, Stack, Typography } from "@mui/material";
+import { Box, Button, Card, CardActions, CardContent, Checkbox, Chip, Stack, Typography } from "@mui/material";
 
 import type { ReactNode } from "react";
 
@@ -14,6 +14,8 @@ const STATE_LABELS: Record<ItemState, string> = {
 type Props = {
   item: QueueItem;
   busy: boolean;
+  selected: boolean;
+  onSelect: (item: QueueItem, selected: boolean) => void;
   onRemove: (item: QueueItem) => void;
   onDismiss: (item: QueueItem) => void;
   onCommunity: (communityId: number) => void;
@@ -62,7 +64,7 @@ function CommunityButton({ id, onClick }: { id: number; onClick: (id: number) =>
   );
 }
 
-export function QueueItemCard({ item, busy, onRemove, onDismiss, onCommunity }: Props) {
+export function QueueItemCard({ item, busy, selected, onSelect, onRemove, onDismiss, onCommunity }: Props) {
   const label = TYPE_LABELS[item.item_type];
   const removed = item.state === "removed";
   const shownText = item.current_text ?? item.removed_text;
@@ -81,6 +83,15 @@ export function QueueItemCard({ item, busy, onRemove, onDismiss, onCommunity }: 
       <CardContent>
         <Stack spacing={1.5}>
           <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
+            {item.state === "open" && (
+              <Checkbox
+                checked={selected}
+                disabled={busy}
+                onChange={(_, checked) => onSelect(item, checked)}
+                slotProps={{ input: { "aria-label": `${label} (kayıt ${item.id}) seç` } }}
+                sx={{ minWidth: 44, minHeight: 44 }}
+              />
+            )}
             <Chip size="small" color="primary" label={label} />
             <Chip size="small" variant="outlined" label={STATE_LABELS[item.state]} />
             {item.community_id !== null && (

@@ -14,10 +14,13 @@ import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query
 import { type ReactNode, useState } from "react";
 
 import {
+  type BulkAction,
+  type BulkResult,
   type ItemState,
   type QueueItem,
   type UncheckedItem,
   canModerate,
+  useBulkDecision,
   useDismissItem,
   useMe,
   useQueue,
@@ -25,6 +28,7 @@ import {
   useRemoveItem,
   useUnchecked,
 } from "../api";
+import { BulkDecision } from "../components/BulkDecision";
 import { QueueFilters } from "../components/QueueFilters";
 import { QueueItemCard } from "../components/QueueItemCard";
 import { RemoveItemDialog } from "../components/RemoveItemDialog";
@@ -102,6 +106,17 @@ function PagedList<T extends { id: number }>({
   );
 }
 
+const NONE: ReadonlySet<number> = new Set();
+
+/** Ör. "2 öğe reddedildi, 1 öğede işlem yapılamadı. <neden>"; aynı neden bir kez yazılır. */
+function bulkFeedback({ action, done, failed }: BulkResult): Feedback {
+  const doneText = action === "remove" ? `${done} içerik kaldırıldı` : `${done} öğe reddedildi`;
+  if (failed.length === 0) return { severity: "success", text: `${doneText}.` };
+  const failedText = `${failed.length} öğede işlem yapılamadı.`;
+  const reasons = new Set(failed.map(({ error }) => errorMessage(error, "")).filter(Boolean));
+  return { severity: "error", text: [done > 0 ? `${doneText}, ${failedText}` : failedText, ...reasons].join(" ") };
+}
+
 function QueueTab({ notify, clearFeedback }: { notify: Notify; clearFeedback: () => void }) {
   const [filter, setFilter] = useState<StateFilter>("open");
   const [filters, setFilters] = useState<Filters>(loadFilters);
@@ -111,7 +126,15 @@ function QueueTab({ notify, clearFeedback }: { notify: Notify; clearFeedback: ()
   const query = useQueue(state, applied, true);
   const remove = useRemoveItem();
   const dismiss = useDismissItem();
+  const bulk = useBulkDecision();
+  const [selected, setSelected] = useState(NONE);
+  // Yalnızca ekrandaki açık öğeler: yenilenen listeden çıkan öğe seçili sayılmaz.
+  const openIds = (query.data?.pages ?? []).flatMap((page) =>
+    page.items.filter((item) => item.state === "open").map((item) => item.id),
+  );
+  const chosen = openIds.filter((id) => selected.has(id));
   const isBusy = (id: number) =>
+    bulk.isPending ||
     (remove.isPending && remove.variables === id) || (dismiss.isPending && dismiss.variables === id);
 
   const onError = (error: unknown) => notify({ severity: "error", text: errorMessage(error, "İşlem yapılamadı.") });
@@ -119,7 +142,23 @@ function QueueTab({ notify, clearFeedback }: { notify: Notify; clearFeedback: ()
   const changeFilters = (next: Filters) => {
     setFilters(next);
     saveFilters(next);
+    setSelected(new Set());
     clearFeedback();
+  };
+
+  const toggle = (item: QueueItem, checked: boolean) => {
+    const next = new Set(chosen);
+    if (checked) next.add(item.id);
+    else next.delete(item.id);
+    setSelected(next);
+  };
+
+  const decideAll = async (action: BulkAction) => {
+    const started = selected;
+    const result = await bulk.mutateAsync({ action, ids: chosen });
+    // Bu arada filtre ya da durum değiştiyse seçim sıfırlanmıştır; yeni görünümde seçim yapılmaz.
+    setSelected((current) => (current === started ? new Set(result.failed.map(({ id }) => id)) : current));
+    notify(bulkFeedback(result));
   };
 
   const confirmRemove = (item: QueueItem) => {
@@ -146,6 +185,7 @@ function QueueTab({ notify, clearFeedback }: { notify: Notify; clearFeedback: ()
         onChange={(_, value: StateFilter | null) => {
           if (!value) return;
           setFilter(value);
+          setSelected(new Set());
           clearFeedback();
         }}
         aria-label="Durum filtresi"
@@ -158,6 +198,15 @@ function QueueTab({ notify, clearFeedback }: { notify: Notify; clearFeedback: ()
         ))}
       </ToggleButtonGroup>
       <QueueFilters filters={filters} state={state} onChange={changeFilters} />
+      {openIds.length > 0 && (
+        <BulkDecision
+          total={openIds.length}
+          selected={chosen.length}
+          busy={bulk.isPending || remove.isPending || dismiss.isPending}
+          onSelectAll={(checked) => setSelected(new Set(checked ? openIds : []))}
+          onDecide={(action) => void decideAll(action)}
+        />
+      )}
       <PagedList<QueueItem>
         query={query}
         empty={
@@ -169,6 +218,8 @@ function QueueTab({ notify, clearFeedback }: { notify: Notify; clearFeedback: ()
           <QueueItemCard
             item={item}
             busy={isBusy(item.id)}
+            selected={selected.has(item.id)}
+            onSelect={toggle}
             onRemove={setToRemove}
             onDismiss={onDismiss}
             onCommunity={(communityId) => changeFilters({ ...filters, communityId })}

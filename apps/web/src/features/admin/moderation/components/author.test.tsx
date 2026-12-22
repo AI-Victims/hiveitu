@@ -16,7 +16,7 @@ const cards: [string, (author: Author) => void][] = [
     "queue card",
     (author) =>
       render(
-        <QueueItemCard item={queueItem({ author })} busy={false} onRemove={vi.fn()} onDismiss={vi.fn()} onCommunity={vi.fn()} />,
+        <QueueItemCard item={queueItem({ author })} busy={false} selected={false} onSelect={vi.fn()} onRemove={vi.fn()} onDismiss={vi.fn()} onCommunity={vi.fn()} />,
       ),
   ],
   [

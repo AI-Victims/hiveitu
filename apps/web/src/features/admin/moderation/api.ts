@@ -93,14 +93,18 @@ export function useUnchecked(enabled: boolean) {
   });
 }
 
-/** Başarılı kararda ya da kayıt bu arada değiştiyse (404/409) iki liste de yenilenir. */
-function useRefreshingMutation<T>(call: (id: number) => Promise<ApiResult<T>>) {
+function useRefreshLists() {
   const queryClient = useQueryClient();
-  const refresh = () =>
+  return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: moderationKeys.queues() }),
       queryClient.invalidateQueries({ queryKey: moderationKeys.unchecked() }),
     ]);
+}
+
+/** Başarılı kararda ya da kayıt bu arada değiştiyse (404/409) iki liste de yenilenir. */
+function useRefreshingMutation<T>(call: (id: number) => Promise<ApiResult<T>>) {
+  const refresh = useRefreshLists();
   return useMutation({
     mutationFn: (id: number) => unwrap<T>(() => call(id)),
     onSuccess: refresh,
@@ -110,20 +114,44 @@ function useRefreshingMutation<T>(call: (id: number) => Promise<ApiResult<T>>) {
   });
 }
 
+const removeCall = (id: number) =>
+  api.POST("/api/v1/moderation/items/{moderation_item_id}/remove", {
+    params: { path: { moderation_item_id: id } },
+  });
+
+const dismissCall = (id: number) =>
+  api.POST("/api/v1/moderation/items/{moderation_item_id}/dismiss", {
+    params: { path: { moderation_item_id: id } },
+  });
+
 export function useRemoveItem() {
-  return useRefreshingMutation((id) =>
-    api.POST("/api/v1/moderation/items/{moderation_item_id}/remove", {
-      params: { path: { moderation_item_id: id } },
-    }),
-  );
+  return useRefreshingMutation(removeCall);
 }
 
 export function useDismissItem() {
-  return useRefreshingMutation((id) =>
-    api.POST("/api/v1/moderation/items/{moderation_item_id}/dismiss", {
-      params: { path: { moderation_item_id: id } },
-    }),
-  );
+  return useRefreshingMutation(dismissCall);
+}
+
+export type BulkAction = "remove" | "dismiss";
+export type BulkResult = { action: BulkAction; done: number; failed: { id: number; error: unknown }[] };
+
+/** Öğeleri sırayla işler; biri hata verince diğerleri sürer. Listeler en sonda bir kez yenilenir. */
+export function useBulkDecision() {
+  const refresh = useRefreshLists();
+  return useMutation({
+    mutationFn: async ({ action, ids }: { action: BulkAction; ids: number[] }): Promise<BulkResult> => {
+      const failed: BulkResult["failed"] = [];
+      for (const id of ids) {
+        try {
+          await unwrap<QueueItem>(() => (action === "remove" ? removeCall(id) : dismissCall(id)));
+        } catch (error) {
+          failed.push({ id, error });
+        }
+      }
+      return { action, done: ids.length - failed.length, failed };
+    },
+    onSuccess: refresh,
+  });
 }
 
 export function useQueueUnchecked() {
