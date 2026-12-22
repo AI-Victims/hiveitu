@@ -117,6 +117,7 @@ function petition(state: MockState) {
     creator: { id: 7, full_name: "Ayşe Yılmaz" },
     my_signature: state.petitionSigned,
     signature_count: state.petitionSigned ? 8 : 7,
+    signature_threshold: null,
   };
 }
 
