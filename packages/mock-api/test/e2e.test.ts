@@ -181,6 +181,17 @@ describe("dersler", () => {
 });
 
 describe("dilekçeler", () => {
+  it("imza eşiği yalnızca açılmayan ders dilekçesinde döner (#429)", async () => {
+    const list = await api.GET("/api/v1/petitions", { params: { query: { limit: 100 } } });
+    const unoffered = list.data!.items.filter((p) => p.type === "unoffered_course");
+    const catalog = list.data!.items.filter((p) => p.type !== "unoffered_course");
+
+    expect(unoffered.length).toBeGreaterThan(0);
+    // Topluluk açılışı taklit edilmediği için örnek dilekçe eşiğin altında başlar.
+    for (const p of unoffered) expect(p.signature_threshold).toBeGreaterThan(p.signature_count);
+    expect(catalog.map((p) => p.signature_threshold)).toEqual(catalog.map(() => null));
+  });
+
   it("imza sayacı artar, ikinci imza 409 döner, imza geri çekilir", async () => {
     const list = await api.GET("/api/v1/petitions", { params: { query: { limit: 100 } } });
     const petition = list.data!.items.find((p) => !p.my_signature)!;
