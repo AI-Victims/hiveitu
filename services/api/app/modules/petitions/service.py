@@ -187,6 +187,9 @@ def _outs(db: Session, petitions: list[Petition], user_id: int) -> list[Petition
         else set()
     )
     courses = {cid: get_course(db, cid) for cid in {p.course_id for p in petitions} - {None}}
+    # Eşik yalnızca açılmayan ders dilekçesinde geçerlidir (FR-17); sayfa başına bir kez okunur.
+    has_unoffered = any(p.type == PetitionType.UNOFFERED_COURSE for p in petitions)
+    threshold = get_signature_threshold(db) if has_unoffered else None
     outs = []
     for p in petitions:
         course = courses.get(p.course_id) if p.course_id is not None else None
@@ -201,6 +204,7 @@ def _outs(db: Session, petitions: list[Petition], user_id: int) -> list[Petition
                 body=p.body,
                 creator=PetitionUserOut(id=p.creator.id, full_name=p.creator.full_name),
                 signature_count=p.signature_count,
+                signature_threshold=threshold if p.type == PetitionType.UNOFFERED_COURSE else None,
                 my_signature=p.id in signed,
                 community_id=p.community_id,
                 created_at=p.created_at,

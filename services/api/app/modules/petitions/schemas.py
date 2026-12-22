@@ -113,6 +113,11 @@ class PetitionOut(BaseModel):
     body: str
     creator: PetitionUserOut
     signature_count: int
+    signature_threshold: int | None = Field(
+        description="Açılmayan ders dilekçesinde topluluğun açılması için gereken imza sayısının "
+        "güncel değeri. Katalog dilekçesinde ve eşik tanımlı değilse boş. Eşik sonradan "
+        "değişebilir: topluluğun açıldığını `community_id` gösterir."
+    )
     my_signature: bool = Field(description="İsteği yapan kullanıcı imzalamış mı.")
     community_id: int | None = Field(
         description="Açılmayan ders dilekçesi eşiğe ulaşınca açılan topluluk (FR-17)."
