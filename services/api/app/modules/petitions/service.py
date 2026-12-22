@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -33,6 +33,7 @@ from .pdf import PetitionDocument, render_petition_pdf
 from .schemas import PetitionCreate, PetitionOut, PetitionUserOut
 
 _MYSQL_DUPLICATE_ENTRY = 1062  # ER_DUP_ENTRY: unique ihlali
+_LIKE_ESCAPE = "!"
 
 
 def _now() -> datetime:
@@ -271,6 +272,12 @@ def create_petition(db: Session, user_id: int, payload: PetitionCreate) -> Petit
     return _out(db, petition, user_id)
 
 
+def _contains_pattern(text: str) -> str:
+    for char in (_LIKE_ESCAPE, "%", "_"):
+        text = text.replace(char, _LIKE_ESCAPE + char)
+    return f"%{text}%"
+
+
 def list_petitions(
     db: Session,
     user_id: int,
@@ -278,13 +285,31 @@ def list_petitions(
     *,
     course_id: int | None = None,
     petition_type: str | None = None,
+    q: str | None = None,
 ) -> CursorPage[PetitionOut]:
-    """Dilekçeler, en yeni üstte; `course_id` dersin topluluk görünümü içindir (FR-13)."""
+    """Dilekçeler, en yeni üstte; `course_id` dersin topluluk görünümü içindir (FR-13).
+
+    `q` açılmayan ders dilekçesinin kodunda (boşluksuz) ve ders adında arar (#444). Katalog
+    dilekçelerinde bu alanlar boştur; onlar ders seçilerek `course_id` ile bulunur.
+    """
     stmt = select(Petition)
     if course_id is not None:
         stmt = stmt.where(Petition.course_id == course_id)
     if petition_type is not None:
         stmt = stmt.where(Petition.type == petition_type)
+    # Katalog aramasıyla aynı kural: MySQL harmanlaması `ı`'yı `i` saymaz (#301).
+    query = " ".join((q or "").split()).replace("ı", "i")
+    if query:
+        stmt = stmt.where(
+            or_(
+                func.replace(Petition.course_code, " ", "").ilike(
+                    _contains_pattern(query.replace(" ", "")), escape=_LIKE_ESCAPE
+                ),
+                func.replace(Petition.course_name, "ı", "i").ilike(
+                    _contains_pattern(query), escape=_LIKE_ESCAPE
+                ),
+            )
+        )
     page = paginate(db, stmt, params, order_by=(Petition.id,))
     return CursorPage(items=_outs(db, page.items, user_id), next_cursor=page.next_cursor)
 

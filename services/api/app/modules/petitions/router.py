@@ -28,17 +28,23 @@ _students = require_roles(Role.STUDENT)
     response_model=Page[PetitionOut],
     responses=error_responses(400, 401, 422),
     summary="Dilekçeler (en yeni üstte)",
-    description="`course_id` ile dersin topluluk görünümü (FR-13); `type` ile türe göre.",
+    description="`course_id` ile dersin topluluk görünümü (FR-13); `type` ile türe göre. `q` "
+    "yalnızca açılmayan ders dilekçelerinde arar; katalog dilekçeleri `course_id` ile bulunur.",
 )
 def list_petitions(
     course_id: int | None = Query(default=None, description="Ders"),
     petition_type: PetitionTypeValue | None = Query(default=None, alias="type"),
+    q: str | None = Query(
+        default=None,
+        max_length=100,
+        description="Açılmayan dersin kodunda (boşluksuz da olur) veya adında arama.",
+    ),
     params: CursorParams = Depends(),
     user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Page[PetitionOut]:
     page = service.list_petitions(
-        db, user.id, params, course_id=course_id, petition_type=petition_type
+        db, user.id, params, course_id=course_id, petition_type=petition_type, q=q
     )
     return Page[PetitionOut](items=page.items, next_cursor=page.next_cursor)
 
