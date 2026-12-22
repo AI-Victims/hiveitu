@@ -3899,6 +3899,19 @@
             "description": "Öğe kaldırıldıysa ya da kaynağı (ör. cevabın dokümanı) silindiyse boş.",
             "title": "Current Text"
           },
+          "dismissed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Son reddetme; öğe yeniden açılsa da kalır. Hiç reddedilmediyse ya da zamanı bilinmiyorsa boş.",
+            "title": "Dismissed At"
+          },
           "id": {
             "description": "Kaldırma ve reddetme uçlarında kullanılan kimlik.",
             "title": "Id",
@@ -3916,6 +3929,11 @@
             "format": "date-time",
             "title": "Last Reported At",
             "type": "string"
+          },
+          "new_report_count": {
+            "description": "Son reddetmeden sonraki bildirimler; hiç reddedilmemiş öğede `report_count`.",
+            "title": "New Report Count",
+            "type": "integer"
           },
           "removed_at": {
             "anyOf": [
@@ -3984,7 +4002,9 @@
           "community_id",
           "state",
           "report_count",
+          "new_report_count",
           "last_reported_at",
+          "dismissed_at",
           "reports",
           "reported_texts",
           "current_text",
@@ -4024,6 +4044,25 @@
         ],
         "title": "QueueReportOut",
         "type": "object"
+      },
+      "QueueSort": {
+        "description": "Kuyruk sıralaması; açık öğeler her zaman önce gelir (#422).",
+        "enum": [
+          "newest",
+          "reports",
+          "ai_score"
+        ],
+        "title": "QueueSort",
+        "type": "string"
+      },
+      "QueueSource": {
+        "description": "Öğenin kuyruğa nasıl girdiği; hem bildirilen hem işaretlenen öğe ikisine de uyar.",
+        "enum": [
+          "reported",
+          "ai"
+        ],
+        "title": "QueueSource",
+        "type": "string"
       },
       "RefreshIn": {
         "properties": {
@@ -10006,7 +10045,7 @@
     },
     "/api/v1/moderation/queue": {
       "get": {
-        "description": "Moderatör yalnızca atandığı toplulukların öğelerini, admin hepsini görür. Önce açık öğeler, sonra son bildirim zamanı (yeni üstte).",
+        "description": "Moderatör yalnızca atandığı toplulukların öğelerini, admin hepsini görür. Önce açık öğeler, sonra seçilen sıralama; eşitlikte son bildirim zamanı (yeni üstte). Filtreler birlikte uygulanır. Cursor yalnızca üretildiği `sort` ile geçerlidir (400 `INVALID_CURSOR`).",
         "operationId": "moderation_list_queue",
         "parameters": [
           {
@@ -10041,6 +10080,103 @@
                 }
               ],
               "title": "Community Id"
+            }
+          },
+          {
+            "description": "`newest`: son bildirim; `reports`: yeni bildirim sayısı; `ai_score`: AI işaretlerinin en yüksek puanı.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/QueueSort",
+              "default": "newest",
+              "description": "`newest`: son bildirim; `reports`: yeni bildirim sayısı; `ai_score`: AI işaretlerinin en yüksek puanı."
+            }
+          },
+          {
+            "in": "query",
+            "name": "item_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ItemType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Item Type"
+            }
+          },
+          {
+            "description": "`reported`: en az bir kez bildirilmiş; `ai`: AI'ın işaretlediği. İkisi birden olan öğe ikisinde de çıkar.",
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/QueueSource"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`reported`: en az bir kez bildirilmiş; `ai`: AI'ın işaretlediği. İkisi birden olan öğe ikisinde de çıkar.",
+              "title": "Source"
+            }
+          },
+          {
+            "description": "Son reddetmeden sonraki en az bildirim sayısı (`new_report_count`).",
+            "in": "query",
+            "name": "min_reports",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2147483647,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Son reddetmeden sonraki en az bildirim sayısı (`new_report_count`).",
+              "title": "Min Reports"
+            }
+          },
+          {
+            "description": "AI işaretlerinin en yüksek puanı en az bu kadar; işareti olmayan öğe 0.",
+            "in": "query",
+            "name": "min_ai_score",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "AI işaretlerinin en yüksek puanı en az bu kadar; işareti olmayan öğe 0.",
+              "title": "Min Ai Score"
+            }
+          },
+          {
+            "description": "`true`: yalnızca reddedildikten sonra yeniden bildirilmiş açık öğeler.",
+            "in": "query",
+            "name": "reopened",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "`true`: yalnızca reddedildikten sonra yeniden bildirilmiş açık öğeler.",
+              "title": "Reopened",
+              "type": "boolean"
             }
           },
           {
