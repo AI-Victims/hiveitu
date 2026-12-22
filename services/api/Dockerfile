@@ -119,4 +119,4 @@ ENV BUILD_GIT_SHA=$GIT_SHA
 
 ENTRYPOINT ["/usr/local/bin/hiveitu-entrypoint"]
 # Railway `PORT`'u kendisi verir (8080); yerelde 8000.
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "exec uvicorn app.main:app --no-server-header --host 0.0.0.0 --port ${PORT:-8000}"]

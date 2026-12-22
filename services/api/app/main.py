@@ -7,6 +7,7 @@ from app.core.config import get_settings
 from app.core.discovery import discover_routers
 from app.core.errors import InternalErrorMiddleware, register_error_handlers
 from app.core.logging import configure_logging
+from app.core.security_headers import SecurityHeadersMiddleware
 from app.jobs import lifespan
 
 API_PREFIX = "/api/v1"
@@ -26,11 +27,17 @@ def create_app() -> FastAPI:
     # uvicorn yalnızca kendi logger'larını kurar; app.* INFO satırları için (#252).
     configure_logging()
     settings = get_settings()
+    is_prod = settings.env == "prod"
     app = FastAPI(
         title=settings.app_name,
         version=__version__,
         generate_unique_id_function=_operation_id,
         lifespan=lifespan,
+        # Prod'da arayüz ve şema URL'leri kapalı (#399). `app.openapi()` (contract:generate)
+        # URL'den bağımsız çalışır, sözleşme üretimi etkilenmez.
+        docs_url=None if is_prod else "/docs",
+        redoc_url=None if is_prod else "/redoc",
+        openapi_url=None if is_prod else "/openapi.json",
     )
     # Sıra önemli: önce eklenen middleware içte kalır. 500 zarfı CORS başlıklarını alsın diye
     # InternalErrorMiddleware, CORSMiddleware'in İÇİNDE olmalı (bkz. errors.py).
@@ -42,6 +49,8 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    # En son eklenen en dışta olur: CORS ve 500 zarfı dahil her yanıt başlıkları alır.
+    app.add_middleware(SecurityHeadersMiddleware, hsts=is_prod)
     register_error_handlers(app)
 
     api = APIRouter(prefix=API_PREFIX)
