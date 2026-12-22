@@ -27,9 +27,9 @@ AYAZAGA_LOCATIONS: tuple[SeedLocation, ...] = (
     SeedLocation(
         "mustafa-inan-kutuphanesi", "Mustafa İnan Kütüphanesi", _C.LIBRARY, 41.103665, 29.021151, 60
     ),
-    SeedLocation("merkezi-derslik-a", "Merkezî Derslik A", _C.ACADEMIC, 41.105556, 29.023471, 60),
-    SeedLocation("merkezi-derslik-b", "Merkezî Derslik B", _C.ACADEMIC, 41.102676, 29.028016, 60),
-    SeedLocation("merkezi-derslik-c", "Merkezî Derslik C", _C.ACADEMIC, 41.103784, 29.018598, 60),
+    SeedLocation("merkezi-derslik-a", "Merkezi Derslik A", _C.ACADEMIC, 41.105556, 29.023471, 60),
+    SeedLocation("merkezi-derslik-b", "Merkezi Derslik B", _C.ACADEMIC, 41.102676, 29.028016, 60),
+    SeedLocation("merkezi-derslik-c", "Merkezi Derslik C", _C.ACADEMIC, 41.103784, 29.018598, 60),
     SeedLocation(
         "elektrik-elektronik",
         "Elektrik-Elektronik Fakültesi",

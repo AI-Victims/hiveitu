@@ -4,7 +4,7 @@ import { AYAZAGA_REGION } from "../components/CampusMap";
 // en güney, en batı, en kuzey ve en doğu (Vadi Yurtları ikisini birden tutar).
 const EXTREMES: [string, number, number][] = [
   ["Olimpik Yüzme Havuzu", 41.101264, 29.02654],
-  ["Merkezî Derslik C", 41.103784, 29.018598],
+  ["Merkezi Derslik C", 41.103784, 29.018598],
   ["Vadi Yurtları Yemekhanesi", 41.108461, 29.035687],
 ];
 
