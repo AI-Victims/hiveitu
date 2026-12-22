@@ -40,7 +40,7 @@ const courseCalls = () =>
   (vi.mocked(api.GET).mock.calls as unknown[][]).filter(([path]) => path === COURSES);
 
 async function type(text: string) {
-  const box = await screen.findByRole("searchbox", { name: /Başka bir ders aç/ });
+  const box = await screen.findByRole("searchbox", { name: "Ders ara" });
   fireEvent.change(box, { target: { value: text } });
 }
 
@@ -53,6 +53,14 @@ function deferred<T>() {
 }
 
 describe("CourseSearch", () => {
+  it("says that courses the user has not joined are searched too", async () => {
+    withCourses(() => ok({ items: [], next_cursor: null }));
+    renderSlides("/slides");
+    const box = await screen.findByRole("searchbox", { name: "Ders ara" });
+    const help = document.getElementById(box.getAttribute("aria-describedby") ?? "");
+    expect(help?.textContent).toMatch(/üye olmadığınız dersler/i);
+  });
+
   it("does not search for an empty term", async () => {
     withCourses(() => ok({ items: [], next_cursor: null }));
     renderSlides("/slides");

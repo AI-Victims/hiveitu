@@ -8,7 +8,7 @@ import { Loading, RetryAlert, useSlidesBase, wrapText } from "./common";
 const QUERY_MAX = 100;
 const DELAY_MS = 300;
 
-/** Üye olunmayan bir dersin sayfasına giriş yolu (moderatör, yönetici ya da katılmak isteyen öğrenci). */
+/** Tüm derslerde arar; üye olunmayan bir dersin sayfasına giriş yolu (moderatör, yönetici ya da katılmak isteyen öğrenci). */
 export function CourseSearch() {
   const base = useSlidesBase();
   const [text, setText] = useState("");
@@ -24,8 +24,8 @@ export function CourseSearch() {
     <Stack spacing={1} component="section" aria-label="Ders arama">
       <TextField
         type="search"
-        label="Başka bir ders aç"
-        helperText="Ders kodu ya da adıyla arayın."
+        label="Ders ara"
+        helperText="Ders kodu ya da adıyla arayın. Üye olmadığınız dersler de aranır."
         value={text}
         onChange={(event) => setText(event.target.value)}
         slotProps={{ htmlInput: { maxLength: QUERY_MAX } }}
@@ -40,7 +40,7 @@ export function CourseSearch() {
           <Alert severity="info">Bu aramayla eşleşen ders yok.</Alert>
         ) : (
           <>
-            <List disablePadding>
+            <List disablePadding aria-label="Arama sonuçları">
               {items.map((course) => (
                 <ListItemButton key={course.id} divider component={RouterLink} to={`${base}/courses/${course.id}`}>
                   <ListItemText primary={course.code} secondary={course.name} sx={wrapText} />

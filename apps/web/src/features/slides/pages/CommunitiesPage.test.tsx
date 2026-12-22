@@ -1,5 +1,5 @@
 /* @vitest-environment jsdom */
-import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../../../app/api";
@@ -43,7 +43,7 @@ describe("CommunitiesPage", () => {
   it("shows an explanatory empty state", async () => {
     routeGet(api.GET, { [MINE]: () => ok({ items: [], next_cursor: null }) });
     renderSlides("/slides");
-    expect(await screen.findByText(/henüz bir ders topluluğuna üye değilsin/i)).toBeTruthy();
+    expect(await screen.findByText(/henüz bir ders topluluğuna üye değilsiniz/i)).toBeTruthy();
   });
 
   it("loads the next page with the cursor", async () => {
@@ -115,5 +115,62 @@ describe("CommunitiesPage", () => {
     expect(await screen.findByText(/uygulamada oturum açtıktan sonra/)).toBeTruthy();
     expect(api.GET).not.toHaveBeenCalled();
     expect(api.POST).not.toHaveBeenCalled();
+  });
+
+  describe("course search position", () => {
+    const COURSES = "/api/v1/courses";
+    const found = { id: 77, code: "FIZ 101", name: "Fizik I", crn: null, instructors: [], demand_count: 0 };
+    const searchBox = () => screen.getByRole("searchbox", { name: "Ders ara" });
+    const isBefore = (first: Element, second: Element) =>
+      (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    const myCoursesHeading = () => screen.queryByRole("heading", { level: 2, name: "Derslerim" });
+
+    async function searchWorks() {
+      fireEvent.change(searchBox(), { target: { value: "fiz" } });
+      expect(await screen.findByRole("link", { name: /FIZ 101/ })).toBeTruthy();
+    }
+
+    it("puts the search between the description and my courses, without taking the focus", async () => {
+      routeGet(api.GET, { [MINE]: () => ok({ items: [community], next_cursor: null }) });
+      renderSlides("/slides");
+
+      const link = await screen.findByRole("link", { name: /BLG 101E/ });
+      const heading = screen.getByRole("heading", { level: 2, name: "Derslerim" });
+      expect(isBefore(screen.getByText(/^Bir ders seçin/), searchBox())).toBe(true);
+      expect(isBefore(searchBox(), heading)).toBe(true);
+      expect(isBefore(heading, link)).toBe(true);
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it("keeps the search results apart from my courses", async () => {
+      routeGet(api.GET, {
+        [MINE]: () => ok({ items: [community], next_cursor: null }),
+        [COURSES]: () => ok({ items: [found], next_cursor: null }),
+      });
+      renderSlides("/slides");
+      await screen.findByRole("link", { name: /BLG 101E/ });
+      await searchWorks();
+
+      const results = within(screen.getByRole("list", { name: "Arama sonuçları" }));
+      const mine = within(screen.getByRole("list", { name: "Derslerim" }));
+      expect(results.getByRole("link", { name: /FIZ 101/ })).toBeTruthy();
+      expect(results.queryByRole("link", { name: /BLG 101E/ })).toBeNull();
+      expect(mine.getByRole("link", { name: /BLG 101E/ })).toBeTruthy();
+      expect(mine.queryByRole("link", { name: /FIZ 101/ })).toBeNull();
+      expect(isBefore(screen.getByRole("link", { name: /FIZ 101/ }), myCoursesHeading()!)).toBe(true);
+    });
+
+    it.each([
+      ["loading", () => new Promise(() => {}), () => screen.findByLabelText("Yükleniyor")],
+      ["empty", () => ok({ items: [], next_cursor: null }), () => screen.findByText(/üye değilsiniz/)],
+      ["failed", () => fail(400, "VALIDATION_ERROR"), () => screen.findByRole("button", { name: "Tekrar dene" })],
+    ])("can search while my courses are %s, without a heading for them", async (_state, mine, findState) => {
+      routeGet(api.GET, { [MINE]: mine, [COURSES]: () => ok({ items: [found], next_cursor: null }) });
+      renderSlides("/slides");
+
+      expect(isBefore(searchBox(), await findState())).toBe(true);
+      expect(myCoursesHeading()).toBeNull();
+      await searchWorks();
+    });
   });
 });
