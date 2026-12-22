@@ -119,10 +119,14 @@ def _community_or_404(db: Session, community_id: int) -> Community:
 def _lock_community(db: Session, community_id: int, *, share: bool = False) -> None:
     """Topluluk satırını kilitler (ADR-0014 §3.1: önce üst satır).
 
-    Topluluğa başlık, yorum ya da duyuru yazan `share=True` ile ve kendi satırını yazmadan ÖNCE
-    çağırır; yazanlar birbirini beklemez. Sabitleme (#424) `FOR UPDATE` alır, sonra topluluğun
-    satırlarını kilitler. Yazan önce kendi satırını kilitleseydi, yabancı anahtar yüzünden
-    topluluğu beklerken sabitleme de o satırı bekler ve biri 1213 Deadlock alırdı.
+    Başlık, yorum ya da duyuru ekleyen veya kaldıran her yol, kendi satırını
+    kilitlemeden ÖNCE bunu `share=True` ile çağırır; bu yollar topluluk satırında birbirini
+    beklemez. Sabitleme (#424) `FOR UPDATE` alır, sonra topluluğun satırlarını kilitler.
+
+    Transaction topluluğu sonradan, dolaylı olarak da kilitler: MySQL, satır eklenirken ve yabancı
+    anahtarın index'indeki bir sütun değişirken üst satırı kilitler (ör. moderasyon kaldırırken
+    kuyruk satırının `state`'i). Satırını önce kilitleyen yol o anda topluluğu beklerken sabitleme
+    de o satırı bekler ve biri 1213 Deadlock alırdı.
     """
     db.execute(
         select(Community.id).where(Community.id == community_id).with_for_update(read=share)
@@ -715,15 +719,19 @@ def list_comments(
 def remove_thread(db: Session, thread_id: int) -> None:
     """Başlığı kaldırır (FR-42, #34). İçerik gizlenir; zaten kaldırılmışsa bir şey değişmez.
     Sabitlemesi de düşer (#424). Yalnızca `flush` yapar: commit çağıranın transaction'ındadır."""
+    community_id = db.scalar(
+        select(CommunityThread.community_id).where(CommunityThread.id == thread_id)
+    )
+    if community_id is None:
+        raise _thread_not_found()
+    _lock_community(db, community_id, share=True)
     # Kilitli okuma: istek başındaki görüntüde olmayan bir sabitleme de görülür ve silinir.
     thread = db.scalars(
         select(CommunityThread)
         .where(CommunityThread.id == thread_id)
         .with_for_update(of=CommunityThread)
         .execution_options(populate_existing=True)
-    ).first()
-    if thread is None:
-        raise _thread_not_found()
+    ).one()
     if thread.removed_at is None:
         thread.removed_at = thread.updated_at = _now()
         thread.pinned_at = None
@@ -839,6 +847,10 @@ def remove_comment(db: Session, comment_id: int) -> None:
     comment = db.get(ThreadComment, comment_id)
     if comment is None:
         raise NotFoundError("COMMENT_NOT_FOUND", "Yorum bulunamadı.")
+    community_id = db.scalar(
+        select(CommunityThread.community_id).where(CommunityThread.id == comment.thread_id)
+    )
+    _lock_community(db, community_id, share=True)
     if comment.removed_at is None:
         comment.removed_at = comment.updated_at = _now()
         db.flush()
