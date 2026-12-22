@@ -1,7 +1,8 @@
 """Her yanıta güvenlik başlıkları ekleyen küçük ASGI middleware (#399).
 
-API yalnızca JSON döndürür; çerçeveleme (iframe/WebView) API yanıtları için kullanılmaz,
-bu yüzden `X-Frame-Options: DENY` web/mobil gömme modunu etkilemez (gömülen şey web uygulamasıdır).
+API yanıtları JSON ya da indirilen dosyadır (ör. dilekçe PDF'i); API yanıtları çerçevelenmez
+(iframe/WebView), bu yüzden `X-Frame-Options: DENY` web/mobil gömme modunu etkilemez (gömülen
+şey web uygulamasıdır).
 HSTS yalnızca prod'da eklenir: yerelde http üzerinden çalışılır.
 """
 

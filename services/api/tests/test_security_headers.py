@@ -57,6 +57,22 @@ def test_hsts_is_prod_only(monkeypatch: pytest.MonkeyPatch, env: str) -> None:
         assert headers[name] == value
 
 
+def test_unhandled_500_envelope_has_headers(monkeypatch: pytest.MonkeyPatch) -> None:
+    app = _client(monkeypatch, "prod").app
+
+    @app.get("/_boom")
+    def boom() -> None:
+        raise RuntimeError("boom")
+
+    response = TestClient(app, raise_server_exceptions=False).get("/_boom")
+
+    assert response.status_code == 500
+    assert response.json()["error"]["code"] == "INTERNAL_ERROR"
+    for name, value in BASE_HEADERS.items():
+        assert response.headers[name] == value
+    assert response.headers["strict-transport-security"] == "max-age=31536000; includeSubDomains"
+
+
 def test_headers_survive_cors_preflight(monkeypatch: pytest.MonkeyPatch) -> None:
     response = _client(monkeypatch, "prod").options(
         "/api/v1/health",

@@ -317,15 +317,16 @@ Toplam: **200/200 kontrol geçti, 0 bulgu.**
 - XSS yükleri API'de temizlenmeden saklanır ve JSON olarak olduğu gibi döner (`application/json`). Çıktı kaçışı
   istemcide: `apps/web/src` altında `dangerouslySetInnerHTML`/`innerHTML` kullanılmıyor; mobil WebView yalnızca
   sabit bir şema betiği enjekte ediyor (`injectedJavaScriptBeforeContentLoaded`).
-- Yanıtlarda `server: uvicorn` başlığı var; `X-Content-Type-Options`, `X-Frame-Options` ve HSTS başlıkları yok
-  (HSTS'i Railway kenarı verebilir; prod'da denenmedi).
-- `/docs` yerelde açık. Prod'da açık olup olmadığı bu çalışmada denenmedi.
+- Yerel koşuda yanıtlarda `server: uvicorn` başlığı vardı; `X-Content-Type-Options`, `X-Frame-Options` ve HSTS
+  başlıkları yoktu. 21 Aralık prod kontrolünde de başlıklar yoktu ve `/docs` 200 döndü. #399 / PR #401 ile düzeltildi;
+  deploy sonrası prod doğrulaması bekliyor.
 - Yerel API'nin JWT anahtarı 18 bayttı (yerel `.env`). Prod'da yapılandırma en az 32 bayt ister; prod değeri bu
   çalışmada okunmadı.
 
 **Sınırlamalar.**
 - Yerel koşu, Railway'de çalıştırılmadı. Prod'da `env=prod`, gerçek AI sağlayıcısı ve e-posta ayarları farklıdır;
-  CORS listesi (`CORS_ORIGINS`) ve `/docs` açıklığı prod'da ayrıca doğrulanmalıdır.
+  CORS listesi (`CORS_ORIGINS`) prod'da ayrıca doğrulanmalıdır; `/docs` kapalılığı ve güvenlik başlıkları (#399)
+  deploy sonrası prod'da doğrulanacaktır.
 - Otomatik kontroldür, sızma testi değildir. Yarış durumları, dosya yükleme (PDF, CSV) içerikleri, iş mantığı
   atlatmaları, e-posta doğrulama akışı ve istek sınırının çok replikalı çalışması kapsam dışıdır (sayaçlar
   bellekte, tek süreç; ADR-0012).
@@ -333,7 +334,7 @@ Toplam: **200/200 kontrol geçti, 0 bulgu.**
   kaynakları (kulüp temsilcisi ve ders yükleme gerektirir) bu koşuda sınanmadı.
 - Her kontrol ilgili uçlara tek bir yetki bağlamı ve tek veri kümesiyle uygulandı.
 
-**Bilgi notu (güvenlik, #37 → #399):** Bulgu: prod'da /docs açık ve güvenlik başlıkları yok → #399 ile düzeltildi (PR #401). Prod'da `/docs`, `/redoc`, `/openapi.json` kapalı (404); her yanıtta `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` var, prod'da ayrıca HSTS; uvicorn `--no-server-header` ile başlıyor.
+**Bilgi notu (güvenlik, #37 → #399):** Bulgu: 21 Aralık prod kontrolünde `/docs` 200 döndü ve güvenlik başlıkları yoktu. #399 / PR #401 ile düzeltildi: prod'da `/docs`, `/redoc`, `/openapi.json` kapatılır (404); her yanıta `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, prod'da ayrıca HSTS eklenir; uvicorn `--no-server-header` ile başlar. Testlerle doğrulandı; deploy sonrası prod doğrulaması bekliyor.
 
 ## 7. Bulunan Hatalar
 
