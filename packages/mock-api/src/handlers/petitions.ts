@@ -42,6 +42,7 @@ function petitionOut(store: Store, petition: SeedPetition, userId: number): Sche
     body: petition.body,
     creator: { id: petition.creator_id, full_name: store.users.get(petition.creator_id)?.full_name ?? "" },
     signature_count: signatureCount(store, petition),
+    signature_threshold: null,
     my_signature: store.signatures.has(key(userId, petition.id)),
     community_id: petition.community_id,
     created_at: petition.created_at,

@@ -3343,6 +3343,11 @@ export interface components {
             my_signature: boolean;
             /** Signature Count */
             signature_count: number;
+            /**
+             * Signature Threshold
+             * @description Açılmayan ders dilekçesinde topluluğun açılması için gereken imza sayısının güncel değeri. Katalog dilekçesinde ve eşik tanımlı değilse boş. Eşik sonradan değişebilir: topluluğun açıldığını `community_id` gösterir.
+             */
+            signature_threshold: number | null;
             /** Title */
             title: string;
             /**

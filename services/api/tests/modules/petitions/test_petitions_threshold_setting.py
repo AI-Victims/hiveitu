@@ -128,7 +128,8 @@ def test_the_admin_waits_for_a_signature_that_has_read_the_threshold(
 
     def describe_then_pause(db: Session, **kwargs: bool) -> service.SignatureThreshold:
         result = real_describe(db, **kwargs)
-        if threading.current_thread() is signer:
+        # Yalnızca kilitli okuma: imza, commit'ten sonra yanıt için eşiği bir kez daha okur (#341).
+        if threading.current_thread() is signer and kwargs.get("lock"):
             outcomes["read"] = result.value
             threshold_read.set()
             release.wait(30)

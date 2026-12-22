@@ -3513,6 +3513,18 @@
             "title": "Signature Count",
             "type": "integer"
           },
+          "signature_threshold": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Açılmayan ders dilekçesinde topluluğun açılması için gereken imza sayısının güncel değeri. Katalog dilekçesinde ve eşik tanımlı değilse boş. Eşik sonradan değişebilir: topluluğun açıldığını `community_id` gösterir.",
+            "title": "Signature Threshold"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -3537,6 +3549,7 @@
           "body",
           "creator",
           "signature_count",
+          "signature_threshold",
           "my_signature",
           "community_id",
           "created_at"

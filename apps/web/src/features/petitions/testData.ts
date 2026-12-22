@@ -14,6 +14,7 @@ export function makePetition(overrides: Partial<Petition> = {}): Petition {
     creator: { id: 7, full_name: "Ayşe Yılmaz" },
     my_signature: false,
     signature_count: 3,
+    signature_threshold: null,
     ...overrides,
   };
 }
