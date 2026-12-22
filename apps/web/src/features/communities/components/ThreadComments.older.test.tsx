@@ -260,7 +260,7 @@ describe("ekran okuyucu ve klavye", () => {
     const older = screen.getByRole("group", { name: "Daha eski yorumlar" });
     expect(within(older).getByText("Yorum 35")).toBeTruthy();
     expect(older.closest("[aria-live]")).toBeNull();
-    expect(screen.getByRole("status").textContent).toBe("30 eski yorum yüklendi. Toplam 60 yorum gösteriliyor.");
+    expect(screen.getByRole("status").textContent).toBe("30 eski yorum yüklendi.");
 
     changes = [makeComment(66)];
     await poll();

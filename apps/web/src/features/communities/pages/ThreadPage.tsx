@@ -53,7 +53,8 @@ export function ThreadPage() {
   }
 
   return (
-    <Stack spacing={2} sx={{ width: "100%", minWidth: 0, py: 2 }}>
+    // Yorumlarda okunan yeri `useKeepPosition` korur; tarayıcı ayrıca düzeltmesin.
+    <Stack spacing={2} sx={{ width: "100%", minWidth: 0, py: 2, overflowAnchor: "none" }}>
       <Button
         component={RouterLink}
         to={communityPath(prefix, communityId)}
