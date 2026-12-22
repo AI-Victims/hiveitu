@@ -13,7 +13,7 @@ from sqlalchemy import delete, func, select, tuple_, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, load_only, noload
 
-from app.core.errors import AppError, BadRequestError, ConflictError, ForbiddenError, NotFoundError
+from app.core.errors import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.core.pagination import CursorPage, CursorParams, decode_cursor, encode_cursor, paginate
 from app.modules.auth.public import CurrentUser
 from app.modules.courses.public import get_course
@@ -24,7 +24,14 @@ from app.modules.notifications.public import (
     clear_target_title,
     notify,
 )
-from app.modules.users.public import Role, User, UserStatus, get_user
+from app.modules.users.public import (
+    Role,
+    User,
+    UserStatus,
+    get_user,
+    grant_role,
+    lock_active_admin,
+)
 
 from .models import (
     CODE_MAX,
@@ -264,35 +271,61 @@ def leave(db: Session, user: CurrentUser, community_id: int) -> None:
 # ---------------------------------------------------------------------------
 # Moderatör ataması (yalnızca admin)
 # ---------------------------------------------------------------------------
-def assign_moderator(db: Session, community_id: int, user_id: int) -> None:
-    community = _community_or_404(db, community_id)
-    target = get_user(db, user_id)
-    if target is None:
+def _user_or_404(db: Session, user_id: int) -> User:
+    user = get_user(db, user_id)
+    if user is None:
         raise NotFoundError("USER_NOT_FOUND", "Kullanıcı bulunamadı.")
-    if Role.COMMUNITY_MODERATOR not in target.role_set:
-        raise AppError(
-            "USER_NOT_MODERATOR",
-            "Yalnızca topluluk moderatörü rolü olan kullanıcılar atanabilir.",
-            status_code=422,
+    return user
+
+
+def assign_moderator(db: Session, admin_id: int, community_id: int, user_id: int) -> None:
+    """Kullanıcıyı topluluğun moderatörü yapar; moderatör rolü yoksa onu da verir (#407).
+
+    Atama ve rol aynı commit'tedir. Önce iki hesabın satırı kilitlenir: rolü değiştiren her yol
+    aynı kilidi alır ve yöneticiliği bu arada kaldırılan kişi 403 alır (ADR-0014).
+    """
+    community = _community_or_404(db, community_id)
+    if not lock_active_admin(db, admin_id, target_id=user_id):
+        raise ForbiddenError()
+    if not _user_or_404(db, user_id).email_verified:
+        # `/admin` rol uçlarıyla aynı kural: hesabı adresin sahibi açmamış olabilir.
+        raise ConflictError(
+            "USER_NOT_VERIFIED", "E-postası doğrulanmamış bir hesap moderatör yapılamaz."
         )
-    assigned = db.scalar(
-        select(CommunityModerator.id).where(
-            CommunityModerator.community_id == community.id, CommunityModerator.user_id == user_id
-        )
-    )
-    if assigned is None:
-        _insert_once(db, CommunityModerator(community_id=community.id, user_id=user_id))
+    # Ön kontrol yok: düz okuma isteğin başındaki görüntüyü görür ve bu arada silinen atamayı
+    # "zaten var" sanardı.
+    _insert_once(db, CommunityModerator(community_id=community.id, user_id=user_id))
+    grant_role(db, user_id, Role.COMMUNITY_MODERATOR)
     db.commit()
 
 
 def remove_moderator(db: Session, community_id: int, user_id: int) -> None:
+    """Atamayı kaldırır; rol kalır. Atanmamış kullanıcıda bir şey değişmez."""
     community = _community_or_404(db, community_id)
+    _user_or_404(db, user_id)
     db.execute(
         delete(CommunityModerator).where(
             CommunityModerator.community_id == community.id, CommunityModerator.user_id == user_id
         )
     )
     db.commit()
+
+
+def _moderator_ids(db: Session, community_id: int, user_ids: list[int]) -> set[int]:
+    """`user_ids` içinden bu topluluğa atanmış VE moderatör rolü olanlar, tek sorguyla."""
+    if not user_ids:
+        return set()
+    return set(
+        db.scalars(
+            select(CommunityModerator.user_id)
+            .join(User, User.id == CommunityModerator.user_id)
+            .where(
+                CommunityModerator.community_id == community_id,
+                CommunityModerator.user_id.in_(user_ids),
+                User.roles.any(role=Role.COMMUNITY_MODERATOR.value),
+            )
+        )
+    )
 
 
 def _is_assigned(db: Session, community_id: int, user_id: int) -> bool:
@@ -348,7 +381,7 @@ def list_announcements(
 
 
 # ---------------------------------------------------------------------------
-# Üye listesi (#297): çalışma grubu davetleri için (FR-20)
+# Üye listesi: çalışma grubu davetleri (#297, FR-20) ve topluluk sayfası (#407, FR-43)
 # ---------------------------------------------------------------------------
 def _contains_pattern(text: str) -> str:
     for char in (_LIKE_ESCAPE, "%", "_"):
@@ -364,7 +397,7 @@ def list_members(
     büyük/küçük harf ayırmadan arar."""
     community = _community_or_404(db, community_id)
     _require_access(db, user, community.id)
-    # Yanıtta yalnızca ad var: roller (`selectin`) ve diğer sütunlar (e-posta, şifre özeti) okunmaz.
+    # Üyelerin rolleri (`selectin`) ve diğer sütunları (e-posta, şifre özeti) yüklenmez.
     stmt = (
         select(User)
         .options(load_only(User.id, User.full_name), noload(User.roles))
@@ -384,8 +417,12 @@ def list_members(
             )
         )
     page = paginate(db, stmt, params, order_by=(User.full_name, User.id), descending=False)
+    moderators = _moderator_ids(db, community.id, [u.id for u in page.items])
     return CursorPage(
-        items=[CommunityMemberOut(id=u.id, full_name=u.full_name) for u in page.items],
+        items=[
+            CommunityMemberOut(id=u.id, full_name=u.full_name, is_moderator=u.id in moderators)
+            for u in page.items
+        ],
         next_cursor=page.next_cursor,
     )
 

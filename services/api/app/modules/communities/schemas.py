@@ -28,10 +28,13 @@ class AuthorOut(BaseModel):
 
 
 class CommunityMemberOut(BaseModel):
-    """Topluluk üyesi (#297): çalışma grubu davetinde kişi seçmek için yalnızca ad."""
+    """Topluluk üyesi (#297, #407). E-posta ve roller açılmaz."""
 
     id: int
     full_name: str = Field(examples=["Ayşe Yılmaz"])
+    is_moderator: bool = Field(
+        description="Bu topluluğa moderatör olarak atanmış ve moderatör rolü var mı."
+    )
 
 
 class AnnouncementCreate(BaseModel):
