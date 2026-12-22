@@ -8,6 +8,10 @@ import { tokenStore } from "../src/lib/secureStore";
 import { THEME_PREFERENCE_KEY } from "../src/lib/themePreference";
 import { themeFor } from "../src/theme";
 
+// Bu dosyadaki testler uygulamanın tamamını render eder; CI yoğunken Jest'in varsayılan
+// 5 sn sınırı kod hatası olmadan aşılabiliyor (#418).
+jest.setTimeout(15000);
+
 // Sahte SecureStore: native modül yerine bellekte bir Map.
 const mockItems = new Map<string, string>();
 // Dersler sekmesi WebView açar; testte yerel modül yok, yer tutucu yeterli.
