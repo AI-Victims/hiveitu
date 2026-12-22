@@ -76,6 +76,29 @@ export function petitionDetailOptions(client: PetitionsApi, petitionId: number) 
   });
 }
 
+/**
+ * Aynı ders ve türdeki dilekçeler; iki kayıt "bir mi, birden çok mu" ayrımına yeter (#440).
+ * Anahtar bilerek `petitionKeys.all` altında değil: yayımlayınca tazelenseydi kullanıcı bir an
+ * kendi yeni dilekçesi için uyarı görürdü.
+ */
+export function existingPetitionsOptions(
+  client: PetitionsApi,
+  type: PetitionType,
+  courseId: number,
+) {
+  return queryOptions({
+    queryKey: ["petitions-existing", type, courseId] as const,
+    retry: shouldRetry,
+    queryFn: async () => {
+      const { data, error, response } = await client.GET("/api/v1/petitions", {
+        params: { query: { type, course_id: courseId, limit: 2 } },
+      });
+      if (data === undefined) throw toApiError(error, response);
+      return data.items;
+    },
+  });
+}
+
 export function courseSearchOptions(client: PetitionsApi, q: string) {
   return queryOptions({
     queryKey: courseSearchKey(q),
@@ -199,6 +222,10 @@ export function usePetitions(type: PetitionType | null, courseId: number | null 
 
 export function usePetition(petitionId: number) {
   return useQuery(petitionDetailOptions(api, petitionId));
+}
+
+export function useExistingPetitions(type: PetitionType, courseId: number) {
+  return useQuery(existingPetitionsOptions(api, type, courseId));
 }
 
 export function useCourseSearch(q: string) {

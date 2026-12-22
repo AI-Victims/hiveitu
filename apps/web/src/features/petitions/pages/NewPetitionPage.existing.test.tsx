@@ -27,7 +27,7 @@ function reply(data: unknown, status = 200) {
   return { data, response: new Response(null, { status }) } as never;
 }
 
-const listCalls = () => vi.mocked(api.GET).mock.calls.filter(([path]) => path === "/api/v1/petitions");
+const listCalls = () => vi.mocked(api.GET).mock.calls.filter((call) => (call as unknown[])[0] === "/api/v1/petitions");
 
 function open(path = "/petitions/new") {
   const form = <NewPetitionPage />;
