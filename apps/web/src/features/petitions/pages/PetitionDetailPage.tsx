@@ -1,4 +1,5 @@
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import {
   Alert,
   Box,
@@ -15,12 +16,14 @@ import { Link as RouterLink, useParams } from "react-router-dom";
 import {
   PETITION_TYPE_LABELS,
   type Petition,
+  useCurrentUserId,
   usePetition,
+  usePetitionPdfDownload,
   useSignPetition,
   useWithdrawSignature,
 } from "../api";
 import { QueryErrorAlert } from "../components/QueryErrorAlert";
-import { getErrorMessage } from "../errors";
+import { getErrorMessage, getPdfErrorMessage } from "../errors";
 import { useIsEmbedMode, usePetitionsBasePath } from "../paths";
 
 const dateFormat = new Intl.DateTimeFormat("tr-TR", { dateStyle: "long" });
@@ -73,6 +76,8 @@ function PetitionDetail({ petitionId, prefix }: { petitionId: number; prefix: st
   const petition = usePetition(petitionId);
   const sign = useSignPetition();
   const withdraw = useWithdrawSignature();
+  const pdf = usePetitionPdfDownload();
+  const currentUserId = useCurrentUserId();
 
   if (petition.isPending) {
     return (
@@ -151,6 +156,29 @@ function PetitionDetail({ petitionId, prefix }: { petitionId: number; prefix: st
           {signed ? "İmzayı geri çek" : "İmzala"}
         </Button>
       </Box>
+
+      {data.creator.id === currentUserId.data && (
+        <Box>
+          <Button
+            variant="outlined"
+            startIcon={
+              pdf.isPending ? <CircularProgress size={18} aria-hidden /> : <PictureAsPdfIcon />
+            }
+            disabled={pdf.isPending}
+            aria-label={`"${data.title}" dilekçesini PDF olarak indir`}
+            onClick={() => pdf.mutate(data.id)}
+            sx={{ minHeight: 44, maxWidth: "100%", whiteSpace: "normal" }}
+          >
+            {pdf.isPending ? "PDF hazırlanıyor…" : "PDF indir"}
+          </Button>
+        </Box>
+      )}
+
+      {pdf.error && (
+        <Alert severity="error" onClose={() => pdf.reset()}>
+          {getPdfErrorMessage(pdf.error)}
+        </Alert>
+      )}
 
       {threshold && (
         <Alert
