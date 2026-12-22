@@ -579,7 +579,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Topluluğun duyuruları (en yeni üstte) */
+        /** Topluluğun duyuruları (sabitlenenler önce, en yeni üstte) */
         get: operations["communities_list_announcements"];
         put?: never;
         /**
@@ -588,6 +588,30 @@ export interface paths {
          */
         post: operations["communities_publish_announcement"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{community_id}/announcements/{announcement_id}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Duyuruyu sabitle
+         * @description Yalnızca bu topluluğun moderatörü veya admin. Topluluk başına en fazla 3 (`409 PIN_LIMIT_REACHED`). Zaten sabitse bir şey değişmez.
+         */
+        put: operations["communities_pin_announcement"];
+        post?: never;
+        /**
+         * Duyurunun sabitlemesini kaldır
+         * @description Yalnızca bu topluluğun moderatörü veya admin. Sabit değilse bir şey değişmez.
+         */
+        delete: operations["communities_unpin_announcement"];
         options?: never;
         head?: never;
         patch?: never;
@@ -683,7 +707,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Topluluğun başlıkları (son etkinlik üstte)
+         * Topluluğun başlıkları (sabitlenenler önce, son etkinlik üstte)
          * @description Yalnızca üyeler, topluluğun moderatörleri ve adminler.
          */
         get: operations["communities_list_threads"];
@@ -691,6 +715,30 @@ export interface paths {
         /** Başlık aç */
         post: operations["communities_create_thread"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/communities/{community_id}/threads/{thread_id}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Başlığı sabitle
+         * @description Yalnızca bu topluluğun moderatörü veya admin. Topluluk başına en fazla 3 (`409 PIN_LIMIT_REACHED`); kaldırılmış başlık sabitlenemez (`409 THREAD_REMOVED`). Zaten sabitse bir şey değişmez.
+         */
+        put: operations["communities_pin_thread"];
+        post?: never;
+        /**
+         * Başlığın sabitlemesini kaldır
+         * @description Yalnızca bu topluluğun moderatörü veya admin. Sabit değilse bir şey değişmez.
+         */
+        delete: operations["communities_unpin_thread"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1857,6 +1905,11 @@ export interface components {
             created_at: string;
             /** Id */
             id: number;
+            /**
+             * Is Pinned
+             * @description Sabitlenenler listede önce gelir (#424).
+             */
+            is_pinned: boolean;
             /** Title */
             title: string;
         };
@@ -3783,6 +3836,11 @@ export interface components {
             created_at: string;
             /** Id */
             id: number;
+            /**
+             * Is Pinned
+             * @description Sabitlenenler listede önce gelir (#424). Kaldırılan başlıkta `false`.
+             */
+            is_pinned: boolean;
             /** Is Removed */
             is_removed: boolean;
             /**
@@ -5937,6 +5995,129 @@ export interface operations {
             };
         };
     };
+    communities_pin_announcement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                community_id: number;
+                announcement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description İstek mevcut durumla çakışıyor. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    communities_unpin_announcement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                community_id: number;
+                announcement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     communities_list_members: {
         parameters: {
             query?: {
@@ -6406,6 +6587,129 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ThreadOut"];
                 };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    communities_pin_thread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                community_id: number;
+                thread_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description İstek mevcut durumla çakışıyor. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    communities_unpin_thread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                community_id: number;
+                thread_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bu işlem için giriş yapmalısınız. */
             401: {
