@@ -7,7 +7,6 @@ import {
   DialogContentText,
   DialogTitle,
 } from "@mui/material";
-import { useState } from "react";
 
 import { type CommunityMember, useSetModeratorMutation } from "../api";
 import { errorMessage } from "../errors";
