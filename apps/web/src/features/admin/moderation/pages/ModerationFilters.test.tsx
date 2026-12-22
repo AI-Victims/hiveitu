@@ -298,6 +298,11 @@ describe("new reports on the card", () => {
     expect(card.getByText("5 bildirim · yeni bildirim yok")).toBeTruthy();
   });
 
+  it("counts the first report after a dismissal without reports as new", async () => {
+    const card = await text({ report_count: 1, new_report_count: 1, dismissed_at: DISMISSED_AT });
+    expect(card.getByText("1 bildirim · 1 yeni")).toBeTruthy();
+  });
+
   it("shows only the total for an item that was never dismissed", async () => {
     const card = await text({ report_count: 2, new_report_count: 2 });
     expect(card.getByText("2 bildirim")).toBeTruthy();
