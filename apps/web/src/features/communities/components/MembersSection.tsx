@@ -153,7 +153,7 @@ function MemberRow({ member, onSelect }: { member: CommunityMember; onSelect?: (
       spacing={1}
       justifyContent="space-between"
       alignItems={{ xs: "flex-start", sm: "center" }}
-      sx={{ minWidth: 0 }}
+      sx={{ minWidth: 0, pb: 1, borderBottom: 1, borderColor: "divider" }}
     >
       <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center" sx={{ minWidth: 0 }}>
         <Typography sx={{ minWidth: 0, ...wrapText }}>{member.full_name}</Typography>
