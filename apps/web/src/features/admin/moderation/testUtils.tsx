@@ -95,7 +95,9 @@ export function queueItem(overrides: Partial<QueueItem> = {}): QueueItem {
     community_id: 7,
     state: "open",
     report_count: 2,
+    new_report_count: 2,
     last_reported_at: "2026-12-10T10:00:00Z",
+    dismissed_at: null,
     reports: [
       {
         reporter: { id: 3, full_name: "Ayşe Yılmaz" },

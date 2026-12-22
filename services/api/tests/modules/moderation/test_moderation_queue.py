@@ -40,7 +40,9 @@ def test_row_shows_the_item_its_reports_and_texts(
         "community_id": community_id,
         "state": "open",
         "report_count": 2,
+        "new_report_count": 2,
         "last_reported_at": "2026-12-13T10:01:00Z",
+        "dismissed_at": None,
         "reports": [
             {
                 "reporter": {"id": reporter.id, "full_name": "Raportör Bir"},
