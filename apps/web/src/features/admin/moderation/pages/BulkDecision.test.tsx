@@ -1,5 +1,6 @@
 /* @vitest-environment jsdom */
 /** #422: ekrana yüklenmiş açık öğelerde toplu karar. */
+import { onlineManager } from "@tanstack/react-query";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -28,6 +29,7 @@ vi.mock("../../../../app/api", () => ({
 
 afterEach(() => {
   cleanup();
+  onlineManager.setOnline(true);
   signOut();
   expect(takeUnexpected()).toEqual([]);
 });
@@ -160,18 +162,125 @@ describe("bulk decision", () => {
     expect(box(11).checked).toBe(false);
   });
 
-  it("does not select failed items in a view opened meanwhile", async () => {
-    await open();
-    let answer: (value: unknown) => void = () => {};
-    routeApi(api.POST, { [REMOVE]: () => new Promise((resolve) => (answer = resolve)) });
+  it("locks every choice and shows the progress while it runs", async () => {
+    window.localStorage.setItem("hiveitu.moderation.filters", JSON.stringify({ source: "ai" }));
+    await open(() => page(OPEN, "c2"));
+    fireEvent.click(screen.getByRole("button", { name: "Filtreler (1)" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Topluluk no: 7" })[0] as HTMLElement);
+    await screen.findAllByRole("article");
+    const answers: ((value: unknown) => void)[] = [];
+    routeApi(api.POST, { [REMOVE]: () => new Promise((resolve) => answers.push(resolve)) });
     fireEvent.click(box(11));
+    fireEvent.click(box(12));
     press("Kaldır");
     confirm("Kaldır");
-    await waitFor(() => expect(box(12).disabled).toBe(true));
-    fireEvent.click(screen.getByRole("button", { name: "Tümü" }));
-    await screen.findAllByRole("article");
-    answer(fail(500, "INTERNAL"));
-    expect(await screen.findByText(/^1 öğede işlem yapılamadı\./)).toBeTruthy();
+    await waitFor(() => expect(answers).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    expect(bar().getByText("İşleniyor: 0 / 2")).toBeTruthy();
+    const locked = [
+      ...screen.getAllByRole("tab"),
+      ...screen.getAllByRole("checkbox"),
+      ...screen.getAllByRole("combobox"),
+      ...screen.getAllByRole("article").flatMap((card) => within(card).getAllByRole("button")),
+      ...["Açık", "Kaldırılan", "Reddedilen", "Tümü", "Filtreler (2)", "Filtreleri temizle"].map((name) =>
+        screen.getByRole("button", { name }),
+      ),
+      screen.getByRole("button", { name: "Topluluk no: 7 filtresini kaldır" }),
+    ];
+    const enabled = () => locked.filter((element) => !(element as HTMLButtonElement).disabled);
+    expect(enabled().map((element) => element.textContent)).toEqual([]);
+
+    answers[0]?.(ok(queueItem({ state: "removed" })));
+    expect(await bar().findByText("İşleniyor: 1 / 2")).toBeTruthy();
+    await waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]?.(ok(queueItem({ state: "removed" })));
+    expect(await screen.findByText("2 içerik kaldırıldı.")).toBeTruthy();
+    expect(screen.queryByText(/İşleniyor/)).toBeNull();
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Kuyruk" })).toHaveProperty("disabled", false));
+    expect(box(11).disabled).toBe(false);
+  });
+
+  it("clears the selection with one button", async () => {
+    await open();
+    expect(bar().queryByRole("button", { name: "Seçimi temizle" })).toBeNull();
+    fireEvent.click(all());
+    press("Seçimi temizle");
+    expect([11, 12, 13].map((id) => box(id).checked)).toEqual([false, false, false]);
+    expect(bar().queryByText(/seçildi/)).toBeNull();
+  });
+
+  it("does not select the items loaded afterwards", async () => {
+    await open(({ params }) => (params?.query?.cursor ? page([queueItem({ id: 14 })]) : page(OPEN, "c2")));
+    fireEvent.click(all());
+    expect(all().checked).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Daha fazla yükle" }));
+    await screen.findByRole("article", { name: "Yorum (kayıt 14)" });
+    expect(box(14).checked).toBe(false);
+    expect([all().checked, all().dataset.indeterminate]).toEqual([false, "true"]);
+    expect(bar().getByText("3 öğe seçildi")).toBeTruthy();
+  });
+
+  it("warns that a removal is final and that the authors are told", async () => {
+    await open();
+    fireEvent.click(all());
+    press("Kaldır");
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText(/yazarlarına bildirim gidecek/)).toBeTruthy();
+    expect(dialog.getByText(/Bu işlem geri alınamaz/)).toBeTruthy();
+  });
+
+  it.each([
+    ["the network fails", () => Promise.reject(new TypeError("Failed to fetch")), /Sunucuya ulaşılamadı/],
+    ["the session ends", () => fail(401, "SESSION_EXPIRED", "Oturumunuz sona erdi."), /Oturumunuz sona erdi/],
+  ])("stops when %s and keeps the rest selected", async (_, failure, reason) => {
+    await open();
+    routeApi(api.POST, {
+      [DISMISS]: ({ params }) =>
+        params?.path?.moderation_item_id === 11 ? ok(queueItem({ state: "dismissed" })) : failure(),
+    });
+    fireEvent.click(all());
+    press("Reddet");
+    confirm("Reddet");
+
+    expect(await screen.findByText(/^1 öğe reddedildi, 1 öğede işlem yapılamadı, 1 öğe denenmedi\./)).toBeTruthy();
+    expect(screen.getByText(reason)).toBeTruthy();
+    expect(sent().map(([, id]) => id)).toEqual([11, 12]);
+    expect([box(11).checked, box(12).checked, box(13).checked]).toEqual([false, true, true]);
+  });
+
+  it("does not hang when the browser is offline", async () => {
+    await open();
+    routeApi(api.POST, { [DISMISS]: () => Promise.reject(new TypeError("Failed to fetch")) });
+    fireEvent.click(all());
+    onlineManager.setOnline(false);
+    press("Reddet");
+    confirm("Reddet");
+    expect(await screen.findByText(/^1 öğede işlem yapılamadı, 2 öğe denenmedi\./)).toBeTruthy();
+    await waitFor(() => expect(box(13).disabled).toBe(false));
+    expect(bar().getByText("3 öğe seçildi")).toBeTruthy();
+  });
+
+  it("drops an item from the selection when a refresh drops it from the list", async () => {
+    let items = OPEN;
+    await open(() => page(items));
+    routeApi(api.POST, { [DISMISS]: () => ok(queueItem({ state: "dismissed" })) });
+    const dismissCard = (id: number) =>
+      fireEvent.click(
+        within(screen.getByRole("article", { name: `Yorum (kayıt ${id})` })).getByRole("button", { name: "Reddet" }),
+      );
+    fireEvent.click(box(11));
+    fireEvent.click(box(12));
+    items = OPEN.filter((item) => item.id !== 11);
+    dismissCard(11);
+    expect(await bar().findByText("1 öğe seçildi")).toBeTruthy();
+
+    // Yeni bir bildirimle geri gelirse yeniden seçili olmaz.
+    items = OPEN;
+    await waitFor(() => expect(box(13).disabled).toBe(false));
+    dismissCard(13);
+    await screen.findByRole("article", { name: "Yorum (kayıt 11)" });
     expect(box(11).checked).toBe(false);
+    expect(bar().getByText("1 öğe seçildi")).toBeTruthy();
   });
 });
