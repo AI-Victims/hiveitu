@@ -41,7 +41,7 @@ beforeEach(() => {
 type Query = Record<string, unknown>;
 
 function queries(): Query[] {
-  return (vi.mocked(api.GET as () => void).mock.calls as unknown[][])
+  return (vi.mocked(api.GET as unknown as () => void).mock.calls as unknown[][])
     .filter(([path]) => path === QUEUE)
     .map(([, options]) => (options as Options).params?.query ?? {});
 }
@@ -53,7 +53,7 @@ async function open(queue: (options: Options) => unknown = () => page([queueItem
   await waitFor(() => expect(screen.queryByLabelText("Yükleniyor")).toBeNull());
 }
 
-const filtersButton = () => screen.getByRole("button", { name: /^Filtreler/ });
+const filtersButton = () => screen.getByRole("button", { name: /^Filtreler( \(\d+\))?$/ });
 const openFilters = () => fireEvent.click(filtersButton());
 
 function choose(label: string, option: string) {
@@ -131,7 +131,7 @@ describe("sorting and filters", () => {
 
   it("filters by the community on the card and removes that filter", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "Topluluk no: 7" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Topluluk no: 7" }));
     await lastQuery({ limit: 20, state: "open", community_id: 7 });
     expect(filtersButton().textContent).toBe("Filtreler (1)");
 
@@ -167,7 +167,7 @@ describe("remembered choice", () => {
     choose("Sırala", "En çok yeni bildirim");
     openFilters();
     choose("En az AI puanı", "0,90+");
-    fireEvent.click(screen.getByRole("button", { name: "Topluluk no: 7" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Topluluk no: 7" }));
     fireEvent.click(screen.getByRole("button", { name: "Tümü" }));
     await lastQuery({ limit: 20, sort: "reports", min_ai_score: 0.9, community_id: 7 });
     expect(Object.keys(stored() ?? {})).not.toContain("communityId");

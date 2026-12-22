@@ -3,6 +3,7 @@ import type { components } from "@hiveitu/shared";
 
 import { api } from "../../../app/api";
 import { ModerationApiError, NETWORK_ERROR, STALE_CODES, toModerationApiError } from "./errors";
+import { type QueueFilters, toQuery } from "./filters";
 
 export type QueueItem = components["schemas"]["QueueItemOut"];
 export type UncheckedItem = components["schemas"]["UncheckedItemOut"];
@@ -16,7 +17,8 @@ export const moderationKeys = {
   all: ["admin", "moderation"] as const,
   me: ["admin", "moderation", "me"] as const,
   queues: () => [...moderationKeys.all, "queue"] as const,
-  queue: (state: ItemState | null) => [...moderationKeys.queues(), state ?? "all"] as const,
+  queue: (state: ItemState | null, filters: QueueFilters) =>
+    [...moderationKeys.queues(), state ?? "all", filters] as const,
   unchecked: () => [...moderationKeys.all, "unchecked"] as const,
 };
 
@@ -54,9 +56,9 @@ export function useMe() {
   });
 }
 
-export function useQueue(state: ItemState | null, enabled: boolean) {
+export function useQueue(state: ItemState | null, filters: QueueFilters, enabled: boolean) {
   return useInfiniteQuery({
-    queryKey: moderationKeys.queue(state),
+    queryKey: moderationKeys.queue(state, filters),
     enabled,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) =>
@@ -66,6 +68,7 @@ export function useQueue(state: ItemState | null, enabled: boolean) {
             query: {
               limit: PAGE_SIZE,
               ...(state ? { state } : {}),
+              ...toQuery(filters),
               ...(pageParam ? { cursor: pageParam } : {}),
             },
           },

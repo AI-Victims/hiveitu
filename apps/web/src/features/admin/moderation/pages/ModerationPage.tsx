@@ -25,11 +25,13 @@ import {
   useRemoveItem,
   useUnchecked,
 } from "../api";
+import { QueueFilters } from "../components/QueueFilters";
 import { QueueItemCard } from "../components/QueueItemCard";
 import { RemoveItemDialog } from "../components/RemoveItemDialog";
 import { UncheckedItemCard } from "../components/UncheckedItemCard";
 import { wrapText } from "../components/common";
 import { FORBIDDEN_MESSAGE, errorMessage, isForbidden } from "../errors";
+import { type QueueFilters as Filters, activeFilterCount, loadFilters, saveFilters } from "../filters";
 
 type Feedback = { severity: "success" | "error"; text: string };
 type Notify = (feedback: Feedback) => void;
@@ -102,14 +104,21 @@ function PagedList<T extends { id: number }>({
 
 function QueueTab({ notify, clearFeedback }: { notify: Notify; clearFeedback: () => void }) {
   const [filter, setFilter] = useState<StateFilter>("open");
+  const [filters, setFilters] = useState<Filters>(loadFilters);
   const [toRemove, setToRemove] = useState<QueueItem | null>(null);
-  const query = useQueue(filter === "all" ? null : filter, true);
+  const query = useQueue(filter === "all" ? null : filter, filters, true);
   const remove = useRemoveItem();
   const dismiss = useDismissItem();
   const isBusy = (id: number) =>
     (remove.isPending && remove.variables === id) || (dismiss.isPending && dismiss.variables === id);
 
   const onError = (error: unknown) => notify({ severity: "error", text: errorMessage(error, "İşlem yapılamadı.") });
+
+  const changeFilters = (next: Filters) => {
+    setFilters(next);
+    saveFilters(next);
+    clearFeedback();
+  };
 
   const confirmRemove = (item: QueueItem) => {
     setToRemove(null);
@@ -146,11 +155,22 @@ function QueueTab({ notify, clearFeedback }: { notify: Notify; clearFeedback: ()
           </ToggleButton>
         ))}
       </ToggleButtonGroup>
+      <QueueFilters filters={filters} onChange={changeFilters} />
       <PagedList<QueueItem>
         query={query}
-        empty="Bu filtrede öğe yok."
+        empty={
+          activeFilterCount(filters) > 0
+            ? "Seçtiğiniz filtrelere uyan öğe yok. Filtreleri değiştirebilir ya da temizleyebilirsiniz."
+            : "Bu filtrede öğe yok."
+        }
         renderItem={(item) => (
-          <QueueItemCard item={item} busy={isBusy(item.id)} onRemove={setToRemove} onDismiss={onDismiss} />
+          <QueueItemCard
+            item={item}
+            busy={isBusy(item.id)}
+            onRemove={setToRemove}
+            onDismiss={onDismiss}
+            onCommunity={(communityId) => changeFilters({ ...filters, communityId })}
+          />
         )}
       />
       {toRemove && (

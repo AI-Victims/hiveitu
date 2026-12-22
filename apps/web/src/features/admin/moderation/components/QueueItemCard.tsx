@@ -16,7 +16,16 @@ type Props = {
   busy: boolean;
   onRemove: (item: QueueItem) => void;
   onDismiss: (item: QueueItem) => void;
+  onCommunity: (communityId: number) => void;
 };
+
+/** Daha önce reddedilmiş açık öğede toplamın kaçının yeni olduğu da yazılır. */
+function reportCountText(item: QueueItem): string {
+  if (item.report_count === 0) return "Bildirim yok; AI işaretledi ya da bir moderatör kuyruğa aldı.";
+  const total = `${item.report_count} bildirim`;
+  if (item.state !== "open" || item.new_report_count === item.report_count) return total;
+  return `${total} · ${item.new_report_count > 0 ? `${item.new_report_count} yeni` : "yeni bildirim yok"}`;
+}
 
 type AiFlag = QueueItem["ai_flags"][number];
 
@@ -45,7 +54,15 @@ function AiFlagInfo({ flag }: { flag: AiFlag }): ReactNode {
   );
 }
 
-export function QueueItemCard({ item, busy, onRemove, onDismiss }: Props) {
+function CommunityButton({ id, onClick }: { id: number; onClick: (id: number) => void }) {
+  return (
+    <Button size="small" title="Bu topluluğa göre süz" onClick={() => onClick(id)} sx={{ minHeight: 44 }}>
+      Topluluk no: {id}
+    </Button>
+  );
+}
+
+export function QueueItemCard({ item, busy, onRemove, onDismiss, onCommunity }: Props) {
   const label = TYPE_LABELS[item.item_type];
   const removed = item.state === "removed";
   const shownText = item.current_text ?? item.removed_text;
@@ -67,9 +84,7 @@ export function QueueItemCard({ item, busy, onRemove, onDismiss }: Props) {
             <Chip size="small" color="primary" label={label} />
             <Chip size="small" variant="outlined" label={STATE_LABELS[item.state]} />
             {item.community_id !== null && (
-              <Typography variant="caption" color="text.secondary">
-                Topluluk no: {item.community_id}
-              </Typography>
+              <CommunityButton id={item.community_id} onClick={onCommunity} />
             )}
           </Stack>
 
@@ -113,10 +128,13 @@ export function QueueItemCard({ item, busy, onRemove, onDismiss }: Props) {
 
           <Box>
             <Typography variant="subtitle2">
-              {item.report_count > 0
-                ? `${item.report_count} bildirim`
-                : "Bildirim yok; AI işaretledi ya da bir moderatör kuyruğa aldı."}
+              {reportCountText(item)}
             </Typography>
+            {item.dismissed_at !== null && (
+              <Typography variant="body2" color="text.secondary">
+                Son reddetme: {formatDate(item.dismissed_at)}
+              </Typography>
+            )}
             {item.reports.length > 0 && (
               <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
                 {item.reports.map((report) => (
