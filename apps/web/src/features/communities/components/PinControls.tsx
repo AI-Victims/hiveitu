@@ -27,7 +27,7 @@ export function PinButton({
       aria-label={`${action}: ${title}`}
       disabled={disabled}
       onClick={onClick}
-      sx={{ alignSelf: "flex-start", flexShrink: 0, minHeight: 44 }}
+      sx={{ flexShrink: 0, minHeight: 44 }}
     >
       {action}
     </Button>

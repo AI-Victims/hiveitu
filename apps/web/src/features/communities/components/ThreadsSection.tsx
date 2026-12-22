@@ -1,4 +1,4 @@
-import { Alert, Button, CircularProgress, List, ListItem, ListItemButton, ListItemText, Paper, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, CircularProgress, List, ListItem, ListItemButton, ListItemText, Paper, Stack, TextField, Typography } from "@mui/material";
 import { useState } from "react";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
 
@@ -139,13 +139,13 @@ export function ThreadsSection({
                   disablePadding
                   sx={{
                     flexDirection: { xs: "column", sm: "row" },
-                    alignItems: { xs: "stretch", sm: "center" },
+                    alignItems: { xs: "flex-start", sm: "center" },
                   }}
                 >
                   <ListItemButton
                     component={RouterLink}
                     to={threadPath(prefix, communityId, thread.id)}
-                    sx={{ minWidth: 0 }}
+                    sx={{ minWidth: 0, width: "100%" }}
                   >
                     <ListItemText
                       primary={
@@ -158,12 +158,14 @@ export function ThreadsSection({
                     />
                   </ListItemButton>
                   {canModerate ? (
-                    <PinButton
-                      title={thread.title ?? "Başlık"}
-                      isPinned={thread.is_pinned}
-                      disabled={pin.isPending}
-                      onClick={() => pin.mutate({ itemId: thread.id, pinned: !thread.is_pinned })}
-                    />
+                    <Box sx={{ mx: 1, flexShrink: 0 }}>
+                      <PinButton
+                        title={thread.title ?? "Başlık"}
+                        isPinned={thread.is_pinned}
+                        disabled={pin.isPending}
+                        onClick={() => pin.mutate({ itemId: thread.id, pinned: !thread.is_pinned })}
+                      />
+                    </Box>
                   ) : null}
                 </ListItem>
               ),
