@@ -50,6 +50,80 @@ const ANSWER = {
   answer_version: 1,
 };
 
+interface MockListing {
+  id: number;
+  category: "sport" | "game" | "other";
+  title: string;
+  description: string;
+  place: string;
+  starts_at: string;
+  capacity: number;
+  participant_count: number;
+  status: "active" | "cancelled";
+  is_removed: boolean;
+  author: { id: number; full_name: string };
+  can_manage: boolean;
+  is_participant: boolean;
+  participants: null;
+  created_at: string;
+  updated_at: string;
+}
+
+const LISTING: MockListing = {
+  id: 101,
+  category: "sport",
+  title: "Tenis maçı",
+  description: "Çiftler oyunu",
+  place: "İTÜ Kortları",
+  starts_at: "2030-07-10T16:00:00Z",
+  capacity: 2,
+  participant_count: 1,
+  status: "active",
+  is_removed: false,
+  author: { id: 9, full_name: "Öğrenci A" },
+  can_manage: false,
+  is_participant: false,
+  participants: null,
+  created_at: "2030-07-01T10:00:00Z",
+  updated_at: "2030-07-01T10:00:00Z",
+};
+
+const BADGES = {
+  demo_mode: false,
+  visited_count: 2,
+  activity_badges: [
+    {
+      kind: "activity",
+      name: "Kaşif",
+      location_id: null,
+      category: null,
+      threshold: 5,
+      earned_at: null,
+      is_demo: false,
+    },
+  ],
+  location_badges: [
+    {
+      kind: "location",
+      name: "Merkez Kütüphane",
+      location_id: 4,
+      category: "library",
+      threshold: null,
+      earned_at: "2026-12-12T09:00:00Z",
+      is_demo: false,
+    },
+    {
+      kind: "location",
+      name: "Stadyum",
+      location_id: 7,
+      category: "sports",
+      threshold: null,
+      earned_at: null,
+      is_demo: false,
+    },
+  ],
+};
+
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
@@ -62,6 +136,10 @@ function json(route: Route, status: number, body: unknown) {
     headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+}
+
+function textOf(value: unknown): string {
+  return typeof value === "string" ? value : "";
 }
 
 function bodyOf(route: Route): Record<string, unknown> {
@@ -78,6 +156,7 @@ function bodyOf(route: Route): Record<string, unknown> {
 export interface MockState {
   demandAdded: boolean;
   petitionSigned: boolean;
+  createdListing: MockListing | null;
 }
 
 export interface ApiMock {
@@ -126,7 +205,7 @@ function petition(state: MockState) {
  * burada yanıtlanır; tanımsız bir uç çağrılırsa `unhandled` listesine yazılır.
  */
 export async function installApiMocks(page: Page): Promise<ApiMock> {
-  const state: MockState = { demandAdded: false, petitionSigned: false };
+  const state: MockState = { demandAdded: false, petitionSigned: false, createdListing: null };
   const unhandled: string[] = [];
 
   await page.route("**/api/v1/**", async (route) => {
@@ -158,8 +237,18 @@ export async function installApiMocks(page: Page): Promise<ApiMock> {
       return;
     }
 
+    if (method === "POST" && path === "/api/v1/auth/register") {
+      await json(route, 201, { verification_email_sent: true });
+      return;
+    }
+
     if (method === "GET" && path === "/api/v1/users/me") {
       await json(route, 200, TEST_USER);
+      return;
+    }
+
+    if (method === "GET" && path === "/api/v1/badges") {
+      await json(route, 200, BADGES);
       return;
     }
 
@@ -254,6 +343,59 @@ export async function installApiMocks(page: Page): Promise<ApiMock> {
       }
       state.demandAdded = false;
       await route.fulfill({ status: 204, headers: CORS_HEADERS });
+      return;
+    }
+
+    if (method === "GET" && path === "/api/v1/listings") {
+      const category = url.searchParams.get("category");
+      const items = [...(state.createdListing ? [state.createdListing] : []), LISTING].filter(
+        (listing) => !category || listing.category === category,
+      );
+      await json(route, 200, { items, next_cursor: null });
+      return;
+    }
+
+    if (method === "POST" && path === "/api/v1/listings") {
+      const body = bodyOf(route);
+      const category =
+        body.category === "game" || body.category === "other" ? body.category : "sport";
+      const created: MockListing = {
+        id: 202,
+        category,
+        title: textOf(body.title).trim() || "Yeni ilan",
+        description: textOf(body.description).trim(),
+        place: textOf(body.place).trim(),
+        starts_at: textOf(body.starts_at) || LISTING.starts_at,
+        capacity: typeof body.capacity === "number" ? body.capacity : 0,
+        participant_count: 0,
+        status: "active",
+        is_removed: false,
+        author: { id: TEST_USER.id, full_name: TEST_USER.full_name },
+        can_manage: true,
+        is_participant: false,
+        participants: null,
+        created_at: "2026-12-23T00:00:00Z",
+        updated_at: "2026-12-23T00:00:00Z",
+      };
+      state.createdListing = created;
+      await json(route, 201, created);
+      return;
+    }
+
+    const listingMatch = /^\/api\/v1\/listings\/(\d+)$/.exec(path);
+    if (method === "GET" && listingMatch) {
+      const listingId = Number(listingMatch[1]);
+      const listing =
+        listingId === 202
+          ? state.createdListing
+          : listingId === LISTING.id
+            ? LISTING
+            : null;
+      if (!listing) {
+        await json(route, 404, { error: { code: "LISTING_NOT_FOUND", message: "İlan bulunamadı." } });
+        return;
+      }
+      await json(route, 200, listing);
       return;
     }
 
