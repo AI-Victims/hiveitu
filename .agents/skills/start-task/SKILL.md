@@ -24,7 +24,9 @@ gh auth status                # başarısızsa kullanıcıdan `gh auth login` is
 python scripts/task.py start <no>            # aynı klasörde branch
 python scripts/task.py start <no> --worktree # aynı kişi paralel agent çalıştıracaksa
 ```
-Script şunları yapar: başkasına atanmışsa veya açık bağımlılığı varsa durur, branch açar (`feat/<no>-<slug>`), issue'yu sana atar, `status:in-progress` etiketi ekler ve draft PR açar. Branch uzakta zaten varsa **devam modunda** açar.
+Script şunları yapar: başkasına atanmışsa durur, issue'yu sana atar, `status:in-progress` etiketi ekler ve branch açar (`feat/<no>-<slug>`). Branch uzakta zaten varsa **devam modunda** açar.
+- Script **PR açmaz**; PR'ı iş push edilince `finish-task` skill'i (§5) açar.
+- Script bağımlılıkları kontrol etmez. Issue'daki `Depends-On` işleri açıksa kullanıcıya bildir (`task.py next` yalnızca bağımlılıkları kapanmış işleri listeler).
 - Script "başkasına atanmış" derse **dur** ve kullanıcıya bildir. `--force` yalnızca kullanıcı açıkça isterse kullanılır.
 
 ## 4. Bağlamı oku (sırayla, atlamadan)
@@ -32,7 +34,7 @@ Script şunları yapar: başkasına atanmışsa veya açık bağımlılığı va
 2. Dokunacağın alanın `AGENTS.md` dosyası (`services/api/`, `apps/web/`, `apps/mobile/`, `packages/shared/`).
 3. Bağımlı issue'ların merge edilmiş PR'ları: `gh pr list --search "<bağımlı-issue-no>" --state merged` → kullanacağın `public.py` fonksiyonları / endpoint'ler.
 4. İlgili ADR'ler (`docs/decisions/`).
-5. Devam modundaysan: `git log origin/main..HEAD --oneline` ve `gh pr diff`.
+5. Devam modundaysan: `git log origin/main..HEAD --oneline` ve `git diff origin/main...HEAD`.
 
 ## 5. Plan yap ve onay al
 Kısa bir plan yaz:
