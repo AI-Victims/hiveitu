@@ -17,6 +17,7 @@ import {
   useLeaveCommunityMutation,
 } from "../api";
 import { AnnouncementsSection } from "../components/AnnouncementsSection";
+import { MembersSection } from "../components/MembersSection";
 import { ThreadsSection } from "../components/ThreadsSection";
 import { errorMessage } from "../errors";
 import {
@@ -152,6 +153,10 @@ export function CommunityPage() {
       </Paper>
 
       <AnnouncementsSection communityId={community.id} canModerate={community.can_moderate} />
+
+      {community.is_member || community.can_moderate ? (
+        <MembersSection communityId={community.id} canModerate={community.can_moderate} />
+      ) : null}
 
       {community.is_member ? (
         <>

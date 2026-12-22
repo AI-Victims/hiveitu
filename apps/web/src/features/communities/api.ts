@@ -1,5 +1,7 @@
 import type { components } from "@hiveitu/shared";
 import {
+  keepPreviousData,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -8,6 +10,7 @@ import {
 import { api } from "../../app/api";
 import {
   CommunitiesApiError,
+  errorCode,
   toApiError,
   toNetworkError,
 } from "./errors";
@@ -23,6 +26,11 @@ export type Comment = components["schemas"]["CommentOut"];
 export type CommentPage = components["schemas"]["CommentPage"];
 export type AnnouncementCreate = components["schemas"]["AnnouncementCreate"];
 export type Report = components["schemas"]["ReportOut"];
+export type CommunityMember = components["schemas"]["CommunityMemberOut"];
+export type CommunityMemberPage = components["schemas"]["Page_CommunityMemberOut_"];
+type User = components["schemas"]["UserOut"];
+
+export const MEMBER_PAGE_SIZE = 20;
 
 export type CommunitiesApi = Pick<typeof api, "GET" | "POST" | "PUT" | "DELETE">;
 
@@ -36,6 +44,10 @@ export const communitiesKeys = {
   threads: (communityId: number) => ["communities", "threads", communityId] as const,
   thread: (threadId: number) => ["communities", "thread", threadId] as const,
   comments: (threadId: number) => ["communities", "comments", threadId] as const,
+  /** Topluluğun bütün üye listeleri (her arama metni). */
+  members: (communityId: number) => ["communities", "members", communityId] as const,
+  memberSearch: (communityId: number, q: string) => ["communities", "members", communityId, q] as const,
+  me: ["communities", "me"] as const,
 };
 
 export function shouldRetry(failureCount: number, error: unknown): boolean {
@@ -246,6 +258,42 @@ export function createComment(
   );
 }
 
+export function fetchMembers(
+  communityId: number,
+  options: { q?: string; cursor?: string } = {},
+  client: CommunitiesApi = api,
+): Promise<CommunityMemberPage> {
+  return unwrap(
+    () =>
+      client.GET("/api/v1/communities/{community_id}/members", {
+        params: {
+          path: { community_id: communityId },
+          query: {
+            limit: MEMBER_PAGE_SIZE,
+            ...(options.q ? { q: options.q } : {}),
+            ...(options.cursor ? { cursor: options.cursor } : {}),
+          },
+        },
+      }) as Promise<Result<CommunityMemberPage>>,
+    "Üyeler yüklenemedi.",
+  );
+}
+
+/** Yöneticinin moderatör ataması; kullanıcıda moderatör rolü yoksa sunucu onu da verir (FR-43). */
+export function setModerator(
+  communityId: number,
+  userId: number,
+  assign: boolean,
+  client: CommunitiesApi = api,
+): Promise<void> {
+  const path = "/api/v1/communities/{community_id}/moderators/{user_id}" as const;
+  const options = { params: { path: { community_id: communityId, user_id: userId } } };
+  return unwrapNoContent(
+    () => (assign ? client.PUT(path, options) : client.DELETE(path, options)),
+    assign ? "Moderatör atanamadı." : "Moderatörlük kaldırılamadı.",
+  );
+}
+
 /** Başlık veya yorumu gerekçesiyle moderasyon kuyruğuna bildirir (FR-40). */
 export function reportContent(
   itemType: "thread" | "comment",
@@ -353,5 +401,56 @@ export function useCreateThreadMutation(communityId: number) {
 export function useCreateCommentMutation(threadId: number) {
   return useMutation({
     mutationFn: (body: string) => createComment(threadId, body),
+  });
+}
+
+export function useMembersQuery(communityId: number, q: string) {
+  return useInfiniteQuery({
+    queryKey: communitiesKeys.memberSearch(communityId, q),
+    // Yeni arama yüklenirken önceki sonuçlar ekranda kalır.
+    placeholderData: keepPreviousData,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => fetchMembers(communityId, { q, cursor: pageParam }),
+    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+    retry: shouldRetry,
+  });
+}
+
+/**
+ * Oturumdaki kişi yönetici mi? Yalnızca görünürlük için; yetkiyi her zaman sunucu denetler.
+ * Yanıt gelene kadar ve sorgu hata verirse `false`.
+ */
+export function useIsAdmin(enabled: boolean): boolean {
+  const me = useQuery({
+    queryKey: communitiesKeys.me,
+    enabled,
+    queryFn: () =>
+      unwrap<User>(
+        () => api.GET("/api/v1/users/me") as Promise<Result<User>>,
+        "Kullanıcı bilgileri alınamadı.",
+      ),
+    retry: shouldRetry,
+  });
+  return enabled && me.isSuccess && me.data.roles.includes("admin");
+}
+
+export function useSetModeratorMutation(communityId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, assign }: { userId: number; assign: boolean }) =>
+      setModerator(communityId, userId, assign),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: communitiesKeys.members(communityId) });
+    },
+    onError: (error) => {
+      // Yönetici yetkisi bu arada kalktıysa düğmeler gizlenir.
+      if (errorCode(error) === "FORBIDDEN") {
+        void queryClient.invalidateQueries({ queryKey: communitiesKeys.me });
+      }
+      // Kişi ya da topluluk artık yoksa liste de eskidi.
+      if (error instanceof CommunitiesApiError && error.status === 404) {
+        void queryClient.invalidateQueries({ queryKey: communitiesKeys.members(communityId) });
+      }
+    },
   });
 }
