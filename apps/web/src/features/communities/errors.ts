@@ -15,6 +15,7 @@ const MESSAGES: Record<string, string> = {
   COURSE_NOT_FOUND: "Ders bulunamadı.",
   USER_NOT_FOUND: "Kullanıcı bulunamadı.",
   USER_NOT_VERIFIED: "E-postası doğrulanmamış bir hesap moderatör yapılamaz.",
+  ANNOUNCEMENT_NOT_FOUND: "Duyuru bulunamadı.",
   THREAD_NOT_FOUND: "Tartışma başlığı bulunamadı.",
   COMMUNITY_MEMBERS_ONLY: "Bu içeriği görmek için topluluğa katılın.",
   THREAD_REMOVED: "Bu başlık bir moderatör tarafından kaldırıldı; yeni yorum yazılamaz.",
@@ -71,6 +72,13 @@ export function reportErrorMessage(error: unknown): string {
     return "Bildirim gerekçesi 1–500 karakter olmalı.";
   }
   return errorMessage(error, "Bildirim gönderilemedi.");
+}
+
+/** Sabitleme hatası. Sınır mesajı (`PIN_LIMIT_REACHED`) sunucudan gelir. */
+export function pinErrorMessage(error: unknown): string {
+  // Bu kodun genel mesajı yorum yazmayı anlatır.
+  if (errorCode(error) === "THREAD_REMOVED") return "Bu başlık kaldırıldı; sabitlenemez.";
+  return errorMessage(error);
 }
 
 export function toApiError(
