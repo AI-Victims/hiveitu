@@ -1,16 +1,17 @@
 import { Alert, Button, CircularProgress, Link, Stack, TextField } from "@mui/material";
-import { useState } from "react";
-import { Link as RouterLink, useNavigate } from "react-router-dom";
+import { useState, useSyncExternalStore } from "react";
+import { Link as RouterLink, Navigate, useNavigate } from "react-router-dom";
 
 import { authApi } from "../api";
 import { AuthLayout } from "../components/AuthLayout";
 import { ResendVerification } from "../components/ResendVerification";
 import { NETWORK_ERROR_MESSAGE, errorMessage } from "../errors";
-import { setTokens } from "../storage";
+import { hasSession, setTokens, subscribeAuth } from "../storage";
 import { normalizeEmail, validateLogin, type FieldErrors } from "../validation";
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const signedIn = useSyncExternalStore(subscribeAuth, hasSession, () => false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -50,6 +51,8 @@ export function LoginPage() {
       setLoading(false);
     }
   }
+
+  if (signedIn) return <Navigate to="/auth/account" replace />;
 
   return (
     <AuthLayout
