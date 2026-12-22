@@ -437,7 +437,7 @@ def test_migration_counts_the_reports_of_dismissed_items_as_seen(db, add_item) -
     db.execute(migration.BACKFILL)
 
     counts = dict(
-        db.execute(select(ModerationItem.id, ModerationItem.dismissed_report_count)).tuples().all()
+        db.execute(select(ModerationItem.id, ModerationItem.dismissed_report_count)).all()
     )
     assert counts == {ids["open"]: 0, ids["dismissed"]: 4, ids["removed"]: 0}
     assert db.scalar(select(func.count(ModerationItem.dismissed_at))) == 0
