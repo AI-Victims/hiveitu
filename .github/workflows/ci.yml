@@ -113,3 +113,10 @@ jobs:
         run: pnpm --filter @hiveitu/web exec playwright install --with-deps chromium
       - name: Web E2E testleri
         run: pnpm --filter @hiveitu/web e2e
+      - name: E2E hata artefaktlarını yükle
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-e2e-test-results
+          path: apps/web/test-results/
+          if-no-files-found: ignore
