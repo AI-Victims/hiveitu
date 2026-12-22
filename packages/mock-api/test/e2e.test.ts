@@ -216,6 +216,17 @@ describe("dilekçeler", () => {
     expect(after.data).toMatchObject({ my_signature: false, signature_count: petition.signature_count });
   });
 
+  it("q yalnızca açılmayan ders dilekçelerini kod ve adla bulur (#444)", async () => {
+    const codes = async (q: string) => {
+      const { data } = await api.GET("/api/v1/petitions", { params: { query: { q } } });
+      return data?.items.map((petition) => petition.course_code);
+    };
+    expect(await codes("blg475")).toEqual(["BLG 475E"]);
+    expect(await codes("quality")).toEqual(["BLG 475E"]);
+    // Katalog dersinin dilekçesi: ders seçilerek (`course_id`) bulunur.
+    expect(await codes("BLG 223E")).toEqual([]);
+  });
+
   it("yeni dilekçe oluşturulur ve listede görünür; reset seed'e döner", async () => {
     const created = await api.POST("/api/v1/petitions", {
       body: {
