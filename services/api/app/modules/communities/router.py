@@ -184,8 +184,8 @@ def list_announcements(
     response_model=Page[CommunityMemberOut],
     responses=error_responses(400, 401, 403, 404, 422),
     summary="Topluluğun üyeleri (ada göre, aranabilir)",
-    description="Yalnızca üyeler, topluluğun moderatörleri ve adminler. Çalışma grubu "
-    "davetinde kişi seçmek için (#297).",
+    description="Yalnızca üyeler, topluluğun moderatörleri ve adminler. Üye olmayan "
+    "moderatörler burada yer almaz; onlar için `/moderators`.",
 )
 def list_members(
     community_id: int,
@@ -217,21 +217,41 @@ def publish_announcement(
     return service.publish_announcement(db, user, community_id, payload)
 
 
+@router.get(
+    "/{community_id}/moderators",
+    response_model=Page[CommunityMemberOut],
+    responses=error_responses(400, 401, 403, 404, 422),
+    summary="Topluluğun moderatörleri (ada göre)",
+    description="Yalnızca üyeler, topluluğun moderatörleri ve adminler. Topluluğa üye olmayan "
+    "moderatörler de listelenir; `is_moderator` her öğede doğrudur.",
+)
+def list_moderators(
+    community_id: int,
+    params: CursorParams = Depends(),
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Page[CommunityMemberOut]:
+    page = service.list_moderators(db, user, community_id, params)
+    return Page[CommunityMemberOut](items=page.items, next_cursor=page.next_cursor)
+
+
 @router.put(
     "/{community_id}/moderators/{user_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     response_class=Response,
-    responses=error_responses(401, 403, 404, 422),
+    responses=error_responses(401, 403, 404, 409, 422),
     summary="Moderatör ata (admin)",
-    description="Kullanıcının `community_moderator` rolü olmalı.",
+    description="Kullanıcının `community_moderator` rolü yoksa rol de verilir; rol başka "
+    "topluluklardaki eski atamaları da yeniden etkin yapar. E-postası doğrulanmamış hesap "
+    "atanamaz (`409 USER_NOT_VERIFIED`).",
 )
 def assign_moderator(
     community_id: int,
     user_id: int,
-    _admin: CurrentUser = Depends(_admins),
+    admin: CurrentUser = Depends(_admins),
     db: Session = Depends(get_db),
 ) -> None:
-    service.assign_moderator(db, community_id, user_id)
+    service.assign_moderator(db, admin.id, community_id, user_id)
 
 
 @router.delete(
@@ -240,6 +260,7 @@ def assign_moderator(
     response_class=Response,
     responses=error_responses(401, 403, 404, 422),
     summary="Moderatör atamasını kaldır (admin)",
+    description="Kullanıcının `community_moderator` rolü kalır.",
 )
 def remove_moderator(
     community_id: int,

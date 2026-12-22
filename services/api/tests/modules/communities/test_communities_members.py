@@ -1,9 +1,11 @@
 """#297: topluluk üyelerini listeleme ve arama (çalışma grubu davetleri için, FR-20).
 
 Kararlar (#297): listeyi topluluğun üyeleri görür (başlıklarla aynı erişim: atanmış moderatör
-ve admin de); öğe yalnızca `{id, full_name}`; grubun durumu dönmez.
+ve admin de); grubun durumu dönmez. Öğe `{id, full_name, is_moderator}` (#407): `is_moderator`
+bu topluluğa atanmış VE moderatör rolü olan üyede doğrudur.
 """
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 import pytest
@@ -12,7 +14,14 @@ from sqlalchemy import Engine, event
 from sqlalchemy.orm import Session
 
 from app.modules.communities.models import CommunityMember
-from app.modules.users.public import Role, User, UserStatus, create_user, set_user_status
+from app.modules.users.public import (
+    Role,
+    User,
+    UserStatus,
+    create_user,
+    set_user_roles,
+    set_user_status,
+)
 
 API = "/api/v1/communities"
 
@@ -63,13 +72,17 @@ def test_member_lists_the_members_by_name(as_student, community_id, members, stu
     ]
     assert response.json()["next_cursor"] is None
     first = response.json()["items"][0]
-    assert first == {"id": members["Ali %Demir"].id, "full_name": "Ali %Demir"}
+    assert first == {
+        "id": members["Ali %Demir"].id,
+        "full_name": "Ali %Demir",
+        "is_moderator": False,
+    }
 
 
-def test_items_carry_only_id_and_full_name(as_student, community_id, members) -> None:
+def test_items_carry_only_id_name_and_moderator_flag(as_student, community_id, members) -> None:
     items = as_student.get(f"{API}/{community_id}/members").json()["items"]
 
-    assert all(set(item) == {"id", "full_name"} for item in items)
+    assert all(set(item) == {"id", "full_name", "is_moderator"} for item in items)
 
 
 def test_search_matches_part_of_the_name_case_insensitively(
@@ -137,11 +150,7 @@ def test_search_results_are_paginated(as_student, community_id, members) -> None
     assert second["next_cursor"] is None
 
 
-def test_listing_reads_only_id_and_name(
-    as_student, community_id, members, db: Session, db_engine: Engine
-) -> None:
-    """Yanıtta yalnızca `id` ve `full_name` var: roller ve diğer sütunlar okunmaz."""
-    db.expunge_all()  # İstekteki gibi taze nesneler; testte oluşturulanlar zaten yüklü.
+def _statements(db_engine: Engine, call: Callable[[], object]) -> list[str]:
     statements: list[str] = []
 
     def record(_conn, _cursor, statement, *_args) -> None:
@@ -149,13 +158,101 @@ def test_listing_reads_only_id_and_name(
 
     event.listen(db_engine, "before_cursor_execute", record)
     try:
-        response = as_student.get(f"{API}/{community_id}/members")
+        call()
     finally:
         event.remove(db_engine, "before_cursor_execute", record)
+    return statements
 
-    assert len(_names(response)) == 5
-    assert not [s for s in statements if "user_roles" in s], statements
+
+def test_listing_reads_no_private_columns_and_checks_moderators_once(
+    as_student, community_id, members, db: Session, db_engine: Engine
+) -> None:
+    """Üyelerin rolleri ve diğer sütunları yüklenmez; roller yalnızca tek moderatör sorgusunda
+    koşul olarak geçer (#407)."""
+    db.expunge_all()  # İstekteki gibi taze nesneler; testte oluşturulanlar zaten yüklü.
+    url = f"{API}/{community_id}/members"
+
+    statements = _statements(db_engine, lambda: as_student.get(url))
+
+    assert len(_names(as_student.get(url))) == 5
+    reading_roles = [s for s in statements if "user_roles" in s]
+    assert len(reading_roles) == 1, statements
+    assert "communities_moderators" in reading_roles[0]
     assert not [s for s in statements if "password_hash" in s], statements
+
+
+def test_query_count_does_not_grow_with_the_page(
+    as_student, community_id, members, db: Session, db_engine: Engine
+) -> None:
+    url = f"{API}/{community_id}/members"
+    counts = []
+    for limit in (1, 5):
+        db.expunge_all()
+        counts.append(
+            len(_statements(db_engine, lambda n=limit: as_student.get(url, params={"limit": n})))
+        )
+
+    assert counts[0] == counts[1] > 0
+
+
+# --- `is_moderator` (#407) --------------------------------------------------------------------
+def _moderators(client: TestClient, community_id: int) -> set[str]:
+    items = client.get(f"{API}/{community_id}/members").json()["items"]
+    return {item["full_name"] for item in items if item["is_moderator"]}
+
+
+def _assign(admin: TestClient, community_id: int, user: User) -> None:
+    response = admin.put(f"{API}/{community_id}/moderators/{user.id}")
+    assert response.status_code == 204, response.text
+
+
+def test_only_members_assigned_to_this_community_are_moderators(
+    make_user, client_for, as_admin, as_student, courses, community_id, members
+) -> None:
+    other = _community_id(as_student, courses["MAT 103E"])
+    only_role = make_user(Role.STUDENT, Role.COMMUNITY_MODERATOR, name="Yalnızca Rol")
+    _join(client_for(only_role), community_id)
+    _assign(as_admin, community_id, members["Zeynep Kaya"])
+    _assign(as_admin, other, members["Can!Ece"])
+
+    assert _moderators(as_student, community_id) == {"Zeynep Kaya"}
+
+    response = as_admin.delete(f"{API}/{community_id}/moderators/{members['Zeynep Kaya'].id}")
+    assert response.status_code == 204
+    assert _moderators(as_student, community_id) == set()
+
+
+def test_member_who_lost_the_role_is_not_a_moderator_until_reassigned(
+    as_admin, as_student, community_id, members, db: Session
+) -> None:
+    zeynep = members["Zeynep Kaya"]
+    _assign(as_admin, community_id, zeynep)
+    set_user_roles(db, zeynep.id, [Role.STUDENT])
+    assert _moderators(as_student, community_id) == set()
+
+    _assign(as_admin, community_id, zeynep)
+
+    assert _moderators(as_student, community_id) == {"Zeynep Kaya"}
+
+
+def test_reassigning_after_losing_the_role_revives_other_assignments(
+    client_for, as_admin, as_student, courses, community_id, members, db: Session
+) -> None:
+    """Rol kaldırılınca atamalar silinmez: rolü geri getiren yeni bir atama, kişinin başka
+    topluluklardaki eski atamasını da yeniden etkin yapar. Onay diyaloğu bunu söyler (#407)."""
+    zeynep = members["Zeynep Kaya"]
+    other = _community_id(as_student, courses["MAT 103E"])
+    for client in (as_student, client_for(zeynep)):
+        _join(client, other)
+    _assign(as_admin, community_id, zeynep)
+    _assign(as_admin, other, zeynep)
+    set_user_roles(db, zeynep.id, [Role.STUDENT])
+    assert _moderators(as_student, community_id) == _moderators(as_student, other) == set()
+
+    _assign(as_admin, community_id, zeynep)
+
+    assert _moderators(as_student, community_id) == {"Zeynep Kaya"}
+    assert _moderators(as_student, other) == {"Zeynep Kaya"}
 
 
 def test_same_names_are_ordered_by_id(make_user, client_for, as_student, community_id) -> None:

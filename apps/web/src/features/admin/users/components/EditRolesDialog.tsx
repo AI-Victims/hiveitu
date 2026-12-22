@@ -68,7 +68,9 @@ export function EditRolesDialog({ user, isSelf, onClose }: Props) {
               }
             />
           ))}
-          <FormHelperText sx={{ mt: 0, mb: 1 }}>Topluluk ataması henüz web'den yapılamıyor.</FormHelperText>
+          <FormHelperText sx={{ mt: 0, mb: 1 }}>
+            Topluluğa atama, topluluk sayfasındaki Üyeler bölümünden yapılır.
+          </FormHelperText>
           <FormControlLabel
             label={ROLE_LABELS.club_representative}
             control={<Checkbox checked={roles.has("club_representative")} disabled />}

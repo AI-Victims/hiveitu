@@ -13,6 +13,8 @@ const MESSAGES: Record<string, string> = {
   FORBIDDEN: "Bu işlem için yetkiniz yok.",
   COMMUNITY_NOT_FOUND: "Topluluk bulunamadı.",
   COURSE_NOT_FOUND: "Ders bulunamadı.",
+  USER_NOT_FOUND: "Kullanıcı bulunamadı.",
+  USER_NOT_VERIFIED: "E-postası doğrulanmamış bir hesap moderatör yapılamaz.",
   THREAD_NOT_FOUND: "Tartışma başlığı bulunamadı.",
   COMMUNITY_MEMBERS_ONLY: "Bu içeriği görmek için topluluğa katılın.",
   THREAD_REMOVED: "Bu başlık bir moderatör tarafından kaldırıldı; yeni yorum yazılamaz.",
