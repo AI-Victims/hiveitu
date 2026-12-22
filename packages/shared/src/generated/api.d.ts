@@ -602,7 +602,7 @@ export interface paths {
         };
         /**
          * Topluluğun üyeleri (ada göre, aranabilir)
-         * @description Yalnızca üyeler, topluluğun moderatörleri ve adminler. Çalışma grubu davetinde kişi seçmek için (#297).
+         * @description Yalnızca üyeler, topluluğun moderatörleri ve adminler. Üye olmayan moderatörler listede yer almaz.
          */
         get: operations["communities_list_members"];
         put?: never;
@@ -641,11 +641,14 @@ export interface paths {
         get?: never;
         /**
          * Moderatör ata (admin)
-         * @description Kullanıcının `community_moderator` rolü olmalı.
+         * @description Kullanıcının `community_moderator` rolü yoksa rol de verilir; rol başka topluluklardaki eski atamaları da yeniden etkin yapar. E-postası doğrulanmamış hesap atanamaz (`409 USER_NOT_VERIFIED`).
          */
         put: operations["communities_assign_moderator"];
         post?: never;
-        /** Moderatör atamasını kaldır (admin) */
+        /**
+         * Moderatör atamasını kaldır (admin)
+         * @description Kullanıcının `community_moderator` rolü kalır.
+         */
         delete: operations["communities_remove_moderator"];
         options?: never;
         head?: never;
@@ -2154,7 +2157,7 @@ export interface components {
         };
         /**
          * CommunityMemberOut
-         * @description Topluluk üyesi (#297): çalışma grubu davetinde kişi seçmek için yalnızca ad.
+         * @description Topluluk üyesi (#297, #407). E-posta ve roller açılmaz.
          */
         CommunityMemberOut: {
             /**
@@ -2164,6 +2167,11 @@ export interface components {
             full_name: string;
             /** Id */
             id: number;
+            /**
+             * Is Moderator
+             * @description Bu topluluğa moderatör olarak atanmış ve moderatör rolü var mı.
+             */
+            is_moderator: boolean;
         };
         /**
          * CommunityOut
@@ -6086,6 +6094,15 @@ export interface operations {
             };
             /** @description Kayıt bulunamadı. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description İstek mevcut durumla çakışıyor. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

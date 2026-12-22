@@ -66,7 +66,7 @@ export function makeCommunityMember(
   id: number,
   fullName: string,
 ): CommunityMember {
-  return { id, full_name: fullName };
+  return { id, full_name: fullName, is_moderator: false };
 }
 
 export function makeJoinRequest(

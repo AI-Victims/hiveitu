@@ -805,7 +805,7 @@
         "type": "object"
       },
       "CommunityMemberOut": {
-        "description": "Topluluk üyesi (#297): çalışma grubu davetinde kişi seçmek için yalnızca ad.",
+        "description": "Topluluk üyesi (#297, #407). E-posta ve roller açılmaz.",
         "properties": {
           "full_name": {
             "examples": [
@@ -817,11 +817,17 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "is_moderator": {
+            "description": "Bu topluluğa moderatör olarak atanmış ve moderatör rolü var mı.",
+            "title": "Is Moderator",
+            "type": "boolean"
           }
         },
         "required": [
           "id",
-          "full_name"
+          "full_name",
+          "is_moderator"
         ],
         "title": "CommunityMemberOut",
         "type": "object"
@@ -7435,7 +7441,7 @@
     },
     "/api/v1/communities/{community_id}/members": {
       "get": {
-        "description": "Yalnızca üyeler, topluluğun moderatörleri ve adminler. Çalışma grubu davetinde kişi seçmek için (#297).",
+        "description": "Yalnızca üyeler, topluluğun moderatörleri ve adminler. Üye olmayan moderatörler listede yer almaz.",
         "operationId": "communities_list_members",
         "parameters": [
           {
@@ -7709,6 +7715,7 @@
     },
     "/api/v1/communities/{community_id}/moderators/{user_id}": {
       "delete": {
+        "description": "Kullanıcının `community_moderator` rolü kalır.",
         "operationId": "communities_remove_moderator",
         "parameters": [
           {
@@ -7786,7 +7793,7 @@
         ]
       },
       "put": {
-        "description": "Kullanıcının `community_moderator` rolü olmalı.",
+        "description": "Kullanıcının `community_moderator` rolü yoksa rol de verilir; rol başka topluluklardaki eski atamaları da yeniden etkin yapar. E-postası doğrulanmamış hesap atanamaz (`409 USER_NOT_VERIFIED`).",
         "operationId": "communities_assign_moderator",
         "parameters": [
           {
@@ -7841,6 +7848,16 @@
               }
             },
             "description": "Kayıt bulunamadı."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "İstek mevcut durumla çakışıyor."
           },
           "422": {
             "content": {
