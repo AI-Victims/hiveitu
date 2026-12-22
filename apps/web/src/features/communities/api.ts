@@ -4,6 +4,7 @@ import {
   useInfiniteQuery,
   useMutation,
   useQuery,
+  type QueryClient,
   useQueryClient,
 } from "@tanstack/react-query";
 
@@ -47,6 +48,7 @@ export const communitiesKeys = {
   /** Topluluğun bütün üye listeleri (her arama metni). */
   members: (communityId: number) => ["communities", "members", communityId] as const,
   memberSearch: (communityId: number, q: string) => ["communities", "members", communityId, q] as const,
+  moderators: (communityId: number) => ["communities", "moderators", communityId] as const,
   me: ["communities", "me"] as const,
 };
 
@@ -279,6 +281,24 @@ export function fetchMembers(
   );
 }
 
+/** Topluluğun moderatörleri; topluluğa üye olmayanlar da gelir (#407). */
+export function fetchModerators(
+  communityId: number,
+  cursor?: string,
+  client: CommunitiesApi = api,
+): Promise<CommunityMemberPage> {
+  return unwrap(
+    () =>
+      client.GET("/api/v1/communities/{community_id}/moderators", {
+        params: {
+          path: { community_id: communityId },
+          query: { limit: MEMBER_PAGE_SIZE, ...(cursor ? { cursor } : {}) },
+        },
+      }) as Promise<Result<CommunityMemberPage>>,
+    "Moderatörler yüklenemedi.",
+  );
+}
+
 /** Yöneticinin moderatör ataması; kullanıcıda moderatör rolü yoksa sunucu onu da verir (FR-43). */
 export function setModerator(
   communityId: number,
@@ -416,6 +436,22 @@ export function useMembersQuery(communityId: number, q: string) {
   });
 }
 
+export function useModeratorsQuery(communityId: number) {
+  return useInfiniteQuery({
+    queryKey: communitiesKeys.moderators(communityId),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => fetchModerators(communityId, pageParam),
+    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+    retry: shouldRetry,
+  });
+}
+
+/** Moderatör değişince hem üye listeleri hem moderatör listesi eskir. */
+function invalidateMemberLists(queryClient: QueryClient, communityId: number): void {
+  void queryClient.invalidateQueries({ queryKey: communitiesKeys.members(communityId) });
+  void queryClient.invalidateQueries({ queryKey: communitiesKeys.moderators(communityId) });
+}
+
 /**
  * Oturumdaki kişi yönetici mi? Yalnızca görünürlük için; yetkiyi her zaman sunucu denetler.
  * Yanıt gelene kadar ve sorgu hata verirse `false`.
@@ -439,17 +475,15 @@ export function useSetModeratorMutation(communityId: number) {
   return useMutation({
     mutationFn: ({ userId, assign }: { userId: number; assign: boolean }) =>
       setModerator(communityId, userId, assign),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: communitiesKeys.members(communityId) });
-    },
+    onSuccess: () => invalidateMemberLists(queryClient, communityId),
     onError: (error) => {
       // Yönetici yetkisi bu arada kalktıysa düğmeler gizlenir.
       if (errorCode(error) === "FORBIDDEN") {
         void queryClient.invalidateQueries({ queryKey: communitiesKeys.me });
       }
-      // Kişi ya da topluluk artık yoksa liste de eskidi.
+      // Kişi ya da topluluk artık yoksa listeler de eskidi.
       if (error instanceof CommunitiesApiError && error.status === 404) {
-        void queryClient.invalidateQueries({ queryKey: communitiesKeys.members(communityId) });
+        invalidateMemberLists(queryClient, communityId);
       }
     },
   });

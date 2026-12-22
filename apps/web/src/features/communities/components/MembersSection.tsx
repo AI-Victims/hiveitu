@@ -10,7 +10,7 @@ import {
 } from "@mui/material";
 import { useState } from "react";
 
-import { type CommunityMember, useIsAdmin, useMembersQuery } from "../api";
+import { type CommunityMember, useIsAdmin, useMembersQuery, useModeratorsQuery } from "../api";
 import { errorMessage } from "../errors";
 import { wrapText } from "../paths";
 import { useDebounced } from "../useDebounced";
@@ -71,6 +71,14 @@ function MemberList({ communityId, canModerate }: { communityId: number; canMode
 
   return (
     <Stack spacing={1.5} sx={{ minWidth: 0 }}>
+      {notice ? (
+        <Alert severity="success" sx={wrapText}>
+          {notice}
+        </Alert>
+      ) : null}
+      {search.trim() === "" ? (
+        <ModeratorList communityId={communityId} onSelect={isAdmin ? select : undefined} />
+      ) : null}
       <TextField
         type="search"
         label="Ada göre ara"
@@ -79,29 +87,14 @@ function MemberList({ communityId, canModerate }: { communityId: number; canMode
         slotProps={{ htmlInput: { maxLength: SEARCH_MAX } }}
         fullWidth
       />
-      {notice ? (
-        <Alert severity="success" sx={wrapText}>
-          {notice}
-        </Alert>
-      ) : null}
       {members.isPending ? <CircularProgress size={20} aria-label="Üyeler yükleniyor" /> : null}
       {members.isError ? (
-        <Alert
-          severity="error"
-          action={
-            <Button
-              color="inherit"
-              size="small"
-              onClick={() =>
-                void (members.isFetchNextPageError ? members.fetchNextPage() : members.refetch())
-              }
-            >
-              Tekrar dene
-            </Button>
+        <ListError
+          message={errorMessage(members.error, "Üyeler yüklenemedi.")}
+          onRetry={() =>
+            void (members.isFetchNextPageError ? members.fetchNextPage() : members.refetch())
           }
-        >
-          {errorMessage(members.error, "Üyeler yüklenemedi.")}
-        </Alert>
+        />
       ) : null}
       {members.isSuccess && !members.isPlaceholderData && items.length === 0 ? (
         <Typography color="text.secondary">
@@ -109,15 +102,7 @@ function MemberList({ communityId, canModerate }: { communityId: number; canMode
         </Typography>
       ) : null}
       {items.length > 0 ? (
-        <Stack component="ul" spacing={1} sx={{ listStyle: "none", p: 0, m: 0 }}>
-          {items.map((member) => (
-            <MemberRow
-              key={member.id}
-              member={member}
-              onSelect={isAdmin ? () => select(member) : undefined}
-            />
-          ))}
-        </Stack>
+        <PeopleList label="Üye listesi" people={items} onSelect={isAdmin ? select : undefined} />
       ) : null}
       {members.hasNextPage ? (
         <Button
@@ -140,6 +125,89 @@ function MemberList({ communityId, canModerate }: { communityId: number; canMode
           }}
         />
       ) : null}
+    </Stack>
+  );
+}
+
+/** Topluluğun moderatörleri, üye olmasalar da. Hatası üye listesini etkilemez; boşsa görünmez. */
+function ModeratorList({
+  communityId,
+  onSelect,
+}: {
+  communityId: number;
+  onSelect?: (member: CommunityMember) => void;
+}) {
+  const moderators = useModeratorsQuery(communityId);
+  const items = moderators.data?.pages.flatMap((page) => page.items) ?? [];
+
+  if (items.length === 0 && !moderators.isError) return null;
+
+  return (
+    <Stack spacing={1} sx={{ minWidth: 0 }}>
+      <Typography variant="subtitle1" component="h3" fontWeight={700}>
+        Moderatörler
+      </Typography>
+      {moderators.isError ? (
+        <ListError
+          message={errorMessage(moderators.error, "Moderatörler yüklenemedi.")}
+          onRetry={() =>
+            void (moderators.isFetchNextPageError
+              ? moderators.fetchNextPage()
+              : moderators.refetch())
+          }
+        />
+      ) : null}
+      {items.length > 0 ? (
+        <PeopleList label="Moderatörler" people={items} onSelect={onSelect} />
+      ) : null}
+      {moderators.hasNextPage ? (
+        <Button
+          variant="outlined"
+          aria-label="Daha fazla yükle: Moderatörler"
+          onClick={() => void moderators.fetchNextPage()}
+          disabled={moderators.isFetchingNextPage}
+          sx={{ alignSelf: "center", ...TOUCH_TARGET }}
+        >
+          Daha fazla yükle
+        </Button>
+      ) : null}
+    </Stack>
+  );
+}
+
+function ListError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <Alert
+      severity="error"
+      action={
+        <Button color="inherit" size="small" onClick={onRetry}>
+          Tekrar dene
+        </Button>
+      }
+    >
+      {message}
+    </Alert>
+  );
+}
+
+function PeopleList({
+  label,
+  people,
+  onSelect,
+}: {
+  label: string;
+  people: CommunityMember[];
+  onSelect?: (member: CommunityMember) => void;
+}) {
+  return (
+    <Stack component="ul" aria-label={label} spacing={1} sx={{ listStyle: "none", p: 0, m: 0 }}>
+      {people.map((member) => (
+        <MemberRow
+          key={member.id}
+          member={member}
+          onSelect={onSelect ? () => onSelect(member) : undefined}
+        />
+      ))}
     </Stack>
   );
 }
