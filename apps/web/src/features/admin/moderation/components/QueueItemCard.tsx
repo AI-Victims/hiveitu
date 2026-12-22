@@ -25,7 +25,10 @@ type Props = {
 function reportCountText(item: QueueItem): string {
   if (item.report_count === 0) return "Bildirim yok; AI işaretledi ya da bir moderatör kuyruğa aldı.";
   const total = `${item.report_count} bildirim`;
-  if (item.state !== "open" || item.new_report_count === item.report_count) return total;
+  // Bildirimi yokken reddedilen öğede toplam ile yeni sayı eşittir; zamanı bilinmeyen eski
+  // reddetmede ise yalnızca sayılar farklıdır.
+  const dismissedBefore = item.dismissed_at !== null || item.new_report_count !== item.report_count;
+  if (item.state !== "open" || !dismissedBefore) return total;
   return `${total} · ${item.new_report_count > 0 ? `${item.new_report_count} yeni` : "yeni bildirim yok"}`;
 }
 
