@@ -280,7 +280,7 @@ describe("roles", () => {
     expect(club).toHaveProperty("disabled", true);
     expect(club).toHaveProperty("checked", true);
     expect(within(dialog).getByText("Kulüp temsilciliği kulüp ekranından yönetilir.")).toBeTruthy();
-    expect(within(dialog).getByText("Topluluk ataması henüz web'den yapılamıyor.")).toBeTruthy();
+    expect(within(dialog).getByText("Topluluğa atama, topluluk sayfasındaki Üyeler bölümünden yapılır.")).toBeTruthy();
   });
 
   it("disables save with a hint when no role is left", async () => {
