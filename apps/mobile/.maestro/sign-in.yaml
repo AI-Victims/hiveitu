@@ -5,9 +5,9 @@ appId: tr.edu.itu.hiveitu
     clearState: true
 - assertVisible: "HiveITU'ya ITU e-posta adresinizle oturum açın."
 - tapOn: "ITU e-posta adresi"
-- inputText: ${TEST_EMAIL}
+- inputText: ${MAESTRO_TEST_EMAIL}
 - tapOn: "Şifre"
-- inputText: ${TEST_PASSWORD}
+- inputText: ${MAESTRO_TEST_PASSWORD}
 - hideKeyboard
 - tapOn:
     text: "Giriş yap"
