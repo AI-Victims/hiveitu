@@ -1,0 +1,354 @@
+{
+ "issue": 50,
+ "date": "2026-12-21",
+ "started_at": "2026-12-21T19:58:39.607920Z",
+ "tester": "M-05",
+ "platform": "API",
+ "environment": {
+  "base_url": "https://api-production-fbd71ded.up.railway.app",
+  "health": {
+   "status": "ok",
+   "version": "0.1.0",
+   "env": "prod",
+   "commit": "0343c5400d5941a08c4f9e91cd452f3eb2c66b51"
+  },
+  "local_db": null,
+  "llm": "Railway (gerçek sağlayıcı)"
+ },
+ "repo_commit": "b57dd77",
+ "tag": "prod1221",
+ "scenarios_doc": "docs/qa/manual-test-cases.md §5, §7.3, §8",
+ "finished_at": "2026-12-21T19:59:04.951001Z",
+ "summary": {
+  "scenarios": 8,
+  "by_status": {
+   "geçti": 5,
+   "geçti (kısmi)": 3
+  },
+  "checks": 31,
+  "passed": 31,
+  "failed": 0,
+  "not_run_steps": 4
+ },
+ "scenarios": [
+  {
+   "id": "MT-US08-01",
+   "priority": "P1",
+   "title": "Moderatör paylaşım onayıyla PDF ekler",
+   "status": "geçti",
+   "checks": 3,
+   "passed": 3,
+   "note": ""
+  },
+  {
+   "id": "MT-US08-02",
+   "priority": "P1",
+   "title": "Onaysız, PDF olmayan, 20 MB'tan büyük dosya eklenemez",
+   "status": "geçti",
+   "checks": 4,
+   "passed": 4,
+   "note": ""
+  },
+  {
+   "id": "MT-US09-01",
+   "priority": "P1",
+   "title": "Dokümana sorulan soru sayfa referanslı cevap alır",
+   "status": "geçti",
+   "checks": 2,
+   "passed": 2,
+   "note": ""
+  },
+  {
+   "id": "MT-US09-02",
+   "priority": "P1",
+   "title": "Dokümanda olmayan soru 'kapsanmıyor' cevabı alır",
+   "status": "geçti (kısmi)",
+   "checks": 2,
+   "passed": 2,
+   "note": "Log: qcache hit ve AI kullanımı satırı"
+  },
+  {
+   "id": "MT-US09-03",
+   "priority": "P1",
+   "title": "Aynı soru tekrar sorulunca saklanan cevap anında döner",
+   "status": "geçti (kısmi)",
+   "checks": 1,
+   "passed": 1,
+   "note": "2. Log: qcache hit, yeni AI satırı yok"
+  },
+  {
+   "id": "MT-US09-04",
+   "priority": "P1",
+   "title": "Topluluk üyesi olmayan dokümanları ve asistanı açamaz",
+   "status": "geçti",
+   "checks": 2,
+   "passed": 2,
+   "note": ""
+  },
+  {
+   "id": "MT-US08-03",
+   "priority": "P1",
+   "title": "Doküman değiştirilince eski cevaplar kullanılmaz",
+   "status": "geçti (kısmi)",
+   "checks": 2,
+   "passed": 2,
+   "note": "2. 'Önceki sürüme dayalı' işareti; 3. Log: qcache hit yok, yeni AI satırı var"
+  },
+  {
+   "id": "MT-US08-04",
+   "priority": "P1",
+   "title": "Kaldırılan doküman soru ve cevaplarıyla kaybolur",
+   "status": "geçti",
+   "checks": 3,
+   "passed": 3,
+   "note": ""
+  }
+ ],
+ "results": [
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): ogrenci-a → student",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): ogrenci-b → student",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): ogrenci-c → student",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): moderator-x → student, community_moderator",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): kulup-temsilcisi → student, club_representative",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): demo → student",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): ogrenci-d → student",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Dersler: Z, X, Y",
+   "expected": "üç farklı ders",
+   "actual": "Z=BLG 101E X=MAT 103 Y=BLG 411E",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "ogrenci-a X'e üye (slayt senaryoları için hazırlık)",
+   "expected": "is_member: true",
+   "actual": "True",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "moderator-x X'in moderatörü (admin ucu)",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Topluluklar: X, Y",
+   "expected": "iki farklı topluluk",
+   "actual": "X=MAT 103 (1) Y=BLG 411E (2)",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Kampüs lokasyonları",
+   "expected": "en az 23",
+   "actual": "23",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US08-01",
+   "step": "1. ogrenci-a: doküman ekle",
+   "expected": "403 NOT_COMMUNITY_MODERATOR",
+   "actual": "403 NOT_COMMUNITY_MODERATOR",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US08-01",
+   "step": "2. moderator-x: PDF + onay",
+   "expected": "201",
+   "actual": "201 sayfa=3",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US08-01",
+   "step": "3. ogrenci-a: kütüphanede",
+   "expected": "listede",
+   "actual": "True",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US08-02",
+   "step": "1. Onaysız PDF",
+   "expected": "422 SHARE_CONSENT_REQUIRED",
+   "actual": "422 SHARE_CONSENT_REQUIRED",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US08-02",
+   "step": "2. .docx",
+   "expected": "422 DOCUMENT_NOT_PDF",
+   "actual": "422 DOCUMENT_NOT_PDF",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US08-02",
+   "step": "3. 20 MB üstü PDF",
+   "expected": "413 DOCUMENT_TOO_LARGE",
+   "actual": "413 DOCUMENT_TOO_LARGE",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US08-02",
+   "step": "Kütüphanede yeni doküman yok",
+   "expected": 2,
+   "actual": "2",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US09-01",
+   "step": "2. Soru",
+   "expected": "200, is_not_covered: false",
+   "actual": "200, nc=False, refs=[1], 3.7 sn",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US09-01",
+   "step": "Referans cevabı içeren sayfa (1)",
+   "expected": "page_refs ≥ 1, 1 ∈ page_refs",
+   "actual": "[1]",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US09-02",
+   "step": "1. İlgisiz soru",
+   "expected": "200, is_not_covered: true, page_refs: []",
+   "actual": "200, nc=True, refs=[]",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US09-02",
+   "step": "2. ogrenci-b aynı soru",
+   "expected": "200, aynı qa_id ve metin",
+   "actual": "200, qa_id 30→30",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US09-02",
+   "step": "Log: qcache hit ve AI kullanımı satırı",
+   "expected": "—",
+   "actual": "çalıştırılmadı: Railway logunda elle bakılır",
+   "ok": null
+  },
+  {
+   "scenario": "MT-US09-03",
+   "step": "1. Aynı soru (büyük/küçük harf, noktalama farkı)",
+   "expected": "200, aynı cevap, ≤ 1 sn",
+   "actual": "200, aynı=True, 0.10 sn",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US09-03",
+   "step": "2. Log: qcache hit, yeni AI satırı yok",
+   "expected": "—",
+   "actual": "çalıştırılmadı: Railway logunda elle bakılır",
+   "ok": null
+  },
+  {
+   "scenario": "MT-US09-04",
+   "step": "1. Doküman listesi",
+   "expected": "403 NOT_COMMUNITY_MEMBER",
+   "actual": "403 NOT_COMMUNITY_MEMBER",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US09-04",
+   "step": "2. Asistana soru",
+   "expected": "403 NOT_COMMUNITY_MEMBER",
+   "actual": "403 NOT_COMMUNITY_MEMBER",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US08-03",
+   "step": "1. Yeni sürüm yükle",
+   "expected": "200, document_version 2",
+   "actual": "200 v=2",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US08-03",
+   "step": "2. 'Önceki sürüme dayalı' işareti",
+   "expected": "—",
+   "actual": "çalıştırılmadı: ⏳ #42 (soru listesi)",
+   "ok": null
+  },
+  {
+   "scenario": "MT-US08-03",
+   "step": "3. Aynı soru: yeni sürümden yeni cevap",
+   "expected": "document_version 2, qa_id ≠ 29",
+   "actual": "200, v=2, qa_id=31",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US08-03",
+   "step": "3. Log: qcache hit yok, yeni AI satırı var",
+   "expected": "—",
+   "actual": "çalıştırılmadı: Railway logunda elle bakılır",
+   "ok": null
+  },
+  {
+   "scenario": "MT-US08-04",
+   "step": "1. Dokümanı kaldır",
+   "expected": "204",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US08-04",
+   "step": "2. Kütüphanede yok",
+   "expected": "yok",
+   "actual": "False",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US08-04",
+   "step": "2. Soru sorulamaz",
+   "expected": "404 DOCUMENT_NOT_FOUND",
+   "actual": "404 DOCUMENT_NOT_FOUND",
+   "ok": true
+  }
+ ]
+}

@@ -113,6 +113,7 @@ var (ekran adımı, ertesi gün, ⏳ işi), adım kayıtta yazılıdır; **kald�
 | Tur 1 | 2026-12-07 | Yerel `docker compose`, `ENV=dev`, API | `752243c`; ek `cd5d666` | Auth API (T-01.1): kayıt, doğrulama, giriş, roller; ek MT-US02-04 | **65/65** geçti, hata yok | `docs/qa/test-rounds/2026-12-07-tur1.json` (`summary`); PR #99; #48 |
 | API regresyonu, yerel prova | 2026-12-15 | Yerel, boş `hiveitu_regr` veritabanı, `LLM_PRIMARY_PROVIDER=fake`, API | `ce8daef` | 74 senaryo (`manual-test-cases.md` §5, §7.3, §8) | **342/345** geçti; 3 kontrol kaldı (B1); 8 adım betikte çalıştırılmadı | `docs/qa/test-rounds/2026-12-15-regresyon-yerel.json` (`summary`); `regression.md` §2 (PR #251) |
 | API regresyonu, Railway | 2026-12-17 | Railway (prod), gerçek AI sağlayıcısı, API | `08d40c8` (`/health`) | 74 senaryo (`manual-test-cases.md` §5, §7.3, §8) | **312/313** geçti; 1 kontrol kaldı (MT-US09-03, süre); 9 adım betikte çalıştırılmadı | `docs/qa/test-rounds/regr_prod_2026-12-17.json` (`summary`; PR #251) |
+| API regresyonu, Railway (yalnızca slayt) | 2026-12-21 | Railway (prod), gerçek AI sağlayıcısı, API | `0343c54` (`/health`) | 8 slayt senaryosu (MT-US08-01..04, MT-US09-01..04) | **31/31** kontrol geçti; 8/8 senaryo geçti (3'ü kısmi); 4 adım betikte çalıştırılmadı | `docs/qa/test-rounds/regr_prod_2026-12-21.json` (`summary`); §4.3 |
 | Web ve mobil manuel senaryolar | — | — | — | — | Yer tutucu | §4.4 |
 
 ### 4.1 Tur 1 (7 Aralık)
@@ -163,6 +164,21 @@ UTC, testçi M-05). Test edilen commit `/health`'e göre `08d40c8`, betiğin com
 - **Ayrı koşulacak:** MT-US17-01 (ders listesi CSV yükleme) bu koşuda atlandı (`--skip-us17-01`); ayrı bir zaman
   diliminde `--only-us17-01` ile koşulur.
 - Yerel provada `fake` AI yüzünden çalıştırılamayan MT-US16-04 (otomatik moderasyon) burada geçti (3/3).
+- **MT-US08/09 prod regresyonu (21 Aralık, #360 deploy sonrası):** `regresyon_api.py --only` ile 8 senaryo Railway'de
+  koşuldu (`ENV=prod`, test edilen commit `/health`'e göre `0343c54`, etiket `prod1221`). Kaynak:
+  `docs/qa/test-rounds/regr_prod_2026-12-21.json`. **8/8 geçti** (5 geçti, 3 geçti (kısmi)); 17 Aralık'ta kalan
+  MT-US09-03 bu koşuda geçti (aynı soru 0,10 sn; 17 Aralık'ta 1,09 sn). Diğer 7 senaryonun durumu ve adım sayıları
+  17 Aralık'la aynı. MT-US08-03'ün 2. adımı ("önceki sürüme dayalı" işareti) ⏳ #42 (soru listesi) nedeniyle
+  çalıştırılmadı. Log adımları Railway logundan elle işaretlendi:
+  - MT-US09-02: ogrenci-b'nin aynı sorusu `qcache hit kind=exact qa_id=30` ✓ (ilk soru için tek AI satırı).
+  - MT-US09-03: harf/noktalama farklı soru `qcache hit kind=exact qa_id=29` ✓, araya yeni AI satırı girmedi ✓.
+  - MT-US08-03: v2'de `qcache hit` yok ✓; `AI kullanımı: ... document_version=2` satırı var ✓.
+  - **Not 1:** ilk deneme MT-US08-01'in 3. adımında durdu (`GET /slides/courses/2/documents` → 403
+    `NOT_COMMUNITY_MEMBER`, ogrenci-a). Neden betikteki `--only` hazırlık eksikliğiydi (hazırlık ogrenci-a'yı X
+    topluluğundan çıkarıyor, tam koşuda MT-US04-01 yeniden katıyor); uygulama hatası değil. Betik düzeltildi (ogrenci-a
+    yalnızca slayt senaryoları seçilince X'e katılır, ogrenci-c hiç katılmaz) ve koşu yeniden yapıldı.
+  - **Not 2:** ilk denemede yüklenen bir test dokümanı (moderator-x, etiket `prod1221`) prod'da kaldı; bu yüzden
+    ikinci koşuda "kütüphanede yeni doküman yok" adımı 2 doküman gösteriyor (17 Aralık'ta 1). Doküman silinmedi.
 
 ### 4.4 Web ve mobil manuel senaryolar
 
@@ -230,15 +246,61 @@ Set boyutları: asistan 54 soru (37 kapsam içi, 10 kapsam dışı, 7 benzer), m
 
 | Ölçüm | Hedef | Sonuç | Not |
 |---|---|---|---|
-| NFR-04: süre | %95'i sınır içinde (yeni 10 sn, kayıtlı 1 sn) | Yeni 47/47 (en uzun 9,51 sn), kayıtlı 47/47 (en uzun 0,02 sn); karşılandı | Süre yalnızca `documents.ask` çağrısının süresidir, sunucuda ölçülmedi |
+| NFR-04: süre | %95'i sınır içinde (yeni 10 sn, kayıtlı 1 sn) | 16 Aralık: yeni 47/47 (en uzun 9,51 sn), kayıtlı 47/47 (en uzun 0,02 sn). Prompt v2 (#360, r2): yeni 46/47 (%97,9; en uzun 10,43 sn). Karşılandı | Yerelde, tek koşuda ölçüldü. Süre yalnızca `documents.ask` çağrısının süresidir, sunucuda ölçülmedi |
 | NFR-05: cevap ve sayfa | En az %80 | 33/37 (%89,2); kapsam dışında "dokümanda yok" 10/10; karşılandı | Aynı set aramanın iyileştirilmesinde de kullanıldı, sonuç iyimser olabilir |
 | NFR-06: moderasyon | TPR ≥ %80, FPR ≤ %10 | Eşik 0.5'te TPR %100 (45/45), FPR %1,3 (1/75); karşılandı, eşik 0.5 korundu | Set uydurma ve bilerek ılımlı (ADR-0013 madde 15) |
-| NFR-13: yanlış yeniden kullanım | En fazla %5 | Eşik 0.90'da 2 yeniden kullanım, 0 yanlış; eşik 0.90 korundu | n=2: gerçek oranın %95 güvenle üst sınırı %77,6; hedefin tuttuğu kanıtlanmadı (ADR-0006 (d)) |
+| NFR-13: yanlış yeniden kullanım | En fazla %5 | Eşik 0.90'da 16 Aralık'ta 2 yeniden kullanım, 0 yanlış; 21 Aralık ön denemesinde (#305, PR #402) 9 yeniden kullanım, 1 yanlış; birlikte 1/11 (%9,1); eşik 0.90 korundu | Hedef ne kanıtlandı ne çürütüldü: 1/11 için tek taraflı %95 üst sınır %36,4. Ön denemede tek puanlayıcı (`docs/evaluations/results/2026-12-21-pilot/pilot_report.md`; ADR-0006 (d)) |
 | Dilekçe rubriği (1–3) | Sayısal hedef yok | 11 taslak: resmî dil 3,00, birinci çoğul 3,00, yalnızca verilen bilgi 2,00, hitap ve kapanış 3,00, uzunluk 2,91, talebin netliği 2,45 | — |
 
 Asistan puanlarını Hamza ve Yusuf birbirinden bağımsız verdi. Puanlayıcı uyuşması 106 hücrenin 101'inde (%95,3,
 Cohen's kappa 0,84); 5 farklı hücre ikisinin ortak kararıyla çözüldü. Moderasyon etiketlerini Hamza ve Furkan
 verdi.
+
+#### #358 slayt asistanı (Haiku 5.5, yerel koşular, PR #360)
+
+Soru komutları (`[slayt N]`, `[basit]`, `[ai]`, `[yeni]`) ve prompt v2 yerelde, Claude Haiku 5.5 ile ölçüldü.
+Kaynak: [PR #360](https://github.com/AI-Victims/hiveitu/pull/360) açıklaması. Sonuç dosyaları repo dışındadır. 46/47: r2 sonuç dosyasından, Hamza doğruladı (dosya repo dışında).
+Koşular: r2 19 Aralık, `6d44da3` (rebase sonrası `3ff21fa`, kod aynı); r5 20 Aralık, `ce051da`.
+Puanlayıcıların toplam hücre farkı (14) #358 kapanış notundandır; 4 ve 10 ayrımının ve PDF parçalarının madde
+ortasından bölünmesinin (asst-006, a03) kaynağı puanlama notlarıdır (repo dışında).
+
+**54 soru (#36 seti, r2)**
+
+| Ölçüm | Sonuç | Not |
+|---|---|---|
+| Doğru cevap | 33/37 (%89,2) | NFR-05 (en az %80) karşılandı |
+| Doğru sayfa | 37/37 | — |
+| Kapsam dışı ("dokümanda yok") | 10/10 | — |
+| Puanlanan benzer soru çifti | 21; kayıtlı cevap 9'unda yeni soruyu karşılıyor | — |
+
+Puanlayıcılar Hamza ve Yusuf; 4 hücrede farklıydılar, hepsi birlikte karara bağlandı.
+
+**Soru komutları (r5, 31 istek)**
+
+| Ölçüm | Sonuç |
+|---|---|
+| Asıl cevap slayta sadık | 27/27 |
+| `[basit]`: yeni bilgi eklemiyor | 8/8 |
+| `[ai]` bölümü: doğru | 16/16 |
+| `[ai]` bölümü: konuyla ilgili | 16/16 |
+| `[ai]` bölümü: slaytla çelişmiyor | 16/16 |
+| `[ai]` bölümü: başlık | 16/16 |
+| `[ai]` bölümü: slaytı temel alıyor | 16/16 |
+| `[ai]` bölümü: soruyu doğrudan cevaplıyor | 12/13 |
+
+Puanlayıcılar 10 hücrede farklıydı, hepsi karara bağlandı.
+
+**Sınırlamalar**
+
+- a03'te `[ai]` bölümü kapsam dışı listesini vermedi, "kesin söyleyemem" dedi (`[ai]` bölümü: soruyu doğrudan
+  cevaplıyor 12/13).
+- PDF parçaları bazen madde ortasından bölünüyor (asst-006, a03).
+
+> **Bulgu (önem: orta):** `[ai]` istekleri 10 sn'yi aşabiliyor (r5'te 11,06 sn); değerlendirme setinde
+> olmadıkları için NFR-04 sonucunu değiştirmiyor. Ölçüm yerel. 21 Aralık prod koşusunda (§4.3) komutsuz bir soru
+> 3,7 sn'de cevaplandı (MT-US09-01; 17 Aralık'ta 46,7 sn), saklanan cevap 0,10 sn'de döndü (MT-US09-03); süreler
+> istemci tarafında, internet üzerinden ölçüldü. `[ai]` komutlu soru için 21 Aralık 23:56'da canlıda tek ölçüm
+> 5,3 sn (Railway logu, #358 kapanış notu).
 
 ### 6.2 Performans, güvenlik, kullanılabilirlik ve saha
 
@@ -319,14 +381,14 @@ Toplam: **200/200 kontrol geçti, 0 bulgu.**
   sabit bir şema betiği enjekte ediyor (`injectedJavaScriptBeforeContentLoaded`).
 - Yerel koşuda yanıtlarda `server: uvicorn` başlığı vardı; `X-Content-Type-Options`, `X-Frame-Options` ve HSTS
   başlıkları yoktu. 21 Aralık prod kontrolünde de başlıklar yoktu ve `/docs` 200 döndü. #399 / PR #401 ile düzeltildi;
-  deploy sonrası prod doğrulaması bekliyor.
+  22 Aralık'ta prod'da doğrulandı (aşağıdaki bilgi notu).
 - Yerel API'nin JWT anahtarı 18 bayttı (yerel `.env`). Prod'da yapılandırma en az 32 bayt ister; prod değeri bu
   çalışmada okunmadı.
 
 **Sınırlamalar.**
 - Yerel koşu, Railway'de çalıştırılmadı. Prod'da `env=prod`, gerçek AI sağlayıcısı ve e-posta ayarları farklıdır;
   CORS listesi (`CORS_ORIGINS`) prod'da ayrıca doğrulanmalıdır; `/docs` kapalılığı ve güvenlik başlıkları (#399)
-  deploy sonrası prod'da doğrulanacaktır.
+  prod'da 22 Aralık'ta ayrıca kontrol edildi (aşağıdaki bilgi notu).
 - Otomatik kontroldür, sızma testi değildir. Yarış durumları, dosya yükleme (PDF, CSV) içerikleri, iş mantığı
   atlatmaları, e-posta doğrulama akışı ve istek sınırının çok replikalı çalışması kapsam dışıdır (sayaçlar
   bellekte, tek süreç; ADR-0012).
@@ -334,7 +396,7 @@ Toplam: **200/200 kontrol geçti, 0 bulgu.**
   kaynakları (kulüp temsilcisi ve ders yükleme gerektirir) bu koşuda sınanmadı.
 - Her kontrol ilgili uçlara tek bir yetki bağlamı ve tek veri kümesiyle uygulandı.
 
-**Bilgi notu (güvenlik, #37 → #399):** Bulgu: 21 Aralık prod kontrolünde `/docs` 200 döndü ve güvenlik başlıkları yoktu. #399 / PR #401 ile düzeltildi: prod'da `/docs`, `/redoc`, `/openapi.json` kapatılır (404); her yanıta `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, prod'da ayrıca HSTS eklenir; uvicorn `--no-server-header` ile başlar. Testlerle doğrulandı; deploy sonrası prod doğrulaması bekliyor.
+**Bilgi notu (güvenlik, #37 → #399):** Bulgu: 21 Aralık prod kontrolünde `/docs` 200 döndü ve güvenlik başlıkları yoktu. #399 / PR #401 ile düzeltildi: prod'da `/docs`, `/redoc`, `/openapi.json` kapatılır (404); her yanıta `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, prod'da ayrıca HSTS eklenir; uvicorn `--no-server-header` ile başlar. Testlerle doğrulandı. Prod kontrolü (22 Aralık 2026, `/health` commit `b602a4a`, PR #401 merge commit'i): `/docs` 404; `GET /api/v1/health` yanıtında `strict-transport-security: max-age=31536000; includeSubDomains`, `x-content-type-options: nosniff`, `x-frame-options: DENY` var; `server: railway-hikari` (uvicorn değil). `/redoc`, `/openapi.json` ve `Referrer-Policy` prod'da ayrıca kontrol edilmedi.
 
 ## 7. Bulunan Hatalar
 
@@ -367,9 +429,11 @@ bu tabloda güncel hâliyle yer alır.
 | R4 | iOS WebView (WKWebView) çerez kısıtları auth handoff akışını bozabilir | Mobilde ders özelliklerine erişilemez | Handoff akışı iOS'ta P1 test edilir; #12 (PR #325) `main`'de ama iOS'ta henüz test edilmedi | Test stratejisi §14; #12 |
 | R5 | Tek Mac M-01'de; ekipte gerçek iPhone sahibi henüz belli değil | iOS simülatörü, Safari ve iOS'ta gerçek konumla check-in testleri tek kişiye bağlı ya da yapılamıyor | iOS senaryoları M-01'in planına önceden konur; gerçek konum yerine demo modu (FR-35, #196) ve simülatör konumu | Test stratejisi §10.2, §14 |
 | R6 | Railway'de ayrı test ortamı yok; regresyon verisi canlı veritabanına yazılır | Test verisi demo ve saha testini etkileyebilir | Test hesapları ayrı (`docs/qa/test-accounts.md`); her kayda test edilen commit SHA'sı yazılır | Test stratejisi §7 |
-| R7 | AI yanıt kalitesi (doküman asistanı, dilekçe taslağı, moderasyon) çoğunlukla manuel değerlendirilir ve CI'da koşmaz | AI davranışındaki gerilemeler otomatik yakalanmaz | Değerlendirme seti ve rubrik (#36). İlk ölçüm 15–16 Aralık'ta Claude Haiku 5.5 ile yapıldı (§6.1); set küçük ve NFR-13 için yetersiz (n=2) | Test stratejisi §3; #36; PR #302, #303 |
+| R7 | AI yanıt kalitesi (doküman asistanı, dilekçe taslağı, moderasyon) çoğunlukla manuel değerlendirilir ve CI'da koşmaz | AI davranışındaki gerilemeler otomatik yakalanmaz | Değerlendirme seti ve rubrik (#36). İlk ölçüm 15–16 Aralık'ta Claude Haiku 5.5 ile yapıldı (§6.1); set küçük ve NFR-13 için yetersiz (16 Aralık'ta n=2; 21 Aralık ön denemesiyle 11) | Test stratejisi §3; #36; PR #302, #303 |
 | R8 | Requirements Specification v1.1 ve Project Plan v1.2 sürümlü raporlardır; repodaki dosya sonradan değişirse tablo eskir | İzlenebilirlik tablosu (§8) FR metnini `docs/RequirementsSpec.md`'den alır; dosya v1.1 tag'inden ayrışırsa FR numaraları kayabilir | Tag'ler `requirements-spec-v1.1` ve `project-plan-v1.2` referans alınır; bölüm numaraları (§2.1, §3.2, §3.4) belirtilir | — |
 | R9 | API regresyonunun yerel provası `fake` AI ile yapıldı | AI'ya bağlı adımlar (ör. MT-US16-04 otomatik moderasyon) yerelde çalıştırılamadı; log kontrolleri yerelde B1 yüzünden kaldı | Resmî koşu 2026-12-17'de Railway'de gerçek sağlayıcıyla yapıldı (§4.3); MT-US16-04 geçti. B1 #252 ile düzeltildi; log kontrolleri Railway loglarında elle yapılır (`regression.md` §3). MT-US17-01 ayrı koşulacak | §4.2, §4.3; PR #251 |
+
+- **Bağımlılık uyarıları (22 Aralık):** GitHub Dependabot'ta 5 açık uyarı var (1 yüksek: `plist`; 4 orta: `minimatch` ×2, `glob` ×2). `pnpm audit` ayrıca `parse5` için bir yüksek uyarı gösteriyor. Etkilenen sürümler mobil uygulamanın jest/Expo test ve derleme araçlarından dolaylı olarak geliyor; Android ve iOS için alınan `expo export` çıktısının kaynak haritalarında bu paketler bulunmadı. Web'de etkilenen sürüm yok; Dependabot API için açık uyarı göstermiyor. 25 Aralık code freeze öncesi regresyon riski nedeniyle paketler yükseltilmedi; yükseltme sürüm sonrasına bırakıldı.
 
 ## 10. AI Kullanımı
 

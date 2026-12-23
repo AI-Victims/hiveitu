@@ -447,6 +447,37 @@ def join(u: User, cid: int) -> None:
     need(u.put(f"/communities/{cid}/membership"), 200, f"{u.key} topluluğa katılım")
 
 
+SLIDE_SCENARIOS = {
+    "MT-US08-01", "MT-US08-02", "MT-US08-03", "MT-US08-04",
+    "MT-US09-01", "MT-US09-02", "MT-US09-03", "MT-US09-04", "MT-US10-02",
+}  # fmt: skip
+
+
+def ensure_slides_membership(x_id: int) -> None:
+    """`--only` ile yalnızca slayt senaryoları seçildiğinde ogrenci-a'yı X'e üye yapar.
+
+    Tam koşuda ogrenci-a, MT-US04-01'de X'e katılır ve sonraki senaryolar (slaytlar dahil)
+    bu üyeliğe güvenir. `--only` ile MT-US04-01 atlanınca üyelik yoktur ve doküman listesi
+    403 NOT_COMMUNITY_MEMBER verir. Burada yalnızca ogrenci-a katılır; ogrenci-b ve
+    moderator-x zaten üyedir, ogrenci-c (MT-US09-04) üye OLMAMALI ve dokunulmaz.
+    MT-US04-01 seçiliyse ogrenci-a'nın üye olmaması gerektiğinden hiçbir şey yapılmaz.
+    PUT idempotenttir (MT-US04-08 aynı ucu iki kez çağırıp 200, 200 bekler).
+    """
+    only = R.args.only
+    if not only:
+        return
+    wanted = set(only.split(","))
+    if "MT-US04-01" in wanted or not (wanted & SLIDE_SCENARIOS):
+        return
+    join(U("ogrenci-a"), x_id)
+    check(
+        "ogrenci-a X'e üye (slayt senaryoları için hazırlık)",
+        "is_member: true",
+        U("ogrenci-a").get(f"/communities/{x_id}").json().get("is_member"),
+        U("ogrenci-a").get(f"/communities/{x_id}").json().get("is_member") is True,
+    )
+
+
 def setup_communities() -> None:
     a = U("ogrenci-a")
     x = community_of(a, R.data["X_course"])
@@ -460,6 +491,7 @@ def setup_communities() -> None:
     for key, cid in (("ogrenci-c", x["id"]), ("ogrenci-c", y["id"]), ("ogrenci-a", x["id"])):
         if need(U(key).get(f"/communities/{cid}"), 200, "topluluk")["is_member"]:
             need(U(key).delete(f"/communities/{cid}/membership"), 204, "ayrılma")
+    ensure_slides_membership(x["id"])
     r = U("admin").put(f"/communities/{x['id']}/moderators/{U('moderator-x').id}")
     check("moderator-x X'in moderatörü (admin ucu)", "204", err(r), r.status_code == 204)
     check(
