@@ -96,7 +96,10 @@ export function checkInTitle(result: CheckInResult): string {
   return result.is_demo ? "Check-in yapıldı (demo)" : "Check-in yapıldı";
 }
 
-/** Rozet kazandırmayan check-in'in uyarı başlığı ve metni; yeni rozet `BadgeCelebration` ile kutlanır. */
+/**
+ * Check-in uyarısının başlığı ve metni. Yeni rozet normalde `BadgeCelebration` ile kutlanır; ekran
+ * kapandıysa adları burada yazılır.
+ */
 export function checkInResultText(result: CheckInResult, locationName: string): { title: string; message: string } {
   if (result.is_repeat) {
     return {
@@ -104,7 +107,10 @@ export function checkInResultText(result: CheckInResult, locationName: string): 
       message: `${locationName} için bugünkü check-in'iniz kayıtlı. Yarın tekrar gelebilirsiniz.`,
     };
   }
-  return { title: checkInTitle(result), message: `${locationName} için check-in kaydedildi.` };
+  const names = result.new_badges.map((badge) => badge.name);
+  const message =
+    names.length > 0 ? `Kazandığınız rozetler: ${names.join(", ")}` : `${locationName} için check-in kaydedildi.`;
+  return { title: checkInTitle(result), message };
 }
 
 export const LOCATION_ERROR: Record<LocationErrorKind, { title: string; message: string }> = {

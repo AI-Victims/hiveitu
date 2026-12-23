@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text } from "react-native";
 
 import { createStyles, useTheme } from "@/theme";
@@ -17,8 +17,8 @@ interface Props {
 
 /**
  * Bir lokasyonda check-in (FR-33, FR-35). Konum yalnızca basınca okunur (NFR-10); demo hesabı
- * konum göndermez. Yeni rozet kutlama ekranıyla, diğer sonuçlar ve hatalar uyarıyla gösterilir. Rozetlerim'deki listede ve Keşfet'teki
- * lokasyon kartında aynı düğme kullanılır.
+ * konum göndermez. Yeni rozet kutlama ekranıyla, diğer sonuçlar ve hatalar uyarıyla gösterilir.
+ * Rozetlerim'deki listede ve Keşfet'teki lokasyon kartında aynı düğme kullanılır.
  */
 export function CheckInButton({ locationId, locationName }: Props) {
   const theme = useTheme();
@@ -30,6 +30,14 @@ export function CheckInButton({ locationId, locationName }: Props) {
   const [working, setWorking] = useState(false);
   const running = useRef(false);
   const [celebration, setCelebration] = useState<CheckInResult | null>(null);
+  // Check-in sürerken ekrandan çıkıldıysa kutlama çizilemez; rozet uyarıyla bildirilir.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const onPress = useCallback(async () => {
     if (running.current) return;
@@ -48,7 +56,7 @@ export function CheckInButton({ locationId, locationName }: Props) {
         }
       }
       const result = await checkIn.mutateAsync({ locationId, position });
-      if (!result.is_repeat && result.new_badges.length > 0) {
+      if (mounted.current && !result.is_repeat && result.new_badges.length > 0) {
         setCelebration(result);
         return;
       }
