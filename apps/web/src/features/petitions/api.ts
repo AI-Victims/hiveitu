@@ -349,6 +349,8 @@ export function useCurrentUserId() {
 
 export function usePetitionPdfDownload() {
   return useMutation({
+    // Varsayılan kip çevrimdışıyken isteği bekletir; düğme takılı kalır ve hata görünmezdi.
+    networkMode: "always",
     mutationFn: (petitionId: number) => downloadPetitionPdf(api, petitionId),
   });
 }
