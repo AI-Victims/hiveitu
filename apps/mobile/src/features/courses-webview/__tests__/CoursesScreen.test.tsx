@@ -276,7 +276,10 @@ describe("dilekçe PDF'i (FR-16, #452)", () => {
 
   async function requestPdf(url = PETITION) {
     const data = JSON.stringify({ type: "petition-pdf", petitionId: 5 });
-    await act(async () => webView().onMessage({ nativeEvent: { data, url } }));
+    // İndirmenin bitmesi beklenmez; süren indirme de sınanıyor.
+    await act(async () => {
+      webView().onMessage({ nativeEvent: { data, url } });
+    });
   }
 
   beforeEach(async () => {

@@ -2,6 +2,7 @@ import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   BackHandler,
   Linking,
   Pressable,
@@ -9,7 +10,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { WebView, type WebViewNavigation } from "react-native-webview";
+import { WebView, type WebViewMessageEvent, type WebViewNavigation } from "react-native-webview";
 import type {
   ShouldStartLoadRequest,
   WebViewHttpErrorEvent,
@@ -17,6 +18,7 @@ import type {
 
 import { createStyles, useTheme } from "@/theme";
 
+import { parseBridgeMessage } from "../bridge";
 import { SectionTabs } from "../components/SectionTabs";
 import { embedSchemeScript } from "../embedTheme";
 import {
@@ -28,6 +30,7 @@ import {
 } from "../embedUrl";
 import { useHandoffUrl } from "../hooks/useHandoffUrl";
 import { setCurrentCourseSection } from "@/components/shell";
+import { PDF_ERROR_MESSAGE, sharePetitionPdf } from "../petitionPdf";
 import { visibleSections, type CourseSection } from "../sections";
 
 export const CONFIG_ERROR_MESSAGE = "Dersler şu anda açılamıyor: web adresi ayarlanmamış.";
@@ -52,6 +55,7 @@ function readWebBaseUrl(): string | null {
  * - WebView `incognito`: web oturumu cihaza yazılmaz, yalnızca WebView yaşarken bellektedir.
  *   Çıkışta oturum kapısı sekmeleri kaldırır, WebView ve içindeki oturum da gider.
  * - Yalnızca web uygulamasının adresi WebView'da açılır; diğer bağlantılar sistem tarayıcısında.
+ * - Web'den gelen köprü mesajları doğrulanır (`bridge.ts`); mesajla token taşınmaz.
  */
 export default function CoursesScreen() {
   const styles = useStyles();
@@ -97,7 +101,8 @@ export default function CoursesScreen() {
 
   const webViewRef = useRef<WebView<object>>(null);
   // Web sayfası uygulamanın temasıyla açılsın; tema değişince açık sayfa da güncellensin (#366).
-  const { scheme } = useTheme();
+  const theme = useTheme();
+  const { scheme } = theme;
   const schemeScript = embedSchemeScript(scheme);
   useEffect(() => {
     webViewRef.current?.injectJavaScript(schemeScript);
@@ -170,6 +175,27 @@ export default function CoursesScreen() {
     [webBaseUrl],
   );
 
+  // WebView dosya indiremez; dilekçe PDF'ini uygulama indirip paylaşım penceresini açar (#452).
+  const pdfBusyRef = useRef(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const onMessage = useCallback(
+    async (event: WebViewMessageEvent) => {
+      const message = webBaseUrl ? parseBridgeMessage(webBaseUrl, event.nativeEvent) : null;
+      if (!message || pdfBusyRef.current) return;
+      pdfBusyRef.current = true;
+      setPdfBusy(true);
+      try {
+        await sharePetitionPdf(message.petitionId);
+      } catch (error) {
+        Alert.alert("PDF indirilemedi", error instanceof Error ? error.message : PDF_ERROR_MESSAGE);
+      } finally {
+        pdfBusyRef.current = false;
+        setPdfBusy(false);
+      }
+    },
+    [webBaseUrl],
+  );
+
   const retry = useCallback(() => restartHandoff(selected.path), [restartHandoff, selected.path]);
 
   if (!webBaseUrl) {
@@ -187,6 +213,12 @@ export default function CoursesScreen() {
         disabled={!sessionReady}
         onSelect={onSelect}
       />
+      {pdfBusy ? (
+        <View style={styles.progress} accessibilityLiveRegion="polite">
+          <ActivityIndicator color={theme.colors.primary} />
+          <Text style={styles.body}>PDF hazırlanıyor…</Text>
+        </View>
+      ) : null}
       {errorText ? (
         <Message text={errorText} onRetry={retry} />
       ) : uri ? (
@@ -205,6 +237,7 @@ export default function CoursesScreen() {
           renderLoading={() => <Loading />}
           onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
           onNavigationStateChange={onNavigationStateChange}
+          onMessage={onMessage}
           onError={() => setLoadError(true)}
           // Yalnızca ana sayfanın yanıtı için çağrılır; 4xx/5xx boş bir sayfada sessiz kalmasın.
           onHttpError={(event: WebViewHttpErrorEvent) => {
@@ -267,6 +300,13 @@ const useStyles = createStyles((theme) =>
       padding: theme.spacing[4],
       gap: theme.spacing[3],
       backgroundColor: theme.colors.background,
+    },
+    progress: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: theme.spacing[2],
+      padding: theme.spacing[2],
     },
     body: {
       color: theme.colors.textSecondary,
