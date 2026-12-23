@@ -92,7 +92,7 @@ test("dosya tamamen yazılmadan paylaşım penceresini açmaz", async () => {
   mockWrite.mockReturnValue(new Promise<void>((resolve) => (finishWrite = resolve)));
 
   const sharing = sharePetitionPdf(5);
-  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise<void>((resolve) => setImmediate(resolve));
   expect(mockWrite).toHaveBeenCalledWith(pdf);
   expect(mockShare).not.toHaveBeenCalled();
 

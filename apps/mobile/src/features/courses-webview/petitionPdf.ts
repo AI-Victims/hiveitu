@@ -37,7 +37,7 @@ export async function sharePetitionPdf(petitionId: number): Promise<void> {
     // Ad sunucudan alınmaz; aynı dilekçe yeniden indirilince dosyanın üzerine yazılır.
     const file = new File(Paths.cache, `dilekce-${petitionId}.pdf`);
     file.create({ overwrite: true });
-    file.write(content);
+    await file.write(content);
     await Sharing.shareAsync(file.uri, {
       mimeType: "application/pdf",
       UTI: "com.adobe.pdf",
