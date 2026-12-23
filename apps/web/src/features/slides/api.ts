@@ -70,15 +70,17 @@ export function useCourseDocuments(courseId: number) {
   });
 }
 
+const fetchCourseCommunity = (courseId: number) =>
+  call(() =>
+    api.GET("/api/v1/communities/courses/{course_id}", {
+      params: { path: { course_id: courseId } },
+    }),
+  );
+
 const courseCommunity = (courseId: number) =>
   queryOptions({
     queryKey: ["slides", "community", courseId],
-    queryFn: () =>
-      call(() =>
-        api.GET("/api/v1/communities/courses/{course_id}", {
-          params: { path: { course_id: courseId } },
-        }),
-      ),
+    queryFn: () => fetchCourseCommunity(courseId),
     retry: retryOnce,
   });
 
@@ -91,7 +93,9 @@ export function useJoinCourseCommunity(courseId: number) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => {
-      const community = await queryClient.fetchQuery(courseCommunity(courseId));
+      // `fetchQuery` kullanılmaz: sorgular çevrimdışıyken beklediği için katılma takılır ve bağlantı
+      // gelince kullanıcıdan habersiz gönderilirdi (#460).
+      const community = await fetchCourseCommunity(courseId);
       return call(() =>
         api.PUT("/api/v1/communities/{community_id}/membership", {
           params: { path: { community_id: community.id } },
