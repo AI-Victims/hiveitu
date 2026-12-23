@@ -6,7 +6,7 @@ import {
   isHandoffPage,
   isWebOrigin,
 } from "../embedUrl";
-import { COURSE_SECTIONS, visibleSections } from "../sections";
+import { COURSE_SECTIONS, visibleSections, type CourseSection } from "../sections";
 
 const WEB = "http://192.168.1.10:5173";
 
@@ -64,11 +64,15 @@ describe("bölümler", () => {
     for (const section of COURSE_SECTIONS) expect(section.path.startsWith("/embed/")).toBe(true);
   });
 
+  test("beş bölüm de gösterilir (FR-39, #451)", () => {
+    expect(visibleSections()).toEqual(COURSE_SECTIONS);
+  });
+
   test("web sayfası olmayan bölümler gizlenir", () => {
-    expect(visibleSections().map((section) => section.label)).toEqual([
-      "Katalog",
-      "Çalışma Grupları",
-      "Slayt Asistanı",
-    ]);
+    const sections: CourseSection[] = [
+      { key: "a", label: "Hazır", path: "/embed/a", available: true },
+      { key: "b", label: "Hazır değil", path: "/embed/b", available: false },
+    ];
+    expect(visibleSections(sections).map((section) => section.label)).toEqual(["Hazır"]);
   });
 });
