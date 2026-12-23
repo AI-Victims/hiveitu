@@ -464,19 +464,20 @@ Ekran adımlarının (§4.4) sonuçları geldiğinde bulunan hatalar bu listeye 
 
 Kaynaklar: FR ve öncelik `docs/RequirementsSpec.md` §2.1; US → FR §3.2; senaryolar `manual-test-cases.md` §4'ün FR
 sütunu; otomatik testler `main` `8f02fd0`. Yollar: öneksiz olanlar `services/api/tests/modules/` (`integration/`
-`services/api/tests/` altında), `web:` `apps/web/src/features/` (`embed/` `apps/web/src/` altında), `mobil:`
+`services/api/tests/` altında), `web:` `apps/web/src/features/` (`embed/` ve `app/` `apps/web/src/` altında), `mobil:`
 `apps/mobile/src/features/`, `e2e:` `apps/web/e2e/`. Senaryo sütununda `US01 -01` = MT-US01-01.
 
 Tablo bir dosyanın o gereksinimle ilgili en az bir testi içerdiğini gösterir; kabul koşulunun tamamının sınandığını
 ya da senaryonun koşulduğunu göstermez (koşu sonuçları §4). 48 FR'nin hepsinde en az bir otomatik test bulundu.
-Bilinen boşluklar: FR-12'de web yoklama aralığı testlidir, "10 saniye içinde" süresi uçtan uca ölçülmez; FR-13'te
+Bilinen boşluklar: FR-12'de web yoklama aralığı testlidir, "10 saniye içinde" süresi uçtan uca ölçülmez; FR-15'te taslağın üretilmesi ve forma aktarılması testlidir, düzenlenen metnin
+yayımlandığını uçtan uca sınayan bir test bulunmadı; FR-13'te
 katalog dersi için açılmayan ders dilekçesi engellenmiyor (§7, #340).
 
 | FR | Öncelik | US | Manuel senaryolar (MT-) | Otomatik test dosyaları |
 |---|---|---|---|---|
 | FR-01 | Must | US-01 | US01 -01, -02, -03 | `auth/test_auth_register.py`, `web:auth/validation.test.ts`, `mobil:auth/validation.test.ts`, `e2e:register.spec.ts` |
 | FR-02 | Must | US-01 | US01 -01, -03, -04 | `auth/test_auth_register.py`, `web:auth/pages/LoginPage.test.tsx` |
-| FR-03 | Must | US-01 | US01 -01, -05 | `auth/test_auth_login.py`, `web:auth/pages/LoginPage.test.tsx`, `mobil:auth/authFlow.test.tsx`, `e2e:login.spec.ts` |
+| FR-03 | Must | US-01 | US01 -01, -05 | `auth/test_auth_login.py`, `web:app/AppShell.test.tsx`, `mobil:auth/authFlow.test.tsx`, `e2e:login.spec.ts` |
 | FR-04 | Must | US-02 | US02 -01, -02; US04 -07; US16 -05, -08 | `auth/test_auth_roles.py`, `integration/test_access_contract.py`, `admin/test_admin_access.py` |
 | FR-05 | Must | US-01 | US01 -06 | `mobil:auth/sessionPersistence.test.tsx`, `auth/test_auth_login.py` |
 | FR-06 | Must | US-03 | US03 -01, -04 | `courses/test_courses_catalog.py`, `web:catalog/pages/CatalogPage.test.tsx`, `e2e:catalog.spec.ts` |
@@ -484,11 +485,11 @@ katalog dersi için açılmayan ders dilekçesi engellenmiyor (§7, #340).
 | FR-08 | Must | US-03 | US03 -02, -03, -05, -07, -08 | `courses/test_courses_demand.py`, `web:catalog/pages/CourseDetailPage.test.tsx` |
 | FR-09 | Must | US-04 | US04 -01, -05, -08 | `communities/test_communities.py`, `communities/test_communities_threads.py`, `web:communities/pages/CommunityPage.test.tsx` |
 | FR-10 | Must | US-04 | US02 -02; US04 -06, -07 | `communities/test_communities_announcements.py`, `web:communities/pages/CommunityPage.test.tsx` |
-| FR-11 | Must | US-04 | US04 -02, -04 | `communities/test_communities_threads.py`, `web:communities/pages/ThreadPage.test.tsx` |
+| FR-11 | Must | US-04 | US04 -02, -04 | `communities/test_communities_threads.py`, `web:communities/components/ThreadComments.test.tsx` |
 | FR-12 | Must | US-04 | US04 -03 | `communities/test_communities_threads.py`, `web:communities/components/ThreadComments.test.tsx` |
 | FR-13 | Must | US-05 | US05 -01, -04 | `petitions/test_petitions.py`, `web:petitions/form.test.ts` |
 | FR-14 | Must | US-05 | US05 -03, -04, -05 | `petitions/test_petitions_signatures.py`, `web:petitions/components/PetitionCard.test.tsx`, `e2e:petition-sign.spec.ts` |
-| FR-15 | Must | US-05 | US05 -02 | `petitions/test_petitions_draft.py`, `web:petitions/pages/NewPetitionPage.test.tsx` |
+| FR-15 | Must | US-05 | US05 -02 | `petitions/test_petitions_draft.py`, `web:petitions/form.test.ts` |
 | FR-16 | Should | US-06 | US06 -01 | `petitions/test_petitions_pdf.py`, `web:petitions/pages/PetitionDetailPage.test.tsx` |
 | FR-17 | Must | US-05 | US05 -04, -05 | `petitions/test_petitions_threshold.py` |
 | FR-18 | Must | US-07 | US07 -01 | `study_groups/test_study_groups.py`, `web:study-groups/pages/StudyGroupsPage.test.tsx` |
@@ -523,6 +524,8 @@ katalog dersi için açılmayan ders dilekçesi engellenmiyor (§7, #340).
 | FR-47 | Should | US-12, US-17 | US12 -01, -07 | `admin/test_admin_clubs.py`, `web:admin/clubs/pages/ClubsPage.test.tsx` |
 | FR-48 | Should | US-14 | US14 -04 | `profile/test_profile.py`, `web:profile/pages/ProfilePage.test.tsx`, `mobil:profile/ProfileScreen.test.tsx` |
 
+> **Eşleme yöntemi:** Must FR'lerde eşlenen testlerin içi okundu (her dosyada gereksinimle ilgili en az bir test). Should FR'lerde (FR-16, 28–38, 45, 47, 48) eşleme test adına göre yapıldı; testlerin içi okunmadı.
+
 ## 9. Riskler ve Sınırlamalar
 
 Durum `main` `c4c143e` (2026-12-16) ve GitHub'daki issue/PR durumuna göredir. Test stratejisi §14'teki riskler
@@ -531,7 +534,7 @@ bu tabloda güncel hâliyle yer alır.
 | # | Risk / sınırlama | Etki | Önlem / durum | Kaynak |
 |---|---|---|---|---|
 | R1 | Web ve mobil özellik ekranlarının bir kısmı `main`'e geç geldi; 14 Aralık'taki regresyon provası ve 17 Aralık'taki Railway koşusu API düzeyinde yapıldı. Mobil iskelet (#6, PR #199), web auth ekranları (#8, PR #233), soru listesi (#42, PR #323), mobil rozet ve check-in (#30, PR #345) ve ders WebView'u (#12, PR #325) artık `main`'de | Ekran adımları regresyon koşularında yapılmadı; ekrana ait beklenen sonuçlar "ekran yok" notuyla kaydedildi (yerel provada 7 senaryo "geçti (kısmi)", §4.2). Web ve mobil coverage'ı ölçülmedi | Ekran sonuçları §4.4'e yazılır; API karşılıkları `manual-test-cases.md` §1 ve §8'de. Ekran adımları 19 Aralık'taki yeniden test gününde elle koşulur | `main`; PR #199, #229, #233, #260, #323, #325, #345 |
-| R2 | #42, #23, #30 ve #12 kapandı (PR #323, #269/#272/#273, #345, #325); §5'teki ⏳ işaretleri bu işlerin merge edilmesinden önceki (2026-12-14) durumu gösterir | ⏳ işaretli 13 senaryo artık `main`'deki kodla çalıştırılabilir; ancak 17 Aralık Railway koşusundan sonra merge edilen işler (#42, #30, #12) için senaryolar henüz yeniden koşulmadı | 19 Aralık'taki yeniden test gününde bu senaryolar koşulur; işaretler `manual-test-cases.md`'den kaldırılır (ayrı issue) | §5; test stratejisi §12 |
+| R2 | #42, #23, #30, #12, #218 ve #31 kapandı (#42, #23, #30, #12: PR #323, #269/#272/#273, #345, #325); §5'teki ⏳ işaretleri bu işlerin merge edilmesinden önceki (2026-12-14) durumu gösterir | ⏳ işaretli 16 senaryo (ayrıca 4 senaryoda adım düzeyinde; §5) artık `main`'deki kodla çalıştırılabilir; ancak 17 Aralık Railway koşusundan sonra merge edilen işler (#42, #30, #12) için senaryolar henüz yeniden koşulmadı | 19 Aralık'taki yeniden test gününde bu senaryolar koşulur; işaretler `manual-test-cases.md`'den kaldırılır (ayrı issue) | §5; test stratejisi §12 |
 | R3 | 8 senaryodaki ve bir adımdaki ⏳ işaretleri eskidi (bağlı işler merge edildi) | Testçiler çalıştırılabilir senaryoları atlayabilir | Giderildi: #240 (PR #245, 2026-12-15'te merge edildi) işaretleri kaldırdı ve §8'e API adımlarını ekledi | §5; PR #245 |
 | R4 | iOS WebView (WKWebView) çerez kısıtları auth handoff akışını bozabilir | Mobilde ders özelliklerine erişilemez | Handoff akışı iOS'ta P1 test edilir; #12 (PR #325) `main`'de ama iOS'ta henüz test edilmedi | Test stratejisi §14; #12 |
 | R5 | Tek Mac M-01'de; ekipte gerçek iPhone sahibi henüz belli değil | iOS simülatörü, Safari ve iOS'ta gerçek konumla check-in testleri tek kişiye bağlı ya da yapılamıyor | iOS senaryoları M-01'in planına önceden konur; gerçek konum yerine demo modu (FR-35, #196) ve simülatör konumu | Test stratejisi §10.2, §14 |
