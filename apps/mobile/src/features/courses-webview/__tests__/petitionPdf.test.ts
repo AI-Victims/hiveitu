@@ -82,8 +82,21 @@ test("paylaşım desteklenmiyorsa indirmeden söyler", async () => {
 });
 
 test("dosya yazılamazsa teknik hata yerine genel mesaj", async () => {
-  mockWrite.mockImplementation(() => {
-    throw new Error("ENOSPC");
-  });
+  mockWrite.mockRejectedValue(new Error("ENOSPC"));
   await expect(sharePetitionPdf(5)).rejects.toThrow(PDF_ERROR_MESSAGE);
+  expect(mockShare).not.toHaveBeenCalled();
+});
+
+test("dosya tamamen yazılmadan paylaşım penceresini açmaz", async () => {
+  let finishWrite = () => {};
+  mockWrite.mockReturnValue(new Promise<void>((resolve) => (finishWrite = resolve)));
+
+  const sharing = sharePetitionPdf(5);
+  await new Promise((resolve) => setImmediate(resolve));
+  expect(mockWrite).toHaveBeenCalledWith(pdf);
+  expect(mockShare).not.toHaveBeenCalled();
+
+  finishWrite();
+  await sharing;
+  expect(mockShare).toHaveBeenCalledTimes(1);
 });
