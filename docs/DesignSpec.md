@@ -82,9 +82,9 @@ The main constraints are: a five-person team; an eleven-week schedule; one produ
 
 ### 2.1 System Architecture Diagram
 
-![Figure 1 — HiveITU system architecture (target design, 20 December 2026)](ds_fig01_hiveitu_system_architecture_target.png)
+![Figure 1 — HiveITU system architecture](ds_fig01_hiveitu_system_architecture_target.png)
 
-*Figure 1 — HiveITU system architecture (target design, 20 December 2026)*
+*Figure 1 — HiveITU system architecture*
 
 The system is a client–API–data architecture with two external service groups: communication services (Brevo for verification email) and AI services (Claude as the primary model; a Gemini fallback is designed but not configured in production, ADR-0004). Web and mobile clients never access MySQL or Chroma directly. Every request passes through the FastAPI service, which authenticates the user, checks authorization and calls a module. The document assistant is the only feature that reads Chroma; all other modules use MySQL.
 
@@ -297,8 +297,8 @@ Each call produces one AIUsageRecord. Totals exclude the fake provider and drive
 | UC-11 | Publish an Event | FR-30 | CMP-01, CMP-10 | Section 3.2.5 |
 | UC-12 | Browse Events | FR-31, FR-32 | CMP-01/02, CMP-10 | Section 3.2.5 |
 | UC-13 | Check In and Earn Badges | FR-33–FR-36 | CMP-02, CMP-07, CMP-10 | Section 3.2.5 |
-| UC-14 | View Notifications and Profile | FR-36–FR-38, FR-48 | CMP-01/02, CMP-07 | Section 3.2.5 |
-| UC-15 | Report and Moderate Content | FR-24, FR-36, FR-40–FR-42 | CMP-01/02/03, CMP-07, CMP-09, CMP-11, CMP-12 | Section 3.2.4 |
+| UC-14 | View Notifications and Profile | FR-36–FR-38, FR-48 | CMP-01/02, CMP-07, CMP-10 | Section 3.2.5 |
+| UC-15 | Report and Moderate Content | FR-24, FR-36, FR-40–FR-42 | CMP-01/02/03, CMP-07, CMP-09, CMP-10, CMP-11, CMP-12, CMP-14 | Section 3.2.4 |
 | UC-16 | Administer Users, Courses and Locations | FR-04, FR-43–FR-47 | CMP-01, CMP-05, CMP-06, CMP-08, CMP-10, CMP-11 | Section 3.2.5 |
 | UC-17 | Use Course Features in the Mobile App | FR-05, FR-39 | CMP-02, CMP-03, CMP-05 | Section 3.2.5 |
 
@@ -353,7 +353,7 @@ Each call produces one AIUsageRecord. Totals exclude the fake provider and drive
 | **Related Project Plan task(s)** | T-12; WBS-12.1–12.3; document answers also T-06 |
 | **Related functional requirement(s)** | FR-24, FR-36, FR-40, FR-41, FR-42 |
 | **Actor(s)** | Student; community moderator; administrator; UT-06 AI service |
-| **Participating components** | CMP-01/02/03, CMP-07, CMP-09, CMP-11, CMP-12, MySQL |
+| **Participating components** | CMP-01/02/03, CMP-07, CMP-09, CMP-10, CMP-11, CMP-12, CMP-14, MySQL |
 | **Pre-condition(s)** | The reporter is logged in; the moderator is assigned to the community, or is an administrator. |
 | **Post-condition(s)** | The item is removed or dismissed; the author is notified; a removed assistant answer is no longer reused. |
 
@@ -449,7 +449,7 @@ Each call produces one AIUsageRecord. Totals exclude the fake provider and drive
 
 **Main success flow.** The student chooses a course and a type (quota increase or new section), writes the text and publishes it with POST /api/v1/petitions. The petition appears in the list with its count. Another student signs it with PUT /api/v1/petitions/{id}/signature; the API locks the petition, stores one signature per user and increments the count.
 
-**Alternative and exception flows.** The student may request an AI draft, edit it and then publish; the draft is not stored. If AI is unavailable or its budget is used up, the draft returns 503 and the student writes the text. A signature can be withdrawn, which decreases the count. A second signature returns 409 PETITION_ALREADY_SIGNED. The creator can export the petition as PDF; others receive 403 PETITION_NOT_CREATOR.
+**Alternative and exception flows.** The student may request an AI draft, edit it and then publish; the draft is not stored. If AI is unavailable or its budget is used up, the draft returns 503; at the daily user limit it returns 429 AI_USER_LIMIT_REACHED. The student can still write the text. A signature can be withdrawn, which decreases the count. A second signature returns 409 PETITION_ALREADY_SIGNED. The creator can export the petition as PDF; others receive 403 PETITION_NOT_CREATOR.
 
 ##### UC-06 — Propose an Unoffered Course
 
@@ -607,7 +607,7 @@ Each call produces one AIUsageRecord. Totals exclude the fake provider and drive
 | **Related Project Plan task(s)** | T-10; WBS-10.1–10.3 |
 | **Related functional requirement(s)** | FR-36–FR-38, FR-48 |
 | **Actor(s)** | Student |
-| **Participating components** | CMP-01/02, CMP-07, MySQL |
+| **Participating components** | CMP-01/02, CMP-07, CMP-10, MySQL |
 | **Pre-condition(s)** | The user is logged in. |
 | **Post-condition(s)** | Opened notifications are marked read. |
 
