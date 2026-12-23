@@ -6,7 +6,12 @@ import {
   isHandoffPage,
   isWebOrigin,
 } from "../embedUrl";
-import { COURSE_SECTIONS, visibleSections, type CourseSection } from "../sections";
+import {
+  COURSE_SECTIONS,
+  sectionForUrl,
+  visibleSections,
+  type CourseSection,
+} from "../sections";
 
 const WEB = "http://192.168.1.10:5173";
 
@@ -74,5 +79,41 @@ describe("bölümler", () => {
       { key: "b", label: "Hazır değil", path: "/embed/b", available: false },
     ];
     expect(visibleSections(sections).map((section) => section.label)).toEqual(["Hazır"]);
+  });
+});
+
+describe("sectionForUrl (#472)", () => {
+  test.each([
+    ["/embed/courses", "catalog"],
+    ["/embed/courses?q=mat", "catalog"],
+    ["/embed/courses/3", "catalog"],
+    ["/embed/courses/3/community", "communities"],
+    ["/embed/courses/3/community/", "communities"],
+    ["/embed/communities/7/threads/2", "communities"],
+    ["/embed/petitions/new", "petitions"],
+    ["/embed/study-groups/4", "study-groups"],
+    ["/embed/slides/courses/3/documents/9", "slides"],
+  ])("%s → %s", (path, key) => {
+    expect(sectionForUrl(WEB, `${WEB}${path}`)?.key).toBe(key);
+  });
+
+  test.each([
+    `${WEB}/embed/courses-archive`,
+    `${WEB}/embed/handoff?next=/embed/slides`,
+    `${WEB}/courses`,
+    "https://evil.example/embed/courses",
+    "about:blank",
+    "geçersiz",
+  ])("%s hiçbir bölüme ait değil", (url) => {
+    expect(sectionForUrl(WEB, url)).toBeUndefined();
+  });
+
+  test("gizli bölüm seçilmez", () => {
+    const sections = COURSE_SECTIONS.map((section) =>
+      section.key === "communities" ? { ...section, available: false } : section,
+    );
+    expect(
+      sectionForUrl(WEB, `${WEB}/embed/courses/3/community`, visibleSections(sections)),
+    ).toBeUndefined();
   });
 });
