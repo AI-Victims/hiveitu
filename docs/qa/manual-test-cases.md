@@ -772,7 +772,7 @@
 
 ### US-10 — Paylaşılan sorular
 
-#### MT-US10-01 — Başkasının sorusu listede görünür; tekrar sorulan soru yukarı çıkar (⏳ #42)
+#### MT-US10-01 — Başkasının sorusu listede görünür; tekrar sorulan soru yukarı çıkar
 
 - **Ön koşul:** X'teki bir dokümanda en az iki farklı soru var. S2, listede S1'in altında.
 - **Adımlar:**
@@ -802,7 +802,7 @@
 
 ### US-11 — İlanlar (P1 akış: kapasite)
 
-#### MT-US11-01 — Kapasitesi dolan ilana katılım reddedilir; ayrılan kişinin yeri açılır (⏳ #23)
+#### MT-US11-01 — Kapasitesi dolan ilana katılım reddedilir; ayrılan kişinin yeri açılır
 
 - **Ön koşul:** `ogrenci-a`, `ogrenci-b` ve `ogrenci-c` giriş yapmış.
 - **Adımlar:**
@@ -893,7 +893,7 @@
   - 2. adımda iki öğe de gerekçeleriyle kuyrukta görünür.
   - 4. adımda yorumun yerinde "moderatör tarafından kaldırıldı" yazar ve yorum metni görünmez.
 
-#### MT-US16-02 — Bildirilen ilan yalnızca admin kuyruğuna düşer (⏳ #23)
+#### MT-US16-02 — Bildirilen ilan yalnızca admin kuyruğuna düşer
 
 - **Ön koşul:** `ogrenci-a`'nın yayımlanmış bir ilanı var. `moderator-x` ve `admin` web'de giriş yapmış.
 - **Adımlar:**
@@ -902,7 +902,8 @@
   3. `admin` ile moderasyon kuyruğunu aç ve ilanı kaldır.
 - **Beklenen sonuç:**
   - 2. adımda ilan `moderator-x`'in kuyruğunda görünmez.
-  - 3. adımda ilan admin kuyruğunda görünür. Kaldırıldıktan sonra ilanlar listesinde "moderatör tarafından kaldırıldı" olarak görünür.
+  - 3. adımda ilan admin kuyruğunda görünür. Kaldırıldıktan sonra ilan, ilanlar listesinde görünmez; ilanın kendi sayfasında
+    "Bu ilan bir moderatör tarafından kaldırıldı." yazar.
 
 #### MT-US16-03 — Moderatörün reddettiği bildirim kuyruktan çıkar; içerik görünür kalır
 
