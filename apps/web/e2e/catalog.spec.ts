@@ -21,7 +21,6 @@ test("kullanıcı ders arar ve 'Almak istiyorum' listesine ekler", async ({ page
   await expect(page.getByText("Ders listenize eklendi.")).toBeVisible();
   await expect(row.getByRole("button", { name: "Listemden çıkar" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Listem (1)" })).toBeVisible();
-  expect(api.unhandled).toEqual([]);
-
   await expectNoHorizontalOverflow(page);
+  expect(api.unhandled).toEqual([]);
 });
