@@ -1,0 +1,9 @@
+appId: tr.edu.itu.hiveitu
+---
+
+- runFlow: sign-in.yaml
+- tapOn: "İlanlar"
+- assertVisible: "Tümü"
+- assertVisible: "Spor"
+- assertVisible: "Oyun"
+- assertVisible: "Diğer"

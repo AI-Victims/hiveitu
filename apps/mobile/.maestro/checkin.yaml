@@ -1,0 +1,11 @@
+appId: tr.edu.itu.hiveitu
+---
+
+- runFlow: sign-in.yaml
+- tapOn: "Hızlı geçiş menüsünü aç"
+- assertVisible: "Hızlı geçiş"
+- tapOn: "Check-in"
+- assertVisible: "Konumunuz yalnızca check-in düğmesine bastığınızda bir kez okunur ve saklanmaz."
+- assertVisible: ".* için check-in yap"
+- tapOn: ".* için check-in yap"
+- assertVisible: "Check-in yapıldı.*|Bugün zaten check-in yaptınız"

@@ -1,0 +1,16 @@
+appId: tr.edu.itu.hiveitu
+---
+
+- launchApp:
+    clearState: true
+- assertVisible: "HiveITU'ya ITU e-posta adresinizle oturum açın."
+- tapOn: "ITU e-posta adresi"
+- inputText: ${TEST_EMAIL}
+- tapOn: "Şifre"
+- inputText: ${TEST_PASSWORD}
+- hideKeyboard
+- tapOn:
+    text: "Giriş yap"
+    index: 1
+- assertVisible: "Keşfet"
+- assertVisible: "Hızlı geçiş menüsünü aç"

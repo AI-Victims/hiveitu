@@ -1,0 +1,15 @@
+appId: tr.edu.itu.hiveitu
+---
+
+- runFlow: sign-in.yaml
+- assertVisible: "Harita"
+- assertVisible: "Takvim"
+- assertVisible: "Lokasyon seçin"
+- assertVisible: "Hafta"
+- assertVisible: "Bugün"
+- assertVisible: "Şu an gerçekleşenler"
+- tapOn: "Takvim"
+- assertVisible: "Önceki hafta"
+- assertVisible: "Sonraki hafta"
+- tapOn: "Bugün"
+- assertVisible: "Hafta"
