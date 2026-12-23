@@ -9,7 +9,7 @@ import { getApi } from "@/lib/api";
 
 import { NETWORK_ERROR_MESSAGE } from "./api";
 
-export const PDF_ERROR_MESSAGE = "PDF indirilemedi. Lütfen tekrar deneyin.";
+export const PDF_ERROR_MESSAGE = "Bir sorun oluştu. Lütfen tekrar deneyin.";
 export const PDF_NETWORK_ERROR_MESSAGE = NETWORK_ERROR_MESSAGE;
 export const SHARING_UNAVAILABLE_MESSAGE = "Bu cihazda dosya kaydetme veya paylaşma desteklenmiyor.";
 

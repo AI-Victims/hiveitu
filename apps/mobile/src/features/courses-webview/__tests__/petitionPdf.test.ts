@@ -66,7 +66,8 @@ test("sunucunun Türkçe hata mesajını gösterir, dosya yazmaz", async () => {
 
 test("mesajsız sunucu hatasında genel mesaj", async () => {
   mockGet.mockResolvedValue({ error: "x", response: { ok: false, status: 502 } });
-  await expect(sharePetitionPdf(5)).rejects.toThrow(PDF_ERROR_MESSAGE);
+  // Uyarının başlığı zaten "PDF indirilemedi"; metin onu tekrarlamaz.
+  await expect(sharePetitionPdf(5)).rejects.toThrow(/^Bir sorun oluştu\. Lütfen tekrar deneyin\.$/);
 });
 
 test("ağ hatasında bağlantı mesajı", async () => {
