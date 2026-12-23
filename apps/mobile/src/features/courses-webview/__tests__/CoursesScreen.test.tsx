@@ -153,15 +153,39 @@ test("açık bölüm paylaşılır (yan menü vurgusu için)", async () => {
   expect(seen).toBe("slides");
 });
 
-test("web sayfası olmayan bölümler gösterilmez", async () => {
+test("beş ders özelliği de sekme olarak görünür (FR-39, #451)", async () => {
   mockClient.POST.mockResolvedValueOnce(handoffOk("kod-1"));
   await renderScreen();
 
   expect(screen.getAllByRole("tab").map((tab) => tab.props.accessibilityLabel)).toEqual([
     "Katalog",
+    "Topluluklar",
+    "Dilekçeler",
     "Çalışma Grupları",
     "Slayt Asistanı",
   ]);
+});
+
+test("Topluluklar ve Dilekçeler ikinci giriş istemeden açılır (FR-39, #451)", async () => {
+  mockClient.POST.mockResolvedValueOnce(handoffOk("kod-1"));
+  await renderScreen();
+  await navigate(`${WEB}/embed/courses`);
+
+  await fireEvent.press(screen.getByRole("tab", { name: "Topluluklar" }));
+  expect(webView().source.uri).toBe(`${WEB}/embed/communities`);
+  await fireEvent.press(screen.getByRole("tab", { name: "Dilekçeler" }));
+  expect(webView().source.uri).toBe(`${WEB}/embed/petitions`);
+  expect(mockClient.POST).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  ["communities", "/embed/communities"],
+  ["petitions", "/embed/petitions"],
+])("?section=%s doğrudan o bölümü açar (#451)", async (section, path) => {
+  mockClient.POST.mockResolvedValueOnce(handoffOk("kod-1"));
+  await renderRouter({ index: CoursesScreen }, { initialUrl: `/?section=${section}&t=1` });
+  await screen.findByTestId("courses-webview");
+  expect(new URL(webView().source.uri).searchParams.get("next")).toBe(path);
 });
 
 test("handoff başarısızsa hata gösterir; tekrar dene yeni kod ister", async () => {
