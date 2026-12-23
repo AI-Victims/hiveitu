@@ -14,6 +14,7 @@ import {
 import { createStyles, useTheme } from "@/theme";
 
 import { type Listing, useListing, useListingAction } from "../api";
+import { ListingCover } from "../components/ListingCover";
 import { useSharedStyles } from "../components/styles";
 import { errorCode, errorMessage } from "../errors";
 import { categoryLabel, formatListingTime, occupancyText } from "../form";
@@ -151,6 +152,7 @@ function ListingBody({ listing, now }: { listing: Listing; now: Date }) {
   }
   return (
     <View style={styles.body}>
+      <ListingCover category={listing.category} dimmed={listing.status === "cancelled"} style={styles.cover} />
       <View style={styles.badges}>
         <Text style={styles.category}>{categoryLabel(listing.category)}</Text>
         {listing.can_manage ? <Text style={[styles.badge, styles.badgeOwner]}>Senin ilanın</Text> : null}
@@ -283,6 +285,10 @@ const useStyles = createStyles((theme) =>
     },
     body: {
       gap: theme.spacing[2],
+    },
+    cover: {
+      borderRadius: theme.spacing[3],
+      marginBottom: theme.spacing[1],
     },
     badges: {
       flexDirection: "row",

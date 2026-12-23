@@ -201,6 +201,8 @@ const useStyles = createStyles((theme) =>
       fontWeight: theme.fontWeight.bold,
     },
     listContent: {
+      paddingHorizontal: theme.spacing[4],
+      gap: theme.spacing[4],
       paddingBottom: COMPOSE_BUTTON_CLEARANCE,
     },
     emptyContainer: {

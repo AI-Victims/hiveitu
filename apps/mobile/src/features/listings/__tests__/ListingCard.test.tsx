@@ -57,6 +57,13 @@ test("başlık, kategori, saat, yer ve kontenjan görünür", async () => {
   }
 });
 
+test("büyük yazıda saat kesilmez, alt satıra geçer", async () => {
+  await renderCard();
+
+  expect(screen.getByText("Bugün 18:00").props.numberOfLines).toBeUndefined();
+  expect(screen.getByText("Spor salonu").props.numberOfLines).toBe(1);
+});
+
 test("dolu ilanda boş yer olmadığı yazar", async () => {
   await renderCard({ participant_count: 10 });
 

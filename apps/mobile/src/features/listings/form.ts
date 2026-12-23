@@ -130,6 +130,12 @@ export function formatListingTime(iso: string, now: Date): string {
   return formatDateTime(new Date(iso), now);
 }
 
+/** Web'deki `remainingSpots` metniyle aynı. */
+export function freeSpotsText(listing: { participant_count: number; capacity: number }): string {
+  const free = listing.capacity - listing.participant_count;
+  return free > 0 ? `${free} boş yer` : "Boş yer yok";
+}
+
 /** Açan kişi kapasiteye dahil değil (API). */
 export function occupancyText(listing: { participant_count: number; capacity: number }): string {
   return `${listing.participant_count}/${listing.capacity} kişi`;
