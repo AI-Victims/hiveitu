@@ -215,7 +215,7 @@ const useStyles = createStyles((theme) =>
       padding: theme.spacing[4],
     },
     footerButton: {
-      margin: theme.spacing[4],
+      marginBottom: theme.spacing[4],
     },
   }),
 );

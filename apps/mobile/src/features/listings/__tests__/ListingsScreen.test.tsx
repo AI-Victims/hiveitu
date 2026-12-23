@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
 import type { ReactNode } from "react";
-import { Text } from "react-native";
+import { StyleSheet, Text } from "react-native";
 
 import type { Listing } from "../api";
 import ListingsScreen from "../screens/ListingsScreen";
@@ -193,6 +193,9 @@ test("sonraki sayfa yüklenemezse altta tekrar dene çıkar ve aynı cursor'ı i
     screen.getByTestId("listings-list").props.onEndReached();
   });
   const retry = await screen.findByRole("button", { name: "Daha fazla ilanı yeniden yükle" });
+  // Yan boşluğu liste verir; düğme de verirse kartlardan dar kalır.
+  const style = StyleSheet.flatten(retry.props.style);
+  expect(style.margin ?? style.marginHorizontal ?? 0).toBe(0);
   expect(screen.getByText("Halı saha maçı")).toBeOnTheScreen();
 
   failNext = false;
