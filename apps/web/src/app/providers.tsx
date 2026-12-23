@@ -9,6 +9,11 @@ const queryClient = new QueryClient({
       refetchOnWindowFocus: false,
       retry: 1,
     },
+    mutations: {
+      // Varsayılan kip çevrimdışıyken işlemi bekletir: düğme takılı kalır, hata görünmez ve işlem
+      // bağlantı gelince kullanıcıdan habersiz gönderilir (#457).
+      networkMode: "always",
+    },
   },
 });
 
