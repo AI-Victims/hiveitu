@@ -17,6 +17,7 @@ import {
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { EmptyState } from "../../../components/EmptyState";
 import {
   fetchThreadCommunityId,
   useMarkAllReadMutation,
@@ -132,11 +133,15 @@ export function NotificationsPage() {
           {errorMessage(notifications.error)}
         </Alert>
       ) : shown.length === 0 ? (
-        <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
-          <Typography color="text.secondary">
-            {filter === "unread" ? "Okunmamış bildiriminiz yok." : "Henüz bildiriminiz yok."}
-          </Typography>
-        </Paper>
+        <EmptyState
+          illustration="notifications"
+          title={filter === "unread" ? "Okunmamış bildiriminiz yok" : "Henüz bildiriminiz yok"}
+          description={
+            filter === "unread"
+              ? undefined
+              : "Tartışma yanıtları, grup davetleri ve ilan değişiklikleri burada görünür."
+          }
+        />
       ) : (
         <Paper variant="outlined">
           <List disablePadding aria-label="Bildirim listesi">

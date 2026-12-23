@@ -16,6 +16,7 @@ import { useMemo, useState } from "react";
 import { Link as RouterLink, useNavigate, useSearchParams } from "react-router-dom";
 
 import { api } from "../../../app/api";
+import { EmptyState } from "../../../components/EmptyState";
 import {
   type StudyGroupCreate,
   type StudyGroupsApi,
@@ -255,6 +256,13 @@ export function StudyGroupsPage({ client = api }: StudyGroupsPageProps) {
     }
   }
 
+  const canCreate = communities.length > 0 && !unauthorized;
+
+  function openCreateDialog() {
+    setCreateError(null);
+    setDialogOpen(true);
+  }
+
   const selectValue = communities.some((c) => c.id === selectedCommunityId)
     ? String(selectedCommunityId)
     : "";
@@ -280,11 +288,8 @@ export function StudyGroupsPage({ client = api }: StudyGroupsPageProps) {
           <Button
             variant="contained"
             startIcon={<AddIcon />}
-            disabled={communities.length === 0 || unauthorized}
-            onClick={() => {
-              setCreateError(null);
-              setDialogOpen(true);
-            }}
+            disabled={!canCreate}
+            onClick={openCreateDialog}
             sx={{ flexShrink: 0 }}
           >
             Yeni grup oluştur
@@ -363,11 +368,21 @@ export function StudyGroupsPage({ client = api }: StudyGroupsPageProps) {
                   "Topluluklar yüklenemedi.",
                 )}
               </Alert>
-            ) : communities.length === 0 && !selectedCommunityId ? (
-              <Alert severity="info">
-                Henüz bir topluluğa üye değilsiniz. Çalışma gruplarını görmek
-                veya grup açmak için önce bir ders topluluğuna katılın.
-              </Alert>
+            ) : unauthorized ? null : communities.length === 0 && !selectedCommunityId ? (
+              <EmptyState
+                illustration="study-groups"
+                title="Henüz bir topluluğa üye değilsiniz"
+                description="Çalışma gruplarını görmek veya grup açmak için önce bir ders topluluğuna katılın."
+                action={
+                  <Button
+                    component={RouterLink}
+                    to={isEmbed ? "/embed/courses" : "/courses"}
+                    variant="contained"
+                  >
+                    Derslere göz at
+                  </Button>
+                }
+              />
             ) : (
               <>
                 {communities.length > 0 ? (
@@ -403,9 +418,20 @@ export function StudyGroupsPage({ client = api }: StudyGroupsPageProps) {
                     )}
                   </Alert>
                 ) : communityGroups.length === 0 ? (
-                  <Typography variant="body2" color="text.secondary">
-                    Bu toplulukta henüz çalışma grubu yok.
-                  </Typography>
+                  <EmptyState
+                    illustration="study-groups"
+                    title="Bu toplulukta henüz çalışma grubu yok"
+                    description={
+                      selectValue ? "Birlikte çalışmak için ilk grubu siz açabilirsiniz." : undefined
+                    }
+                    action={
+                      selectValue ? (
+                        <Button variant="contained" onClick={openCreateDialog}>
+                          Grup oluştur
+                        </Button>
+                      ) : undefined
+                    }
+                  />
                 ) : (
                   <Stack spacing={1.5}>
                     {communityGroups.map((group) => (
@@ -462,10 +488,17 @@ export function StudyGroupsPage({ client = api }: StudyGroupsPageProps) {
                   "Üyesi olduğunuz gruplar yüklenemedi.",
                 )}
               </Alert>
-            ) : myGroups.length === 0 ? (
-              <Typography variant="body2" color="text.secondary">
-                Henüz üyesi olduğunuz bir çalışma grubu yok.
-              </Typography>
+            ) : unauthorized ? null : myGroups.length === 0 ? (
+              <EmptyState
+                illustration="study-groups"
+                title="Henüz bir çalışma grubuna üye değilsiniz"
+                description="Topluluklarınızdaki gruplara katılabilir ya da yeni bir grup açabilirsiniz."
+                action={
+                  <Button variant="contained" onClick={() => setActiveTab("community")}>
+                    Topluluk gruplarına bak
+                  </Button>
+                }
+              />
             ) : (
               <Stack spacing={1.5}>
                 {myGroups.map((group) => (

@@ -4,6 +4,8 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { COMPOSE_BUTTON_CLEARANCE, ComposeButton } from "@/components/ComposeButton";
+import { EmptyState } from "@/components/EmptyState";
+import { useMe } from "@/features/profile";
 import { createStyles, useTheme } from "@/theme";
 
 import { useListings } from "../api";
@@ -30,6 +32,9 @@ export default function ListingsScreen() {
   const listings = useListings(category);
   const items = useMemo(() => listings.data?.pages.flatMap((page) => page.items) ?? [], [listings.data]);
   const { refetch } = listings;
+  const me = useMe();
+  const isStudent = me.data?.roles.includes("student") ?? false;
+  const isEmpty = listings.isSuccess && items.length === 0;
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -89,9 +94,14 @@ export default function ListingsScreen() {
         onEndReachedThreshold={0.5}
         contentContainerStyle={items.length === 0 ? styles.emptyContainer : styles.listContent}
         ListEmptyComponent={
-          <Text style={shared.emptyText}>
-            {category ? "Bu kategoride ilan yok." : "Henüz ilan yok. İlk ilanı sen aç."}
-          </Text>
+          <EmptyState
+            illustration="listings"
+            title={category ? "Bu kategoride ilan yok" : "Henüz ilan yok"}
+            description={isStudent ? "Maç, oyun ya da buluşma için ilk ilanı sen aç." : undefined}
+            action={
+              isStudent ? { label: "İlan ver", onPress: () => router.push("/listings/new") } : undefined
+            }
+          />
         }
         ListFooterComponent={
           <ListFooter
@@ -131,7 +141,8 @@ export default function ListingsScreen() {
         ) : null}
       </View>
       {content}
-      <ComposeButton />
+      {/* Boş listede aynı işi yapan düğme zaten ortada. */}
+      {isEmpty && isStudent ? null : <ComposeButton />}
     </SafeAreaView>
   );
 }

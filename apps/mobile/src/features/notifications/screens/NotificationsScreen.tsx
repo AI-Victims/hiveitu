@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { EmptyState } from "@/components/EmptyState";
 import { createStyles, useTheme } from "@/theme";
 
 import {
@@ -142,7 +143,13 @@ export default function NotificationsScreen() {
         onEndReached={onEndReached}
         onEndReachedThreshold={0.5}
         contentContainerStyle={items.length === 0 ? styles.emptyContainer : styles.listContent}
-        ListEmptyComponent={<Text style={styles.emptyText}>Henüz bildiriminiz yok.</Text>}
+        ListEmptyComponent={
+          <EmptyState
+            illustration="notifications"
+            title="Henüz bildiriminiz yok"
+            description="Tartışma yanıtları, grup davetleri ve ilan değişiklikleri burada görünür."
+          />
+        }
         ListFooterComponent={
           <ListFooter
             loading={list.isFetchingNextPage}
@@ -270,7 +277,6 @@ const useStyles = createStyles((theme) =>
     disabled: { opacity: 0.5 },
     listContent: { paddingBottom: theme.spacing[4] },
     emptyContainer: { flexGrow: 1, alignItems: "center", justifyContent: "center" },
-    emptyText: { color: theme.colors.textSecondary, fontSize: theme.fontSize.md },
     row: {
       minHeight: theme.minTouchTarget,
       flexDirection: "row",

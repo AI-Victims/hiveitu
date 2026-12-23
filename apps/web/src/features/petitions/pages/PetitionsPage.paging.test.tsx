@@ -226,7 +226,7 @@ describe("derse göre bulma", () => {
 
     await pickCourse();
 
-    await screen.findByText("Bu ders için henüz dilekçe açılmamış.");
+    await screen.findByText("Bu ders için henüz dilekçe açılmamış");
     expect(screen.getByRole("alert").textContent).toContain("MAT 103E");
   });
 

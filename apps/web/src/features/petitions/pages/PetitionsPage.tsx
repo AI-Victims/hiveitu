@@ -11,6 +11,7 @@ import {
 import { useState } from "react";
 import { Link as RouterLink, useSearchParams } from "react-router-dom";
 
+import { EmptyState } from "../../../components/EmptyState";
 import {
   type CourseSummary,
   PETITION_TYPE_LABELS,
@@ -39,10 +40,10 @@ function parseCourseId(raw: string | null): number | null {
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
-function emptyMessage(type: PetitionType | null, courseId: number | null): string {
-  if (courseId !== null) return "Bu ders için henüz dilekçe açılmamış.";
-  if (type !== null) return "Bu türde dilekçe yok.";
-  return "Henüz dilekçe yok. İlk dilekçeyi siz açabilirsiniz.";
+function emptyTitle(type: PetitionType | null, courseId: number | null): string {
+  if (courseId !== null) return "Bu ders için henüz dilekçe açılmamış";
+  if (type !== null) return "Bu türde henüz dilekçe yok";
+  return "Henüz dilekçe yok";
 }
 
 /** Dilekçeler ana sayfası: tür filtresi, imza sayısı, tek tıkla imzala / geri çek. */
@@ -156,7 +157,16 @@ export function PetitionsPage() {
           onRetry={() => void petitions.refetch()}
         />
       ) : petitions.data.items.length === 0 ? (
-        <Typography color="text.secondary">{emptyMessage(type, courseId)}</Typography>
+        <EmptyState
+          illustration="petitions"
+          title={emptyTitle(type, courseId)}
+          description="Kontenjan, yeni şube ya da açılmayan ders için ilk dilekçeyi siz açabilirsiniz."
+          action={
+            <Button component={RouterLink} to={`${basePath}/new`} variant="contained">
+              Dilekçe yaz
+            </Button>
+          }
+        />
       ) : (
         <Stack spacing={1.5} component="section" aria-label="Dilekçe listesi">
           {petitions.data.items.map((petition) => (

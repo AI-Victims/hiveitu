@@ -10,6 +10,7 @@ import {
 } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 
+import { EmptyState } from "../../../components/EmptyState";
 import { useMyCommunitiesQuery } from "../api";
 import { errorMessage } from "../errors";
 import { communityPath, useEmbedPrefix, wrapText } from "../paths";
@@ -46,10 +47,16 @@ export function CommunitiesPage() {
           {errorMessage(communities.error, "Topluluklar yüklenemedi.")}
         </Alert>
       ) : items.length === 0 ? (
-        <Alert severity="info" sx={wrapText}>
-          Henüz bir ders topluluğuna üye değilsiniz. Ders kataloğundan bir dersin topluluğuna
-          katıldığınızda burada görünür.
-        </Alert>
+        <EmptyState
+          illustration="communities"
+          title="Henüz bir ders topluluğuna üye değilsiniz"
+          description="Ders kataloğundan bir dersin topluluğuna katıldığınızda burada görünür."
+          action={
+            <Button component={RouterLink} to={`${prefix}/courses`} variant="contained">
+              Derslere göz at
+            </Button>
+          }
+        />
       ) : (
         <List disablePadding>
           {items.map((community) => (

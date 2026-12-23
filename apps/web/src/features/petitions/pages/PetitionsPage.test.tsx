@@ -94,7 +94,7 @@ describe("PetitionsPage", () => {
 
     expect(hooks.usePetitions).toHaveBeenLastCalledWith(null, 10);
     expect(html).toContain("Yalnızca seçili dersin dilekçeleri");
-    expect(html).toContain("Bu ders için henüz dilekçe açılmamış.");
+    expect(html).toContain("Bu ders için henüz dilekçe açılmamış");
   });
 
   it("geçersiz course_id filtresi yok sayılır", () => {
@@ -184,7 +184,7 @@ describe("PetitionsPage", () => {
 
     const html = render("/embed/petitions?course_id=42");
 
-    expect(html).toContain("Bu ders için henüz dilekçe yok");
+    expect(html).toContain("Bu ders için henüz dilekçe açılmamış");
     expect(html.match(/href="\/embed\/petitions\/new"/g)).toHaveLength(2);
   });
 

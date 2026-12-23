@@ -459,7 +459,7 @@ describe("StudyGroupsPage", () => {
       const mock = createMockStudyGroupsClient();
       mock.GET.mockImplementation(async (path: string) =>
         okResponse(
-          path === "/api/v1/communities" ? { ...emptyPage, items: [makeCommunity({ id: 1 })] } : emptyPage,
+          path === "/api/v1/communities/mine" ? { ...emptyPage, items: [makeCommunity({ id: 1 })] } : emptyPage,
         ),
       );
       renderStudyGroupsPage(mock.client);
