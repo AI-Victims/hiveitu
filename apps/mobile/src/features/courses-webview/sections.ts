@@ -1,3 +1,5 @@
+import { isWebOrigin } from "./embedUrl";
+
 /**
  * Dersler sekmesinde açılan web bölümleri (FR-39, ADR-0003). Her bölüm web'in `/embed/*`
  * altındaki bir sayfasıdır; mobilde native ekranı yoktur.
@@ -26,4 +28,21 @@ export function visibleSections(
   sections: readonly CourseSection[] = COURSE_SECTIONS,
 ): CourseSection[] {
   return sections.filter((section) => section.available);
+}
+
+/** Ders sayfasından açılan topluluk (`/embed/courses/:courseId/community`) Topluluklar'a aittir. */
+const COURSE_COMMUNITY_PATH = /^\/embed\/courses\/[^/]+\/community\/?$/;
+
+/** WebView'da açık olan sayfanın bölümü; detay sayfaları da kendi bölümündedir (#472). */
+export function sectionForUrl(
+  webBaseUrl: string,
+  url: string,
+  sections: readonly CourseSection[] = visibleSections(),
+): CourseSection | undefined {
+  if (!isWebOrigin(webBaseUrl, url)) return undefined;
+  const { pathname } = new URL(url);
+  if (COURSE_COMMUNITY_PATH.test(pathname)) {
+    return sections.find((section) => section.key === "communities");
+  }
+  return sections.find(({ path }) => pathname === path || pathname.startsWith(`${path}/`));
 }
