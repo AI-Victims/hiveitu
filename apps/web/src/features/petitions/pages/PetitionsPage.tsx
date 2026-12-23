@@ -98,9 +98,10 @@ export function PetitionsPage() {
       <Stack
         direction="row"
         spacing={1}
+        useFlexGap
         role="group"
         aria-label="Dilekçe türü"
-        sx={{ flexWrap: "wrap", rowGap: 1 }}
+        sx={{ flexWrap: "wrap" }}
       >
         {TYPE_FILTERS.map((filter) => (
           <Chip

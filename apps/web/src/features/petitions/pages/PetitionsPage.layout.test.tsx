@@ -34,7 +34,16 @@ describe("dilekçe listesinin dar ekran düzeni", () => {
 
     expect(getComputedStyle(title).minHeight).toBe("44px");
     // Yükseklik satır içi bağlantıya uygulanmaz.
-    expect(getComputedStyle(title).display).toBe("inline-flex");
+    expect(getComputedStyle(title).display).toBe("inline-block");
+  });
+
+  it("büyüyen dokunma alanı çok satırlı başlığı alttaki yazıya yapıştırmaz", async () => {
+    const style = getComputedStyle(await screen.findByRole("link", { name: "Kontenjan artsın" }));
+
+    // Eksi dış boşluk kadar iç boşluk olmalı; yoksa sonraki satır başlığın üstüne kayar.
+    expect([style.paddingTop, style.marginTop]).toEqual(["12px", "-12px"]);
+    // Alttaki yazıya uzaklık 6px: daha fazlası o yazının altında kalır, dokunulamaz.
+    expect([style.paddingBottom, style.marginBottom]).toEqual(["6px", "-6px"]);
   });
 
   it("alt satıra inen tür filtresi soldan boşluk bırakmaz", () => {

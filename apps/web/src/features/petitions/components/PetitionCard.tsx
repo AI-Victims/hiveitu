@@ -26,7 +26,14 @@ export function PetitionCard({ petition, detailPath, busy, onSign, onWithdraw }:
             component="h2"
             sx={{ overflowWrap: "anywhere" }}
           >
-            <Link component={RouterLink} to={detailPath} underline="hover" color="inherit">
+            <Link
+              component={RouterLink}
+              to={detailPath}
+              underline="hover"
+              color="inherit"
+              // Dokunma alanı 44px; eksi dış boşluk iç boşluğu dengeler, kartın boyu değişmez.
+              sx={{ display: "inline-block", minHeight: 44, pt: "12px", mt: "-12px", pb: "6px", mb: "-6px" }}
+            >
               {petition.title}
             </Link>
           </Typography>
