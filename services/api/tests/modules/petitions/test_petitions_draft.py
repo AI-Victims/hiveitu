@@ -192,6 +192,18 @@ def test_taken_unoffered_code_conflicts_without_asking_the_ai(as_creator, llm, d
     assert _usage(db) == []
 
 
+def test_catalog_code_is_rejected_without_asking_the_ai(
+    as_creator, courses, llm, db: Session
+) -> None:
+    """#159: yayımlanamayacak dilekçe için taslak üretilmez."""
+    response = as_creator.post(DRAFT, json=_for_unoffered(code="blg101e"))
+
+    assert response.status_code == 422, response.text
+    assert error_code(response) == "COURSE_IN_CATALOG"
+    assert llm.prompts == []
+    assert _usage(db) == []
+
+
 @pytest.mark.parametrize(
     "payload",
     [

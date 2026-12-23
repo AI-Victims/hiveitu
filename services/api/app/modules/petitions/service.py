@@ -22,10 +22,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.errors import ConflictError, ForbiddenError, NotFoundError
+from app.core.errors import AppError, ConflictError, ForbiddenError, NotFoundError
 from app.core.pagination import CursorPage, CursorParams, paginate
 from app.modules.communities.public import ensure_community_for_course
-from app.modules.courses.public import CourseRef, get_course
+from app.modules.courses.public import CourseRef, find_active_course_by_code, get_course
 from app.modules.notifications.public import NotificationEvent, NotificationTarget, notify_many
 
 from .models import SETTINGS_ID, Petition, PetitionSettings, PetitionSignature, PetitionType
@@ -250,6 +250,16 @@ def ensure_code_is_free(db: Session, course_code: str) -> None:
         raise _duplicate_course()
 
 
+def ensure_not_in_catalog(db: Session, course_code: str) -> None:
+    """Güncel dönemde açılan ders için açılmayan ders dilekçesi açılamaz (FR-13, #159)."""
+    if find_active_course_by_code(db, course_code) is not None:
+        raise AppError(
+            "COURSE_IN_CATALOG",
+            "Bu ders katalogda var. Kontenjan artırma ya da yeni şube dilekçesi açabilirsiniz.",
+            status_code=422,
+        )
+
+
 def create_petition(db: Session, user_id: int, payload: PetitionCreate) -> PetitionOut:
     """Dilekçeyi açar. Oluşturan otomatik imzalamaz (#17 karar 1)."""
     petition = Petition(
@@ -261,6 +271,7 @@ def create_petition(db: Session, user_id: int, payload: PetitionCreate) -> Petit
         created_at=_now(),
     )
     if payload.type == PetitionType.UNOFFERED_COURSE:
+        ensure_not_in_catalog(db, payload.course_code)
         petition.course_code = payload.course_code
         petition.course_name = payload.course_name
         if not _insert_once(db, petition):

@@ -61,6 +61,7 @@ def draft_petition(
     """
     if payload.type == PetitionType.UNOFFERED_COURSE:
         # Yayımlanamayacak bir taslak için AI çağrılmaz.
+        service.ensure_not_in_catalog(db, payload.course_code)
         service.ensure_code_is_free(db, payload.course_code)
         course_id, code, name = None, payload.course_code, payload.course_name
     else:
