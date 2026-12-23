@@ -335,16 +335,24 @@ export function usePetitionDraft() {
   });
 }
 
+/** Oturumdaki kullanıcı; aşağıdaki iki hook aynı isteği paylaşır. */
+const currentUserOptions = queryOptions({
+  queryKey: ["users", "me", "petitions"] as const,
+  staleTime: 60_000,
+  queryFn: async () => {
+    const { data, error, response } = await api.GET("/api/v1/users/me");
+    if (data === undefined) throw toApiError(error, response);
+    return data;
+  },
+});
+
 export function useCurrentUserId() {
-  return useQuery({
-    queryKey: ["users", "me", "petitions"] as const,
-    staleTime: 60_000,
-    queryFn: async () => {
-      const { data, error, response } = await api.GET("/api/v1/users/me");
-      if (data === undefined) throw toApiError(error, response);
-      return data.id;
-    },
-  });
+  return useQuery({ ...currentUserOptions, select: (user) => user.id });
+}
+
+/** Dilekçeyi yalnızca öğrenciler açabilir; API diğer rolleri reddeder. */
+export function useIsStudent() {
+  return useQuery({ ...currentUserOptions, select: (user) => user.roles.includes("student") });
 }
 
 export function usePetitionPdfDownload() {

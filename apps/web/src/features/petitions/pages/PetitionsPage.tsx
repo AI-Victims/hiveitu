@@ -16,6 +16,7 @@ import {
   type CourseSummary,
   PETITION_TYPE_LABELS,
   type PetitionType,
+  useIsStudent,
   usePetitions,
   useSignPetition,
   useWithdrawSignature,
@@ -44,6 +45,29 @@ function emptyTitle(type: PetitionType | null, courseId: number | null): string 
   if (courseId !== null) return "Bu ders için henüz dilekçe açılmamış";
   if (type !== null) return "Bu türde henüz dilekçe yok";
   return "Henüz dilekçe yok";
+}
+
+/** Boş liste; dilekçe açmayı yalnızca açabilene önerir. Rol ancak liste boşken sorulur. */
+function EmptyPetitions({ title, newPath }: { title: string; newPath: string }) {
+  const isStudent = useIsStudent().data === true;
+  return (
+    <EmptyState
+      illustration="petitions"
+      title={title}
+      description={
+        isStudent
+          ? "Kontenjan, yeni şube ya da açılmayan ders için ilk dilekçeyi siz açabilirsiniz."
+          : undefined
+      }
+      action={
+        isStudent ? (
+          <Button component={RouterLink} to={newPath} variant="contained">
+            Dilekçe yaz
+          </Button>
+        ) : undefined
+      }
+    />
+  );
 }
 
 /** Dilekçeler ana sayfası: tür filtresi, imza sayısı, tek tıkla imzala / geri çek. */
@@ -157,16 +181,7 @@ export function PetitionsPage() {
           onRetry={() => void petitions.refetch()}
         />
       ) : petitions.data.items.length === 0 ? (
-        <EmptyState
-          illustration="petitions"
-          title={emptyTitle(type, courseId)}
-          description="Kontenjan, yeni şube ya da açılmayan ders için ilk dilekçeyi siz açabilirsiniz."
-          action={
-            <Button component={RouterLink} to={`${basePath}/new`} variant="contained">
-              Dilekçe yaz
-            </Button>
-          }
-        />
+        <EmptyPetitions title={emptyTitle(type, courseId)} newPath={`${basePath}/new`} />
       ) : (
         <Stack spacing={1.5} component="section" aria-label="Dilekçe listesi">
           {petitions.data.items.map((petition) => (
