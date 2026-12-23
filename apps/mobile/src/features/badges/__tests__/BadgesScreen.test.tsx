@@ -83,7 +83,8 @@ describe("Rozetlerim", () => {
     const activity = within(screen.getByTestId("badges-activity"));
     expect(activity.getByText("Aktivite rozetleri (1/4)")).toBeOnTheScreen();
     expect(activity.getByText("İlk Adım")).toBeOnTheScreen();
-    expect(activity.getByText("Kazanıldı · 07.12.2026")).toBeOnTheScreen();
+    expect(activity.getByLabelText("İlk Adım, Kazanıldı · 07.12.2026")).toBeOnTheScreen();
+    expect(activity.getByText("07.12.2026")).toBeOnTheScreen();
     expect(activity.getByText("3/5 lokasyon")).toBeOnTheScreen();
     expect(activity.getByText("3/10 lokasyon")).toBeOnTheScreen();
     expect(activity.getByText("3/23 lokasyon")).toBeOnTheScreen();
@@ -91,9 +92,53 @@ describe("Rozetlerim", () => {
     const locations = within(screen.getByTestId("badges-locations"));
     expect(locations.getByText("Lokasyon rozetleri (1/3)")).toBeOnTheScreen();
     expect(locations.getByText("Mustafa İnan Kütüphanesi")).toBeOnTheScreen();
-    expect(locations.getByText("Kütüphane · Kazanıldı · 07.12.2026")).toBeOnTheScreen();
-    expect(locations.getByText("Spor · Henüz check-in yapılmadı")).toBeOnTheScreen();
-    expect(locations.getByText("Yemek · Henüz check-in yapılmadı")).toBeOnTheScreen();
+    // Kutucukta kısa metin görünür; ekran okuyucu tam cümleyi okur.
+    expect(locations.getByText("Kütüphane\n07.12.2026")).toBeOnTheScreen();
+    expect(
+      locations.getByLabelText("Mustafa İnan Kütüphanesi, Kütüphane · Kazanıldı · 07.12.2026"),
+    ).toBeOnTheScreen();
+    expect(locations.getByLabelText("İTÜ Stadyumu, Spor · Henüz check-in yapılmadı")).toBeOnTheScreen();
+    expect(locations.getByLabelText("Merkezi Yemekhane, Yemek · Henüz check-in yapılmadı")).toBeOnTheScreen();
+  });
+
+  test("kazanılmayan rozetler kilit simgesiyle ayrılır, kazanılanlarda kilit yoktur", async () => {
+    await renderScreens();
+    await screen.findByTestId("badges-locations");
+
+    const locked = { includeHiddenElements: true };
+    // Varsayılan veri: 4 aktivitenin 1'i, 3 lokasyonun 1'i kazanılmış.
+    expect(within(screen.getByTestId("badges-activity")).getAllByTestId("badge-lock", locked)).toHaveLength(3);
+    expect(within(screen.getByTestId("badges-locations")).getAllByTestId("badge-lock", locked)).toHaveLength(2);
+  });
+
+  test("sıradaki aktivite rozeti ve kalan lokasyon sayısı görünür", async () => {
+    current = collection({
+      visited_count: 7,
+      activity_badges: [
+        activityBadge(1, "İlk Adım", { earned_at: EARNED_AT }),
+        activityBadge(5, "Kampüs Gezgini", { earned_at: EARNED_AT }),
+        activityBadge(10, "Kampüs Kâşifi"),
+        activityBadge(23, "Ayazağa Ustası"),
+      ],
+    });
+    await renderScreens();
+
+    const next = within(await screen.findByTestId("badges-next"));
+    expect(next.getByText("Sıradaki: Kampüs Kâşifi")).toBeOnTheScreen();
+    expect(next.getByText("7/10 lokasyon, 3 lokasyon kaldı")).toBeOnTheScreen();
+    expect(next.getByRole("progressbar")).toHaveAccessibilityValue({ min: 0, max: 10, now: 7 });
+  });
+
+  test("bütün aktivite rozetleri kazanıldıysa tamamlandığı söylenir", async () => {
+    current = collection({
+      visited_count: 23,
+      activity_badges: [1, 5, 10, 23].map((n) => activityBadge(n, `Rozet ${n}`, { earned_at: EARNED_AT })),
+    });
+    await renderScreens();
+
+    const next = within(await screen.findByTestId("badges-next"));
+    expect(next.getByText("Bütün aktivite rozetlerini kazandınız.")).toBeOnTheScreen();
+    expect(next.queryByRole("progressbar")).toBeNull();
   });
 
   test("demo ile kazanılan rozet işaretlenir ve demo hesabında bant görünür", async () => {
@@ -103,7 +148,10 @@ describe("Rozetlerim", () => {
     });
     await renderScreens();
 
-    expect(await screen.findByText("Kütüphane · Kazanıldı · 07.12.2026 · Demo")).toBeOnTheScreen();
+    expect(await screen.findByText("Kütüphane\n07.12.2026 · Demo")).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText("Mustafa İnan Kütüphanesi, Kütüphane · Kazanıldı · 07.12.2026 · Demo"),
+    ).toBeOnTheScreen();
     expect(
       screen.getByText("Demo modu açık: check-in, konumunuz okunmadan seçtiğiniz lokasyonda yapılır."),
     ).toBeOnTheScreen();
@@ -165,10 +213,32 @@ describe("Check-in", () => {
     // 2. adım: lokasyonun düğmesi. Sonuç hemen gösterilir.
     await fireEvent.press(await screen.findByRole("button", { name: "İTÜ Stadyumu için check-in yap" }));
 
-    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith("Check-in yapıldı", expect.any(String)));
+    expect(await screen.findByText("Yeni rozet!")).toBeOnTheScreen();
+    expect(screen.getByText("Check-in yapıldı")).toBeOnTheScreen();
     expect(mockClient.POST).toHaveBeenCalledWith(CHECKINS, {
       body: { location_id: 2, latitude: 41.1, longitude: 29.03, accuracy_m: 10 },
     });
+  });
+
+  test("kutlamadaki 'Rozetlerime bak' koleksiyona döner", async () => {
+    await renderScreens();
+    await fireEvent.press(await screen.findByRole("button", { name: "Check-in yap" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "İTÜ Stadyumu için check-in yap" }));
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Rozetlerime bak" }));
+
+    await waitFor(() => expect(screen).toHavePathname("/profile/badges"));
+    expect(screen.queryByText("Yeni rozet!")).toBeNull();
+  });
+
+  test("kutlama, yenilenen listeye göre sıradaki rozete kaç lokasyon kaldığını söyler", async () => {
+    await renderScreens("/profile/check-in");
+    await screen.findByRole("button", { name: "İTÜ Stadyumu için check-in yap" });
+
+    current = collection({ visited_count: 2 });
+    await fireEvent.press(screen.getByRole("button", { name: "İTÜ Stadyumu için check-in yap" }));
+
+    expect(await screen.findByText("Kampüs Gezgini için 3 lokasyon kaldı.")).toBeOnTheScreen();
   });
 
   test("check-in'den sonra liste yenilenir ve rozet kazanıldı görünür", async () => {
