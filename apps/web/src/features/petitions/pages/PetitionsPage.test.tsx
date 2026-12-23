@@ -78,7 +78,9 @@ describe("PetitionsPage", () => {
     }
     expect(html).toContain('aria-label="Dilekçe türü"');
     expect(html).toContain('href="/petitions/new"');
-    expect(html).toContain("Henüz dilekçe yok.");
+    expect(html).toContain("Henüz dilekçe yok<");
+    expect(html).toContain('data-testid="empty-illustration-petitions"');
+    expect(html).toContain("Dilekçe yaz");
   });
 
   it("?course_id= ile yalnızca o dersin dilekçelerini ister", () => {
@@ -171,5 +173,31 @@ describe("PetitionsPage", () => {
 
     expect(html).toContain("Bu dilekçeyi zaten imzaladınız.");
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>İmzala/);
+  });
+
+  it("ders seçiliyken boş durum o dersi söyler; yazma bağlantısı embed altında kalır (#464)", () => {
+    hooks.usePetitions.mockReturnValue({
+      isPending: false,
+      isError: false,
+      data: { items: [], next_cursor: null },
+    });
+
+    const html = render("/embed/petitions?course_id=42");
+
+    expect(html).toContain("Bu ders için henüz dilekçe yok");
+    expect(html.match(/href="\/embed\/petitions\/new"/g)).toHaveLength(2);
+  });
+
+  it("yüklenirken ve hatada boş durum göstermez (#464)", () => {
+    hooks.usePetitions.mockReturnValue({ isPending: true, isError: false, data: undefined });
+    expect(render()).not.toContain("empty-illustration");
+
+    hooks.usePetitions.mockReturnValue({
+      isPending: false,
+      isError: true,
+      error: new PetitionApiError("Sunucu hatası", 500, "INTERNAL"),
+      data: undefined,
+    });
+    expect(render()).not.toContain("empty-illustration");
   });
 });

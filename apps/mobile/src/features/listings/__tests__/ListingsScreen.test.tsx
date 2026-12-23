@@ -58,9 +58,13 @@ const SERVER_ERROR: Result = {
   response: { status: 500 },
 };
 
-function serve(handler: (query: Query) => Promise<Result> | Result = () => ok([MATCH, CHESS, CANCELLED])) {
+function serve(
+  handler: (query: Query) => Promise<Result> | Result = () => ok([MATCH, CHESS, CANCELLED]),
+  roles: string[] = ["student"],
+) {
   mockClient.GET.mockImplementation(async (path: string, init: { params: { query: Query } }) => {
     if (path === "/api/v1/listings") return handler(init.params.query);
+    if (path === "/api/v1/users/me") return { data: { id: 7, roles }, response: { status: 200 } };
     throw new Error(`beklenmeyen GET ${path}`);
   });
 }
@@ -149,10 +153,32 @@ test("boş listede ve boş kategoride açıklayıcı mesaj gösterir", async () 
   serve((query) => (query.category ? ok([]) : ok([])));
   await renderScreen();
 
-  expect(await screen.findByText("Henüz ilan yok. İlk ilanı sen aç.")).toBeOnTheScreen();
+  expect(await screen.findByRole("header", { name: "Henüz ilan yok" })).toBeOnTheScreen();
 
   await fireEvent.press(screen.getByRole("button", { name: "Spor" }));
-  expect(await screen.findByText("Bu kategoride ilan yok.")).toBeOnTheScreen();
+  expect(await screen.findByRole("header", { name: "Bu kategoride ilan yok" })).toBeOnTheScreen();
+});
+
+test("boş listede öğrenci tek bir İlan ver düğmesi görür ve ilan ekranına gider (#464)", async () => {
+  serve(() => ok([]));
+  await renderScreen();
+
+  expect(await screen.findByText("Maç, oyun ya da buluşma için ilk ilanı sen aç.")).toBeOnTheScreen();
+  // Yüzen "+" aynı işi yapar; ikisi birden görünmez.
+  expect(screen.getAllByRole("button", { name: "İlan ver" })).toHaveLength(1);
+  expect(screen.getByText("İlan ver")).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole("button", { name: "İlan ver" }));
+  expect(screen).toHavePathname("/listings/new");
+});
+
+test("ilan açamayan hesaba boş listede İlan ver önerilmez (#464)", async () => {
+  serve(() => ok([]), ["club_representative"]);
+  await renderScreen();
+
+  expect(await screen.findByRole("header", { name: "Henüz ilan yok" })).toBeOnTheScreen();
+  await act(async () => {});
+  expect(screen.queryByText("İlan ver")).toBeNull();
+  expect(screen.queryByText("Maç, oyun ya da buluşma için ilk ilanı sen aç.")).toBeNull();
 });
 
 test("ilk sayfa yüklenemezse mesaj ve tekrar dene gösterir", async () => {
@@ -161,6 +187,7 @@ test("ilk sayfa yüklenemezse mesaj ve tekrar dene gösterir", async () => {
   await renderScreen();
 
   expect(await screen.findByText("İlanlar alınamadı.")).toBeOnTheScreen();
+  expect(screen.queryByText("Henüz ilan yok")).toBeNull();
   fail = false;
   await fireEvent.press(screen.getByRole("button", { name: "Tekrar dene" }));
 

@@ -201,4 +201,53 @@ describe("ListingsPage", () => {
     expect(screen.queryByRole("link", { name: "Yeni ilan" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Katıl" })).toBeNull();
   });
+
+  describe("empty state (#464)", () => {
+    function serveEmpty(user: unknown, listings: () => Promise<unknown> = () =>
+      Promise.resolve({ data: { items: [], next_cursor: null } })) {
+      vi.mocked(api.GET).mockImplementation(((path: string) =>
+        path === "/api/v1/users/me" ? Promise.resolve({ data: user }) : listings()) as never);
+    }
+
+    it("offers students to open the first listing, also in an empty category", async () => {
+      serveEmpty(STUDENT_USER);
+      renderListingsPage();
+
+      expect(await screen.findByRole("heading", { name: "Henüz yaklaşan ilan yok" })).toBeTruthy();
+      expect(screen.getByTestId("empty-illustration-listings")).toBeTruthy();
+      const create = await screen.findByRole("link", { name: "İlan ver" });
+      expect(create.getAttribute("href")).toBe("/listings/new");
+
+      fireEvent.click(screen.getByRole("button", { name: "Oyun" }));
+      expect(
+        await screen.findByRole("heading", { name: "Bu kategoride yaklaşan ilan yok" }),
+      ).toBeTruthy();
+      expect(screen.getByRole("link", { name: "İlan ver" })).toBeTruthy();
+    });
+
+    it("does not offer it to accounts that cannot open a listing", async () => {
+      serveEmpty(CLUB_REP_USER);
+      renderListingsPage();
+
+      expect(await screen.findByRole("heading", { name: "Henüz yaklaşan ilan yok" })).toBeTruthy();
+      expect(await screen.findByText(/yalnızca öğrenci hesaplarına açıktır/)).toBeTruthy();
+      expect(screen.queryByRole("link", { name: "İlan ver" })).toBeNull();
+      expect(screen.queryByText(/ilk ilanı siz/)).toBeNull();
+    });
+
+    it("is not shown while loading or on errors", async () => {
+      serveEmpty(STUDENT_USER, () => new Promise(() => {}));
+      renderListingsPage();
+      expect(await screen.findByText("İlanlar yükleniyor…")).toBeTruthy();
+      expect(screen.queryByTestId("empty-illustration-listings")).toBeNull();
+      cleanup();
+
+      serveEmpty(STUDENT_USER, () =>
+        Promise.resolve({ error: { error: { code: "INTERNAL" } }, response: { status: 500 } }),
+      );
+      renderListingsPage();
+      expect(await screen.findByRole("button", { name: "Tekrar dene" })).toBeTruthy();
+      expect(screen.queryByTestId("empty-illustration-listings")).toBeNull();
+    });
+  });
 });

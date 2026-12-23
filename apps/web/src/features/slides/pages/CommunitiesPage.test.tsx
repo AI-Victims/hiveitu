@@ -44,6 +44,22 @@ describe("CommunitiesPage", () => {
     routeGet(api.GET, { [MINE]: () => ok({ items: [], next_cursor: null }) });
     renderSlides("/slides");
     expect(await screen.findByText(/henüz bir ders topluluğuna üye değilsiniz/i)).toBeTruthy();
+    expect(screen.getByTestId("empty-illustration-slides")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Derslere göz at" }).getAttribute("href")).toBe("/courses");
+  });
+
+  it("keeps the courses link of the empty state inside /embed (#464)", async () => {
+    routeGet(api.GET, { [MINE]: () => ok({ items: [], next_cursor: null }) });
+    renderSlides("/embed/slides");
+    const link = await screen.findByRole("link", { name: "Derslere göz at" });
+    expect(link.getAttribute("href")).toBe("/embed/courses");
+  });
+
+  it("does not show the empty state on errors (#464)", async () => {
+    routeGet(api.GET, { [MINE]: () => fail(400, "VALIDATION_ERROR") });
+    renderSlides("/slides");
+    expect(await screen.findByRole("button", { name: "Tekrar dene" })).toBeTruthy();
+    expect(screen.queryByTestId("empty-illustration-slides")).toBeNull();
   });
 
   it("loads the next page with the cursor", async () => {

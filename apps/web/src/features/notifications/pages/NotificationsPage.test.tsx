@@ -227,7 +227,8 @@ describe("NotificationsPage", () => {
     state.unread = 0;
     renderPage();
 
-    expect(await screen.findByText("Henüz bildiriminiz yok.")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Henüz bildiriminiz yok" })).toBeTruthy();
+    expect(screen.getByTestId("empty-illustration-notifications")).toBeTruthy();
     expect(await screen.findByText("Tümü okundu")).toBeTruthy();
   });
 

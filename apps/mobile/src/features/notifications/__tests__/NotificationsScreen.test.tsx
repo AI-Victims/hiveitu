@@ -99,7 +99,7 @@ test("bildirim yoksa boş durum metni görünür ve tümünü okundu düğmesi p
   serve({ first: { items: [], next_cursor: null } });
   await renderScreen();
 
-  expect(await screen.findByText("Henüz bildiriminiz yok.")).toBeOnTheScreen();
+  expect(await screen.findByRole("header", { name: "Henüz bildiriminiz yok" })).toBeOnTheScreen();
   const button = await screen.findByRole("button", { name: "Tümünü okundu işaretle, 0 okunmamış" });
   expect(button).toBeDisabled();
 });

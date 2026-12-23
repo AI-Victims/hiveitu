@@ -437,4 +437,60 @@ describe("StudyGroupsPage", () => {
 
     expect(await screen.findByTestId("embed-detail-route")).toBeTruthy();
   });
+
+  describe("empty states (#464)", () => {
+    const emptyPage = { items: [], next_cursor: null };
+
+    it.each([
+      ["/study-groups", "/courses"],
+      ["/embed/study-groups", "/embed/courses"],
+    ])("without a community on %s, points to the courses", async (entry, href) => {
+      const mock = createMockStudyGroupsClient();
+      mock.GET.mockImplementation(async () => okResponse(emptyPage));
+      renderStudyGroupsPage(mock.client, entry);
+
+      expect(
+        await screen.findByRole("heading", { name: "Henüz bir topluluğa üye değilsiniz" }),
+      ).toBeTruthy();
+      expect(screen.getByRole("link", { name: "Derslere göz at" }).getAttribute("href")).toBe(href);
+    });
+
+    it("in a community without groups, opens the create dialog; my groups leads back to the community", async () => {
+      const mock = createMockStudyGroupsClient();
+      mock.GET.mockImplementation(async (path: string) =>
+        okResponse(
+          path === "/api/v1/communities" ? { ...emptyPage, items: [makeCommunity({ id: 1 })] } : emptyPage,
+        ),
+      );
+      renderStudyGroupsPage(mock.client);
+
+      expect(
+        await screen.findByRole("heading", { name: "Bu toplulukta henüz çalışma grubu yok" }),
+      ).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Grup oluştur" }));
+      expect(await screen.findByRole("dialog")).toBeTruthy();
+      cleanup();
+
+      renderStudyGroupsPage(mock.client);
+      fireEvent.click(screen.getByRole("tab", { name: "Üyesi Olduğum Gruplar" }));
+      expect(
+        await screen.findByRole("heading", { name: "Henüz bir çalışma grubuna üye değilsiniz" }),
+      ).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Topluluk gruplarına bak" }));
+      expect(
+        await screen.findByRole("heading", { name: "Bu toplulukta henüz çalışma grubu yok" }),
+      ).toBeTruthy();
+    });
+
+    it("asks to sign in instead of showing an empty state when the session is invalid", async () => {
+      const mock = createMockStudyGroupsClient();
+      mock.GET.mockImplementation(async () => errorResponse(401, "UNAUTHORIZED", "Oturum yok"));
+      renderStudyGroupsPage(mock.client);
+
+      expect(await screen.findByText(/giriş yapmalısınız/)).toBeTruthy();
+      expect(screen.queryByText("Henüz bir topluluğa üye değilsiniz")).toBeNull();
+      fireEvent.click(screen.getByRole("tab", { name: "Üyesi Olduğum Gruplar" }));
+      expect(screen.queryByText("Henüz bir çalışma grubuna üye değilsiniz")).toBeNull();
+    });
+  });
 });
