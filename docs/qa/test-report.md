@@ -1,7 +1,7 @@
 # HiveITU Yazılım Test Raporu
 
 > **Issue:** #237 (Q-11) · **WBS:** WBS-15.5 (Project Plan v1.2) · **Sahip:** M-05 (Cenk) · **Yedek:** M-01 (Yusuf) · **Durum:** Taslak
-> **Son güncelleme:** 2026-12-18 · **Teslim:** 24 Aralık
+> **Son güncelleme:** 2026-12-23 · **Teslim:** 24 Aralık
 >
 > **Kaynaklar:** Requirements Specification v1.1 (`docs/RequirementsSpec.md`, tag `requirements-spec-v1.1`:
 > §2.1 FR'ler ve öncelikleri, §2.2 NFR'ler, §3.2 kullanıcı hikâyeleri, §3.4 use case'ler); Project Plan v1.2
@@ -10,7 +10,8 @@
 > (#47, PR #60, PR #197).
 >
 > Bu taslak `main` `c2262ba` (2026-12-14) hâline göre yazıldı; §2.1, §2.2, §4, §7 ve §9 `main` `c4c143e`
-> (2026-12-16) hâline göre güncellendi. Raporun her sayısı kaynağını (commit, CI koşusu,
+> (2026-12-16) hâline göre güncellendi; §2.1, §2.2, §3, §5, §7, §8, §9 (bağımlılık ve E2E) ve §10 `main` `8f02fd0`
+> (2026-12-23) hâline göre güncellendi. Raporun her sayısı kaynağını (commit, CI koşusu,
 > dosya veya issue) yanında yazar. Henüz verisi olmayan bölümler "Veri kaynağı / bekleniyor" notu taşır; not,
 > verinin kimden ve hangi tarihte beklendiğini söyler.
 
@@ -76,7 +77,7 @@ Strateji `docs/qa/test-strategy.md` dosyasındadır (#45, PR #58). Bu bölüm ya
 | Ortam | Ne için | Backend ve veritabanı | AI sağlayıcı | Kaynak |
 |---|---|---|---|---|
 | Yerel | Geliştirme, PR öncesi `verify.py`, Tur 1, API regresyonunun yerel provası | `docker compose`: MySQL 8.4 ve API. Otomatik testler adı `_test` ile biten ayrı bir veritabanında koşar (`_test` koruması, `services/api/tests/conftest.py`). Regresyon provası boş ve ayrı bir veritabanında (`hiveitu_regr`) yapıldı | `fake` (ağ yok) | Test stratejisi §7; `docs/qa/regression.md` §2 (PR #251) |
-| CI (GitHub Actions) | Her PR ve `main` push'u | `ci.yml` `backend` işi: `ubuntu-latest`, MySQL 8.4 servisi, `hiveitu_test`. `frontend` işi: pnpm kurulumu, üretilen tiplerin drift kontrolü, lint, typecheck, test ve web build | `fake` | `.github/workflows/ci.yml`; test stratejisi §8 |
+| CI (GitHub Actions) | Her PR ve `main` push'u | `ci.yml` `backend` işi: `ubuntu-latest`, MySQL 8.4 servisi, `hiveitu_test`. `frontend` işi: pnpm kurulumu, üretilen tiplerin drift kontrolü, lint, typecheck, test ve web build. `e2e` işi (`Web E2E (Playwright · Chromium)`): yalnızca Chromium, Vite dev sunucusu, API `page.route` ile mock'lanır (veritabanı ve AI sağlayıcısı kullanılmaz); CI'da 2 yeniden deneme, hata olursa `test-results` artefaktı yüklenir | `fake` | `.github/workflows/ci.yml`; test stratejisi §8 |
 | Railway (prod) | Regresyonun resmî koşusu, kampüs saha testi, demo | `main`'de CI yeşil olunca `deploy.yml` API'yi (ve değiştiyse web'i) deploy eder; deploy sonrası `/api/v1/health` ve web `/version.json` yeni SHA ile kontrol edilir. Railway MySQL (8.4), Chroma volume'u `/data/chroma`. Ayrı bir test ortamı yoktur | `anthropic` (2026-12-15'ten beri; `AI_MONTHLY_TOKEN_BUDGET` 4000000) | `.github/workflows/deploy.yml`; `docs/deploy/railway.md` §3, §4; test stratejisi §7 |
 
 ### 2.2 Test Türleri ve Araçlar
@@ -88,7 +89,8 @@ Strateji `docs/qa/test-strategy.md` dosyasındadır (#45, PR #58). Bu bölüm ya
 | Coverage | `pytest --cov`, `fail_under = 70` (`services/api/pyproject.toml`) | Backend branch coverage ≥ %70 | CI (yerelde `verify.py --db`) |
 | Birleşik yerel doğrulama | `python scripts/verify.py` (`--db`, `--area`, `--all`) | Ruff format ve lint, OpenAPI sözleşmesi güncel mi, pytest ve coverage; `--db` ile Alembic tek head ve upgrade → downgrade → upgrade ve `db` testleri (yalnızca `_test` veritabanında); frontend kuruluysa üretilen tiplerin drift'i, lint, typecheck, test | Yerel (her PR öncesi zorunlu) |
 | Sözleşme | `export_openapi.py --check`, `pnpm -r run generate` + `git diff --exit-code packages/shared` | `contracts/openapi.json` ve üretilen TS tipleri koda uygun mu | Yerel, CI |
-| Web | Vitest (`apps/web`, ör. `src/app/featureRoutes.test.ts`); Playwright E2E (#37) | Bileşen ve rota keşfi; E2E #37 ile gelir | CI `frontend` işi |
+| Web bileşen | Vitest + RTL (`apps/web`) | Bileşen, sayfa ve rota keşfi | Yerel, CI `frontend` işi |
+| Web E2E | `pnpm --filter @hiveitu/web e2e` (Playwright, `apps/web/e2e/`) | 8 test: giriş, kayıt, ders arama ve talep, dilekçe imzalama, slayt sorusu, ilan oluşturma, rozetler ve açılış smoke testi. API mock'ludur; web'in gerçek backend ile çalıştığını **doğrulamaz**. `verify.py` E2E koşmaz | Yerel (elle), CI `e2e` işi |
 | Mobil | jest-expo + RNTL; Maestro (#37) | Mobil kod `main`'de (iskelet #6, PR #199; check-in #30, PR #345; ders WebView #12, PR #325). Mobil test sayısı ve coverage §3'e yazılır (§9 R1) | — |
 | API regresyonu | `docs/qa/test-rounds/regresyon_api.py` (PR #251) | `manual-test-cases.md` §5, §7.3 ve §8'deki API adımlarını senaryo senaryo çalıştırır, sonucu JSON'a yazar (`docs/qa/test-rounds/`). Hedef `--base-url` ile verilir (yerel ya da Railway) | Yerel (prova), Railway (resmî koşu) |
 | Manuel senaryolar | `docs/qa/manual-test-cases.md` (87 senaryo); kayıt şablonu test stratejisi §9 | Ekran adımları, betiğin yapamadığı adımlar (ertesi gün, uygulamayı kapatıp açma), log kontrolleri | Railway; Tur 1 yerelde |
@@ -96,11 +98,19 @@ Strateji `docs/qa/test-strategy.md` dosyasındadır (#45, PR #58). Bu bölüm ya
 
 ## 3. Otomatik Testler ve Coverage
 
-> **Veri kaynağı / bekleniyor:** Backend, web ve mobil test sayıları ile backend coverage, regresyon penceresinden
-> sonra `main`'den alınacak (#237 kabul kriteri): `cd services/api && pytest --cov` ve ilgili CI koşusu (run
-> numarası ve commit SHA'sı yazılır). Web/mobil coverage'ı WBS-14.4 coverage raporundan gelir.
-> **Kimden:** M-05 (Cenk) ölçer; WBS-14.4 coverage raporu M-02 (Cemalcan). **Tarih:** 18 Aralık veya sonrası
-> (coverage raporu en geç 19 Aralık).
+Sayılar `main` `8f02fd0` üzerindeki CI koşusundan alınmıştır: [CI #838](https://github.com/AI-Victims/hiveitu/actions/runs/51356789193) (23 Aralık 2026, üç iş de başarılı).
+
+| Test takımı | CI işi | Sonuç | Coverage |
+|---|---|---|---|
+| Backend (`pytest`, mimari kurallar dahil) | `backend` | 3225 geçti, 1 atlandı | **%99,34** (eşik %70) |
+| Web (Vitest) | `frontend` | 871/871 test, 88 dosya | ölçülmedi |
+| Mobil (jest-expo) | `frontend` | 363/363 test, 35 suite | ölçülmedi |
+| `packages/tokens` | `frontend` | 150/150 test | ölçülmedi |
+| `packages/shared` | `frontend` | 33/33 test | ölçülmedi |
+| `packages/mock-api` | `frontend` | 34/34 test | ölçülmedi |
+| **Web E2E** (Playwright, Chromium, mock API) | `e2e` | **8/8 geçti** | ölçülmedi |
+
+`python scripts/verify.py` Web E2E testlerini koşmaz; E2E yalnızca CI'daki `e2e` işinde ya da elle (`pnpm --filter @hiveitu/web e2e`) çalışır.
 
 ## 4. Manuel Test Sonuçları (Tur 1 ve Regresyon)
 
@@ -126,7 +136,7 @@ satırı, PR #99.
 ### 4.2 API regresyonu: yerel prova (15 Aralık)
 
 Railway koşusundan önce `regresyon_api.py` yerelde, boş ve ayrı bir veritabanında denendi (`ce8daef`, Alembic
-`bd2195460829`, AI `fake`). Kaynak: `2026-12-15-regresyon-yerel.json` ve `regression.md` §2 (PR #251, incelemede).
+`bd2195460829`, AI `fake`). Kaynak: `2026-12-15-regresyon-yerel.json` ve `regression.md` §2 (PR #251, 18 Aralık'ta merge edildi).
 
 - **74 senaryo:** 63 geçti, 7 geçti (kısmi), 3 kaldı, 1 çalıştırılamaz.
 - **Kontroller:** 345 kontrolden 342'si geçti. Kalan 3 kontrolün üçü de B1'dir (§7). 8 adım betikte
@@ -161,8 +171,8 @@ UTC, testçi M-05). Test edilen commit `/health`'e göre `08d40c8`, betiğin com
 - **Çalıştırılamaz:** MT-US03-04 ve MT-US12-06 yalnızca yerelde yapılabilir (boş katalog, boş takvim gerekir; prod'da
   veri var). MT-US01-01, MT-US01-03 ve MT-US01-04 Railway'de yeni bir posta kutusu gerektirir (yeni kayıt,
   kayıtlı adresle ikinci kayıt, doğrulanmamış hesap).
-- **Ayrı koşulacak:** MT-US17-01 (ders listesi CSV yükleme) bu koşuda atlandı (`--skip-us17-01`); ayrı bir zaman
-  diliminde `--only-us17-01` ile koşulur.
+- **Atlandı:** MT-US17-01 (ders listesi CSV yükleme, P1) bu koşuda atlandı (`--skip-us17-01`). Yerel provada geçti
+  (15 Aralık, 6/6; `2026-12-15-regresyon-yerel.json`); **prod'da koşulmadı**.
 - Yerel provada `fake` AI yüzünden çalıştırılamayan MT-US16-04 (otomatik moderasyon) burada geçti (3/3).
 - **MT-US08/09 prod regresyonu (21 Aralık, #360 deploy sonrası):** `regresyon_api.py --only` ile 8 senaryo Railway'de
   koşuldu (`ENV=prod`, test edilen commit `/health`'e göre `0343c54`, etiket `prod1221`). Kaynak:
@@ -195,6 +205,8 @@ UTC, testçi M-05). Test edilen commit `/health`'e göre `08d40c8`, betiğin com
 (merge edilmemiş PR veya PR'ı olmayan issue) bağlıdır. Bağlı iş regresyondan önce merge edilmezse senaryo (ya da
 o adım) kayıtta "çalıştırılamaz (merge edilmedi)" olarak işaretlenir ve çıkış kriterine sayılmaz.
 
+### 14 Aralık durumu
+
 Aşağıdaki tablo, `manual-test-cases.md` dosyasındaki (`main` `c2262ba`) tüm ⏳ işaretlerini senaryo bazında
 listeler. "Bağlı işin durumu" sütunu 2026-12-14 tarihinde GitHub'dan okunmuştur. Eskimiş işaretler #240 (PR #245)
 ile kaldırıldı; bu senaryoların API adımları ve beklenen yanıtları `manual-test-cases.md` §8'e `main`'deki uçlardan
@@ -205,12 +217,12 @@ yazıldı.
 | MT-US05-02 | AI taslağı düzenlenerek yayımlanır | P1 | Senaryonun tamamı | #154 | Kapandı: PR #209 merge edildi (2026-12-14). İşaret #240'ta kaldırıldı (PR #245); API adımı `manual-test-cases.md` §8'de: `POST /petitions/draft` → 200 `{title, body}` |
 | MT-US05-04 | Açılmayan ders dilekçesi eşiğe ulaşınca topluluk açılır | P1 | Eşik ekranı / ucu (ön koşul) | #34 | Kapandı: eşik ucu PR #177 ile merge edildi (`f77922c`, 2026-12-12). İşaret #240'ta kaldırıldı (PR #245); API adımı `manual-test-cases.md` §8'de: `GET`/`PUT /admin/petition-threshold` |
 | MT-US05-05 | Eşiğe ulaşmayan dilekçe açık kalır; geri çekilen imza sayılmaz | P1 | Eşik ön koşulu | #34 | Kapandı (PR #177). İşaret #240'ta kaldırıldı (PR #245); API adımı `manual-test-cases.md` §8'de: `PUT /admin/petition-threshold` |
-| MT-US08-03 | Doküman değiştirilince eski cevaplar kullanılmaz ve işaretlenir | P1 | 2. adım (soru listesi); 3. adım (saklanan cevap) | #42; PR #147 | #42 açık, PR #230 incelemede (2. adım bekler). PR #147 merge edildi (`c283147`, 2026-12-12); 3. adımın işareti #240'ta kaldırıldı (PR #245): yeni sürümde yeni `qa_id`, `qcache hit` yok |
-| MT-US09-01 | Dokümana sorulan soru sayfa referanslı cevap alır | P1 | Soru listesine ekleme | #42 | Açık; PR #230 incelemede |
+| MT-US08-03 | Doküman değiştirilince eski cevaplar kullanılmaz ve işaretlenir | P1 | 2. adım (soru listesi); 3. adım (saklanan cevap) | #42; PR #147 | 14 Aralık'ta #42 açıktı (2. adım bekliyordu); PR #230 aynı gün merge edildi. PR #147 merge edildi (`c283147`, 2026-12-12); 3. adımın işareti #240'ta kaldırıldı (PR #245): yeni sürümde yeni `qa_id`, `qcache hit` yok |
+| MT-US09-01 | Dokümana sorulan soru sayfa referanslı cevap alır | P1 | Soru listesine ekleme | #42 | #42 açık; PR #230 (14 Aralık'ta merge edildi) |
 | MT-US09-02 | Dokümanda olmayan soru "kapsanmıyor" cevabı alır | P1 | 2. adım (saklanan cevap) | PR #147 | Merge edildi (`c283147`). İşaret #240'ta kaldırıldı (PR #245); API adımı `manual-test-cases.md` §8'de: aynı `qa_id`, logda `qcache hit kind=exact` |
 | MT-US09-03 | Aynı soru tekrar sorulunca saklanan cevap anında döner | P1 | Senaryonun tamamı | PR #147 | Merge edildi (`c283147`). İşaret #240'ta kaldırıldı (PR #245); API adımı `manual-test-cases.md` §8'de: aynı `qa_id`, yeni `AI kullanımı` satırı yok |
-| MT-US10-01 | Başkasının sorusu listede görünür; tekrar sorulan soru yukarı çıkar | P1 | Senaryonun tamamı | #42 | Açık; PR #230 incelemede |
-| MT-US10-02 | Bildirilen cevap moderatörce kaldırılınca aynı soru yeni cevap alır | P1 | "Kaldırıldı" görünümü (soru listesi) | #42 | Açık; PR #230 incelemede |
+| MT-US10-01 | Başkasının sorusu listede görünür; tekrar sorulan soru yukarı çıkar | P1 | Senaryonun tamamı | #42 | #42 açık; PR #230 (14 Aralık'ta merge edildi) |
+| MT-US10-02 | Bildirilen cevap moderatörce kaldırılınca aynı soru yeni cevap alır | P1 | "Kaldırıldı" görünümü (soru listesi) | #42 | #42 açık; PR #230 (14 Aralık'ta merge edildi) |
 | MT-US11-01 | Kapasitesi dolan ilana katılım reddedilir; ayrılan kişinin yeri açılır | P1 | Senaryonun tamamı | #23 | Açık; PR yok |
 | MT-US13-01 | Yarıçap içinde check-in yapılır | P1 | Mobil adımlar (API karşılığı çalıştırılır) | #30 | Açık; PR yok |
 | MT-US13-02 | Yarıçap dışında check-in reddedilir ve mesafe gösterilir | P1 | Mobil adımlar (API karşılığı çalıştırılır) | #30 | Açık; PR yok |
@@ -224,16 +236,24 @@ yazıldı.
 | MT-US17-01 | Ders listesi CSV'si yüklenir; hatalı satırlar nedenleriyle listelenir | P1 | Senaryonun tamamı | #34 | Kapandı: CSV ucu PR #177 ile merge edildi (`f77922c`). İşaret #240'ta kaldırıldı (PR #245); API adımı `manual-test-cases.md` §8'de: `POST /admin/courses/import` → 200, `skipped_rows` |
 | MT-US17-02 | Sütunları yanlış CSV tamamen reddedilir | P1 | Senaryonun tamamı | #34 | Kapandı (PR #177). İşaret #240'ta kaldırıldı (PR #245); API adımı `manual-test-cases.md` §8'de: 422 `CSV_INVALID`, `details.expected_columns` |
 
-**Özet (2026-12-14):** `c2262ba`'da 21 senaryoda ⏳ işareti vardı (19 P1, 2 P2). #240 (PR #245) sonrası 13 senaryoda
+**14 Aralık özeti:** `c2262ba`'da 21 senaryoda ⏳ işareti vardı (19 P1, 2 P2). #240 (PR #245) sonrası 13 senaryoda
 kalır (11 P1, 2 P2).
 
 - **İşareti kaldırıldı, çalıştırılabilir:** 8 senaryo ve bir adım (MT-US05-02, MT-US05-04, MT-US05-05, MT-US09-02, MT-US09-03,
   MT-US16-04, MT-US17-01, MT-US17-02 ve MT-US08-03'ün 3. adımı). Bağlı işler (#154, #34, PR #147) `main`'de; işaretler
   #240 (PR #245) ile kaldırıldı ve §8'e API adımları eklendi. Ekran olmadığı için regresyonda API düzeyinde
   çalıştırılırlar (`manual-test-cases.md` §1).
-- **Hâlâ bekleyen işler:** #42 (PR #230 incelemede: 4 senaryo), #23 (PR yok: 3 senaryo), #30 (PR yok: 4 senaryo),
-  #12 (PR yok: 2 senaryo). Bu işler regresyondan önce merge edilmezse senaryolar "çalıştırılamaz (merge edilmedi)"
-  olarak kaydedilir.
+- **14 Aralık'ta bekleyen işler:** #42 (4 senaryo), #23 (PR yok: 3 senaryo), #30 (PR yok: 4 senaryo),
+  #12 (PR yok: 2 senaryo).
+
+### Güncel durum (23 Aralık, `8f02fd0`)
+
+`manual-test-cases.md` dosyasında **16 senaryonun başlığında** ⏳ işareti var; ayrıca **4 senaryoda** (MT-US08-03,
+MT-US09-01, MT-US10-02, MT-US14-02) adım düzeyinde işaret duruyor. 16 başlık: #42 (MT-US10-01), #23 (MT-US11-01 … 04,
+MT-US16-02), #30 (MT-US13-01, 02, 03, 05), #12 (MT-US15-01, 02), #218 (MT-US12-07, 08), #31 (MT-US14-03, 04).
+#218 ve #31'e bağlı işaretler 14 Aralık'tan sonra eklendi (PR #253). Bağlı altı issue'nun hepsi kapalı; işaretler
+dosyada henüz güncellenmedi. Bu 16 senaryodan MT-US13-01, 02 ve 05'in API adımları regresyonda koşuldu; diğer 13'ü regresyon betiğinde yoktu
+(`regression.md` §1) ve bu raporda koşu kayıtları yoktur.
 
 ## 6. Diğer Testler (AI Kalitesi, Performans ve Güvenlik, Kullanılabilirlik, Saha)
 
@@ -400,21 +420,108 @@ Toplam: **200/200 kontrol geçti, 0 bulgu.**
 
 ## 7. Bulunan Hatalar
 
-| # | Hata | Nerede bulundu | Önem | Durum | Kaynak |
-|---|---|---|---|---|---|
-| — | Tur 1'de hata bulunmadı (65/65) | Tur 1, 2026-12-07 | — | — | PR #99, #48 |
-| B1 | Uygulamanın INFO logları hiç yazılmıyordu (log yapılandırması yok): `qcache hit` ve `AI kullanımı` satırları görünmüyordu. MT-US08-03, MT-US09-02 ve MT-US09-03'ün log kontrolleri kaldı | API regresyonu yerel prova, 2026-12-15 (`ce8daef`) | Yer tutucu (triyaj, #50) | Düzeltildi: #252 kapandı (2026-12-15), PR #257 merge edildi (`ca7bfa2`, uygulama logger'ı yapılandırıldı; testler `159ab73`, `db89302`). Etkilenen 3 kontrol Railway koşusunda yeniden test edilir | `regression.md` §2 (PR #251); #252 |
+Durumlar 23 Aralık 2026'da GitHub'dan okunmuştur. Hata issue'larında önem derecesi etiketi **yoktur**; bu yüzden
+aşağıdaki bütün dereceler test stratejisi §12 tanımlarına göre **öneridir**, #50 triyajında kesinleşir. Tur 1'de
+(7 Aralık, 65/65) hata bulunmadı (PR #99, #48). "Kapandı" issue'nun kapandığını gösterir; B1, B2 ve #399 dışındakiler için
+bu raporda ayrı bir yeniden test kaydı yoktur.
 
-> **Yer tutucu / bekleniyor:** Railway regresyon koşusunda ve web/mobil manuel senaryolarda açılan `[bug]`
-> issue'ları, önem dereceleri ve triyaj kararları #50'den alınacak; her hata issue'suna bağlanır.
-> **Kimden:** M-01 (Yusuf), M-02 (Cemalcan), M-04 (Furkan) (#50 triyajı). **Tarih:** 19 Aralık (son düzeltme ve
-> yeniden test günü).
+### Regresyon ve değerlendirme bulguları
+
+| # | Bulgu | Önem (öneri) | Durum | Kaynak |
+|---|---|---|---|---|
+| B1 | Uygulamanın INFO logları yazılmıyordu; MT-US08-03, MT-US09-02 ve MT-US09-03'ün log kontrolleri yerel provada kaldı | Orta | Düzeltildi (#252, PR #257, 15 Aralık). Log satırları Railway'de 17 ve 21 Aralık koşularında görüldü | `regression.md` §6; §4.3 |
+| B2 | MT-US09-03: saklanan cevap Railway'de 1,09 sn (hedef ≤ 1 sn), süre istemci tarafında | Düşük | Kabul edildi, issue açılmadı. 21 Aralık'ta 0,10 sn ile geçti | `regression.md` §6; §4.3 |
+| AI-10s | `[ai]` komutlu istekler 10 sn'yi aşabiliyor (yerel r5'te 11,06 sn); canlıda tek ölçüm 5,3 sn | Orta | Açık, issue yok | §6.1 |
+
+### Issue olarak açılan hatalar
+
+| Issue | Hata | Önem (öneri) | Durum |
+|---|---|---|---|
+| #261 | Slayt araması aralıklı olarak `SLIDES_INDEX_UNAVAILABLE` veriyor; nedeni bilinmiyor. Yalnızca yerel koşularda görüldü | Orta | **Açık** |
+| #445 | Test betiği (`regresyon_api.py`): yeni hesaplarla hazırlıkta `409 CLUB_ROLE_MANAGED` | Düşük | **Açık** |
+| #399 | Prod'da `/docs` açıktı, güvenlik başlıkları yoktu (#37 bulgusu) | Orta | Kapandı (PR #401); 22 Aralık'ta prod'da doğrulandı (§6.2) |
+| #426 | Web: oturum açıkken giriş sayfası yeniden giriş formu gösteriyor | Orta | Kapandı (22 Aralık) |
+| #418 | Mobil `app.test.tsx` CI'da ara sıra zaman aşımına uğruyor (test hatası) | Düşük | Kapandı (22 Aralık) |
+| #410 | Web Dersler sayfası 360 px'te yatay taşıyor (NFR-08) | Orta | Kapandı (21 Aralık) |
+| #392 | Mobil Keşfet: etkinlik listesi kesiliyor, harita koyu moda uymuyor | Orta | Kapandı (21 Aralık) |
+| #346 | Mobil ilanlar: kaldırılmış ilandan ayrılma ve tarih üst sınırı | Orta | Kapandı (18 Aralık) |
+| #301 | Ad aramasında "i" yazınca "ı" içeren adlar bulunmuyor | Orta | Kapandı (17 Aralık) |
+| #274 | AI'ın işaretlediği eski sürüm metni, düzenlemeden sonra kayboluyor | Orta | Kapandı (17 Aralık) |
+| #270 | Çok uzak saat dilimli tarih 422 yerine 500 veriyor | Orta | Kapandı (17 Aralık) |
+| #252 | INFO logları yazılmıyor (B1) | Orta | Kapandı (15 Aralık) |
+| #167 | `verify.py --db` hedef veritabanı `_test` değilken de Alembic çalıştırıyor (geliştirme aracı) | Orta | Kapandı (12 Aralık) |
+| #161 | OpenAPI'de 422 yanıtı gerçek hata zarfıyla tanımlı değil | Orta | Kapandı (12 Aralık) |
+| #103 | Railway deploy ayarları (`preDeployCommand`, `healthcheckPath`) uygulanmıyor | Orta | Kapandı (9 Aralık) |
+| #75 | API temeli inceleme bulguları (test DB koruması, cursor doğrulaması, 500'de CORS, Türkçe mesajlar) | Orta | Kapandı (5 Aralık) |
+| #59 | `ai_usage_report.py --import-ccusage` 0 oturum buluyor (geliştirme aracı) | Düşük | Kapandı (14 Aralık) |
+
+`bug` etiketi taşımayan ama bilinen bir eksik: katalogdaki bir ders için "açılmayan ders" dilekçesi açılabiliyor
+(`422 COURSE_IN_CATALOG` dönmüyor; #340, #159, ikisi de açık).
+
+Ekran adımlarının (§4.4) sonuçları geldiğinde bulunan hatalar bu listeye eklenir.
 
 ## 8. İzlenebilirlik: FR → Kullanıcı Hikâyesi → Test
 
-> **Veri kaynağı / bekleniyor:** FR listesi ve öncelikleri `docs/RequirementsSpec.md` (v1.1) §2.1 ve §3.2'den; US → FR eşlemesi test stratejisi §11'den; US → manuel senaryo eşlemesi
-> `manual-test-cases.md` §3–§4'ten; otomatik test eşlemesi regresyon sonrası `main`'deki test dosyalarından
-> çıkarılacak. **Kimden:** M-05 (Cenk). **Tarih:** 19 Aralık (test adları regresyondan sonra kesinleşince).
+Kaynaklar: FR ve öncelik `docs/RequirementsSpec.md` §2.1; US → FR §3.2; senaryolar `manual-test-cases.md` §4'ün FR
+sütunu; otomatik testler `main` `8f02fd0`. Yollar: öneksiz olanlar `services/api/tests/modules/` (`integration/`
+`services/api/tests/` altında), `web:` `apps/web/src/features/` (`embed/` `apps/web/src/` altında), `mobil:`
+`apps/mobile/src/features/`, `e2e:` `apps/web/e2e/`. Senaryo sütununda `US01 -01` = MT-US01-01.
+
+Tablo bir dosyanın o gereksinimle ilgili en az bir testi içerdiğini gösterir; kabul koşulunun tamamının sınandığını
+ya da senaryonun koşulduğunu göstermez (koşu sonuçları §4). 48 FR'nin hepsinde en az bir otomatik test bulundu.
+Bilinen boşluklar: FR-12'de web yoklama aralığı testlidir, "10 saniye içinde" süresi uçtan uca ölçülmez; FR-13'te
+katalog dersi için açılmayan ders dilekçesi engellenmiyor (§7, #340).
+
+| FR | Öncelik | US | Manuel senaryolar (MT-) | Otomatik test dosyaları |
+|---|---|---|---|---|
+| FR-01 | Must | US-01 | US01 -01, -02, -03 | `auth/test_auth_register.py`, `web:auth/validation.test.ts`, `mobil:auth/validation.test.ts`, `e2e:register.spec.ts` |
+| FR-02 | Must | US-01 | US01 -01, -03, -04 | `auth/test_auth_register.py`, `web:auth/pages/LoginPage.test.tsx` |
+| FR-03 | Must | US-01 | US01 -01, -05 | `auth/test_auth_login.py`, `web:auth/pages/LoginPage.test.tsx`, `mobil:auth/authFlow.test.tsx`, `e2e:login.spec.ts` |
+| FR-04 | Must | US-02 | US02 -01, -02; US04 -07; US16 -05, -08 | `auth/test_auth_roles.py`, `integration/test_access_contract.py`, `admin/test_admin_access.py` |
+| FR-05 | Must | US-01 | US01 -06 | `mobil:auth/sessionPersistence.test.tsx`, `auth/test_auth_login.py` |
+| FR-06 | Must | US-03 | US03 -01, -04 | `courses/test_courses_catalog.py`, `web:catalog/pages/CatalogPage.test.tsx`, `e2e:catalog.spec.ts` |
+| FR-07 | Must | US-03 | US03 -02, -03, -05, -06, -07, -08 | `courses/test_courses_demand.py`, `web:catalog/pages/CourseDetailPage.test.tsx`, `e2e:catalog.spec.ts` |
+| FR-08 | Must | US-03 | US03 -02, -03, -05, -07, -08 | `courses/test_courses_demand.py`, `web:catalog/pages/CourseDetailPage.test.tsx` |
+| FR-09 | Must | US-04 | US04 -01, -05, -08 | `communities/test_communities.py`, `communities/test_communities_threads.py`, `web:communities/pages/CommunityPage.test.tsx` |
+| FR-10 | Must | US-04 | US02 -02; US04 -06, -07 | `communities/test_communities_announcements.py`, `web:communities/pages/CommunityPage.test.tsx` |
+| FR-11 | Must | US-04 | US04 -02, -04 | `communities/test_communities_threads.py`, `web:communities/pages/ThreadPage.test.tsx` |
+| FR-12 | Must | US-04 | US04 -03 | `communities/test_communities_threads.py`, `web:communities/components/ThreadComments.test.tsx` |
+| FR-13 | Must | US-05 | US05 -01, -04 | `petitions/test_petitions.py`, `web:petitions/form.test.ts` |
+| FR-14 | Must | US-05 | US05 -03, -04, -05 | `petitions/test_petitions_signatures.py`, `web:petitions/components/PetitionCard.test.tsx`, `e2e:petition-sign.spec.ts` |
+| FR-15 | Must | US-05 | US05 -02 | `petitions/test_petitions_draft.py`, `web:petitions/pages/NewPetitionPage.test.tsx` |
+| FR-16 | Should | US-06 | US06 -01 | `petitions/test_petitions_pdf.py`, `web:petitions/pages/PetitionDetailPage.test.tsx` |
+| FR-17 | Must | US-05 | US05 -04, -05 | `petitions/test_petitions_threshold.py` |
+| FR-18 | Must | US-07 | US07 -01 | `study_groups/test_study_groups.py`, `web:study-groups/pages/StudyGroupsPage.test.tsx` |
+| FR-19 | Must | US-07 | US07 -02, -03 | `study_groups/test_study_groups_membership.py`, `web:study-groups/pages/StudyGroupsPage.test.tsx` |
+| FR-20 | Must | US-07 | US07 -01, -04, -05, -06 | `study_groups/test_study_groups_membership.py`, `web:study-groups/components/InviteMemberForm.test.tsx` |
+| FR-21 | Must | US-07 | US07 -01, -04, -05 | `study_groups/test_study_groups_messages.py`, `web:study-groups/pages/StudyGroupDetailPage.test.tsx` |
+| FR-22 | Must | US-08 | US08 -01, -02, -04 | `slides/test_router_documents.py`, `web:slides/pages/DocumentManagement.test.tsx` |
+| FR-23 | Must | US-09 | US09 -01, -02 | `slides/test_router_questions.py`, `web:slides/pages/AskPage.test.tsx`, `e2e:slide-question.spec.ts` |
+| FR-24 | Must | US-09 | US09 -02, -03; US10 -02 | `slides/test_question_cache.py`, `slides/test_question_cache_similar.py` |
+| FR-25 | Must | US-10 | US10 -01 | `slides/test_shared_questions.py`, `web:slides/components/SharedQuestionsSection.test.tsx` |
+| FR-26 | Must | US-08 | US08 -03 | `slides/test_router_documents.py`, `slides/test_shared_questions.py`, `web:slides/components/SharedQuestionsSection.test.tsx` |
+| FR-27 | Must | US-09 | US09 -04 | `slides/test_router_questions.py`, `slides/test_router_documents.py`, `web:slides/pages/DocumentsPage.test.tsx` |
+| FR-28 | Should | US-11 | US11 -02, -03, -04 | `listings/test_listings.py`, `web:listings/pages/ListingFormPages.test.tsx`, `mobil:listings/NewListingScreen.test.tsx`, `e2e:listings.spec.ts` |
+| FR-29 | Should | US-11 | US11 -01 | `listings/test_listings_participation.py`, `web:listings/pages/ListingsPage.test.tsx`, `mobil:listings/ListingDetailScreen.test.tsx` |
+| FR-30 | Should | US-12 | US12 -01, -02, -03 | `events/test_events.py`, `web:events/pages/EventFormPages.test.tsx` |
+| FR-31 | Should | US-12 | US12 -04, -06 | `events/test_events.py`, `web:events/pages/EventsPage.test.tsx`, `mobil:events/ExploreScreen.test.tsx` |
+| FR-32 | Should | US-12 | US12 -05 | `events/test_events.py`, `web:events/pages/EventsPage.test.tsx` |
+| FR-33 | Should | US-13 | US13 -01, -02, -03 | `badges/test_checkins.py`, `mobil:badges/CheckInButton.test.tsx` |
+| FR-34 | Should | US-13 | US13 -04, -06 | `badges/test_checkins.py`, `web:badges/pages/BadgesPage.test.tsx`, `mobil:badges/BadgesScreen.test.tsx`, `e2e:badges.spec.ts` |
+| FR-35 | Should | US-13 | US13 -05 | `badges/test_demo_mode.py`, `mobil:badges/CheckInButton.test.tsx` |
+| FR-36 | Should | US-14 | US16 -11; US13 -06; US14 -01, -02 | `notifications/test_notify.py`, `communities/test_communities_reply_notifications.py`, `study_groups/test_study_groups_notifications.py`, `petitions/test_petitions_threshold.py`, `moderation/test_moderation_decisions.py`, `listings/test_listings_notifications.py`, `badges/test_checkins.py` |
+| FR-37 | Should | US-14 | US14 -06, -01, -05 | `notifications/test_notifications_api.py`, `web:notifications/pages/NotificationsPage.test.tsx`, `mobil:notifications/NotificationsScreen.test.tsx` |
+| FR-38 | Should | US-14 | US14 -03 | `profile/test_profile.py`, `web:profile/pages/ProfilePage.test.tsx`, `mobil:profile/ProfileScreen.test.tsx` |
+| FR-39 | Must | US-04, US-15 | US15 -01, -02 | `auth/test_auth_handoff.py`, `web:embed/HandoffPage.test.tsx`, `mobil:courses-webview/CoursesScreen.test.tsx` |
+| FR-40 | Must | US-10, US-16 | US10 -02; US16 -01, -02, -06, -07, -09, -10 | `moderation/test_moderation_reports.py`, `web:listings/pages/ListingDetailPage.test.tsx`, `web:communities/pages/ThreadPage.test.tsx` |
+| FR-41 | Must | US-16 | US16 -04 | `moderation/test_moderation_checks.py`, `moderation/test_moderation_listings.py` |
+| FR-42 | Must | US-16 | US10 -02; US16 -01, -02, -03, -05, -07, -08, -09, -10, -11 | `moderation/test_moderation_decisions.py`, `web:admin/moderation/pages/BulkDecision.test.tsx` |
+| FR-43 | Must | US-02, US-17 | US02 -03, -04; US04 -07 | `admin/test_admin_users.py`, `web:admin/users/pages/UsersPage.test.tsx` |
+| FR-44 | Must | US-17 | US17 -01, -02 | `admin/test_admin_courses.py`, `courses/test_courses_csv_import.py`, `web:admin/catalog/pages/CatalogPage.test.tsx` |
+| FR-45 | Should | US-12, US-17 | US12 -08 | `admin/test_admin_locations.py`, `web:admin/locations/pages/LocationsPage.test.tsx` |
+| FR-46 | Must | US-05, US-17 | US05 -04 | `admin/test_admin_petition_threshold.py`, `web:admin/catalog/pages/CatalogPage.test.tsx` |
+| FR-47 | Should | US-12, US-17 | US12 -01, -07 | `admin/test_admin_clubs.py`, `web:admin/clubs/pages/ClubsPage.test.tsx` |
+| FR-48 | Should | US-14 | US14 -04 | `profile/test_profile.py`, `web:profile/pages/ProfilePage.test.tsx`, `mobil:profile/ProfileScreen.test.tsx` |
 
 ## 9. Riskler ve Sınırlamalar
 
@@ -431,16 +538,44 @@ bu tabloda güncel hâliyle yer alır.
 | R6 | Railway'de ayrı test ortamı yok; regresyon verisi canlı veritabanına yazılır | Test verisi demo ve saha testini etkileyebilir | Test hesapları ayrı (`docs/qa/test-accounts.md`); her kayda test edilen commit SHA'sı yazılır | Test stratejisi §7 |
 | R7 | AI yanıt kalitesi (doküman asistanı, dilekçe taslağı, moderasyon) çoğunlukla manuel değerlendirilir ve CI'da koşmaz | AI davranışındaki gerilemeler otomatik yakalanmaz | Değerlendirme seti ve rubrik (#36). İlk ölçüm 15–16 Aralık'ta Claude Haiku 5.5 ile yapıldı (§6.1); set küçük ve NFR-13 için yetersiz (16 Aralık'ta n=2; 21 Aralık ön denemesiyle 11) | Test stratejisi §3; #36; PR #302, #303 |
 | R8 | Requirements Specification v1.1 ve Project Plan v1.2 sürümlü raporlardır; repodaki dosya sonradan değişirse tablo eskir | İzlenebilirlik tablosu (§8) FR metnini `docs/RequirementsSpec.md`'den alır; dosya v1.1 tag'inden ayrışırsa FR numaraları kayabilir | Tag'ler `requirements-spec-v1.1` ve `project-plan-v1.2` referans alınır; bölüm numaraları (§2.1, §3.2, §3.4) belirtilir | — |
-| R9 | API regresyonunun yerel provası `fake` AI ile yapıldı | AI'ya bağlı adımlar (ör. MT-US16-04 otomatik moderasyon) yerelde çalıştırılamadı; log kontrolleri yerelde B1 yüzünden kaldı | Resmî koşu 2026-12-17'de Railway'de gerçek sağlayıcıyla yapıldı (§4.3); MT-US16-04 geçti. B1 #252 ile düzeltildi; log kontrolleri Railway loglarında elle yapılır (`regression.md` §3). MT-US17-01 ayrı koşulacak | §4.2, §4.3; PR #251 |
+| R9 | API regresyonunun yerel provası `fake` AI ile yapıldı | AI'ya bağlı adımlar (ör. MT-US16-04 otomatik moderasyon) yerelde çalıştırılamadı; log kontrolleri yerelde B1 yüzünden kaldı | Resmî koşu 2026-12-17'de Railway'de gerçek sağlayıcıyla yapıldı (§4.3); MT-US16-04 geçti. B1 #252 ile düzeltildi; log kontrolleri Railway loglarında elle yapılır (`regression.md` §3). MT-US17-01 yerelde geçti, prod'da koşulmadı | §4.2, §4.3; PR #251 |
+| R10 | Web E2E mock API ile ve yalnızca Chromium'da koşar | Web ile gerçek backend arasındaki uyumsuzluk, Firefox/Safari farkları (NFR-11) ve embed modu E2E'de yakalanmaz; 7 akış testi yalnızca 360 px yatay taşmayı ek olarak kontrol eder | Gerçek backend davranışı backend testleri ve API regresyonuyla (§4) sınanır | §2.2, §3; `apps/web/e2e/` |
 
-- **Bağımlılık uyarıları (22 Aralık):** GitHub Dependabot'ta 5 açık uyarı var (1 yüksek: `plist`; 4 orta: `minimatch` ×2, `glob` ×2). `pnpm audit` ayrıca `parse5` için bir yüksek uyarı gösteriyor. Etkilenen sürümler mobil uygulamanın jest/Expo test ve derleme araçlarından dolaylı olarak geliyor; Android ve iOS için alınan `expo export` çıktısının kaynak haritalarında bu paketler bulunmadı. Web'de etkilenen sürüm yok; Dependabot API için açık uyarı göstermiyor. 25 Aralık code freeze öncesi regresyon riski nedeniyle paketler yükseltilmedi; yükseltme sürüm sonrasına bırakıldı.
+- **Bağımlılık uyarıları (23 Aralık, `8f02fd0`):** GitHub Dependabot'ta 6 açık uyarı var, hepsi `pnpm-lock.yaml`'dan (2 yüksek: `parse5`, `plist`; 4 orta: `minimatch` ×2, `glob` ×2).
+  - `parse5` 7.3.0 (etkilenen aralık `>= 7.0.0, < 8.1.1`) yalnızca mobilin geliştirme bağımlılığı `jest-expo` (`jsdom`) üzerinden geliyor; web ve `packages/*` 8.1.1 kullanıyor.
+  - `pnpm why --prod` `plist`, `minimatch` ve `glob`'u yalnızca `apps/mobile` bağımlılık ağacında gösteriyor.
+  - Android ve iOS `expo export` çıktısının ve web `vite build` çıktısının kaynak haritalarında bu dört paketin hiçbiri yok. API Python'dur; bu uyarılar API bağımlılıklarından gelmiyor.
+  - Sınır: APK/IPA paketleri ve derleme zamanı araçları incelenmedi; Python bağımlılıkları için ayrı bir denetim yapılmadı.
+  - 25 Aralık code freeze öncesi regresyon riski nedeniyle paketler yükseltilmedi; yükseltme sürüm sonrasına bırakıldı.
 
 ## 10. AI Kullanımı
 
-> **Veri kaynağı / bekleniyor:** `docs/AI_USAGE_REPORT.md` ve `docs/ai-sessions.json` (son PR'lar merge
-> edildikten sonraki hâli) ile test işlerine ait PR'ların "AI Kullanım Raporu" tabloları (token, inceleme süresi,
-> AI/İnsan oranı); bu raporun kendi kaydı dahil. **Kimden:** M-01 (Yusuf, AI kullanım raporu aracı) ve her PR
-> sahibi. **Tarih:** 23 Aralık.
+**23 Aralık 2026 itibarıyla** proje toplamı (`python scripts/ai_usage_report.py --summary`: merge edilmiş PR'ların
+"AI Kullanım Raporu" tabloları ve `docs/ai-sessions.json`):
+
+| Kayıt | Sayı | Token | İnsan inceleme (dk) |
+|---|---|---|---|
+| Merge edilmiş PR | 239 | 2.566.539.064 | 5015 |
+| PR'sız kullanım (`ai-sessions.json`, `AI_USAGE_REPORT.md`) | 21 | 120.478.071 | 219 |
+| **Toplam** | — | **2.687.017.135** | **5234** |
+
+239 PR'ın 15'inde token alanı 0 ya da okunamıyor; toplam bu yüzden eksik olabilir. Açık PR'lar (bu güncellemenin
+PR'ı dahil) toplamda yoktur. `AI_USAGE_REPORT.md` yalnızca PR'sız kayıtları tutar ve son olarak 18 Aralık'ta
+güncellendi.
+
+Başlıca test PR'ları (PR tablolarından):
+
+| PR | İş | Token | İnceleme (dk) |
+|---|---|---|---|
+| #58 | Test stratejisi | 41.099.475 | 115 |
+| #60, #197 | Manuel senaryolar | 57.020.734 | 86 |
+| #245, #253 | ⏳ işaretleri | 7.401.443 | 25 |
+| #99 | Tur 1 | 12.790.419 | 15 |
+| #251 | API regresyon betiği | 15.625.211 | 20 |
+| #395 | Yük ve güvenlik testi | 5.450.221 | 20 |
+| #408, #411, #447 | Web E2E | 24.784.578 | 35 |
+| #302, #402 | AI kalite değerlendirmesi | 27.714.794 | 255 |
+| #239, #394 | Bu rapor | 13.420.076 | 40 |
 
 ## 11. Sonuç ve Çıkış Kriterleri
 
