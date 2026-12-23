@@ -1,6 +1,6 @@
 # ADR-0011: Course Data from an Administrator's CSV Upload — No Student Information System Connection
 
-- **Status:** Accepted (WBS-17.4 design review: three sessions with the TA and the written review of 17–18 December 2026, no objections. Implemented in PR #177)
+- **Status:** Accepted (WBS-17.4 design review, held within the team. Implemented in PR #177)
 - **Related:** WBS-2.1 (#13), WBS-12.x admin panel (#34, #35), WBS-17.2 (#51); ADR-0001, ADR-0008
 - **Requirements:** FR-06, FR-07, FR-08, FR-44 (Requirements Specification v1.1); data model and data exchanges of Requirements Analysis v1.0 §5; persona Deniz and scenario SC-08
 
