@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
-import { Alert, type AlertButton, Linking } from "react-native";
+import { AccessibilityInfo, Alert, type AlertButton, Animated, Linking } from "react-native";
 
 import { BADGES, CHECKINS, activityBadge, checkIn, collection, fail, ok } from "../__fixtures__/badges";
 import { CheckInButton } from "../components/CheckInButton";
@@ -68,7 +68,7 @@ test("düğme görünür, basılmadan konum okunmaz ve istek gitmez (NFR-10)", a
   expect(mockClient.POST).not.toHaveBeenCalled();
 });
 
-test("basınca konum bir kez okunur, check-in yapılır ve kazanılan rozet gösterilir", async () => {
+test("basınca konum bir kez okunur, check-in yapılır ve kazanılan rozetler kutlanır", async () => {
   mockClient.POST.mockResolvedValue(
     ok(
       checkIn({
@@ -84,13 +84,92 @@ test("basınca konum bir kez okunur, check-in yapılır ve kazanılan rozet gös
 
   await fireEvent.press(button());
 
-  await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
+  expect(await screen.findByText("2 yeni rozet!")).toBeOnTheScreen();
   expect(mockRead).toHaveBeenCalledTimes(1);
   expect(mockClient.POST).toHaveBeenCalledWith(CHECKINS, {
     body: { location_id: 2, latitude: 41.1, longitude: 29.03, accuracy_m: 15 },
   });
+  expect(screen.getByText("Check-in yapıldı")).toBeOnTheScreen();
+  expect(screen.getByText("İTÜ Stadyumu")).toBeOnTheScreen();
+  expect(screen.getByText("Kampüs Gezgini")).toBeOnTheScreen();
+  expect(Alert.alert).not.toHaveBeenCalled();
+});
+
+test("kutlama 'Kapat' ile kapanır ve düğme yeniden kullanılabilir", async () => {
+  await renderButton();
+  await fireEvent.press(button());
+  expect(await screen.findByText("Yeni rozet!")).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByRole("button", { name: "Kapat" }));
+
+  await waitFor(() => expect(screen.queryByText("Yeni rozet!")).toBeNull());
+  expect(button()).toBeEnabled();
+});
+
+test("yeni rozet kazandırmayan check-in'de kutlama yok, uyarı gösterilir", async () => {
+  mockClient.POST.mockResolvedValue(ok(checkIn({ new_badges: [] }), 201));
+  await renderButton();
+
+  await fireEvent.press(button());
+
+  await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
   expect(lastAlert().title).toBe("Check-in yapıldı");
-  expect(lastAlert().message).toBe("Kazandığınız rozetler: İTÜ Stadyumu, Kampüs Gezgini");
+  expect(lastAlert().message).toBe("İTÜ Stadyumu için check-in kaydedildi.");
+  expect(screen.queryByText(/yeni rozet/i)).toBeNull();
+});
+
+test("istek sürerken ekrandan çıkılırsa kazanılan rozet uyarıyla bildirilir", async () => {
+  let respond: (value: unknown) => void = () => undefined;
+  mockClient.POST.mockReturnValue(
+    new Promise((resolve) => {
+      respond = resolve;
+    }),
+  );
+  await renderButton();
+  await fireEvent.press(button());
+  await waitFor(() => expect(mockClient.POST).toHaveBeenCalled());
+
+  await screen.unmount();
+  await act(async () => respond(ok(checkIn(), 201)));
+
+  await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+  expect(lastAlert().title).toBe("Check-in yapıldı");
+  expect(lastAlert().message).toBe("Kazandığınız rozetler: İTÜ Stadyumu");
+});
+
+test("konum okunurken ekrandan çıkılırsa kazanılan rozet uyarıyla bildirilir", async () => {
+  let locate: (value: typeof POSITION) => void = () => undefined;
+  mockRead.mockReturnValue(
+    new Promise((resolve) => {
+      locate = resolve;
+    }),
+  );
+  await renderButton();
+  await fireEvent.press(button());
+  await waitFor(() => expect(mockRead).toHaveBeenCalled());
+
+  await screen.unmount();
+  await act(async () => locate(POSITION));
+
+  await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+  expect(lastAlert().message).toBe("Kazandığınız rozetler: İTÜ Stadyumu");
+});
+
+test.each([
+  [true, 0],
+  [false, 1],
+])("hareketi azalt %s iken giriş animasyonu %i kez başlar", async (reduced, times) => {
+  jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(reduced);
+  const spring = jest.spyOn(Animated, "spring");
+  await renderButton();
+
+  await fireEvent.press(button());
+
+  expect(await screen.findByText("Yeni rozet!")).toBeOnTheScreen();
+  // Ayarın yanıtı işlensin; yoksa "başlamadı" sonucu erken olur.
+  await act(async () => undefined);
+  expect(AccessibilityInfo.isReduceMotionEnabled).toHaveBeenCalled();
+  expect(spring).toHaveBeenCalledTimes(times);
 });
 
 test("bugün aynı yerde ikinci check-in tekrar olarak bildirilir", async () => {
@@ -102,6 +181,7 @@ test("bugün aynı yerde ikinci check-in tekrar olarak bildirilir", async () => 
   await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
   expect(lastAlert().title).toBe("Bugün zaten check-in yaptınız");
   expect(lastAlert().message).toBe("İTÜ Stadyumu için bugünkü check-in'iniz kayıtlı. Yarın tekrar gelebilirsiniz.");
+  expect(screen.queryByText(/yeni rozet/i)).toBeNull();
 });
 
 test("yarıçap dışındaysa sunucunun mesafe mesajı gösterilir", async () => {
@@ -139,10 +219,10 @@ test("demo hesabında konum okunmadan, konumsuz check-in yapılır (FR-35)", asy
 
   await fireEvent.press(button());
 
-  await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
+  expect(await screen.findByText("Check-in yapıldı (demo)")).toBeOnTheScreen();
   expect(mockRead).not.toHaveBeenCalled();
   expect(mockClient.POST).toHaveBeenCalledWith(CHECKINS, { body: { location_id: 2 } });
-  expect(lastAlert().title).toBe("Check-in yapıldı (demo)");
+  expect(screen.getByText("Yeni rozet!")).toBeOnTheScreen();
 });
 
 test("konum izni reddedilirse istek gitmez ve neden gerektiği söylenir", async () => {

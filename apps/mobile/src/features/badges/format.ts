@@ -49,11 +49,57 @@ export function activityBadgeDetail(badge: Badge, visitedCount: number): string 
   return `${Math.min(visitedCount, threshold)}/${threshold} lokasyon`;
 }
 
+function shortEarnedText(badge: Badge): string {
+  return [formatDate(badge.earned_at), badge.is_demo ? "Demo" : null].filter(Boolean).join(" · ");
+}
+
+/** Kutucuktaki kısa metin: kategori, altında kazanma tarihi. Kilit simgesi durumu gösterir. */
+export function locationBadgeCaption(badge: Badge): string {
+  const category = badge.category ? CATEGORY[badge.category] : null;
+  return [category, shortEarnedText(badge)].filter(Boolean).join("\n");
+}
+
+/** Kutucuktaki kısa metin: kazanma tarihi ya da ilerleme. */
+export function activityBadgeCaption(badge: Badge, visitedCount: number): string {
+  return badge.earned_at ? shortEarnedText(badge) : activityBadgeDetail(badge, visitedCount);
+}
+
+export interface NextBadge {
+  badge: Badge;
+  /** Eşiği geçmeyen ziyaret sayısı. */
+  visited: number;
+  threshold: number;
+  remaining: number;
+}
+
+/** Kazanılmamış en düşük eşikli aktivite rozeti; hepsi kazanıldıysa `null` (#463). */
+export function nextActivityBadge(badges: Badge[], visitedCount: number): NextBadge | null {
+  let next: NextBadge | null = null;
+  for (const badge of badges) {
+    const { threshold } = badge;
+    if (badge.earned_at || !threshold || (next && next.threshold <= threshold)) continue;
+    const visited = Math.min(visitedCount, threshold);
+    next = { badge, visited, threshold, remaining: threshold - visited };
+  }
+  return next;
+}
+
+export function nextBadgeProgress({ visited, threshold, remaining }: NextBadge): string {
+  return `${visited}/${threshold} lokasyon, ${remaining} lokasyon kaldı`;
+}
+
 export const DEMO_BANNER = "Demo modu açık: check-in, konumunuz okunmadan seçtiğiniz lokasyonda yapılır.";
 
 export const LOCATION_NOTE = "Konumunuz yalnızca check-in düğmesine bastığınızda bir kez okunur ve saklanmaz.";
 
-/** Check-in sonucunun uyarı başlığı ve metni. */
+export function checkInTitle(result: CheckInResult): string {
+  return result.is_demo ? "Check-in yapıldı (demo)" : "Check-in yapıldı";
+}
+
+/**
+ * Check-in uyarısının başlığı ve metni. Yeni rozet normalde `BadgeCelebration` ile kutlanır; ekran
+ * kapandıysa adları burada yazılır.
+ */
 export function checkInResultText(result: CheckInResult, locationName: string): { title: string; message: string } {
   if (result.is_repeat) {
     return {
@@ -61,11 +107,10 @@ export function checkInResultText(result: CheckInResult, locationName: string): 
       message: `${locationName} için bugünkü check-in'iniz kayıtlı. Yarın tekrar gelebilirsiniz.`,
     };
   }
-  const title = result.is_demo ? "Check-in yapıldı (demo)" : "Check-in yapıldı";
   const names = result.new_badges.map((badge) => badge.name);
   const message =
     names.length > 0 ? `Kazandığınız rozetler: ${names.join(", ")}` : `${locationName} için check-in kaydedildi.`;
-  return { title, message };
+  return { title: checkInTitle(result), message };
 }
 
 export const LOCATION_ERROR: Record<LocationErrorKind, { title: string; message: string }> = {

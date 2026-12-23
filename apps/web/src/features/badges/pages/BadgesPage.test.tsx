@@ -120,6 +120,49 @@ describe("Rozetlerim (#373)", () => {
     expect(screen.queryByRole("button", { name: /check-in/i })).toBeNull();
   });
 
+  it("kazanılan rozette kilit yok, kazanılmayanda var; durum yazıyla da okunur", async () => {
+    vi.mocked(api.GET).mockResolvedValue({ data: COLLECTION } as never);
+    renderAt("/badges");
+
+    const locations = within(
+      await screen.findByRole("region", { name: "Lokasyon rozetleri (1/2)" }),
+    );
+    const itemOf = (name: string) =>
+      locations.getByText(name).closest("li") as HTMLElement;
+    expect(locations.getAllByRole("listitem")).toHaveLength(2);
+    expect(within(itemOf("Merkez Kütüphane")).queryByTestId("badge-lock")).toBeNull();
+    expect(within(itemOf("Stadyum")).getByTestId("badge-lock")).toBeTruthy();
+  });
+
+  it("sıradaki aktivite rozetini ve ilerlemeyi gösterir", async () => {
+    vi.mocked(api.GET).mockResolvedValue({ data: COLLECTION } as never);
+    renderAt("/badges");
+
+    const next = await screen.findByRole("region", { name: "Sıradaki: Kaşif" });
+    expect(within(next).getByText("2/5 lokasyon, 3 lokasyon kaldı")).toBeTruthy();
+    const bar = within(next).getByRole("progressbar");
+    expect(bar.getAttribute("aria-valuenow")).toBe("2");
+    expect(bar.getAttribute("aria-valuemax")).toBe("5");
+  });
+
+  it("bütün aktivite rozetleri kazanıldıysa tamamlandığını söyler", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: {
+        ...COLLECTION,
+        visited_count: 5,
+        activity_badges: [
+          { ...COLLECTION.activity_badges[0], earned_at: "2026-12-12T09:00:00Z" },
+        ],
+      },
+    } as never);
+    renderAt("/badges");
+
+    expect(
+      await screen.findByText("Bütün aktivite rozetlerini kazandınız."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+
   it("yüklenemezse hata ve tekrar dene gösterir", async () => {
     vi.mocked(api.GET)
       .mockResolvedValueOnce({

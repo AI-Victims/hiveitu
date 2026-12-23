@@ -3,17 +3,25 @@ import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 
 import { type Badge, useBadges } from "../api";
+import { BadgeGrid } from "../components/BadgeGrid";
 import { LoadState } from "../components/LoadState";
+import { NextBadgeCard } from "../components/NextBadgeCard";
 import { useSharedStyles } from "../components/styles";
-import { activityBadgeDetail, DEMO_BANNER, locationBadgeDetail } from "../format";
+import {
+  activityBadgeCaption,
+  activityBadgeDetail,
+  DEMO_BANNER,
+  locationBadgeCaption,
+  locationBadgeDetail,
+} from "../format";
 
 function earnedCount(badges: Badge[]): number {
   return badges.filter((badge) => badge.earned_at).length;
 }
 
 /**
- * Rozetlerim (FR-34): aktivite rozetleri ilerlemeyle, lokasyon rozetleri kazanılıp
- * kazanılmadığıyla. Check-in buradan iki dokunuşta yapılır (NFR-07).
+ * Rozetlerim (FR-34): sıradaki rozet, aktivite rozetleri ilerlemeyle, lokasyon rozetleri kazanılıp
+ * kazanılmadığıyla; hepsi madalyon olarak (#463). Check-in buradan iki dokunuşta yapılır (NFR-07).
  */
 export default function BadgesScreen() {
   const shared = useSharedStyles();
@@ -52,6 +60,7 @@ export default function BadgesScreen() {
           ? `${data.visited_count} lokasyonda check-in yaptınız.`
           : "Henüz check-in yapmadınız. İlk rozetiniz için bir kampüs noktasında check-in yapın."}
       </Text>
+      <NextBadgeCard collection={data} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Check-in yap"
@@ -65,28 +74,24 @@ export default function BadgesScreen() {
         <Text style={shared.sectionTitle} accessibilityRole="header">
           {`Aktivite rozetleri (${earnedCount(data.activity_badges)}/${data.activity_badges.length})`}
         </Text>
-        {data.activity_badges.map((badge) => (
-          <View key={`activity-${badge.threshold}`} style={shared.row}>
-            <View style={shared.rowText}>
-              <Text style={shared.rowTitle}>{badge.name}</Text>
-              <Text style={shared.secondary}>{activityBadgeDetail(badge, data.visited_count)}</Text>
-            </View>
-          </View>
-        ))}
+        <BadgeGrid
+          badges={data.activity_badges}
+          columns={4}
+          caption={(badge) => activityBadgeCaption(badge, data.visited_count)}
+          detail={(badge) => activityBadgeDetail(badge, data.visited_count)}
+        />
       </View>
 
       <View testID="badges-locations">
         <Text style={shared.sectionTitle} accessibilityRole="header">
           {`Lokasyon rozetleri (${earnedCount(data.location_badges)}/${data.location_badges.length})`}
         </Text>
-        {data.location_badges.map((badge) => (
-          <View key={`location-${badge.location_id}`} style={shared.row}>
-            <View style={shared.rowText}>
-              <Text style={shared.rowTitle}>{badge.name}</Text>
-              <Text style={shared.secondary}>{locationBadgeDetail(badge)}</Text>
-            </View>
-          </View>
-        ))}
+        <BadgeGrid
+          badges={data.location_badges}
+          columns={3}
+          caption={locationBadgeCaption}
+          detail={locationBadgeDetail}
+        />
       </View>
     </ScrollView>
   );
