@@ -31,6 +31,7 @@ import {
   useListingDetailQuery,
   useReportListingMutation,
 } from "../api";
+import { ListingCover } from "../components/ListingCover";
 import { ReportListingDialog } from "../components/ReportListingDialog";
 import { SessionGate } from "../components/SessionGate";
 import { errorMessage, extractErrorCode } from "../errors";
@@ -184,8 +185,11 @@ function ListingDetailBody({ listingId }: { listingId: number }) {
       {actionSuccess ? <Alert severity="success">{actionSuccess}</Alert> : null}
       {actionError ? <Alert severity="error">{actionError}</Alert> : null}
 
-      <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 } }}>
-        <Stack spacing={2.5}>
+      <Paper variant="outlined" sx={{ overflow: "hidden" }}>
+        {!listing.is_removed ? (
+          <ListingCover category={listing.category} dimmed={isCancelled} maxHeight={220} />
+        ) : null}
+        <Stack spacing={2.5} sx={{ p: { xs: 2, md: 3 } }}>
           <Stack direction="row" flexWrap="wrap" gap={1}>
             <Chip label={categoryLabel(listing.category)} color="primary" size="small" />
             {listing.is_removed ? (

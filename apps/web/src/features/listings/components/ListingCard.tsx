@@ -19,6 +19,7 @@ import {
   remainingSpots,
   type ListingOut,
 } from "../form";
+import { ListingCover } from "./ListingCover";
 
 interface ListingCardProps {
   listing: ListingOut;
@@ -52,11 +53,11 @@ export function ListingCard({
       sx={{
         display: "flex",
         flexDirection: "column",
-        justifyContent: "space-between",
         height: "100%",
       }}
     >
-      <CardContent>
+      <ListingCover category={listing.category} dimmed={isCancelled} />
+      <CardContent sx={{ flexGrow: 1 }}>
         <Stack spacing={1.5}>
           <Stack direction="row" flexWrap="wrap" gap={1}>
             <Chip label={categoryLabel(listing.category)} color="primary" size="small" />

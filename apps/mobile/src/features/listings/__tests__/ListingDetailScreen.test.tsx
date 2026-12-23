@@ -101,6 +101,24 @@ test("ilanın ayrıntılarını gösterir ve detayı id ile ister", async () => 
   expect(mockClient.GET).toHaveBeenCalledWith(DETAIL, { params: { path: { listing_id: 1 } } });
 });
 
+test("ayrıntının üstünde kategorinin görseli var ve ekran okuyucudan gizli", async () => {
+  serve();
+  await renderScreen();
+
+  await screen.findByText("Halı saha maçı");
+  expect(screen.getByTestId("listing-image-sport", { includeHiddenElements: true })).toBeOnTheScreen();
+  expect(screen.queryByTestId("listing-image-sport")).toBeNull();
+});
+
+test("kaldırılmış ilanda görsel yok", async () => {
+  current = listing({ is_removed: true, title: "", description: "", place: "" });
+  serve();
+  await renderScreen();
+
+  expect(await screen.findByText("Bu ilan bir moderatör tarafından kaldırıldı.")).toBeOnTheScreen();
+  expect(screen.queryByTestId(/^listing-image-/, { includeHiddenElements: true })).toBeNull();
+});
+
 test("katıl isteği gönderir; sonra ayrıl düğmesi ve katılımcılar görünür", async () => {
   serve((path) => {
     if (path === JOIN) {
