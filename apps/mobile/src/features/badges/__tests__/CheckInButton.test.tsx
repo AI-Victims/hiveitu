@@ -118,6 +118,43 @@ test("yeni rozet kazandırmayan check-in'de kutlama yok, uyarı gösterilir", as
   expect(screen.queryByText(/yeni rozet/i)).toBeNull();
 });
 
+test("istek sürerken ekrandan çıkılırsa kazanılan rozet uyarıyla bildirilir", async () => {
+  let respond: (value: unknown) => void = () => undefined;
+  mockClient.POST.mockReturnValue(
+    new Promise((resolve) => {
+      respond = resolve;
+    }),
+  );
+  await renderButton();
+  await fireEvent.press(button());
+  await waitFor(() => expect(mockClient.POST).toHaveBeenCalled());
+
+  await screen.unmount();
+  await act(async () => respond(ok(checkIn(), 201)));
+
+  await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+  expect(lastAlert().title).toBe("Check-in yapıldı");
+  expect(lastAlert().message).toBe("Kazandığınız rozetler: İTÜ Stadyumu");
+});
+
+test("konum okunurken ekrandan çıkılırsa kazanılan rozet uyarıyla bildirilir", async () => {
+  let locate: (value: typeof POSITION) => void = () => undefined;
+  mockRead.mockReturnValue(
+    new Promise((resolve) => {
+      locate = resolve;
+    }),
+  );
+  await renderButton();
+  await fireEvent.press(button());
+  await waitFor(() => expect(mockRead).toHaveBeenCalled());
+
+  await screen.unmount();
+  await act(async () => locate(POSITION));
+
+  await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+  expect(lastAlert().message).toBe("Kazandığınız rozetler: İTÜ Stadyumu");
+});
+
 test.each([
   [true, 0],
   [false, 1],
