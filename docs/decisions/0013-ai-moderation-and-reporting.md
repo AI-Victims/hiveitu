@@ -183,3 +183,8 @@ These notes record codes and choices made while implementing reports, the queue 
     **User in the usage record:** `ai_usage_records.user_id` was added (nullable, foreign key to `users` with `ON DELETE SET NULL`, index on `(user_id, created_at)`). Older records have no user. `SET NULL` rather than `CASCADE`, so that deleting a user does not lower the monthly total. The user id is still **not** sent to the AI; Section 2.5 is unchanged.
 
     **Later:** the limit will be editable in the admin panel after the freeze, following the `petitions_settings` pattern: when there is no stored row, the environment value applies. `ai_usage` reads the limit in one place, `user_daily_limit`, for this.
+17. **Queue order, filters and content author (#422; Section 6).**
+    - Open items always come first. Sort: `newest` (default), `reports` (new reports), `ai_score` (highest score of the AI flags); ties by last report time. A cursor is valid only for the sort that produced it (`400 INVALID_CURSOR`).
+    - Filters, combined: state, community, item type, source (reported or AI), minimum new reports, minimum AI score, reopened (open items reported again after a dismissal).
+    - Dismissing stores `dismissed_at` and `dismissed_report_count`. The new report count is the reports since the last dismissal. Items dismissed before the migration have no `dismissed_at`.
+    - The queue and the unchecked list show the content's author; the e-mail is returned only to administrators. A reporter's e-mail is never returned.
