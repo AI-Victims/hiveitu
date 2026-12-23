@@ -26,10 +26,10 @@ const CATEGORY_LOOK: Record<Category, BadgeLook> = {
 };
 
 const ACTIVITY_ICON: Record<number, IconName> = {
-  1: "flag",
+  1: "shoe-print",
   5: "walk",
   10: "map-search",
-  23: "trophy",
+  23: "crown",
 };
 
 export function badgeLook(badge: Badge): BadgeLook {

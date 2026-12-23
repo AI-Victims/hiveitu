@@ -3,8 +3,6 @@ import AccountBalance from "@mui/icons-material/AccountBalance";
 import DirectionsBus from "@mui/icons-material/DirectionsBus";
 import DirectionsRun from "@mui/icons-material/DirectionsRun";
 import DirectionsWalk from "@mui/icons-material/DirectionsWalk";
-import EmojiEvents from "@mui/icons-material/EmojiEvents";
-import Flag from "@mui/icons-material/Flag";
 import Groups from "@mui/icons-material/Groups";
 import LocalLibrary from "@mui/icons-material/LocalLibrary";
 import MilitaryTech from "@mui/icons-material/MilitaryTech";
@@ -17,6 +15,7 @@ import type { SvgIconComponent } from "@mui/icons-material";
 import type { ThemePaletteName } from "@hiveitu/tokens";
 
 import type { Badge } from "./api";
+import { Crown, ShoePrint } from "./icons";
 
 type Category = NonNullable<Badge["category"]>;
 
@@ -38,10 +37,10 @@ const CATEGORY_LOOK: Record<Category, BadgeLook> = {
 };
 
 const ACTIVITY_ICON: Record<number, SvgIconComponent> = {
-  1: Flag,
+  1: ShoePrint,
   5: DirectionsWalk,
   10: TravelExplore,
-  23: EmojiEvents,
+  23: Crown,
 };
 
 export function badgeLook(badge: Badge): BadgeLook {
