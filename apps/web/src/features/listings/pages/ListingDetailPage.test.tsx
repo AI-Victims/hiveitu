@@ -234,6 +234,24 @@ describe("ListingDetailPage", () => {
     expect(screen.queryByRole("button", { name: "Bildir" })).toBeNull();
   });
 
+  it.each([
+    ["shows the category image as decoration", false, 1],
+    ["shows no image for a removed listing", true, 0],
+  ])("%s", async (_name, isRemoved, count) => {
+    vi.mocked(api.GET).mockImplementation((path: string) => {
+      if (path === "/api/v1/users/me") {
+        return Promise.resolve({ data: STUDENT_USER } as never);
+      }
+      return Promise.resolve({ data: makeDetail({ is_removed: isRemoved }) } as never);
+    });
+
+    renderDetail("15");
+
+    await screen.findByText(isRemoved ? "Kaldırılan ilan" : "Catan akşamı");
+    expect(screen.queryAllByTestId("listing-image-game")).toHaveLength(count);
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+
   it("hides join button for non-student user while keeping report available", async () => {
     vi.mocked(api.GET).mockImplementation((path: string) => {
       if (path === "/api/v1/users/me") {

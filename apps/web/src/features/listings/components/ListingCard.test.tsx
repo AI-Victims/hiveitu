@@ -93,4 +93,49 @@ describe("ListingCard", () => {
     expect(screen.queryByRole("button", { name: "Katıl" })).toBeNull();
     expect(screen.getByRole("link", { name: "Detay" })).toBeTruthy();
   });
+
+  it.each(["sport", "game", "other"] as const)("shows the ready-made image of the %s category", (category) => {
+    render(
+      <MemoryRouter>
+        <ListingCard listing={makeListing({ category })} canParticipate />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getAllByTestId(/^listing-image-/)).toHaveLength(1);
+    const image = screen.getByTestId(`listing-image-${category}`);
+    expect(image.getAttribute("src")).toBeTruthy();
+    // Süs görseli: ekran okuyucu atlar.
+    expect(image.getAttribute("alt")).toBe("");
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+
+  it("uses a different image for each category", () => {
+    const sources = (["sport", "game", "other"] as const).map((category) => {
+      const { unmount } = render(
+        <MemoryRouter>
+          <ListingCard listing={makeListing({ category })} canParticipate />
+        </MemoryRouter>,
+      );
+      const src = screen.getByTestId(`listing-image-${category}`).getAttribute("src");
+      unmount();
+      return src;
+    });
+    expect(new Set(sources).size).toBe(3);
+  });
+
+  it("keeps the card usable when the image fails to load", () => {
+    const onJoin = vi.fn();
+    render(
+      <MemoryRouter>
+        <ListingCard listing={makeListing()} canParticipate onJoin={onJoin} />
+      </MemoryRouter>,
+    );
+
+    fireEvent.error(screen.getByTestId("listing-image-sport"));
+
+    expect(screen.getByRole("link", { name: "Basketbol maçı" })).toBeTruthy();
+    expect(screen.getByText("Yer: Ayazağa Spor Salonu")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Katıl" }));
+    expect(onJoin).toHaveBeenCalledWith(12);
+  });
 });
