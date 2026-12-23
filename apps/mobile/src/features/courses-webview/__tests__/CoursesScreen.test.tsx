@@ -373,6 +373,26 @@ describe("bölüm seçimi açık sayfayla uyuşur (#472)", () => {
     expect(url.searchParams.get("code")).toBe("kod-2");
     expect(url.searchParams.get("next")).toBe("/embed/petitions");
   });
+
+  test.each([
+    ["seçili bölüm", "slides", "/embed/slides"],
+    ["başka bölüm", "study-groups", "/embed/study-groups"],
+  ])("sayfa yüklenemediyse menüden istenen %s yeni oturumla açılır", async (_, section, path) => {
+    mockClient.POST.mockResolvedValueOnce(handoffOk("kod-1"));
+    await renderRouter({ index: CoursesScreen }, { initialUrl: "/?section=slides&t=1" });
+    await screen.findByTestId("courses-webview");
+    await navigate(`${WEB}/embed/slides`);
+    await act(async () => webView().onError());
+    expect(screen.getByText(LOAD_ERROR_MESSAGE)).toBeOnTheScreen();
+
+    mockClient.POST.mockResolvedValueOnce(handoffOk("kod-2"));
+    await act(async () => router.setParams({ section, t: "2" }));
+    await screen.findByTestId("courses-webview");
+    expect(screen.queryByText(LOAD_ERROR_MESSAGE)).toBeNull();
+    const url = new URL(webView().source.uri);
+    expect(url.searchParams.get("code")).toBe("kod-2");
+    expect(url.searchParams.get("next")).toBe(path);
+  });
 });
 
 describe("dilekçe PDF'i (FR-16, #452)", () => {
