@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
-import { Linking } from "react-native";
+import { Alert, Linking } from "react-native";
 
 import { useCurrentCourseSection } from "@/components/shell";
 import { embedSchemeScript } from "../embedTheme";
@@ -12,6 +12,11 @@ const WEB = "http://192.168.1.10:5173";
 const mockClient = { POST: jest.fn() };
 jest.mock("@/lib/api", () => ({ getApi: () => mockClient }));
 
+const mockSharePetitionPdf = jest.fn();
+jest.mock("../petitionPdf", () => ({
+  sharePetitionPdf: (petitionId: number) => mockSharePetitionPdf(petitionId),
+}));
+
 // Testte gerçek WebView yok: son verilen prop'lar saklanır, olaylar elle tetiklenir.
 type WebViewProps = {
   source: { uri: string };
@@ -22,6 +27,7 @@ type WebViewProps = {
   onError: () => void;
   onHttpError: (event: { nativeEvent: { statusCode: number } }) => void;
   onLoadEnd?: () => void;
+  onMessage: (event: { nativeEvent: { data: string; url: string } }) => void;
 };
 let mockWebViewProps: WebViewProps | null = null;
 const mockInjectJavaScript = jest.fn();
@@ -262,4 +268,53 @@ test("web adresi ayarlı değilse istek atmadan açıklama gösterir", async () 
 
   expect(await screen.findByText(CONFIG_ERROR_MESSAGE)).toBeOnTheScreen();
   expect(mockClient.POST).not.toHaveBeenCalled();
+});
+
+describe("dilekçe PDF'i (FR-16, #452)", () => {
+  const PETITION = `${WEB}/embed/petitions/5`;
+  const PROGRESS = "PDF hazırlanıyor…";
+
+  async function requestPdf(url = PETITION) {
+    const data = JSON.stringify({ type: "petition-pdf", petitionId: 5 });
+    await act(async () => webView().onMessage({ nativeEvent: { data, url } }));
+  }
+
+  beforeEach(async () => {
+    mockClient.POST.mockResolvedValueOnce(handoffOk("kod-1"));
+    await renderScreen();
+    await navigate(PETITION);
+  });
+
+  test("indirme sürerken bilgi verir ve ikinci isteği başlatmaz; bitince yenisi başlar", async () => {
+    let finish = () => {};
+    mockSharePetitionPdf.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
+
+    await requestPdf();
+    expect(mockSharePetitionPdf).toHaveBeenCalledWith(5);
+    expect(screen.getByText(PROGRESS)).toBeTruthy();
+    await requestPdf();
+    expect(mockSharePetitionPdf).toHaveBeenCalledTimes(1);
+
+    await act(async () => finish());
+    expect(screen.queryByText(PROGRESS)).toBeNull();
+    mockSharePetitionPdf.mockResolvedValueOnce(undefined);
+    await requestPdf();
+    expect(mockSharePetitionPdf).toHaveBeenCalledTimes(2);
+  });
+
+  test("hata olursa Türkçe uyarı gösterir", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    mockSharePetitionPdf.mockRejectedValueOnce(new Error("Sunucuya ulaşılamadı."));
+
+    await requestPdf();
+
+    expect(alert).toHaveBeenCalledWith("PDF indirilemedi", "Sunucuya ulaşılamadı.");
+    expect(screen.queryByText(PROGRESS)).toBeNull();
+    alert.mockRestore();
+  });
+
+  test("yabancı kökenden gelen mesaj yok sayılır", async () => {
+    await requestPdf("https://evil.example/embed/petitions/5");
+    expect(mockSharePetitionPdf).not.toHaveBeenCalled();
+  });
 });

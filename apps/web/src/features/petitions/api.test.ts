@@ -5,6 +5,7 @@ import {
   PetitionApiError,
   courseSearchOptions,
   createPetition,
+  downloadPetitionPdf,
   draftPetition,
   fetchPetitionPdf,
   parseContentDispositionFilename,
@@ -307,5 +308,35 @@ describe("petition pdf", () => {
     expect(link).toMatchObject({ href: "blob:pdf-1", download: "dilekce-5.pdf" });
     expect(click).toHaveBeenCalledOnce();
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:pdf-1");
+  });
+
+  it("mobil uygulamada PDF'i uygulamaya bırakır, kendisi indirmez (#452)", async () => {
+    const postMessage = vi.fn();
+    vi.stubGlobal("ReactNativeWebView", { postMessage });
+    const GET = vi.fn();
+
+    await downloadPetitionPdf(fakeClient({ GET }), 5);
+
+    expect(postMessage).toHaveBeenCalledExactlyOnceWith('{"type":"petition-pdf","petitionId":5}');
+    expect(GET).not.toHaveBeenCalled();
+  });
+
+  it("tarayıcıda PDF'i alır ve indirtir (#452)", async () => {
+    const click = vi.fn();
+    const link = { href: "", download: "", rel: "", click, remove: vi.fn() };
+    vi.stubGlobal("document", {
+      createElement: vi.fn().mockReturnValue(link),
+      body: { appendChild: vi.fn() },
+    });
+    vi.stubGlobal("URL", {
+      createObjectURL: vi.fn().mockReturnValue("blob:pdf-1"),
+      revokeObjectURL: vi.fn(),
+    });
+    const GET = vi.fn().mockResolvedValue({ data: pdfBlob, response: response(200) });
+
+    await downloadPetitionPdf(fakeClient({ GET }), 9);
+
+    expect(link.download).toBe("dilekce-9.pdf");
+    expect(click).toHaveBeenCalledOnce();
   });
 });
