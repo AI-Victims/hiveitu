@@ -197,6 +197,83 @@ def test_list_filters_by_type(as_creator, courses) -> None:
     assert [p["id"] for p in items] == [proposal["id"]]
 
 
+def _search(client: TestClient, q: str, **params: object) -> list[int]:
+    response = client.get(API, params={"q": q, **params})
+    assert response.status_code == 200, response.text
+    return [p["id"] for p in response.json()["items"]]
+
+
+@pytest.mark.parametrize(
+    "q",
+    ["PYZO 253", "pyzo253", "  pyzo   253 ", "253", "ışık", "IŞIK", "isik", "ve isi", "Işık  ve"],
+)
+def test_search_finds_unoffered_petitions_by_code_or_name(as_creator, q: str) -> None:
+    """#444: açılmayan ders katalogda yoktur; dilekçesi ancak bu aramayla bulunur."""
+    wanted = create(as_creator, unoffered(code="PYZO 253", name="Işık ve Isı"))
+    create(as_creator, unoffered(code="BLG 999E", name="Kuantum Hesaplama"))
+
+    assert _search(as_creator, q) == [wanted["id"]]
+
+
+@pytest.mark.parametrize("stored", ["FIZ 453", "FİZ 453"])
+@pytest.mark.parametrize("q", ["FIZ 453", "FİZ 453", "fiz453"])
+def test_search_ignores_the_dotted_i_in_codes(as_creator, stored: str, q: str) -> None:
+    """Web kodu Türkçe büyütür (`fiz` → `FİZ`); iki yazım aynı ders sayılır (unique anahtar da)."""
+    wanted = create(as_creator, unoffered(code=stored, name="Optik"))
+
+    assert _search(as_creator, q) == [wanted["id"]]
+
+
+@pytest.mark.parametrize("q", ["%", "_", "!", "yok"])
+def test_search_treats_wildcards_as_plain_text(as_creator, q: str) -> None:
+    create(as_creator, unoffered())
+
+    assert _search(as_creator, q) == []
+
+
+def test_search_matches_a_literal_percent_sign(as_creator) -> None:
+    wanted = create(as_creator, unoffered(code="BLG 998E", name="%100 Proje"))
+    create(as_creator, unoffered(code="BLG 999E", name="100 Proje"))
+
+    assert _search(as_creator, "%100") == [wanted["id"]]
+
+
+def test_search_leaves_catalog_petitions_out(as_creator, courses) -> None:
+    create(as_creator, catalog(courses["BLG 101E"]))
+    proposal = create(as_creator, unoffered(code="BLG 999E"))
+
+    assert _search(as_creator, "blg") == [proposal["id"]]
+    assert _search(as_creator, "blg", type="quota_increase") == []
+
+
+@pytest.mark.parametrize("q", ["", "   "])
+def test_blank_search_returns_the_whole_list(as_creator, courses, q: str) -> None:
+    first = create(as_creator, catalog(courses["BLG 101E"]))
+    second = create(as_creator, unoffered())
+
+    assert _search(as_creator, q) == [second["id"], first["id"]]
+
+
+def test_search_results_are_paginated(as_creator) -> None:
+    ids = [create(as_creator, unoffered(code=f"BLG 99{i}E"))["id"] for i in range(3)]
+    create(as_creator, unoffered(code="MAT 999E", name="Topoloji"))
+
+    first = as_creator.get(API, params={"q": "blg", "limit": 2}).json()
+    rest = _search(as_creator, "blg", limit=2, cursor=first["next_cursor"])
+
+    assert [p["id"] for p in first["items"]] == [ids[2], ids[1]]
+    assert rest == [ids[0]]
+
+
+def test_too_long_search_is_422(as_creator) -> None:
+    assert as_creator.get(API, params={"q": "a" * 100}).status_code == 200
+    assert as_creator.get(API, params={"q": "a" * 101}).status_code == 422
+
+
+def test_search_needs_a_login(client: TestClient, db: Session) -> None:
+    assert client.get(API, params={"q": "blg"}).status_code == 401
+
+
 def test_list_and_detail_show_the_callers_own_signature(as_creator, signers) -> None:
     petition = create(as_creator, unoffered())
     (_, signer), (_, other) = signers[0], signers[1]

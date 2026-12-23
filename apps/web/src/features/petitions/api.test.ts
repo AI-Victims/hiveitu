@@ -14,6 +14,7 @@ import {
   petitionListOptions,
   refreshPetitions,
   signPetition,
+  unofferedSearchOptions,
   withdrawSignature,
   type PetitionsApi,
 } from "./api";
@@ -195,6 +196,23 @@ describe("petitions api", () => {
 
     expect(result).toEqual([course]);
     expect(GET).toHaveBeenCalledWith("/api/v1/courses", { params: { query: { q: "blg", limit: 10 } } });
+  });
+
+  it("açılmayan ders araması q ve türle çağrılır, dilekçeleri döner", async () => {
+    const petition = makePetition({ type: "unoffered_course", course_id: null });
+    const GET = vi.fn().mockResolvedValue({
+      data: { items: [petition], next_cursor: null },
+      response: response(200),
+    });
+
+    const result = await new QueryClient().fetchQuery(
+      unofferedSearchOptions(fakeClient({ GET }), " pyzo "),
+    );
+
+    expect(result).toEqual([petition]);
+    expect(GET).toHaveBeenCalledWith("/api/v1/petitions", {
+      params: { query: { type: "unoffered_course", q: "pyzo", limit: 10 } },
+    });
   });
 
   it("imza sonrası tüm dilekçe listeleri tazelenir", async () => {

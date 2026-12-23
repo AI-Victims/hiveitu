@@ -61,7 +61,15 @@ export const petitionHandlers: HandlerMap = {
     const courseId = optionalIntQuery(ctx, "course_id");
     const type = ctx.req.query.get("type");
     if (type && !(TYPES as readonly string[]).includes(type)) throw invalid("'type' geçersiz.");
+    // Yalnızca açılmayan ders dilekçelerinde, kodda (boşluksuz) ve adda arar (#444).
+    const fold = (text: string) => text.toLocaleLowerCase("tr").replaceAll("ı", "i");
+    const q = fold(ctx.req.query.get("q") ?? "").trim();
+    const matches = (p: SeedPetition) =>
+      p.type === "unoffered_course" &&
+      (fold(p.course_code).replaceAll(" ", "").includes(q.replaceAll(" ", "")) ||
+        fold(p.course_name).includes(q));
     const petitions = [...ctx.store.petitions.values()]
+      .filter((p) => !q || matches(p))
       .filter((p) => courseId === null || p.course_id === courseId)
       .filter((p) => !type || p.type === type)
       .sort((a, b) => b.id - a.id);

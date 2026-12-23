@@ -11255,7 +11255,7 @@
     },
     "/api/v1/petitions": {
       "get": {
-        "description": "`course_id` ile dersin topluluk görünümü (FR-13); `type` ile türe göre.",
+        "description": "`course_id` ile dersin topluluk görünümü (FR-13); `type` ile türe göre. `q` yalnızca açılmayan ders dilekçelerinde arar; katalog dilekçeleri `course_id` ile bulunur.",
         "operationId": "petitions_list_petitions",
         "parameters": [
           {
@@ -11295,6 +11295,25 @@
                 }
               ],
               "title": "Type"
+            }
+          },
+          {
+            "description": "Açılmayan dersin kodunda (boşluksuz da olur) veya adında arama.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Açılmayan dersin kodunda (boşluksuz da olur) veya adında arama.",
+              "title": "Q"
             }
           },
           {

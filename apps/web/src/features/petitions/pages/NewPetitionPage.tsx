@@ -24,7 +24,7 @@ import {
 } from "../api";
 import { AiQuotaLine } from "../components/AiQuotaLine";
 import { CourseSearchField } from "../components/CourseSearchField";
-import { ExistingPetitionNotice } from "../components/ExistingPetitionNotice";
+import { ExistingPetitionNotice, ExistingUnofferedNotice } from "../components/ExistingPetitionNotice";
 import {
   LIMITS,
   apiFeedback,
@@ -33,6 +33,7 @@ import {
   buildPetitionCreate,
   initialPetitionForm,
   isCatalogType,
+  validCourseCode,
   type PetitionFormErrors,
   type PetitionFormState,
 } from "../form";
@@ -57,6 +58,7 @@ export function NewPetitionPage() {
     ...createFeedback?.fields,
     ...localErrors,
   };
+  const unofferedCode = isCatalogType(form.type) ? null : validCourseCode(form.courseCode);
   const busy = draft.isPending || create.isPending;
 
   const update = <K extends keyof PetitionFormState>(key: K, value: PetitionFormState[K]) => {
@@ -155,6 +157,7 @@ export function NewPetitionPage() {
       {isCatalogType(form.type) && form.course && (
         <ExistingPetitionNotice type={form.type} courseId={form.course.id} />
       )}
+      {unofferedCode && <ExistingUnofferedNotice courseCode={unofferedCode} />}
 
       <TextField
         label="Gerekçe"

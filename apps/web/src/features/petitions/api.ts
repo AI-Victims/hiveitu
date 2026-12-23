@@ -42,6 +42,9 @@ export const petitionKeys = {
   detail: (petitionId: number) => ["petitions", "detail", petitionId] as const,
 };
 
+/** Bundan kısa aramada istek gitmez. */
+export const MIN_SEARCH_LENGTH = 2;
+
 export const courseSearchKey = (q: string) => ["courses", "search", q] as const;
 
 /** Bugünkü kalan AI hakkı (#403); slayt asistanı da aynı anahtarı kullanır. */
@@ -120,13 +123,52 @@ export function existingPetitionsOptions(
 export function courseSearchOptions(client: PetitionsApi, q: string) {
   return queryOptions({
     queryKey: courseSearchKey(q),
-    enabled: q.trim().length >= 2,
+    enabled: q.trim().length >= MIN_SEARCH_LENGTH,
     queryFn: async () => {
       const { data, error, response } = await client.GET("/api/v1/courses", {
         params: { query: { q: q.trim(), limit: 10 } },
       });
       if (data === undefined) throw toApiError(error, response);
       return data.items;
+    },
+  });
+}
+
+/** Katalogda olmayan derslerin dilekçeleri: kodda ve ders adında arar (#444). */
+export function unofferedSearchOptions(client: PetitionsApi, q: string) {
+  return queryOptions({
+    queryKey: [...petitionKeys.all, "search", q.trim()] as const,
+    retry: shouldRetry,
+    queryFn: async () => {
+      const { data, error, response } = await client.GET("/api/v1/petitions", {
+        params: { query: { type: "unoffered_course", q: q.trim(), limit: 10 } },
+      });
+      if (data === undefined) throw toApiError(error, response);
+      return data.items;
+    },
+  });
+}
+
+/** Backend'in unique anahtarı gibi: boşluk, harf büyüklüğü ve aksan (`İ`/`I`) fark etmez. */
+function foldCourseCode(code: string): string {
+  return code.normalize("NFD").replace(/[\p{M}\s]/gu, "").toUpperCase();
+}
+
+/**
+ * Aynı kodla açılmış "açılmayan ders" dilekçesi; yoksa `null`. Anahtar `existingPetitionsOptions`
+ * ile aynı nedenle `petitionKeys.all` altında değil.
+ */
+export function existingUnofferedOptions(client: PetitionsApi, courseCode: string) {
+  const code = foldCourseCode(courseCode);
+  return queryOptions({
+    queryKey: ["petitions-existing", "unoffered_course", code] as const,
+    retry: shouldRetry,
+    queryFn: async (): Promise<Petition | null> => {
+      const { data, error, response } = await client.GET("/api/v1/petitions", {
+        params: { query: { type: "unoffered_course", q: code, limit: 100 } },
+      });
+      if (data === undefined) throw toApiError(error, response);
+      return data.items.find((petition) => foldCourseCode(petition.course_code) === code) ?? null;
     },
   });
 }
@@ -244,6 +286,14 @@ export function usePetition(petitionId: number) {
 
 export function useExistingPetitions(type: PetitionType, courseId: number) {
   return useQuery(existingPetitionsOptions(api, type, courseId));
+}
+
+export function useExistingUnoffered(courseCode: string) {
+  return useQuery(existingUnofferedOptions(api, courseCode));
+}
+
+export function useUnofferedSearch(q: string) {
+  return useQuery(unofferedSearchOptions(api, q));
 }
 
 export function useCourseSearch(q: string) {

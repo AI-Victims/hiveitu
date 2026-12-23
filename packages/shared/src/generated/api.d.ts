@@ -1252,7 +1252,7 @@ export interface paths {
         };
         /**
          * Dilekçeler (en yeni üstte)
-         * @description `course_id` ile dersin topluluk görünümü (FR-13); `type` ile türe göre.
+         * @description `course_id` ile dersin topluluk görünümü (FR-13); `type` ile türe göre. `q` yalnızca açılmayan ders dilekçelerinde arar; katalog dilekçeleri `course_id` ile bulunur.
          */
         get: operations["petitions_list_petitions"];
         put?: never;
@@ -8427,6 +8427,8 @@ export interface operations {
                 /** @description Ders */
                 course_id?: number | null;
                 type?: ("quota_increase" | "new_section" | "unoffered_course") | null;
+                /** @description Açılmayan dersin kodunda (boşluksuz da olur) veya adında arama. */
+                q?: string | null;
                 /** @description Önceki yanıttaki `next_cursor`. İlk sayfa için boş bırakın. */
                 cursor?: string | null;
                 /** @description Sayfa başına öğe sayısı (en fazla 100). */
