@@ -8,6 +8,7 @@ import { PetitionsPage } from "./PetitionsPage";
 
 const hooks = vi.hoisted(() => ({
   useCourseSearch: vi.fn(),
+  useIsStudent: vi.fn(),
   usePetitions: vi.fn(),
   useSignPetition: vi.fn(),
   useWithdrawSignature: vi.fn(),
@@ -36,6 +37,7 @@ function render(path = "/petitions") {
 describe("PetitionsPage", () => {
   beforeEach(() => {
     hooks.useCourseSearch.mockReturnValue({ isError: false, data: undefined });
+    hooks.useIsStudent.mockReturnValue({ data: true });
     hooks.useSignPetition.mockReturnValue(idleMutation());
     hooks.useWithdrawSignature.mockReturnValue(idleMutation());
   });
@@ -187,6 +189,24 @@ describe("PetitionsPage", () => {
     expect(html).toContain("Bu ders için henüz dilekçe açılmamış");
     expect(html.match(/href="\/embed\/petitions\/new"/g)).toHaveLength(2);
   });
+
+  it.each([false, undefined])(
+    "dilekçe açamayan ya da rolü bilinmeyen (%s) hesaba boş listede Dilekçe yaz önerilmez (#464)",
+    (isStudent) => {
+      hooks.useIsStudent.mockReturnValue({ data: isStudent });
+      hooks.usePetitions.mockReturnValue({
+        isPending: false,
+        isError: false,
+        data: { items: [], next_cursor: null },
+      });
+
+      const html = render();
+
+      expect(html).toContain("Henüz dilekçe yok<");
+      expect(html).not.toContain("Dilekçe yaz");
+      expect(html).not.toContain("siz açabilirsiniz");
+    },
+  );
 
   it("yüklenirken ve hatada boş durum göstermez (#464)", () => {
     hooks.usePetitions.mockReturnValue({ isPending: true, isError: false, data: undefined });
