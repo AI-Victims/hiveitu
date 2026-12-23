@@ -1258,7 +1258,7 @@ export interface paths {
         put?: never;
         /**
          * Dilekçe aç
-         * @description Katalog dersi için kontenjan artırma ya da yeni şube, veya açılmayan ders (FR-13). Aynı kodla ikinci açılmayan ders dilekçesi 409 `PETITION_DUPLICATE_COURSE`.
+         * @description Katalog dersi için kontenjan artırma ya da yeni şube, veya açılmayan ders (FR-13). Aynı kodla ikinci açılmayan ders dilekçesi 409 `PETITION_DUPLICATE_COURSE`; güncel dönemde açılan dersin koduyla 422 `COURSE_IN_CATALOG`.
          */
         post: operations["petitions_create_petition"];
         delete?: never;
@@ -1278,7 +1278,7 @@ export interface paths {
         put?: never;
         /**
          * AI destekli dilekçe taslağı
-         * @description Tür, ders ve gerekçeden düzenlenebilir bir taslak üretir. Taslak saklanmaz; yayımlamak için düzenlenmiş metin `POST /petitions` ile gönderilir (FR-15, UC-05 A1). Aynı kodla açılmayan ders dilekçesi varsa 409 `PETITION_DUPLICATE_COURSE`. Günlük kullanıcı hakkı dolduysa 429 `AI_USER_LIMIT_REACHED` (`Retry-After`). Yapay zekâ kullanılamıyorsa 503 `LLM_UNAVAILABLE`; dilekçe elle yazılabilir. Yanıt ~60 sn sürebilir.
+         * @description Tür, ders ve gerekçeden düzenlenebilir bir taslak üretir. Taslak saklanmaz; yayımlamak için düzenlenmiş metin `POST /petitions` ile gönderilir (FR-15, UC-05 A1). Aynı kodla açılmayan ders dilekçesi varsa 409 `PETITION_DUPLICATE_COURSE`, ders güncel dönemde açılıyorsa 422 `COURSE_IN_CATALOG`. Günlük kullanıcı hakkı dolduysa 429 `AI_USER_LIMIT_REACHED` (`Retry-After`). Yapay zekâ kullanılamıyorsa 503 `LLM_UNAVAILABLE`; dilekçe elle yazılabilir. Yanıt ~60 sn sürebilir.
          */
         post: operations["petitions_draft_petition"];
         delete?: never;

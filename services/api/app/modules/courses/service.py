@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError, ConflictError, NotFoundError
 from app.core.pagination import CursorPage, CursorParams, paginate
 
-from .csv_import import CsvRow, parse_course_csv
+from .csv_import import CsvRow, normalize_course_code, parse_course_csv
 from .models import TERM_CODE_MAX, TERM_NAME_MAX, Course, CourseDemand, Section, Term
 from .schemas import (
     CourseDetailOut,
@@ -290,8 +290,23 @@ def get_course_detail(db: Session, course_id: int, user_id: int) -> CourseDetail
 def get_course(db: Session, course_id: int) -> CourseRef | None:
     """Ders (pasif olsa da) ya da `None`. Diğer modüller `is_active`'e kendileri bakar."""
     course = db.get(Course, course_id)
-    if course is None:
+    return None if course is None else _ref(course)
+
+
+def find_active_course_by_code(db: Session, code: str) -> CourseRef | None:
+    """Güncel dönemde açılan (aktif) ders ya da `None`; kod CSV'deki kuralla normalize edilir."""
+    normalized = normalize_course_code(code)
+    if normalized is None:
         return None
+    course = db.scalars(
+        select(Course)
+        .join(Term, Course.term_id == Term.id)
+        .where(Term.is_current.is_(True), Course.is_active.is_(True), Course.code == normalized)
+    ).first()
+    return None if course is None else _ref(course)
+
+
+def _ref(course: Course) -> CourseRef:
     return CourseRef(
         id=course.id,
         term_id=course.term_id,

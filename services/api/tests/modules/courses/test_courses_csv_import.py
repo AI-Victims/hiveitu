@@ -472,7 +472,7 @@ def test_inactive_course_is_not_found_by_code(db) -> None:
 
 
 def test_course_of_another_term_is_not_found_by_code(db) -> None:
-    """Yalnızca güncel dönem sayılır (#159): eski dönemde açılmış ders bu dönem açılmıyor olabilir."""
+    """Yalnızca güncel dönem sayılır (#159): eski dönemin dersi açılmıyor olabilir."""
     _import(db, make_csv(CATALOG_ROWS))
 
     assert find_active_course_by_code(db, "MAT 103E") is None
