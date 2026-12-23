@@ -911,8 +911,24 @@ def us04_07() -> None:
     )
     r = b.post(f"/communities/{x}/announcements", json={"title": "Tekrar", "body": "Metin"})
     expect_err("4. ogrenci-b: duyuru", r, 403, "FORBIDDEN")
-    r = adm.put(f"/communities/{x}/moderators/{U('ogrenci-c').id}")
-    expect_err("5. Rolü olmayan ogrenci-c'yi ata", r, 422, "USER_NOT_MODERATOR")
+    c = U("ogrenci-c")
+    try:
+        r = adm.put(f"/communities/{x}/moderators/{c.id}")
+        expect_status("5. Rolü olmayan ogrenci-c'yi ata", r, 204)
+        roles = need(c.get("/users/me"), 200, "ogrenci-c users/me")["roles"]
+        check(
+            "5. ogrenci-c moderatör rolünü aldı",
+            "community_moderator var",
+            roles,
+            "community_moderator" in roles,
+        )
+    finally:
+        r = adm.delete(f"/communities/{x}/moderators/{c.id}")
+        check("6. (temizlik) ogrenci-c atamasını kaldır", "204", err(r), r.status_code == 204)
+        r = set_roles(c, ["student"])
+        check("6. (temizlik) ogrenci-c rolleri → student", "200", err(r), r.status_code == 200)
+        roles = need(c.get("/users/me"), 200, "ogrenci-c users/me")["roles"]
+        check("6. ogrenci-c yalnızca öğrenci", "['student']", roles, roles == ["student"])
     r = set_roles(b, ["student"])
     check("(temizlik) ogrenci-b rolleri → student", "200", err(r), r.status_code == 200)
 
