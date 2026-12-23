@@ -56,3 +56,27 @@ export function activityBadgeDetail(
 export function earnedCount(badges: Badge[]): number {
   return badges.filter((badge) => badge.earned_at).length;
 }
+
+export interface NextBadge {
+  badge: Badge;
+  /** Eşiği geçmeyen ziyaret sayısı. */
+  visited: number;
+  threshold: number;
+  remaining: number;
+}
+
+/** Kazanılmamış en düşük eşikli aktivite rozeti; hepsi kazanıldıysa `null` (#463). */
+export function nextActivityBadge(badges: Badge[], visitedCount: number): NextBadge | null {
+  let next: NextBadge | null = null;
+  for (const badge of badges) {
+    const { threshold } = badge;
+    if (badge.earned_at || !threshold || (next && next.threshold <= threshold)) continue;
+    const visited = Math.min(visitedCount, threshold);
+    next = { badge, visited, threshold, remaining: threshold - visited };
+  }
+  return next;
+}
+
+export function nextBadgeProgress({ visited, threshold, remaining }: NextBadge): string {
+  return `${visited}/${threshold} lokasyon, ${remaining} lokasyon kaldı`;
+}

@@ -4,10 +4,11 @@ import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text } from "
 
 import { createStyles, useTheme } from "@/theme";
 
-import { fetchFreshBadges, useCheckIn } from "../api";
+import { type CheckInResult, fetchFreshBadges, useCheckIn } from "../api";
 import { errorMessage } from "../errors";
 import { checkInResultText, LOCATION_ERROR } from "../format";
 import { LocationError, readCurrentPosition } from "../location";
+import { BadgeCelebration } from "./BadgeCelebration";
 
 interface Props {
   locationId: number;
@@ -16,7 +17,7 @@ interface Props {
 
 /**
  * Bir lokasyonda check-in (FR-33, FR-35). Konum yalnızca basınca okunur (NFR-10); demo hesabı
- * konum göndermez. Sonuç ve hatalar uyarıyla gösterilir. Rozetlerim'deki listede ve Keşfet'teki
+ * konum göndermez. Yeni rozet kutlama ekranıyla, diğer sonuçlar ve hatalar uyarıyla gösterilir. Rozetlerim'deki listede ve Keşfet'teki
  * lokasyon kartında aynı düğme kullanılır.
  */
 export function CheckInButton({ locationId, locationName }: Props) {
@@ -28,6 +29,7 @@ export function CheckInButton({ locationId, locationName }: Props) {
   // ikinci basışı ref kilidi keser.
   const [working, setWorking] = useState(false);
   const running = useRef(false);
+  const [celebration, setCelebration] = useState<CheckInResult | null>(null);
 
   const onPress = useCallback(async () => {
     if (running.current) return;
@@ -46,6 +48,10 @@ export function CheckInButton({ locationId, locationName }: Props) {
         }
       }
       const result = await checkIn.mutateAsync({ locationId, position });
+      if (!result.is_repeat && result.new_badges.length > 0) {
+        setCelebration(result);
+        return;
+      }
       const { title, message } = checkInResultText(result, locationName);
       Alert.alert(title, message);
     } catch (error) {
@@ -58,20 +64,23 @@ export function CheckInButton({ locationId, locationName }: Props) {
 
   const busy = working;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${locationName} için check-in yap`}
-      accessibilityState={{ disabled: busy, busy }}
-      disabled={busy}
-      onPress={() => void onPress()}
-      style={({ pressed }) => [styles.button, (pressed || busy) && styles.pressed]}
-    >
-      {busy ? (
-        <ActivityIndicator color={theme.colors.primaryContrast} accessibilityLabel="Check-in yapılıyor" />
-      ) : (
-        <Text style={styles.text}>Check-in yap</Text>
-      )}
-    </Pressable>
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${locationName} için check-in yap`}
+        accessibilityState={{ disabled: busy, busy }}
+        disabled={busy}
+        onPress={() => void onPress()}
+        style={({ pressed }) => [styles.button, (pressed || busy) && styles.pressed]}
+      >
+        {busy ? (
+          <ActivityIndicator color={theme.colors.primaryContrast} accessibilityLabel="Check-in yapılıyor" />
+        ) : (
+          <Text style={styles.text}>Check-in yap</Text>
+        )}
+      </Pressable>
+      {celebration ? <BadgeCelebration result={celebration} onClose={() => setCelebration(null)} /> : null}
+    </>
   );
 }
 

@@ -1,20 +1,16 @@
-import CheckCircle from "@mui/icons-material/CheckCircle";
-import LockOutlined from "@mui/icons-material/LockOutlined";
 import {
   Alert,
   Box,
   Button,
   CircularProgress,
-  List,
-  ListItem,
-  ListItemIcon,
-  ListItemText,
   Paper,
   Stack,
   Typography,
 } from "@mui/material";
 
 import { useBadgesQuery, type Badge } from "../api";
+import { BadgeMedal } from "../components/BadgeMedal";
+import { NextBadgeCard } from "../components/NextBadgeCard";
 import { errorMessage } from "../errors";
 import {
   activityBadgeDetail,
@@ -59,6 +55,7 @@ export function BadgesPage() {
         </Alert>
       ) : (
         <Stack spacing={3}>
+          <NextBadgeCard collection={badges.data} />
           <BadgeSection
             title={`Aktivite rozetleri (${earnedCount(badges.data.activity_badges)}/${badges.data.activity_badges.length})`}
             badges={badges.data.activity_badges}
@@ -96,32 +93,48 @@ function BadgeSection({
           Henüz rozet yok.
         </Typography>
       ) : (
-        <List aria-label={title}>
+        <Box
+          component="ul"
+          aria-label={title}
+          sx={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fill, minmax(148px, 1fr))",
+            columnGap: 2,
+            rowGap: 5,
+            m: 0,
+            px: 2,
+            py: 4,
+            listStyle: "none",
+          }}
+        >
           {badges.map((badge) => (
-            <ListItem
+            <Box
+              component="li"
               key={`${badge.kind}-${badge.location_id ?? badge.threshold}-${badge.name}`}
+              sx={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                textAlign: "center",
+                minWidth: 0,
+              }}
             >
-              <ListItemIcon sx={{ minWidth: 40 }}>
-                {badge.earned_at ? (
-                  <CheckCircle color="primary" aria-hidden />
-                ) : (
-                  <LockOutlined sx={{ color: "text.disabled" }} aria-hidden />
-                )}
-              </ListItemIcon>
-              <ListItemText
-                primary={badge.name}
-                secondary={detail(badge)}
-                slotProps={{
-                  primary: {
-                    sx: badge.earned_at
-                      ? undefined
-                      : { color: "text.secondary" },
-                  },
+              <BadgeMedal badge={badge} size={84} />
+              <Typography
+                sx={{
+                  mt: 2,
+                  fontWeight: "fontWeightMedium",
+                  color: badge.earned_at ? "text.primary" : "text.secondary",
                 }}
-              />
-            </ListItem>
+              >
+                {badge.name}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                {detail(badge)}
+              </Typography>
+            </Box>
           ))}
-        </List>
+        </Box>
       )}
     </Paper>
   );

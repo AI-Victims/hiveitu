@@ -118,16 +118,21 @@ test("yeni rozet kazandırmayan check-in'de kutlama yok, uyarı gösterilir", as
   expect(screen.queryByText(/yeni rozet/i)).toBeNull();
 });
 
-test("hareketi azalt açıkken kutlama animasyonsuz görünür", async () => {
-  jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
+test.each([
+  [true, 0],
+  [false, 1],
+])("hareketi azalt %s iken giriş animasyonu %i kez başlar", async (reduced, times) => {
+  jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(reduced);
   const spring = jest.spyOn(Animated, "spring");
   await renderButton();
 
   await fireEvent.press(button());
 
   expect(await screen.findByText("Yeni rozet!")).toBeOnTheScreen();
-  await waitFor(() => expect(AccessibilityInfo.isReduceMotionEnabled).toHaveBeenCalled());
-  expect(spring).not.toHaveBeenCalled();
+  // Ayarın yanıtı işlensin; yoksa "başlamadı" sonucu erken olur.
+  await act(async () => undefined);
+  expect(AccessibilityInfo.isReduceMotionEnabled).toHaveBeenCalled();
+  expect(spring).toHaveBeenCalledTimes(times);
 });
 
 test("bugün aynı yerde ikinci check-in tekrar olarak bildirilir", async () => {

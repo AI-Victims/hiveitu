@@ -124,14 +124,14 @@ describe("Rozetlerim (#373)", () => {
     vi.mocked(api.GET).mockResolvedValue({ data: COLLECTION } as never);
     renderAt("/badges");
 
-    const items = within(
+    const locations = within(
       await screen.findByRole("region", { name: "Lokasyon rozetleri (1/2)" }),
-    ).getAllByRole("listitem");
-    expect(items).toHaveLength(2);
-    expect(items[0].textContent).toContain("Merkez Kütüphane");
-    expect(within(items[0]).queryByTestId("badge-lock")).toBeNull();
-    expect(items[1].textContent).toContain("Stadyum");
-    expect(within(items[1]).getByTestId("badge-lock")).toBeTruthy();
+    );
+    const itemOf = (name: string) =>
+      locations.getByText(name).closest("li") as HTMLElement;
+    expect(locations.getAllByRole("listitem")).toHaveLength(2);
+    expect(within(itemOf("Merkez Kütüphane")).queryByTestId("badge-lock")).toBeNull();
+    expect(within(itemOf("Stadyum")).getByTestId("badge-lock")).toBeTruthy();
   });
 
   it("sıradaki aktivite rozetini ve ilerlemeyi gösterir", async () => {
