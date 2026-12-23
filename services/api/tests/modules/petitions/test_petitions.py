@@ -133,6 +133,26 @@ def test_invalid_petition_is_rejected(as_creator, payload: dict) -> None:
     assert response.status_code == 422, response.text
 
 
+@pytest.mark.parametrize("code", ["BLG 101E", "blg101e"])
+def test_unoffered_petition_for_a_catalog_course_is_rejected(
+    as_creator, courses, code: str
+) -> None:
+    """#159: açılan ders için kontenjan artırma ya da yeni şube dilekçesi açılır (FR-13)."""
+    response = as_creator.post(API, json=unoffered(code=code))
+
+    assert response.status_code == 422, response.text
+    assert error_code(response) == "COURSE_IN_CATALOG"
+    assert as_creator.get(API).json()["items"] == []
+
+
+@pytest.mark.parametrize("code", ["FIZ 101E", "BLG 999E"])
+def test_unoffered_petition_is_open_to_courses_not_offered_now(
+    as_creator, courses, code: str
+) -> None:
+    """Pasif (FIZ 101E) ya da katalogda hiç olmayan ders."""
+    assert create(as_creator, unoffered(code=code))["course_code"] == code
+
+
 @pytest.mark.parametrize("course", ["FIZ 101E", None])
 def test_catalog_petition_needs_an_active_course(as_creator, courses, course) -> None:
     course_id = courses[course] if course else max(courses.values()) + 1000

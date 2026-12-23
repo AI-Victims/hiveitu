@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 import pymysql
 import pytest
 from courses_testdata import CATALOG_ROWS, EXPECTED_COLUMNS, TERM_CODE, TERM_NAME, make_csv
-from sqlalchemy import Engine, delete, func, insert, select
+from sqlalchemy import Engine, delete, func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -17,6 +17,7 @@ from app.modules.courses import service
 from app.modules.courses.models import Course, Section, Term
 from app.modules.courses.public import (
     MAX_CSV_BYTES,
+    find_active_course_by_code,
     get_course,
     import_course_csv,
     set_current_term,
@@ -441,3 +442,37 @@ def test_get_course_returns_a_reference_or_none(db) -> None:
     )
     assert ref.term_code == TERM_CODE
     assert get_course(db, course_id + 10_000) is None
+
+
+@pytest.mark.parametrize("raw", ["MAT 103E", "mat103e", "  mat   103e "])
+def test_active_course_is_found_by_its_normalized_code(db, raw: str) -> None:
+    _import(db, make_csv(CATALOG_ROWS))
+    set_current_term(db, TERM_CODE)
+
+    ref = find_active_course_by_code(db, raw)
+
+    assert ref is not None
+    assert (ref.code, ref.term_code, ref.is_active) == ("MAT 103E", TERM_CODE, True)
+
+
+@pytest.mark.parametrize("raw", ["MAT 999E", "103", ""])
+def test_unknown_or_invalid_code_finds_no_course(db, raw: str) -> None:
+    _import(db, make_csv(CATALOG_ROWS))
+    set_current_term(db, TERM_CODE)
+
+    assert find_active_course_by_code(db, raw) is None
+
+
+def test_inactive_course_is_not_found_by_code(db) -> None:
+    _import(db, make_csv(CATALOG_ROWS))
+    set_current_term(db, TERM_CODE)
+    db.execute(update(Course).where(Course.code == "MAT 103E").values(is_active=False))
+
+    assert find_active_course_by_code(db, "MAT 103E") is None
+
+
+def test_course_of_another_term_is_not_found_by_code(db) -> None:
+    """Yalnızca güncel dönem sayılır (#159): eski dönemde açılmış ders bu dönem açılmıyor olabilir."""
+    _import(db, make_csv(CATALOG_ROWS))
+
+    assert find_active_course_by_code(db, "MAT 103E") is None
