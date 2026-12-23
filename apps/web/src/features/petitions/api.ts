@@ -11,6 +11,7 @@ import {
 } from "@tanstack/react-query";
 
 import { api } from "../../app/api";
+import { postToApp } from "../../embed/bridge";
 import { shouldRetry, toApiError } from "./errors";
 
 export { PetitionApiError } from "./errors";
@@ -271,6 +272,16 @@ export function saveBlob(blob: Blob, filename: string): void {
   }
 }
 
+/**
+ * PDF'i tarayıcıya indirtir. Mobil uygulamanın WebView'ı `blob:` adresini açamadığı için orada
+ * indirmeyi uygulama üstlenir (#452).
+ */
+export async function downloadPetitionPdf(client: PetitionsApi, petitionId: number) {
+  if (postToApp({ type: "petition-pdf", petitionId })) return;
+  const { blob, filename } = await fetchPetitionPdf(client, petitionId);
+  saveBlob(blob, filename);
+}
+
 /** İmza, geri çekme ve yeni dilekçeden sonra tüm dilekçe listeleri tazelenir. */
 export function refreshPetitions(queryClient: QueryClient) {
   return queryClient.invalidateQueries({ queryKey: petitionKeys.all });
@@ -338,10 +349,9 @@ export function useCurrentUserId() {
 
 export function usePetitionPdfDownload() {
   return useMutation({
-    mutationFn: async (petitionId: number) => {
-      const { blob, filename } = await fetchPetitionPdf(api, petitionId);
-      saveBlob(blob, filename);
-    },
+    // Varsayılan kip çevrimdışıyken isteği bekletir; düğme takılı kalır ve hata görünmezdi.
+    networkMode: "always",
+    mutationFn: (petitionId: number) => downloadPetitionPdf(api, petitionId),
   });
 }
 
