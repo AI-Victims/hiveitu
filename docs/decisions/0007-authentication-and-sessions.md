@@ -1,6 +1,6 @@
 # ADR-0007: Authentication and Sessions — Short-Lived JWT over Server-Side Sessions, Password-Confirmed Email Verification
 
-- **Status:** Accepted (WBS-17.4 design review: three sessions with the TA and the written review of 17–18 December 2026, no objections. Implemented in PR #65; refresh token reuse detection in PR #79; rate limiting in PR #262)
+- **Status:** Accepted (WBS-17.4 design review, held within the team. Implemented in PR #65; refresh token reuse detection in PR #79; rate limiting in PR #262)
 - **Related:** WBS-1.1–1.3 (#7), WBS-17.2 (#51); follow-ups #66 (refresh token reuse, concurrent refresh, session cleanup; PR #79), #67 (production JWT secret length; merged in PR #78) and #86 (rate limiting); auth handoff of ADR-0003 (T-11) builds on these sessions
 - **Requirements:** FR-01–FR-05, FR-43, NFR-01, NFR-02, NFR-09 (Requirements Specification v1.1); UC-01, UC-02
 

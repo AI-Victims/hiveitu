@@ -211,4 +211,4 @@ flowchart LR
 | [0013](decisions/0013-ai-moderation-and-reporting.md) | AI moderasyon ve içerik bildirme | Kabul edildi; bildirme, kuyruk ve AI kontrolü yazıldı (#186, #202, #222); eşik sonucu #36 | WBS-17.4 |
 | [0014](decisions/0014-concurrency-control-and-race-tests.md) | MySQL'de eşzamanlılık kontrolü ve yarış testleri | Kabul edildi (PR #168); yazılmış koddan çıkarıldı | WBS-17.4 |
 
-ADR-0006–0014 tasarım incelemesinde (WBS-17.4) kabul edildi: TA ile üç oturum ve 17–18 Aralık 2026'daki yazılı inceleme; itiraz gelmedi. ADR-0012'nin açık soruları bu incelemede cevaplandı (2026-12-18). Kabul edilen bir ADR yalnızca yeni bir ADR ile değiştirilir (`AGENTS.md` §1.7).
+ADR-0006–0014 tasarım incelemesinde (WBS-17.4) kabul edildi; inceleme ekip içinde yapıldı. ADR-0012'nin açık soruları bu incelemede cevaplandı (2026-12-18). Kabul edilen bir ADR yalnızca yeni bir ADR ile değiştirilir (`AGENTS.md` §1.7).

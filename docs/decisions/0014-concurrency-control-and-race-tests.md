@@ -1,6 +1,6 @@
 # ADR-0014: Concurrency Control on MySQL and Race Tests
 
-- **Status:** Accepted (WBS-17.4 design review: three sessions with the TA and the written review of 17–18 December 2026, no objections. Written from merged code on 2026-12-11)
+- **Status:** Accepted (WBS-17.4 design review, held within the team. Written from merged code on 2026-12-11)
 - **Related:**
   - **Work items:** WBS-17.2 (#51); the issues and PRs named in *Context*.
   - **ADRs:**
