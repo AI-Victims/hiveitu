@@ -51,7 +51,8 @@ describe("EmptyState", () => {
   it("başlık düzeyi sayfanın sırasına uydurulabilir", () => {
     render(<EmptyState illustration="events" title="Bugün etkinlik yok" headingLevel="h3" />);
 
-    expect(screen.getByRole("heading", { level: 3, name: "Bugün etkinlik yok" })).toBeTruthy();
+    const heading = screen.getByRole("heading", { level: 3, name: "Bugün etkinlik yok" });
+    expect(getComputedStyle(heading).fontWeight).toBe("700");
   });
 
   it("her ekranın kendi çizimi vardır", () => {

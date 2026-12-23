@@ -52,7 +52,8 @@ export function EmptyState({
         sx={{ display: "block", width: 224, maxWidth: "100%", height: "auto" }}
       />
       <Box role="status" sx={{ maxWidth: 420, overflowWrap: "anywhere" }}>
-        <Typography variant="h6" component={headingLevel}>
+        {/* Tema yalnızca h2'yi kalın yapar; h3 de aynı görünsün. */}
+        <Typography variant="h6" component={headingLevel} sx={{ fontWeight: "fontWeightBold" }}>
           {title}
         </Typography>
         {description ? (

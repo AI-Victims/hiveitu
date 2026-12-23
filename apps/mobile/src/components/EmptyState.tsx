@@ -57,6 +57,8 @@ export function EmptyState({ illustration, title, description, action }: EmptySt
 }
 
 const IMAGE_WIDTH = 224;
+/** Kısa açıklamalarda son kelime tek başına alt satıra düşmesin. */
+const TEXT_MAX_WIDTH = 300;
 
 const useStyles = createStyles((theme) =>
   StyleSheet.create({
@@ -71,6 +73,7 @@ const useStyles = createStyles((theme) =>
       height: (IMAGE_WIDTH * 192) / 280,
     },
     texts: {
+      maxWidth: TEXT_MAX_WIDTH,
       gap: theme.spacing[1],
     },
     title: {
