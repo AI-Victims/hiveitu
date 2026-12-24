@@ -171,6 +171,21 @@ test("boş listede öğrenci tek bir İlan ver düğmesi görür ve ilan ekranı
   expect(screen).toHavePathname("/listings/new");
 });
 
+test("boş liste yenilenemezse de tek İlan ver düğmesi kalır (#464)", async () => {
+  let fail = false;
+  serve(() => (fail ? SERVER_ERROR : ok([])));
+  await renderScreen();
+  await screen.findByText("Maç, oyun ya da buluşma için ilk ilanı sen aç.");
+  fail = true;
+
+  await act(async () => {
+    await screen.getByTestId("listings-list").props.refreshControl.props.onRefresh();
+  });
+
+  expect(await screen.findByText(/İlanlar güncellenemedi/)).toBeOnTheScreen();
+  expect(screen.getAllByRole("button", { name: "İlan ver" })).toHaveLength(1);
+});
+
 test("ilan açamayan hesaba boş listede İlan ver önerilmez (#464)", async () => {
   serve(() => ok([]), ["club_representative"]);
   await renderScreen();
