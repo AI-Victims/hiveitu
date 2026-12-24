@@ -34,6 +34,12 @@ test("kulübün baş harflerini, adını, saati ve yeri ayrı satırlarda göste
   expect(screen.getByText("Şu an")).toBeOnTheScreen();
 });
 
+test("kutudaki harfler büyük yazı ayarında büyümez; sabit boyutlu kutudan taşardı", async () => {
+  await render(<EventRow event={CONCERT} now={NOW} />);
+
+  expect(screen.getByText("MK")).toHaveProp("allowFontScaling", false);
+});
+
 test("ekran okuyucu kulübün adını okur, baş harflerini okumaz", async () => {
   await render(<EventRow event={CONCERT} now={NOW} />);
 
