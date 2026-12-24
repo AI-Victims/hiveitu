@@ -114,7 +114,7 @@ The system is a client–API–data architecture with two external service group
 |----|----|----|----|
 | **Brevo** (UT-07) | API → Brevo | Verification email and link | Failure leaves the account unverified; the user can request a new link (NFR-09). |
 | **Claude API** (UT-06) | API → Claude | Prompt, document chunks, expected JSON or text | Primary LLM. Without a configured fallback, a failure returns LLM_UNAVAILABLE. |
-| **Gemini API** (UT-06) | API → Gemini | Same logical request | Designed fallback for timeouts and 5xx; no key is configured in production. |
+| **Gemini API** (UT-06) | API → Gemini | Same logical request | Designed fallback for transient and configuration errors; no key is configured in production. |
 | **Device location** (UT-08) | Mobile → API, once | Latitude and longitude at check-in | The server checks the radius and discards the position; no history is stored (ADR-0010). |
 
 **System architecture notes.** Arrows show the direction of the initiating call. Clients call /api/v1 over HTTPS with a Bearer access token; the API returns JSON or the standard error envelope. MySQL is the system of record. Chroma stores only embeddings and retrieval metadata; a hit is always checked against MySQL before reuse. Only the API holds secrets for external services.
@@ -268,7 +268,7 @@ Events require a club representative or an administrator. A check-in stores the 
 
 *Figure CMP-12 — LLM abstraction class diagram*
 
-LLMService uses the fallback provider on transient errors when one is configured; otherwise it raises LLMUnavailableError. LLMSlots bounds concurrency; FakeProvider is for tests.
+LLMService uses the fallback provider on transient or configuration errors when one is configured; otherwise it raises LLMUnavailableError. LLMSlots bounds concurrency; FakeProvider is for tests.
 
 ##### CMP-14 — AI usage and budget
 
@@ -342,7 +342,7 @@ Each call produces one AIUsageRecord. Totals exclude the fake provider and drive
 
 **Main success flow.** The member opens a document; GET /api/v1/slides/documents/{id}/questions returns earlier questions, most asked first, with questions on earlier versions listed separately. The member asks a question with POST on the same path. The API checks membership and looks for an exact match, then for a similar question whose pages match. A hit increments ask_count and returns the stored answer without an AI call. On a miss, the API builds the prompt from chunks of the current document version, calls the LLM, records the usage and stores the answer with its page references.
 
-**Alternative and exception flows.** A removed or stale answer counts as a miss; regenerating a removed answer updates its row with answer_version + 1. If no chunk is relevant enough, the fixed “not covered” answer is stored and returned without an AI call. With the [ai] command, a labelled explanation that is not from the slides may follow the answer (ADR-0015). When the monthly budget is used up, all LLM slots are busy, or the provider fails or returns an incomplete answer, the API returns 503; when the daily user limit is reached, 429 AI_USER_LIMIT_REACHED. Nothing is stored in these cases and stored answers still work (NFR-09). A non-member receives 403. A wrong answer is reported through UC-15.
+**Alternative and exception flows.** A removed or stale answer counts as a miss; regenerating a removed answer updates its row with answer_version + 1. If no chunk is relevant enough, the fixed “not covered” answer is stored and returned without an AI call. With the [ai] command, a labelled explanation that is not from the slides may follow the answer (ADR-0015). When the monthly budget is used up, all LLM slots are busy, or the provider fails or refuses to answer, the API returns 503. An answer cut off at the token limit returns 422 ANSWER_TOO_LONG, and reaching the daily user limit returns 429 AI_USER_LIMIT_REACHED. No answer is stored in these cases and stored answers still work (NFR-09). A non-member receives 403. A wrong answer is reported through UC-15.
 
 #### 3.2.4 UC-15 — Report and Moderate Content
 
