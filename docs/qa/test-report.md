@@ -1,6 +1,6 @@
 # HiveITU Yazılım Test Raporu
 
-> **Issue:** #237 (Q-11) · **WBS:** WBS-15.5 (Project Plan v1.2) · **Sahip:** M-05 (Cenk) · **Yedek:** M-01 (Yusuf) · **Durum:** Taslak
+> **Issue:** #237 (Q-11) · **WBS:** WBS-15.5 (Project Plan v1.2) · **Sahip:** M-05 (Cenk) · **Yedek:** M-01 (Yusuf) · **Durum:** Teslim sürümü (24 Aralık 2026)
 > **Son güncelleme:** 2026-12-24 · **Teslim:** 24 Aralık
 >
 > **Kaynaklar:** Requirements Specification v1.1 (`docs/RequirementsSpec.md`, tag `requirements-spec-v1.1`:
@@ -9,7 +9,7 @@
 > test stratejisi `docs/qa/test-strategy.md` (#45, PR #58); manuel test senaryoları `docs/qa/manual-test-cases.md`
 > (#47, PR #60, PR #197).
 >
-> Bu taslak `main` `c2262ba` (2026-12-14) hâline göre yazıldı; §2.1, §2.2, §4, §7 ve §9 `main` `c4c143e`
+> Bu rapor `main` `c2262ba` (2026-12-14) hâline göre yazıldı; §2.1, §2.2, §4, §7 ve §9 `main` `c4c143e`
 > (2026-12-16) hâline göre güncellendi; §2.1, §2.2, §3, §5, §7, §8, §9 (bağımlılık ve E2E) ve §10 `main` `8f02fd0`
 > (2026-12-23) hâline göre güncellendi; §4.4'teki elle koşuların commit'leri, biliniyorsa, §4.4'te yazılıdır. Raporun her sayısı kaynağını (commit, CI koşusu,
 > dosya veya issue) yanında yazar. Sonucu olmayan konular
@@ -80,7 +80,7 @@ Strateji `docs/qa/test-strategy.md` dosyasındadır (#45, PR #58). Bu bölüm ya
 |---|---|---|---|---|
 | Yerel | Geliştirme, PR öncesi `verify.py`, Tur 1, API regresyonunun yerel provası | `docker compose`: MySQL 8.4 ve API. Otomatik testler adı `_test` ile biten ayrı bir veritabanında koşar (`_test` koruması, `services/api/tests/conftest.py`). Regresyon provası boş ve ayrı bir veritabanında (`hiveitu_regr`) yapıldı | `fake` (ağ yok) | Test stratejisi §7; `docs/qa/regression.md` §2 (PR #251); 23 Aralık'taki yerel elle koşular §4.4'tedir |
 | CI (GitHub Actions) | Her PR ve `main` push'u | `ci.yml` `backend` işi: `ubuntu-latest`, MySQL 8.4 servisi, `hiveitu_test`. `frontend` işi: pnpm kurulumu, üretilen tiplerin drift kontrolü, lint, typecheck, test ve web build. `e2e` işi (`Web E2E (Playwright · Chromium)`): yalnızca Chromium, Vite dev sunucusu, API `page.route` ile mock'lanır (veritabanı ve AI sağlayıcısı kullanılmaz); CI'da 2 yeniden deneme, hata olursa `test-results` artefaktı yüklenir | `fake` | `.github/workflows/ci.yml`; test stratejisi §8 |
-| Railway (prod) | Regresyonun resmî koşusu, kampüs saha testi, demo | `main`'de CI yeşil olunca `deploy.yml` API'yi (ve değiştiyse web'i) deploy eder; deploy sonrası `/api/v1/health` ve web `/version.json` yeni SHA ile kontrol edilir. Railway MySQL (8.4), Chroma volume'u `/data/chroma`. Ayrı bir test ortamı yoktur | `anthropic` (2026-12-15'ten beri; `AI_MONTHLY_TOKEN_BUDGET` 4000000) | `.github/workflows/deploy.yml`; `docs/deploy/railway.md` §3, §4; test stratejisi §7 |
+| Railway (prod) | Regresyonun resmî koşusu, kampüs saha testi, demo | `main`'de CI yeşil olunca `deploy.yml` API'yi (ve değiştiyse web'i) deploy eder; deploy sonrası `/api/v1/health` ve web `/version.json` yeni SHA ile kontrol edilir. Railway MySQL (8.4), Chroma volume'u `/data/chroma`. Ayrı bir test ortamı yoktur | `anthropic` (2026-12-15'ten beri; `AI_MONTHLY_TOKEN_BUDGET` 30000000 (24 Aralık'ta Railway panelinden okundu; 15 Aralık'ta 4000000 idi)) | `.github/workflows/deploy.yml`; `docs/deploy/railway.md` §3, §4; test stratejisi §7 |
 
 ### 2.2 Test Türleri ve Araçlar
 
