@@ -56,6 +56,12 @@ it.each(["light", "dark"] as const)("kutunun rengi kulüpten gelir, tonu temaya 
   expect(style.color).toBe(tone.primaryContrast);
 });
 
+it("kutu mobildeki gibi 48px; iki harf sığar", () => {
+  const style = getComputedStyle(within(renderList()).getByText("MK"));
+
+  expect([style.width, style.height]).toEqual(["48px", "48px"]);
+});
+
 it("harita panelinde tarih görünür, yer tekrarlanmaz", () => {
   const link = renderList({ withDate: true, showLocation: false });
 
