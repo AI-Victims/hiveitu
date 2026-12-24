@@ -53,7 +53,7 @@ QUOTE_MAX = 200
 
 # ADR-0005 §3: eşik altında LLM çağrılmadan dönen sabit yanıt.
 NOT_COVERED_ANSWER = "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı."
-PROMPT_PATH = Path(__file__).parent / "prompts" / "v2_answer.md"
+PROMPT_PATH = Path(__file__).parent / "prompts" / "v3_answer.md"
 
 # #358: `[ai]` bölümünün başlığı. Prompt modelden `### …` ister; cevapta küçük biçim farklarıyla
 # gelebilir (`##`, `**…**`, `**### …**`, `_…_`, `:`). Kod bu sabit biçimle yeniden yazar: web'in
@@ -411,7 +411,7 @@ def _format_lines(sections: dict[str, str], commands: Commands | None) -> str:
 def build_prompt(
     question: str, retrieval: Retrieval, commands: Commands | None = None
 ) -> tuple[str, str]:
-    """`(system, user)` mesajları (`prompts/v2_answer.md`).
+    """`(system, user)` mesajları (`prompts/v3_answer.md`).
 
     Soru `<soru>` etiketinde veri olarak gider. Soru olmadan `[slayt N]` istendiyse (#358) onun
     yerine sabit bir görev metni `<gorev>` etiketinde gider; bu etikete kullanıcı metni girmez.
