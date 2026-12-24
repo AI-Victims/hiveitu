@@ -29,7 +29,11 @@ export function CourseCodeBadge({ code }: { code: string }) {
         };
       }}
     >
-      <Typography variant="body2" noWrap sx={{ maxWidth: "100%", fontWeight: "fontWeightBold", lineHeight: 1.2 }}>
+      <Typography
+        variant={letters.length > 3 ? "caption" : "body2"}
+        noWrap
+        sx={{ maxWidth: "100%", fontWeight: "fontWeightBold", lineHeight: 1.2 }}
+      >
         {letters}
       </Typography>
       {number ? (
