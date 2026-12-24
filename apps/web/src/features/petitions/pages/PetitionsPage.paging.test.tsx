@@ -266,3 +266,43 @@ describe("boş türler (#464)", () => {
     expect(screen.getByRole("status").textContent).toBe("");
   });
 });
+
+describe("boş listede rol sonradan gelince (#464)", () => {
+  /** `/users/me` yanıtını elle verilene kadar bekletir. */
+  function holdRole() {
+    let answer!: (value: never) => void;
+    const role = new Promise<never>((resolve) => (answer = resolve));
+    stored = [];
+    vi.mocked(api.GET).mockImplementation(((path: string) =>
+      path === "/api/v1/users/me"
+        ? role
+        : Promise.resolve(reply({ items: [], next_cursor: null }))) as never);
+    return (value: unknown) => act(async () => answer(value as never));
+  }
+
+  it("boş durum tek seferde, düğmesiyle gelir; metin iki kez duyurulmaz", async () => {
+    const answer = holdRole();
+    open();
+    await waitFor(() => expect(api.GET).toHaveBeenCalledWith("/api/v1/users/me"));
+
+    expect(screen.getByLabelText("Dilekçeler yükleniyor")).toBeTruthy();
+    expect(screen.queryByText("Henüz dilekçe yok")).toBeNull();
+
+    await answer(reply({ roles: ["student"] }));
+
+    expect(await screen.findByText("Henüz dilekçe yok")).toBeTruthy();
+    expect(screen.getByText("Dilekçe yaz")).toBeTruthy();
+    expect(screen.queryByLabelText("Dilekçeler yükleniyor")).toBeNull();
+  });
+
+  it("rol alınamazsa boş durum düğmesiz görünür, yükleniyor'da takılmaz", async () => {
+    const answer = holdRole();
+    open();
+    await waitFor(() => expect(api.GET).toHaveBeenCalledWith("/api/v1/users/me"));
+
+    await answer({ error: { error: { code: "X", message: "x" } }, response: new Response(null, { status: 503 }) });
+
+    expect(await screen.findByText("Henüz dilekçe yok")).toBeTruthy();
+    expect(screen.queryByText("Dilekçe yaz")).toBeNull();
+  });
+});
