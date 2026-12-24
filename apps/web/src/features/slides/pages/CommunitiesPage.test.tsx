@@ -43,7 +43,7 @@ describe("CommunitiesPage", () => {
   it("shows an explanatory empty state", async () => {
     routeGet(api.GET, { [MINE]: () => ok({ items: [], next_cursor: null }) });
     renderSlides("/slides");
-    expect(await screen.findByText(/henüz bir ders topluluğuna üye değilsiniz/i)).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Henüz bir ders topluluğuna üye değilsiniz" })).toBeTruthy();
     expect(screen.getByTestId("empty-illustration-slides")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Derslere göz at" }).getAttribute("href")).toBe("/courses");
   });
@@ -178,7 +178,7 @@ describe("CommunitiesPage", () => {
 
     it.each([
       ["loading", () => new Promise(() => {}), () => screen.findByLabelText("Yükleniyor")],
-      ["empty", () => ok({ items: [], next_cursor: null }), () => screen.findByText(/üye değilsiniz/)],
+      ["empty", () => ok({ items: [], next_cursor: null }), () => screen.findByRole("heading", { name: /üye değilsiniz/ })],
       ["failed", () => fail(400, "VALIDATION_ERROR"), () => screen.findByRole("button", { name: "Tekrar dene" })],
     ])("can search while my courses are %s, without a heading for them", async (_state, mine, findState) => {
       routeGet(api.GET, { [MINE]: mine, [COURSES]: () => ok({ items: [found], next_cursor: null }) });
