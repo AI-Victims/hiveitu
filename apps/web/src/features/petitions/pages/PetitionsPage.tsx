@@ -181,7 +181,12 @@ export function PetitionsPage() {
           onRetry={() => void petitions.refetch()}
         />
       ) : petitions.data.items.length === 0 ? (
-        <EmptyPetitions title={emptyTitle(type, courseId)} newPath={`${basePath}/new`} />
+        <EmptyPetitions
+          // Boş süzgeçler arasında metin aynı kalabilir; anahtar yeniden duyurulmasını sağlar.
+          key={`${type}-${courseId}`}
+          title={emptyTitle(type, courseId)}
+          newPath={`${basePath}/new`}
+        />
       ) : (
         <Stack spacing={1.5} component="section" aria-label="Dilekçe listesi">
           {petitions.data.items.map((petition) => (

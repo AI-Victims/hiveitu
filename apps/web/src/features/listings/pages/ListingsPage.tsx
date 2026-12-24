@@ -177,6 +177,8 @@ function ListingsContent() {
           </Alert>
         ) : items.length === 0 ? (
           <EmptyState
+            // Boş süzgeçler arasında metin aynı kalabilir; anahtar yeniden duyurulmasını sağlar.
+            key={category ?? "all"}
             illustration="listings"
             title={category ? "Bu kategoride yaklaşan ilan yok" : "Henüz yaklaşan ilan yok"}
             description={

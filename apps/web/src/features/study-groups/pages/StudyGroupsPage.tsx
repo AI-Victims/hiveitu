@@ -419,6 +419,8 @@ export function StudyGroupsPage({ client = api }: StudyGroupsPageProps) {
                   </Alert>
                 ) : communityGroups.length === 0 ? (
                   <EmptyState
+                    // Boş topluluklar arasında metin aynı kalır; anahtar yeniden duyurulmasını sağlar.
+                    key={selectedCommunityId}
                     illustration="study-groups"
                     title="Bu toplulukta henüz çalışma grubu yok"
                     description={

@@ -113,6 +113,8 @@ export function EventCalendar({ weekStart, onWeekChange, scope }: EventCalendarP
         </Alert>
       ) : sections.length === 0 ? (
         <EmptyState
+          // Boş haftalar arasında metin aynı kalır; anahtar yeniden duyurulmasını sağlar.
+          key={`${scope}-${weekStart.getTime()}`}
           illustration="events"
           title={EMPTY_TITLE[scope]}
           headingLevel="h3"
