@@ -59,7 +59,7 @@ Backend ve MySQL tek komutla açılır (WBS-13.1). Gereken: [Docker Desktop](htt
 docker compose up -d --build      # ilk seferde imaj build edilir (birkaç dakika sürebilir)
 docker compose ps                 # db: "Up (healthy)", api: "Up" olmalı
 curl http://localhost:8000/api/v1/health
-# {"status":"ok","version":"0.1.0","env":"dev"}
+# {"status":"ok","version":"1.0.0","env":"dev"}
 ```
 Tarayıcıda http://localhost:8000/docs açılmalı (Swagger).
 
