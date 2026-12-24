@@ -71,6 +71,6 @@ railway ssh --service api -- python scripts/manage_users.py set-roles <email> st
   menüler için sayfayı yenilemek yeterli olabilir.
 - Prod'da rol atayan kişi, kime hangi rolü verdiğini ilgili PR'a ya da issue'ya yazar.
 - Ayrı bir staging ortamı yok: test turları ve regresyon testleri prod'da yapılır ve test
-  hesapları da prod'da açılır. Sürümden önce veritabanı sıfırlanır ve yalnızca seed verisi
-  yüklenir (ADR-0012 taslağı, #80; Test Strategy §7, #58). İlk admin sıfırlamadan sonra
-  yeniden atanır.
+  hesapları da prod'da açılır. Sürümden önce veritabanı sıfırlanmaz (karar
+  2026-12-24, ADR-0012 §1, #479): test içerikleri kaldırılır, test hesapları askıya alınır (#39).
+  Demo hesaplarına dokunulmaz; admin ve diğer roller olduğu gibi kalır.

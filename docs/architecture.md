@@ -189,7 +189,7 @@ flowchart LR
   - Ardından `verify-web`, `/version.json`'ın yeni commit'i döndürdüğünü; `settings-web` ise healthcheck ayarını kontrol eder.
 - **Geri alma:** M-01 yapar, yedeği M-05. Railway'de önceki deploy yeniden çalıştırılır (ADR-0012 §3.5). Adımlar ve secret değişikliği: `docs/deploy/railway.md` §10.
 - **AI sağlayıcısı:** Prod'da yalnızca Claude var, Gemini anahtarı tanımlı değil. Claude çalışmazsa yedek sağlayıcı yoktur: dilekçe taslağı ve yeni slayt soruları `503` döner, moderasyon kontrolü `unchecked` kalır (ADR-0012 §5.2).
-- **Yedekleme:** Veritabanı ve Chroma volume'ü yedeklenmez. Bu bilinen ve kabul edilmiş bir risktir: sürümden önce veritabanı sıfırlanıp seed ile kurulur (ADR-0012).
+- **Yedekleme:** Veritabanı ve Chroma volume'ü yedeklenmez. Bu bilinen ve kabul edilmiş bir risktir. Veritabanı sürümden önce sıfırlanmaz; yalnızca test kalıntıları temizlenir ve temizlikten önce veritabanının bir kopyası alınır (ADR-0012 §1, #479). Bu kopya Chroma'yı ve sonradan yazılan veriyi kapsamaz.
 - **Yerel geliştirme:** `docker compose up -d` MySQL'i ve API'yi başlatır.
 
 ## 9. Mimari Karar Kayıtları (ADR) Dizini

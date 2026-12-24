@@ -148,7 +148,9 @@ WBS-14.4'teki coverage raporunda yayımlanır. Eşik olmasa da `AGENTS.md` altı
   - Railway ortamında her test kaydına test edilen commit SHA'sı yazılır (§9). Yayındaki SHA,
     `GET /api/v1/health` yanıtındaki `commit` alanından okunur (#100, #88).
   - Railway'de ayrı bir test ortamı yoktur; test verisi canlı veritabanına yazılır.
-    Sürüm öncesinde (Q-04, #39) veritabanı sıfırlanır ve yalnızca seed verisi yüklenir.
+    Sürüm öncesinde veritabanı sıfırlanmaz (karar 2026-12-24, ADR-0012 §1, #479). Test kalıntıları
+    Q-04'te (#39) temizlenir: test içerikleri kaldırılır, test hesapları askıya alınır, demo
+    hesaplarına dokunulmaz.
 
 ## 8. CI ve Yerel Doğrulama
 
