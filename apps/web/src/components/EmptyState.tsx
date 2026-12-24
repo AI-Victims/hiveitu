@@ -1,5 +1,5 @@
 import { Box, Stack, Typography } from "@mui/material";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import communitiesImage from "./empty-state/communities.svg";
 import eventsImage from "./empty-state/events.svg";
@@ -19,6 +19,43 @@ export const EMPTY_ILLUSTRATIONS = {
   events: eventsImage,
 } as const;
 
+/** Ekran okuyucunun boş duyuru alanını tanıması için beklenen süre. */
+const ANNOUNCE_DELAY_MS = 150;
+/** Duyurulan metin sonra silinir; sayfada gezinen kullanıcı aynı metne iki kez rastlamaz. */
+const ANNOUNCE_CLEAR_MS = 7000;
+
+const screenReaderOnly = {
+  position: "absolute",
+  width: "1px",
+  height: "1px",
+  overflow: "hidden",
+  clipPath: "inset(50%)",
+  whiteSpace: "nowrap",
+} as const;
+
+/**
+ * Metni ekran okuyucuya duyurur. Ekran okuyucu, metniyle birlikte eklenen `status` alanını
+ * atlayabiliyor (VoiceOver'da görüldü); bu yüzden alan boş eklenir, metin sonradan yazılır.
+ */
+function Announcement({ text }: { text: string }) {
+  const [announced, setAnnounced] = useState("");
+
+  useEffect(() => {
+    const show = setTimeout(() => setAnnounced(text), ANNOUNCE_DELAY_MS);
+    const clear = setTimeout(() => setAnnounced(""), ANNOUNCE_DELAY_MS + ANNOUNCE_CLEAR_MS);
+    return () => {
+      clearTimeout(show);
+      clearTimeout(clear);
+    };
+  }, [text]);
+
+  return (
+    <Box role="status" sx={screenReaderOnly}>
+      {announced}
+    </Box>
+  );
+}
+
 interface EmptyStateProps {
   illustration: keyof typeof EMPTY_ILLUSTRATIONS;
   title: string;
@@ -30,8 +67,8 @@ interface EmptyStateProps {
 
 /**
  * Tam sayfa boş ekran (#464): çizim, başlık, açıklama ve isteğe bağlı düğme.
- * Hata ve yükleniyor durumları için kullanılmaz. Çizim süstür, ekran okuyucu atlar; metin
- * `status` olduğu için süzgeç değişip liste boşalınca duyurulur.
+ * Hata ve yükleniyor durumları için kullanılmaz. Çizim süstür, ekran okuyucu atlar; süzgeç
+ * değişip liste boşalınca başlık ve açıklama duyurulur.
  */
 export function EmptyState({
   illustration,
@@ -41,7 +78,7 @@ export function EmptyState({
   headingLevel = "h2",
 }: EmptyStateProps) {
   return (
-    <Stack alignItems="center" spacing={2} sx={{ py: 3, px: 1, textAlign: "center" }}>
+    <Stack alignItems="center" spacing={2} sx={{ position: "relative", py: 3, px: 1, textAlign: "center" }}>
       <Box
         component="img"
         src={EMPTY_ILLUSTRATIONS[illustration]}
@@ -51,7 +88,7 @@ export function EmptyState({
         data-testid={`empty-illustration-${illustration}`}
         sx={{ display: "block", width: 224, maxWidth: "100%", height: "auto" }}
       />
-      <Box role="status" sx={{ maxWidth: 420, overflowWrap: "anywhere" }}>
+      <Box sx={{ maxWidth: 420, overflowWrap: "anywhere" }}>
         {/* Tema yalnızca h2'yi kalın yapar; h3 de aynı görünsün. */}
         <Typography variant="h6" component={headingLevel} sx={{ fontWeight: "fontWeightBold" }}>
           {title}
@@ -63,6 +100,7 @@ export function EmptyState({
         ) : null}
       </Box>
       {action}
+      <Announcement text={description ? `${title}. ${description}` : `${title}.`} />
     </Stack>
   );
 }
