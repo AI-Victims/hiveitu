@@ -1065,7 +1065,7 @@
   - Dilekçenin uygulamadaki başlığı ve metni PDF sayfasında yoktur.
 - **Not:** Dilekçeyi açan kişi de PDF'i almak için önce imzalar. Teslim edilen Requirements Specification v1.1'de (FR-16) PDF
   yalnızca dilekçeyi açana verilir ve dilekçe metnini içerir; bu senaryo #500 ve #505 ile değişen hâli sınar.
-  24 Aralık 2026'dan önceki sonuç kayıtları #500 öncesi sürümdendir.
+  Yeni PDF'le ilk sonuç 24 Aralık 2026'dadır (canlı web, geçti); daha önceki kayıtlar #500 öncesi sürümdendir.
 
 ### US-11 — İlanlar (P2)
 
