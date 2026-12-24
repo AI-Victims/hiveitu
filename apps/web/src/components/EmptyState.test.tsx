@@ -26,10 +26,12 @@ describe("EmptyState", () => {
   });
 
   it("açıklama ve düğme verilmezse yalnızca başlığı gösterir", () => {
-    render(<EmptyState illustration="notifications" title="Henüz bildiriminiz yok" />);
+    const { container } = render(
+      <EmptyState illustration="notifications" title="Henüz bildiriminiz yok" />,
+    );
 
     expect(screen.getByRole("heading", { name: "Henüz bildiriminiz yok" })).toBeTruthy();
-    expect(screen.queryByText(/ilanı/)).toBeNull();
+    expect(container.textContent).toBe("Henüz bildiriminiz yok");
     expect(screen.queryByRole("button")).toBeNull();
   });
 
