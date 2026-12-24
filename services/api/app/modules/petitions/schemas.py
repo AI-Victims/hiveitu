@@ -82,6 +82,9 @@ class PetitionCreate(_PetitionCourse):
 
 class PetitionPdfLinkOut(BaseModel):
     path: str = Field(description="API kökenine göre yol; giriş başlığı olmadan tarayıcıda açılır.")
+    token: str = Field(
+        description="Yolun sonundaki anahtar; web görüntüleyicisi adresinde kullanır."
+    )
     expires_at: datetime
 
 

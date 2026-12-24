@@ -357,7 +357,9 @@ def create_pdf_link(db: Session, user_id: int, petition_id: int) -> PetitionPdfL
     petition, _ = _signed_petition(db, user_id, petition_id)
     expires_at = _now().replace(microsecond=0) + PDF_LINK_TTL
     token = create_pdf_token(user_id=user_id, petition_id=petition.id, expires_at=expires_at)
-    return PetitionPdfLinkOut(path=f"/api/v1/petitions/pdf/{token}", expires_at=expires_at)
+    return PetitionPdfLinkOut(
+        path=f"/api/v1/petitions/pdf/{token}", token=token, expires_at=expires_at
+    )
 
 
 def open_pdf_link(db: Session, token: str) -> tuple[str, bytes]:

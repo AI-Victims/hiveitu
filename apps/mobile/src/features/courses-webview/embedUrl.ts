@@ -31,6 +31,14 @@ export function buildEmbedUrl(webBaseUrl: string, path: string): string {
   return new URL(path, webBaseUrl).toString();
 }
 
+/**
+ * Dilekçe PDF'ini tarayıcıda gösteren web sayfası (#499). Kısa ömürlü PDF anahtarı `#`
+ * sonrasındadır: web sunucusuna gönderilmez.
+ */
+export function buildPetitionPdfUrl(webBaseUrl: string, token: string): string {
+  return `${buildEmbedUrl(webBaseUrl, "/embed/petitions/pdf")}#${token}`;
+}
+
 /** Açık WebView'ı bir adrese götüren betik; `source` değişmediğinde sayfayı bu açar (#472). */
 export function openUrlScript(url: string): string {
   return `window.location.assign(${JSON.stringify(url)}); true;`;

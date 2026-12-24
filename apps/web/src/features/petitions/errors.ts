@@ -96,6 +96,9 @@ export function getErrorMessage(err: unknown, fallback = FALLBACK_ERROR_MESSAGE)
 export function getPdfErrorMessage(err: unknown): string {
   if (err instanceof PetitionApiError) {
     if (err.status === 403) return "PDF'i almak için önce dilekçeyi imzalayın.";
+    if (err.code === "PDF_LINK_INVALID") {
+      return "PDF bağlantısının süresi dolmuş. Dilekçe sayfasından yeniden açın.";
+    }
     if (err.status === 404) return "Dilekçe bulunamadı. Silinmiş olabilir.";
     if (err.status === 409 || err.status === 422) {
       return "PDF şu an oluşturulamadı. Sayfayı yenileyip tekrar deneyin.";

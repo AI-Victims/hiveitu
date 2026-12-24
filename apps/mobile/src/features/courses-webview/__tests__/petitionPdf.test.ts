@@ -3,38 +3,34 @@ import { Linking } from "react-native";
 import { PDF_ERROR_MESSAGE, PDF_NETWORK_ERROR_MESSAGE, openPetitionPdf } from "../petitionPdf";
 
 const mockPost = jest.fn();
-const mockBaseUrl = jest.fn();
-jest.mock("@/lib/api", () => ({
-  getApi: () => ({ POST: mockPost }),
-  getApiBaseUrl: () => mockBaseUrl(),
-}));
+jest.mock("@/lib/api", () => ({ getApi: () => ({ POST: mockPost }) }));
+
+const originalWebUrl = process.env.EXPO_PUBLIC_WEB_URL;
+afterAll(() => {
+  process.env.EXPO_PUBLIC_WEB_URL = originalWebUrl;
+});
 
 let openURL: jest.SpyInstance;
 
 beforeEach(() => {
   jest.resetAllMocks();
   openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
-  mockBaseUrl.mockReturnValue("https://api.example");
+  process.env.EXPO_PUBLIC_WEB_URL = "https://web.example";
   mockPost.mockResolvedValue({
-    data: { path: "/api/v1/petitions/pdf/anahtar", expires_at: "2026-12-24T20:00:00Z" },
+    data: { path: "/api/v1/petitions/pdf/anahtar", token: "anahtar", expires_at: "2026-12-24T20:00:00Z" },
     response: { ok: true, status: 201 },
   });
 });
 
-test.each(["https://api.example", "https://api.example/"])(
-  "bağlantıyı mobil oturumla alır ve tarayıcıda açar (%s; FR-16, #499)",
-  async (baseUrl) => {
-    mockBaseUrl.mockReturnValue(baseUrl);
+test("anahtarı mobil oturumla alır, web'in PDF sayfasını tarayıcıda açar (FR-16, #499)", async () => {
+  await openPetitionPdf(5);
 
-    await openPetitionPdf(5);
-
-    expect(mockPost).toHaveBeenCalledWith("/api/v1/petitions/{petition_id}/pdf-link", {
-      params: { path: { petition_id: 5 } },
-    });
-    expect(openURL).toHaveBeenCalledTimes(1);
-    expect(openURL).toHaveBeenCalledWith("https://api.example/api/v1/petitions/pdf/anahtar");
-  },
-);
+  expect(mockPost).toHaveBeenCalledWith("/api/v1/petitions/{petition_id}/pdf-link", {
+    params: { path: { petition_id: 5 } },
+  });
+  expect(openURL).toHaveBeenCalledTimes(1);
+  expect(openURL).toHaveBeenCalledWith("https://web.example/embed/petitions/pdf#anahtar");
+});
 
 test("sunucunun Türkçe hata mesajını gösterir, tarayıcıyı açmaz", async () => {
   mockPost.mockResolvedValue({

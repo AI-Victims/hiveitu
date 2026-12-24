@@ -260,7 +260,9 @@ def test_invalid_petition_id_is_422(as_creator) -> None:
 def _link(client: TestClient, petition_id: int) -> str:
     response = client.post(f"{API}/{petition_id}/pdf-link")
     assert response.status_code == 201, response.text
-    return response.json()["path"]
+    link = response.json()
+    assert link["path"] == f"{API}/pdf/{link['token']}"
+    return link["path"]
 
 
 def test_link_opens_the_signers_copy_without_a_login(
