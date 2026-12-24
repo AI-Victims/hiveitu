@@ -93,12 +93,11 @@ async function renderScreen() {
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
   // Sekme odağı (`useFocusEffect`) için gezinme bağlamı gerekir. `Stack`, sekmeler gibi ekranı
-  // başka sayfaya geçince de mount'lu tutar; `other` geri dönüş testleri için.
+  // başka sayfaya geçince de mount'lu tutar.
   return renderRouter(
     {
       _layout: () => <Stack screenOptions={{ headerShown: false }} />,
       index: ProfileScreen,
-      other: () => null,
       "profile/badges": () => null,
     },
     { initialUrl: "/", wrapper },
@@ -261,7 +260,7 @@ test("sekmeye dönünce profil yenilenir (#293 inceleme 4)", async () => {
   await screen.findByText("Henüz bir topluluğa üye değilsiniz.");
 
   current.profile = profile();
-  await act(async () => router.push("/other"));
+  await act(async () => router.push("/profile/badges"));
   await act(async () => router.back());
 
   expect(await screen.findByText("YZK · Yapay Zekâ Kulübü")).toBeOnTheScreen();
