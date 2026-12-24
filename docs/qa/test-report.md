@@ -539,7 +539,7 @@ Toplam: **200/200 kontrol geçti, 0 bulgu.**
 
 ## 7. Bulunan Hatalar
 
-Durumlar 23 Aralık 2026'da, #452 ve #484 24 Aralık'ta GitHub'dan okunmuştur. Hata issue'larında önem derecesi etiketi **yoktur**; bu yüzden
+Durumlar 23 Aralık 2026'da, #452, #484 ve #489 24 Aralık'ta GitHub'dan okunmuştur. Hata issue'larında önem derecesi etiketi **yoktur**; bu yüzden
 aşağıdaki bütün dereceler test stratejisi §12 tanımlarına göre **öneridir**, #50 triyajında kesinleşir. Tur 1'de
 (7 Aralık, 65/65) hata bulunmadı (PR #99, #48). "Kapandı" issue'nun kapandığını gösterir; B1, B2, #399 ve #452 (§4.4, iPhone) dışındakiler için
 bu raporda ayrı bir yeniden test kaydı yoktur.
@@ -551,7 +551,7 @@ bu raporda ayrı bir yeniden test kaydı yoktur.
 | B1 | Uygulamanın INFO logları yazılmıyordu; MT-US08-03, MT-US09-02 ve MT-US09-03'ün log kontrolleri yerel provada kaldı | Orta | Düzeltildi (#252, PR #257, 15 Aralık). Log satırları Railway'de 17 ve 21 Aralık koşularında görüldü | `regression.md` §6; §4.3 |
 | B2 | MT-US09-03: saklanan cevap Railway'de 1,09 sn (hedef ≤ 1 sn), süre istemci tarafında | Düşük | Kabul edildi, issue açılmadı. 21 Aralık'ta 0,10 sn ile geçti | `regression.md` §6; §4.3 |
 | AI-10s | `[ai]` komutlu istekler 10 sn'yi aşabiliyor (yerel r5'te 11,06 sn); canlıda tek ölçüm 5,3 sn | Orta | **Açık** (#484) | §6.1 |
-| SAHA-1 | Merkezi Derslik B kapısında check-in yaklaşık 3–4 kez reddedildi, sonraki denemede kabul edildi. Mesafe kaydedilmedi. Olası neden konumun geç güncellenmesi; **doğrulanmadı** | Orta | **Açık**; issue açılmadı | §6.2; PR #486 |
+| SAHA-1 | Merkezi Derslik B kapısında check-in yaklaşık 3–4 kez reddedildi, sonraki denemede kabul edildi. Mesafe kaydedilmedi. Olası neden konumun geç güncellenmesi; **doğrulanmadı** | Orta | **Açık** (#489) | §6.2; PR #486 |
 
 ### Issue olarak açılan hatalar
 
@@ -560,6 +560,7 @@ bu raporda ayrı bir yeniden test kaydı yoktur.
 | #261 | Slayt araması aralıklı olarak `SLIDES_INDEX_UNAVAILABLE` veriyor; nedeni bilinmiyor. Yalnızca yerel koşularda görüldü | Orta | **Açık** |
 | #445 | Test betiği (`regresyon_api.py`): yeni hesaplarla hazırlıkta `409 CLUB_ROLE_MANAGED` | Düşük | **Açık** |
 | #484 | Slayt asistanı: `[ai]` komutlu istekler 10 sn'yi aşabiliyor (NFR-04; AI-10s) | Orta | **Açık** |
+| #489 | Merkezi Derslik B kapısında check-in ilk denemelerde reddedildi (SAHA-1); neden **doğrulanmadı** | Orta | **Açık** |
 | #452 | Mobil: Dersler sekmesinde dilekçe PDF'i inmiyor (FR-16) | Orta | Kapandı (PR #456); iPhone'da indi, Android'de denenmedi (§4.4) |
 | #399 | Prod'da `/docs` açıktı, güvenlik başlıkları yoktu (#37 bulgusu) | Orta | Kapandı (PR #401); 22 Aralık'ta prod'da doğrulandı (§6.2) |
 | #426 | Web: oturum açıkken giriş sayfası yeniden giriş formu gösteriyor | Orta | Kapandı (22 Aralık) |
@@ -580,7 +581,7 @@ bu raporda ayrı bir yeniden test kaydı yoktur.
 `bug` etiketi taşımayan ama bilinen bir eksik: katalogdaki bir ders için "açılmayan ders" dilekçesi açılabiliyor
 (`422 COURSE_IN_CATALOG` dönmüyor; #340, #159, ikisi de açık).
 
-§4.4'te bildirilen elle koşularda kaydedilen hata #452'dir. Uçak modundaki takılma PR #456 birleşmeden önce düzeltildiği için ayrı issue açılmadı. Kampüs saha testinin bulgusu yukarıdaki SAHA-1'dir. Maestro (#37) ve kullanılabilirlik (#49) için 24 Aralık itibarıyla sonuç bildirilmedi.
+§4.4'te bildirilen elle koşularda kaydedilen hata #452'dir. Uçak modundaki takılma PR #456 birleşmeden önce düzeltildiği için ayrı issue açılmadı. Kampüs saha testinin bulgusu yukarıdaki SAHA-1'dir (#489). Maestro (#37) ve kullanılabilirlik (#49) için 24 Aralık itibarıyla sonuç bildirilmedi.
 
 ## 8. İzlenebilirlik: FR → Kullanıcı Hikâyesi → Test
 
@@ -711,9 +712,9 @@ kayıtlarına göredir.
 | Kriter | Durum | Kanıt |
 |---|---|---|
 | Tüm P1 ve P2 senaryoları geçmiştir | kısmen | §4.3: 17 Aralık Railway API koşusunda 74 senaryonun 67'si geçti (7'si kısmi), 1'i kaldı (MT-US09-03; 21 Aralık'ta geçti), 5'i çalıştırılamadı, MT-US17-01 prod'da koşulmadı. §4.4: elle koşulan P1 web'de 14/58 (13 geçti, 1 kısmi), Android'de 7/48 (hepsi geçti), iOS'ta 2/48 (ikisi de kısmi); bu sayılar yerel koşuları da içerir (web'de 7'si ve Android'in tamamı yerel). Embed'de senaryo koşusu yok, yalnızca görünüm kontrolü var. Kampüs saha testi (§6.2) senaryo sayılarına dahil değil. MT-US13-03, MT-US15-01, MT-US15-02 ve 4 P2 senaryosunun (MT-US12-07, 08, MT-US14-03, 04) koşu kaydı yok (§5) |
-| Açık Kritik veya Yüksek hata yoktur | kısmen | §7: açık kayıtlar #261 (Orta), #484 (Orta) ve #445 (Düşük); ayrıca issue açılmamış SAHA-1 (Orta); Kritik ya da Yüksek olarak önerilen açık hata yok. Dereceler öneridir, #50 triyajında kesinleşmedi; koşulmayan senaryolardaki hatalar bilinmiyor |
+| Açık Kritik veya Yüksek hata yoktur | kısmen | §7: açık kayıtlar #261 (Orta), #484 (Orta), #489 (SAHA-1, Orta) ve #445 (Düşük); Kritik ya da Yüksek olarak önerilen açık hata yok. Dereceler öneridir, #50 triyajında kesinleşmedi; koşulmayan senaryolardaki hatalar bilinmiyor |
 | Backend coverage ≥ %70 | karşılandı | §3: %99,34 (CI #838, `8f02fd0`) |
-| Orta ve Düşük hatalar issue olarak açılmış ve triyajda kabul edilmiştir | kısmen | §7: açık hatalar #261, #445, #484 issue olarak kayıtlı; SAHA-1 için issue açılmadı; bu raporda triyaj kabul kaydı yok (#50 açık) |
+| Orta ve Düşük hatalar issue olarak açılmış ve triyajda kabul edilmiştir | kısmen | §7: açık hatalar issue olarak kayıtlı (#261, #445, #484, #489); bu raporda triyaj kabul kaydı yok (#50 açık) |
 | 18 Aralık'a kadar bitmemiş ve regresyondan geçmemiş Should hikâyeleri v1.0.0'a girmez | ekip cevabı bekliyor | §5: 7 P2 senaryosu regresyon betiğinde yoktu; MT-US11-02…04 sonradan yerel ortamda elle geçti (§4.4), MT-US12-07, 08 ve MT-US14-03, 04'ün koşu kaydı yok. İlgili Should hikâyelerinin v1.0.0'daki durumu için kayıtlı bir karar yok |
 
 ### Genel değerlendirme
@@ -732,7 +733,7 @@ kayıtlarına göredir.
 - Embed modu: yalnızca masaüstü genişliğinde görünüm kontrolü yapıldı; senaryo koşusu ve 360 px kontrolü yok; Web E2E
   embed modunu kapsamıyor (§4.4, §9 R10).
 - Maestro (#37) ve kullanılabilirlik (#49): 24 Aralık itibarıyla sonuç bildirilmedi.
-- Kampüste check-in: FR-33'ün tam karşılandığı söylenemez (SAHA-1); iOS'ta ve 18 lokasyonda saha denemesi yok; NFR-07
+- Kampüste check-in: FR-33'ün tam karşılandığı söylenemez (SAHA-1, #489); iOS'ta ve 18 lokasyonda saha denemesi yok; NFR-07
   bu testle doğrulanmadı (§6.2).
 - NFR-03 canlıda doğrulanmadı; iki yerel ölçüm eşiğin farklı taraflarında (§6.2). NFR-13 için veri yetersiz (§6.1).
 
