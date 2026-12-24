@@ -66,6 +66,10 @@ export function NotificationsPage() {
     }
   }
 
+  // Süzgeç yalnızca yüklenen bildirimlere bakar; okunmamışlar sonraki sayfalarda olabilir.
+  const mayHaveOlderUnread =
+    filter === "unread" && notifications.hasNextPage && unread.data !== 0;
+
   const actionError = markRead.error ?? markAllRead.error;
 
   return (
@@ -135,11 +139,28 @@ export function NotificationsPage() {
       ) : shown.length === 0 ? (
         <EmptyState
           illustration="notifications"
-          title={filter === "unread" ? "Okunmamış bildiriminiz yok" : "Henüz bildiriminiz yok"}
+          title={
+            mayHaveOlderUnread
+              ? "Yüklenen bildirimlerde okunmamış yok"
+              : filter === "unread"
+                ? "Okunmamış bildiriminiz yok"
+                : "Henüz bildiriminiz yok"
+          }
           description={
             filter === "unread"
               ? undefined
               : "Tartışma yanıtları, grup davetleri ve ilan değişiklikleri burada görünür."
+          }
+          action={
+            mayHaveOlderUnread ? (
+              <Button
+                variant="outlined"
+                onClick={() => void notifications.fetchNextPage()}
+                disabled={notifications.isFetchingNextPage}
+              >
+                {notifications.isFetchingNextPage ? "Yükleniyor…" : "Daha fazla yükle"}
+              </Button>
+            ) : undefined
           }
         />
       ) : (
