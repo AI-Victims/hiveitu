@@ -1,5 +1,5 @@
 /* @vitest-environment jsdom */
-import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../../../app/api";
@@ -79,6 +79,16 @@ describe("CourseSearch", () => {
     expect(link.getAttribute("href")).toBe("/slides/courses/42");
     expect(courseCalls()).toHaveLength(1);
     expect(courseCalls()[0]?.[1]).toEqual({ params: { query: { q: "blg", limit: 20 } } });
+  });
+
+  it("shows results like the course rows below, with the code badge (#466)", async () => {
+    withCourses(() => ok({ items: [course(42, "BLG 101E", "Bilgisayara Giriş")], next_cursor: null }));
+    renderSlides("/slides");
+    await type("blg");
+
+    // Kutu ada girmez: ekran okuyucu ders kodunu bir kez okur.
+    const link = await screen.findByRole("link", { name: "Bilgisayara Giriş BLG 101E" });
+    expect(within(link).getByTestId("course-code-badge").textContent).toBe("BLG101E");
   });
 
   it("does not let a late result replace the newer one", async () => {
