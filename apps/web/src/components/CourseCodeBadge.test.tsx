@@ -75,6 +75,19 @@ describe("CourseCodeBadge", () => {
     expect(screen.getByTestId("course-code-badge").getAttribute("aria-hidden")).toBe("true");
   });
 
+  it("dört harfli bölüm kodu kutuya sığsın diye küçük yazılır", () => {
+    render(
+      <ThemeProvider theme={createAppTheme("kehribar-light")}>
+        <CourseCodeBadge code="ÇĞÖM 499E" />
+        <CourseCodeBadge code="BLG 223E" />
+      </ThemeProvider>,
+    );
+    const size = (text: string) => getComputedStyle(screen.getByText(text)).fontSize;
+
+    expect(size("ÇĞÖM")).toBe(size("499E"));
+    expect(size("BLG")).not.toBe(size("223E"));
+  });
+
   it("numarasız kodda boş satır bırakmaz", () => {
     render(<CourseCodeBadge code="Seminer" />);
 
