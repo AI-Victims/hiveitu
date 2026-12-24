@@ -53,7 +53,7 @@ This document states what HiveITU must do and how well. Section 2 lists the func
 | FR-13 | T-04 | D-01, D-02 | The system shall let a student create and publish a petition of type quota increase or new section for a catalog course, or of type unoffered course, for which the student enters the course name or code and a reason. | Must | The petition appears in the petition list, and in the course community if the course has one. |
 | FR-14 | T-04 | D-01, D-02 | The system shall let a student sign a petition once and withdraw the signature, and show the current signature count. | Must | A second signature is refused; the count changes by one on each sign or withdraw. |
 | FR-15 | T-04 | D-01, D-02, D-04 | The system shall, on request, generate a draft petition text that the creator can edit before publishing. | Must | The draft is editable; the published text is the edited one. |
-| FR-16 | T-04 | D-01, D-02 | The system shall let the petition creator export the petition as a PDF with its text and signature count. | Should | The PDF shows the text and the current count. |
+| FR-16 | T-04 | D-01, D-02 | The system shall let every student who has signed a petition view and download it as a PDF with its text and signature count, the student's own signing date, name and email, and space for a handwritten signature. | Should | The PDF shows the text, the current count and only the requesting signer's details; students who have not signed cannot get it. |
 | FR-17 | T-04 | D-01, D-02 | The system shall create a community for an unoffered-course petition when its signatures reach the threshold set by an administrator, with the signers as members. | Must | Reaching the threshold creates the community with the signers as members. |
 | FR-18 | T-05 | D-01, D-02 | The system shall let a community member create a public or private study group in that community. | Must | The group appears in the community's group list. |
 | FR-19 | T-05 | D-01, D-02 | The system shall let a community member join a public group directly, and request to join a private group, which the owner accepts or rejects from the group page. | Must | Public joining is immediate; private membership starts only after acceptance. |
@@ -197,7 +197,7 @@ Activities of the same behavior on web and mobile share one user story. Technica
 | SC-01 | WBS-2.1, 2.2, 2.3 | US-03: As a student, I want to mark the courses I want and see their demand, so that I know which courses many students want. | FR-06–FR-08 |
 | SC-04 | WBS-3.1, 3.2, 3.3 | US-04: As a community member, I want to follow announcements and discussions whose new comments appear while I read, on web or mobile, so that I keep up with the course. | FR-09–FR-12, FR-39 |
 | SC-01, SC-02 | WBS-4.1, 4.2, 4.4 | US-05: As a student, I want to create and sign petitions with a drafted text, so that our demand reaches the department. | FR-13–FR-15, FR-17, FR-46 |
-| SC-01 | WBS-4.3 | US-06: As a petition creator, I want a PDF of the petition, so that I can submit it. | FR-16 |
+| SC-01 | WBS-4.3 | US-06: As a petition signer, I want a PDF of the petition with my details filled in, so that I only have to sign the printout and submit it. | FR-16 |
 | SC-04 | WBS-5.1, 5.2 | US-07: As a student, I want public and private study groups with invitations and join requests, so that I study with people I choose. | FR-18–FR-21 |
 | SC-05 | WBS-6.2 | US-08: As a moderator, I want to add and replace course documents, so that students can ask about them. | FR-22, FR-26 |
 | SC-03 | WBS-6.3, 6.4, 6.6 | US-09: As a student, I want answers from a course document with references, at once if the question was asked before, so that I prepare for exams quickly. | FR-23, FR-24, FR-27 |
@@ -233,7 +233,7 @@ The diagrams show user goals only; steps inside a use case are described in Sect
 ![Courses and petitions](uc-03.png)
 
 **Functionality covered:** T-02, T-04 / FR-06–FR-08, FR-13–FR-17, FR-46 / UC-03, UC-05, UC-06  
-**Diagram notes:** Drafting with AI (UC-05 A1) extends both kinds of petition; exporting a PDF (UC-05 A3) extends creating a petition.
+**Diagram notes:** Drafting with AI (UC-05 A1) extends both kinds of petition; exporting a PDF (UC-05 A3) extends signing a petition.
 
 #### 3.3.4 Functionality-Specific Use Case Diagram — Communities and Study Groups
 
@@ -458,7 +458,7 @@ The student is logged in.
   1. A signer withdraws the signature.
   2. The count decreases; the use case ends.
 - **A3 — Export (branches from step 5):**
-  1. The creator exports the petition as a PDF.
+  1. A signer views or downloads the petition as a PDF with their signing date, name and email.
   2. The use case ends.
 
 **Exception / error flows (if applicable):**

@@ -1580,21 +1580,24 @@ def us05_05() -> None:
         restore_threshold(old)
 
 
-@scenario("MT-US06-01", "P2", "Dilekçe sahibi PDF'i indirir")
+@scenario("MT-US06-01", "P2", "İmzalayan kendi PDF'ini indirir")
 def us06_01() -> None:
     if "unoffered" not in R.data:
         raise Skip("MT-US05-04 çalışmadı (iki imzalı dilekçe yok)")
     pid, _ = R.data["unoffered"]
+    b = U("ogrenci-b")
+    expect_status("1. ogrenci-b: imzayı geri çek", b.delete(f"/petitions/{pid}/signature"), 204)
     expect_err(
-        "1. ogrenci-b: PDF",
-        U("ogrenci-b").get(f"/petitions/{pid}/pdf"),
+        "1. ogrenci-b: imzasız PDF",
+        b.get(f"/petitions/{pid}/pdf"),
         403,
-        "PETITION_NOT_CREATOR",
+        "PETITION_NOT_SIGNED",
     )
-    r = U("ogrenci-a").get(f"/petitions/{pid}/pdf")
+    expect_status("2. ogrenci-b: imzala", b.put(f"/petitions/{pid}/signature"), 200)
+    r = b.get(f"/petitions/{pid}/pdf")
     ok = r.status_code == 200 and r.content.startswith(b"%PDF")
     check(
-        "2. ogrenci-a: PDF",
+        "2. ogrenci-b: PDF",
         "200, application/pdf",
         f"{r.status_code} {r.headers.get('content-type')}",
         ok,
@@ -1610,12 +1613,22 @@ def us06_01() -> None:
     except ImportError:
         manual("3. PDF metni", "pypdf kurulu değil")
         return
-    p = U("ogrenci-a").get(f"/petitions/{pid}").json()
+    p = b.get(f"/petitions/{pid}").json()
     check(
         "3. Metin ve imza sayısı PDF'te",
         f"'{p['title']}', '2'",
         f"başlık={'var' if p['title'] in text else 'YOK'}, imza={'2' in text}",
         p["title"] in text and str(p["signature_count"]) in text,
+    )
+    check(
+        "3. İmza tarihi, e-posta ve imza alanı; başkasının e-postası yok",
+        f"'İmza tarihi:', '{b.email}', 'İmza:'",
+        f"tarih={'İmza tarihi:' in text}, e-posta={b.email in text}, "
+        f"diğer={U('ogrenci-a').email in text}",
+        "İmza tarihi:" in text
+        and b.email in text
+        and "İmza:" in text
+        and U("ogrenci-a").email not in text,
     )
     check(
         "3. Türkçe karakterler",

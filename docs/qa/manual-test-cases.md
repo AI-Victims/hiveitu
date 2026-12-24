@@ -173,7 +173,7 @@
 | MT-US03-07 | Şube seçmeden eklemek yalnızca talep sayısını artırır | — | FR-07, FR-08; UC-03 | P2 | ✓ | ✓ | ✓ |
 | MT-US03-08 | Aynı dersi aynı anda iki kez eklemek tek kayıt bırakır | — | FR-07, FR-08; UC-03 | P2 | ✓ | ✓ | ✓ |
 | MT-US04-08 | Topluluğa iki kez katılmak tek üyelik bırakır | — | FR-09; UC-04 | P2 | ✓ | ✓ | ✓ |
-| MT-US06-01 | Dilekçe sahibi metni ve güncel imza sayısını içeren PDF'i indirir | — | FR-16; UC-05 A3 | P2 | ✓ | ✓ | ✓ |
+| MT-US06-01 | İmzalayan, kendi imza tarihi, adı ve e-postası yazan PDF'i görüntüler ve indirir | — | FR-16; UC-05 A3 | P2 | ✓ | ✓ | ✓ |
 | MT-US11-02 | İlan oluşturulur ve kategoriye göre filtrelenir | — | FR-28; UC-10 | P2 | ✓ | ✓ | ✓ |
 | MT-US11-03 | Geçmiş saatli ilan yayımlanmaz | — | FR-28; UC-10 E2 | P2 | ✓ | ✓ | ✓ |
 | MT-US11-04 | İlan düzenlenir ve iptal edilir | — | FR-28; UC-10 A2 | P2 | ✓ | ✓ | ✓ |
@@ -1048,16 +1048,18 @@
 
 ### US-06 — Dilekçe PDF'i (P2)
 
-#### MT-US06-01 — Dilekçe sahibi metni ve güncel imza sayısını içeren PDF'i indirir
+#### MT-US06-01 — İmzalayan, kendi imza tarihi, adı ve e-postası yazan PDF'i görüntüler ve indirir
 
-- **Ön koşul:** `ogrenci-a`'nın en az iki imzalı, yayımlanmış bir dilekçesi var.
+- **Ön koşul:** `ogrenci-a`'nın yayımlanmış bir dilekçesi var; `ogrenci-a` dilekçeyi imzalamış, `ogrenci-b` imzalamamış.
 - **Adımlar:**
-  1. `ogrenci-b` ile dilekçeyi aç ve PDF indirme seçeneğini ara.
-  2. `ogrenci-a` ile dilekçeyi aç ve PDF olarak indir.
+  1. `ogrenci-b` ile dilekçeyi aç ve PDF seçeneklerini ara.
+  2. `ogrenci-b` ile imzala; PDF'i görüntüle ve indir (mobilde yalnızca indir).
   3. PDF'i aç.
+  4. `ogrenci-b` ile imzayı geri çek.
 - **Beklenen sonuç:**
-  - 1. adımda `ogrenci-b` için PDF indirme seçeneği yoktur.
+  - 1. ve 4. adımda `ogrenci-b` için PDF seçeneği yoktur.
   - 3. adımda PDF, yayımlanan dilekçe metnini ve sayfadaki güncel imza sayısını içerir. Türkçe karakterler doğru görünür.
+  - PDF'in üstünde `ogrenci-b`'nin imza tarihi, altında adı, e-postası ve boş imza alanı vardır. `ogrenci-a`'nın e-postası yoktur.
 
 ### US-11 — İlanlar (P2)
 
