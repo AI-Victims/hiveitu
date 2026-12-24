@@ -441,6 +441,11 @@ describe("dilekçe PDF'i (FR-16, #452)", () => {
     alert.mockRestore();
   });
 
+  test("Android'de adres yalnızca köken gelse de PDF'i indirir (#493)", async () => {
+    await requestPdf(WEB);
+    expect(mockSharePetitionPdf).toHaveBeenCalledWith(5);
+  });
+
   test("yabancı kökenden gelen mesaj yok sayılır", async () => {
     await requestPdf("https://evil.example/embed/petitions/5");
     expect(mockSharePetitionPdf).not.toHaveBeenCalled();
