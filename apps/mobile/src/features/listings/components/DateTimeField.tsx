@@ -1,8 +1,8 @@
 import DateTimePicker, { type DateTimePickerChangeEvent } from "@react-native-community/datetimepicker";
 import { useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Keyboard, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { createStyles } from "@/theme";
+import { createStyles, useTheme } from "@/theme";
 
 import { formatDateTime, MAX_YEAR } from "../form";
 import { useSharedStyles } from "./styles";
@@ -48,9 +48,16 @@ export function DateTimeField({
 }) {
   const shared = useSharedStyles();
   const styles = useStyles();
+  const theme = useTheme();
   const [mode, setMode] = useState<Mode | null>(null);
   const now = new Date();
   const base = value ?? nextFullHour(now);
+
+  /** Açık klavye iOS'ta seçiciyi örter; önce kapatılır (#492). */
+  const open = (next: Mode) => {
+    Keyboard.dismiss();
+    setMode(next);
+  };
 
   const onValueChange = (_event: DateTimePickerChangeEvent, picked: Date) => {
     if (!mode) return;
@@ -69,7 +76,7 @@ export function DateTimeField({
           style={[shared.secondaryButton, styles.button]}
           accessibilityRole="button"
           accessibilityLabel="Tarih seç"
-          onPress={() => setMode("date")}
+          onPress={() => open("date")}
         >
           <Text style={shared.secondaryButtonText}>Tarih seç</Text>
         </Pressable>
@@ -77,7 +84,7 @@ export function DateTimeField({
           style={[shared.secondaryButton, styles.button]}
           accessibilityRole="button"
           accessibilityLabel="Saat seç"
-          onPress={() => setMode("time")}
+          onPress={() => open("time")}
         >
           <Text style={shared.secondaryButtonText}>Saat seç</Text>
         </Pressable>
@@ -92,6 +99,8 @@ export function DateTimeField({
             maximumDate={mode === "date" ? LAST_DAY : undefined}
             locale="tr-TR"
             is24Hour
+            // Verilmezse iOS seçiciyi telefonun temasıyla çizer (#492).
+            themeVariant={theme.isDark ? "dark" : "light"}
             onValueChange={onValueChange}
             onDismiss={() => setMode(null)}
           />
