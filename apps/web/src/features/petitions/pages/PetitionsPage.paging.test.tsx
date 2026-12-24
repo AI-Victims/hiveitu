@@ -240,3 +240,29 @@ describe("derse göre bulma", () => {
     expect(page.router.state.location.search).toBe("?course_id=20");
   });
 });
+
+describe("boş türler (#464)", () => {
+  it("daha önce açılmış boş türler arasında geçince boş durum yeniden duyurulur", async () => {
+    stored = [];
+    vi.mocked(api.GET).mockImplementation(((path: string) =>
+      Promise.resolve(
+        reply(path === "/api/v1/users/me" ? { roles: ["student"] } : { items: [], next_cursor: null }),
+      )) as never);
+    open();
+    const choose = (label: string) =>
+      fireEvent.click(screen.getByText(label, { selector: "[role='group'] *" }));
+    const title = "Bu türde henüz dilekçe yok";
+    choose("Kontenjan artırma");
+    await screen.findByText(title);
+    choose("Yeni şube açılması");
+    await screen.findByText(title);
+    const status = screen.getByRole("status");
+
+    choose("Kontenjan artırma");
+
+    // Metin aynı kaldığı için ancak alan baştan kurulursa yeniden okunur.
+    expect(screen.getByText(title)).toBeTruthy();
+    expect(screen.getByRole("status")).not.toBe(status);
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+});

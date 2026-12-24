@@ -412,6 +412,22 @@ describe("EventsPage", () => {
     expect(screen.queryByRole("link", { name: "Etkinlik ekle" })).toBeNull();
   });
 
+  it("announces again when moving between empty weeks that were already loaded (#464)", async () => {
+    setupApi();
+    renderEventsPage();
+    expect(await screen.findByText("Seçili haftada etkinlik yok")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Sonraki hafta" }));
+    expect(await screen.findByText("Seçili haftada etkinlik yok")).toBeTruthy();
+    const status = screen.getByRole("status");
+
+    fireEvent.click(screen.getByRole("button", { name: "Önceki hafta" }));
+
+    // Metin aynı kaldığı için ancak alan baştan kurulursa yeniden okunur.
+    expect(screen.getByText("Seçili haftada etkinlik yok")).toBeTruthy();
+    expect(screen.getByRole("status")).not.toBe(status);
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
   it("does not show the empty state while loading or on errors (#464)", async () => {
     setupApi({ events: () => "error" });
     renderEventsPage();

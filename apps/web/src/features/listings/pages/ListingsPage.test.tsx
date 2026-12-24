@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -223,6 +223,24 @@ describe("ListingsPage", () => {
         await screen.findByRole("heading", { name: "Bu kategoride yaklaşan ilan yok" }),
       ).toBeTruthy();
       expect(screen.getByRole("link", { name: "İlan ver" })).toBeTruthy();
+    });
+
+    it("announces again when moving between empty categories that were already loaded", async () => {
+      serveEmpty(STUDENT_USER);
+      renderListingsPage();
+      for (const name of ["Oyun", "Diğer"]) {
+        fireEvent.click(await screen.findByRole("button", { name }));
+        await screen.findByRole("heading", { name: "Bu kategoride yaklaşan ilan yok" });
+      }
+      await waitFor(() => expect(screen.getByRole("status").textContent).not.toBe(""));
+
+      fireEvent.click(screen.getByRole("button", { name: "Oyun" }));
+
+      // Metin aynı kaldığı için ancak alan baştan kurulursa yeniden okunur.
+      expect(screen.getByRole("status").textContent).toBe("");
+      await waitFor(() =>
+        expect(screen.getByRole("status").textContent).toContain("Bu kategoride yaklaşan ilan yok."),
+      );
     });
 
     it("does not offer it to accounts that cannot open a listing", async () => {

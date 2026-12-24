@@ -482,6 +482,36 @@ describe("StudyGroupsPage", () => {
       ).toBeTruthy();
     });
 
+    it("announces again when moving between empty communities that were already loaded", async () => {
+      const mock = createMockStudyGroupsClient();
+      const communities = [
+        makeCommunity({ id: 1, code: "BLG 101E" }),
+        makeCommunity({ id: 2, code: "MAT 103E" }),
+      ];
+      mock.GET.mockImplementation(async (path: string) =>
+        okResponse(path === "/api/v1/communities/mine" ? { ...emptyPage, items: communities } : emptyPage),
+      );
+      renderStudyGroupsPage(mock.client);
+      const title = "Bu toplulukta henüz çalışma grubu yok";
+      const choose = async (code: RegExp) => {
+        fireEvent.mouseDown(screen.getByRole("combobox"));
+        fireEvent.click(await screen.findByRole("option", { name: code }));
+      };
+      await screen.findByText(title);
+      await choose(/MAT 103E/);
+      await waitFor(() => expect(screen.getByRole("combobox").textContent).toContain("MAT 103E"));
+      await screen.findByText(title);
+      const status = document.querySelector("[role='status']");
+      expect(status).toBeTruthy();
+
+      await choose(/BLG 101E/);
+
+      expect(screen.getByRole("combobox", { hidden: true }).textContent).toContain("BLG 101E");
+      expect(screen.getByText(title)).toBeTruthy();
+      // Metin aynı kaldığı için ancak alan baştan kurulursa yeniden okunur.
+      expect(document.querySelector("[role='status']")).not.toBe(status);
+    });
+
     it("asks to sign in instead of showing an empty state when the session is invalid", async () => {
       const mock = createMockStudyGroupsClient();
       mock.GET.mockImplementation(async () => errorResponse(401, "UNAUTHORIZED", "Oturum yok"));
