@@ -25,16 +25,22 @@ export function clubPalette(clubId: number): ThemePaletteName {
   return CLUB_PALETTES[clubId % CLUB_PALETTES.length] ?? CLUB_PALETTES[0];
 }
 
+/** `\p{L}` yerine: mobildeki Hermes'te güvenle çalışsın. */
+function isLetterOrDigit(char: string): boolean {
+  return /\d/.test(char) || char.toLowerCase() !== char.toUpperCase();
+}
+
 /**
- * İlk ve son kelimenin baş harfleri: "Müzik Kulübü" → "MK". Baştaki "İTÜ" atlanır; yoksa
- * "İTÜ … Kulübü" adlarının hepsi "İK" olurdu.
+ * İlk ve son kelimenin baş harfleri: "Müzik Kulübü" → "MK". Emoji ve işaretler sayılmaz. Baştaki
+ * "İTÜ" (ya da "ITU") atlanır; yoksa "İTÜ … Kulübü" adlarının hepsi "İK" olurdu.
  */
 export function clubInitials(name: string): string {
   const words = name
+    .toLocaleUpperCase("tr-TR")
     .split(/\s+/)
-    .map((word) => word.replace(/^["'“”‘’([&–-]+/, "").toLocaleUpperCase("tr-TR"))
+    .map((word) => Array.from(word).filter(isLetterOrDigit).join(""))
     .filter(Boolean);
-  if (words.length > 1 && words[0] === "İTÜ") words.shift();
+  if (words.length > 1 && /^[İI]T[ÜU]$/.test(words[0] ?? "")) words.shift();
   const first = words[0]?.charAt(0) ?? "?";
   const last = words.length > 1 ? words[words.length - 1]?.charAt(0) : "";
   return `${first}${last}`;
