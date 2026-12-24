@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 import jwt
 
 from app.core.config import get_settings
-from app.core.errors import UnauthorizedError
+from app.core.errors import NotFoundError
 
 PDF_LINK_TTL = timedelta(minutes=5)
 _ALGORITHM = "HS256"
@@ -45,7 +45,7 @@ def read_pdf_token(token: str, *, now: datetime) -> PdfLinkClaims:
             raise ValueError("süresi doldu")
         return PdfLinkClaims(user_id=int(payload["sub"]), petition_id=int(payload["pid"]))
     except (jwt.PyJWTError, TypeError, ValueError) as exc:
-        raise UnauthorizedError(
+        raise NotFoundError(
             "PDF_LINK_INVALID",
             "PDF bağlantısı geçersiz ya da süresi dolmuş. Dilekçe sayfasından yeniden açın.",
         ) from exc

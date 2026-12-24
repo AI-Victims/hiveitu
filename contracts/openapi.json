@@ -11616,7 +11616,7 @@
     },
     "/api/v1/petitions/pdf/{token}": {
       "get": {
-        "description": "Giriş istemez; yetki `pdf-link` ucunun verdiği kısa ömürlü anahtardadır. PDF tarayıcıda açılır (`inline`). Süresi dolan ya da bozuk bağlantı 401 `PDF_LINK_INVALID`.",
+        "description": "Giriş istemez; yetki `pdf-link` ucunun verdiği kısa ömürlü anahtardadır. PDF tarayıcıda açılır (`inline`). Süresi dolan ya da bozuk bağlantı 404 `PDF_LINK_INVALID`.",
         "operationId": "petitions_open_pdf_link",
         "parameters": [
           {
@@ -11640,16 +11640,6 @@
               }
             },
             "description": "Dilekçenin PDF'i."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Bu işlem için giriş yapmalısınız."
           },
           "403": {
             "content": {

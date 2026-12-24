@@ -290,7 +290,7 @@ def test_link_expires(client: TestClient, as_creator, monkeypatch: pytest.Monkey
     monkeypatch.setattr(service, "_now", lambda: now + timedelta(minutes=6))
     response = client.get(path)
 
-    assert response.status_code == 401
+    assert response.status_code == 404
     assert error_code(response) == "PDF_LINK_INVALID"
 
 
@@ -315,7 +315,7 @@ def test_access_token_and_pdf_link_do_not_replace_each_other(
 
     for token in (access, "bozuk", path.rsplit("/", 1)[1][:-2] + "xx"):
         response = client.get(f"{API}/pdf/{token}")
-        assert response.status_code == 401
+        assert response.status_code == 404
         assert error_code(response) == "PDF_LINK_INVALID"
     with pytest.raises(UnauthorizedError):
         decode_access_token(path.rsplit("/", 1)[1], now=datetime.now(UTC).replace(tzinfo=None))

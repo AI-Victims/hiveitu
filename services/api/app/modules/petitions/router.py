@@ -156,10 +156,10 @@ def create_pdf_link(
 @router.get(
     "/pdf/{token}",
     response_class=Response,
-    responses={**_PDF_RESPONSE, **error_responses(401, 403, 404)},
+    responses={**_PDF_RESPONSE, **error_responses(403, 404)},
     summary="Bağlantıdaki PDF",
     description="Giriş istemez; yetki `pdf-link` ucunun verdiği kısa ömürlü anahtardadır. PDF "
-    "tarayıcıda açılır (`inline`). Süresi dolan ya da bozuk bağlantı 401 `PDF_LINK_INVALID`.",
+    "tarayıcıda açılır (`inline`). Süresi dolan ya da bozuk bağlantı 404 `PDF_LINK_INVALID`.",
 )
 def open_pdf_link(token: str, db: Session = Depends(get_db)) -> Response:
     return _pdf_response(service.open_pdf_link(db, token), disposition="inline")

@@ -1296,7 +1296,7 @@ export interface paths {
         };
         /**
          * Bağlantıdaki PDF
-         * @description Giriş istemez; yetki `pdf-link` ucunun verdiği kısa ömürlü anahtardadır. PDF tarayıcıda açılır (`inline`). Süresi dolan ya da bozuk bağlantı 401 `PDF_LINK_INVALID`.
+         * @description Giriş istemez; yetki `pdf-link` ucunun verdiği kısa ömürlü anahtardadır. PDF tarayıcıda açılır (`inline`). Süresi dolan ya da bozuk bağlantı 404 `PDF_LINK_INVALID`.
          */
         get: operations["petitions_open_pdf_link"];
         put?: never;
@@ -8705,15 +8705,6 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": string;
-                };
-            };
-            /** @description Bu işlem için giriş yapmalısınız. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Bu işlem için yetkiniz yok. */
