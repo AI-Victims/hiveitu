@@ -661,8 +661,8 @@ bu raporda ayrı bir yeniden test kaydı yoktur.
 | #489 | Merkezi Derslik B kapısında check-in ilk denemelerde reddedildi (SAHA-1); neden **doğrulanmadı** | Orta | **Açık** |
 | #490 | Web: `/notifications` ve `/profile` 360 px'te boşluksuz çok uzun kelimede yana kayıyor (NFR-08) | Düşük | **Açık** |
 | #493 | Android: Dersler sekmesinde "PDF indir" hiçbir şey yapmıyor (FR-16) | Orta | Kapandı (PR #495, 24 Aralık); gerçek Android telefonda paylaş/kaydet penceresi açıldı (#500 öncesi sürümde; bu akış sonra değişti, §4.4) |
-| #492 | Mobil: ilan formunda tarih seçici uygulama temasına uymuyor ve klavyenin arkasında kalıyor | Orta | Kapandı (PR #496, 24 Aralık); iPhone simülatöründe denendi, Android'de de denendi (M-03, Samsung S24 FE) |
-| #491 | Mobil: hızlı geçiş menüsünde Dilekçeler ve Topluluklar yok | Düşük | Kapandı (PR #497, 24 Aralık); iPhone simülatöründe denendi (Topluluklar'ın açılışı yalnızca otomatik testle), Android'de de denendi (M-03, Samsung S24 FE) |
+| #492 | Mobil: ilan formunda tarih seçici uygulama temasına uymuyor ve klavyenin arkasında kalıyor | Orta | Kapandı (PR #496, 24 Aralık); iPhone simülatöründe denendi; Android'de canlıda geçti (M-03, Samsung S24 FE, 24 Aralık): ilan formunda tarih seçici ve klavye düzgün |
+| #491 | Mobil: hızlı geçiş menüsünde Dilekçeler ve Topluluklar yok | Düşük | Kapandı (PR #497, 24 Aralık); iPhone simülatöründe denendi (Topluluklar'ın açılışı yalnızca otomatik testle); Android'de canlıda geçti (M-03, Samsung S24 FE, 24 Aralık): menüde Topluluklar ve Dilekçeler var |
 | #452 | Mobil: Dersler sekmesinde dilekçe PDF'i inmiyor (FR-16) | Orta | Kapandı (PR #456); iPhone'da indi (#500 öncesi sürümde; bu akış sonra değişti, §4.4). Android'deki ayrı hata #493'tür |
 | #399 | Prod'da `/docs` açıktı, güvenlik başlıkları yoktu (#37 bulgusu) | Orta | Kapandı (PR #401); 22 Aralık'ta prod'da doğrulandı (§6.2) |
 | #426 | Web: oturum açıkken giriş sayfası yeniden giriş formu gösteriyor | Orta | Kapandı (22 Aralık) |
@@ -846,7 +846,6 @@ kayıtlarına göredir.
 - Maestro (#37): akışlar `main`'de, henüz koşulmadı; 24 Aralık itibarıyla sonuç bildirilmedi.
 - NFR-07: kullanılabilirlik testinde (#49, 3 öğrenci) ilan ve dilekçe 3/3, check-in 2/3; bir katılımcı check-in'de 9 adım
   attı (hedef en fazla 3). Bulgu #501'de, sürüm sonrası (§6.2).
-- #491 ve #492 düzeltmeleri iPhone simülatöründe denendi, Android'de de denendi (M-03, Samsung S24 FE) (§7).
 - Kampüste check-in: FR-33'ün tam karşılandığı söylenemez (SAHA-1, #489); iOS'ta gerçek konumla ve 18 lokasyonda
   saha denemesi yok (§6.2). iPhone'daki demo modu denemesi konum okumaz (§4.4).
 - NFR-03 canlıda doğrulanmadı; iki yerel ölçüm eşiğin farklı taraflarında (§6.2). NFR-13 için veri yetersiz (§6.1).
