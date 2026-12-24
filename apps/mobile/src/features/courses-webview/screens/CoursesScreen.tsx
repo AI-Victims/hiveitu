@@ -31,7 +31,7 @@ import {
 } from "../embedUrl";
 import { useHandoffUrl } from "../hooks/useHandoffUrl";
 import { setCurrentCourseSection } from "@/components/shell";
-import { PDF_ERROR_MESSAGE, sharePetitionPdf } from "../petitionPdf";
+import { PDF_ERROR_MESSAGE, openPetitionPdf } from "../petitionPdf";
 import { sectionForUrl, visibleSections, type CourseSection } from "../sections";
 
 export const CONFIG_ERROR_MESSAGE = "Dersler şu anda açılamıyor: web adresi ayarlanmamış.";
@@ -198,7 +198,7 @@ export default function CoursesScreen() {
     [webBaseUrl],
   );
 
-  // WebView dosya indiremez; dilekçe PDF'ini uygulama indirip paylaşım penceresini açar (#452).
+  // WebView PDF gösteremez; dilekçe PDF'ini uygulama telefonun tarayıcısında açar (#452, #499).
   const pdfBusyRef = useRef(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   const onMessage = useCallback(
@@ -208,9 +208,9 @@ export default function CoursesScreen() {
       pdfBusyRef.current = true;
       setPdfBusy(true);
       try {
-        await sharePetitionPdf(message.petitionId);
+        await openPetitionPdf(message.petitionId);
       } catch (error) {
-        Alert.alert("PDF indirilemedi", error instanceof Error ? error.message : PDF_ERROR_MESSAGE);
+        Alert.alert("PDF açılamadı", error instanceof Error ? error.message : PDF_ERROR_MESSAGE);
       } finally {
         pdfBusyRef.current = false;
         setPdfBusy(false);

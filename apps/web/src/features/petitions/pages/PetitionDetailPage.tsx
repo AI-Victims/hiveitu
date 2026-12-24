@@ -1,6 +1,5 @@
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
-import VisibilityIcon from "@mui/icons-material/Visibility";
 import {
   Alert,
   Box,
@@ -12,15 +11,12 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
-import type { ReactNode } from "react";
 import { Link as RouterLink, useParams } from "react-router-dom";
 
-import { isInApp } from "../../../embed/bridge";
 import {
   PETITION_TYPE_LABELS,
   type Petition,
   usePetition,
-  usePetitionPdfDownload,
   usePetitionPdfView,
   useSignPetition,
   useWithdrawSignature,
@@ -188,10 +184,9 @@ function PetitionDetail({ petitionId, prefix }: { petitionId: number; prefix: st
   );
 }
 
-/** İmzalayanın kendi PDF nüshası (FR-16, #499): çıktıda yalnızca ıslak imza eksik kalır. */
+/** İmzalayanın kendi PDF nüshası (FR-16, #499): tarayıcıda açılır, oradan indirilir. */
 function PetitionPdfActions({ petition }: { petition: Petition }) {
-  const view = usePetitionPdfView();
-  const download = usePetitionPdfDownload();
+  const pdf = usePetitionPdfView();
 
   if (!petition.my_signature) {
     return (
@@ -201,36 +196,25 @@ function PetitionPdfActions({ petition }: { petition: Petition }) {
     );
   }
 
-  const busy = view.isPending || download.isPending;
-  const error = view.error ?? download.error;
-  const run = (action: typeof view) => {
-    view.reset();
-    download.reset();
-    action.mutate(petition.id);
-  };
-  const button = (action: typeof view, verb: string, icon: ReactNode) => (
-    <Button
-      variant="outlined"
-      startIcon={action.isPending ? <CircularProgress size={18} aria-hidden /> : icon}
-      disabled={busy}
-      aria-label={`"${petition.title}" dilekçesini PDF olarak ${verb}`}
-      onClick={() => run(action)}
-      sx={{ minHeight: 44, maxWidth: "100%", whiteSpace: "normal" }}
-    >
-      {action.isPending ? "PDF hazırlanıyor…" : `PDF ${verb}`}
-    </Button>
-  );
-
   return (
     <>
-      <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
-        {/* WebView yeni sekme açamaz; uygulama indirdiği PDF'i paylaşım penceresinde gösterir. */}
-        {!isInApp() && button(view, "görüntüle", <VisibilityIcon />)}
-        {button(download, "indir", <PictureAsPdfIcon />)}
+      <Box>
+        <Button
+          variant="outlined"
+          startIcon={
+            pdf.isPending ? <CircularProgress size={18} aria-hidden /> : <PictureAsPdfIcon />
+          }
+          disabled={pdf.isPending}
+          aria-label={`"${petition.title}" dilekçesini PDF olarak görüntüle`}
+          onClick={() => pdf.mutate(petition.id)}
+          sx={{ minHeight: 44, maxWidth: "100%", whiteSpace: "normal" }}
+        >
+          {pdf.isPending ? "PDF hazırlanıyor…" : "PDF görüntüle"}
+        </Button>
       </Box>
-      {error && (
-        <Alert severity="error" onClose={() => (view.error ? view.reset() : download.reset())}>
-          {getPdfErrorMessage(error)}
+      {pdf.error && (
+        <Alert severity="error" onClose={() => pdf.reset()}>
+          {getPdfErrorMessage(pdf.error)}
         </Alert>
       )}
     </>

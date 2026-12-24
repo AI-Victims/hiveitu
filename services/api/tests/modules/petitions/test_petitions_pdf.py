@@ -9,7 +9,7 @@ gerekçe, telefon) elle yazılsın diye noktalıdır. Metin `pypdf` ile okunur: 
 
 import io
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -27,6 +27,9 @@ from pypdf import PdfReader
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
+from app.core.errors import UnauthorizedError
+from app.modules.auth.security import create_access_token, decode_access_token
+from app.modules.petitions import service
 from app.modules.petitions.models import PetitionSignature
 from app.modules.users.public import Role
 
@@ -251,6 +254,86 @@ def test_invalid_petition_id_is_422(as_creator) -> None:
 
     assert response.status_code == 422, response.text
     assert error_code(response) == "VALIDATION_ERROR"
+
+
+# --- Tarayıcıda açılan bağlantı (#499) ---------------------------------------------------------
+def _link(client: TestClient, petition_id: int) -> str:
+    response = client.post(f"{API}/{petition_id}/pdf-link")
+    assert response.status_code == 201, response.text
+    return response.json()["path"]
+
+
+def test_link_opens_the_signers_copy_without_a_login(
+    client: TestClient, as_creator, creator
+) -> None:
+    petition = _signed(as_creator, unoffered())
+    path = _link(as_creator, petition["id"])
+
+    # Görüntüleyici indirirken adresi yeniden ister: ikinci istek de çalışır.
+    for _ in range(2):
+        response = client.get(path)
+        assert response.status_code == 200, response.text
+        assert response.headers["content-type"] == "application/pdf"
+        assert response.headers["content-disposition"] == (
+            f'inline; filename="dilekce-{petition["id"]}.pdf"'
+        )
+        assert response.headers["cache-control"] == "no-store"
+        assert f"E-posta: {creator.email}" in _text(response.content)
+
+
+def test_link_expires(client: TestClient, as_creator, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = _link(as_creator, _signed(as_creator, unoffered())["id"])
+    now = datetime.now(UTC)
+
+    monkeypatch.setattr(service, "_now", lambda: now + timedelta(minutes=4))
+    assert client.get(path).status_code == 200
+    monkeypatch.setattr(service, "_now", lambda: now + timedelta(minutes=6))
+    response = client.get(path)
+
+    assert response.status_code == 401
+    assert error_code(response) == "PDF_LINK_INVALID"
+
+
+def test_link_stops_working_when_the_signature_is_withdrawn(client: TestClient, as_creator) -> None:
+    petition = _signed(as_creator, unoffered())
+    path = _link(as_creator, petition["id"])
+    withdraw(as_creator, petition["id"])
+
+    response = client.get(path)
+
+    assert response.status_code == 403
+    assert error_code(response) == "PETITION_NOT_SIGNED"
+
+
+def test_access_token_and_pdf_link_do_not_replace_each_other(
+    client: TestClient, as_creator, creator
+) -> None:
+    path = _link(as_creator, _signed(as_creator, unoffered())["id"])
+    access = create_access_token(
+        user_id=creator.id, session_id=1, now=datetime.now(UTC).replace(tzinfo=None)
+    )
+
+    for token in (access, "bozuk", path.rsplit("/", 1)[1][:-2] + "xx"):
+        response = client.get(f"{API}/pdf/{token}")
+        assert response.status_code == 401
+        assert error_code(response) == "PDF_LINK_INVALID"
+    with pytest.raises(UnauthorizedError):
+        decode_access_token(path.rsplit("/", 1)[1], now=datetime.now(UTC).replace(tzinfo=None))
+
+
+def test_only_signers_get_a_link(client: TestClient, as_creator, signers) -> None:
+    petition = _signed(as_creator, unoffered())
+    (_, other), *_ = signers
+
+    for actor, path, status, code in (
+        (other, f"{petition['id']}", 403, "PETITION_NOT_SIGNED"),
+        (as_creator, "999999", 404, "PETITION_NOT_FOUND"),
+        (as_creator, "abc", 422, "VALIDATION_ERROR"),
+        (client, f"{petition['id']}", 401, "UNAUTHORIZED"),
+    ):
+        response = actor.post(f"{API}/{path}/pdf-link")
+        assert response.status_code == status, response.text
+        assert error_code(response) == code
 
 
 # --- Sözleşme ----------------------------------------------------------------------------------

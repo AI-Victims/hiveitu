@@ -92,7 +92,7 @@ export function getErrorMessage(err: unknown, fallback = FALLBACK_ERROR_MESSAGE)
   return fallback;
 }
 
-/** PDF görüntüleme ve indirme hataları: 403, 404, 409/422 ve ağ hatası ayrı mesajlar alır (FR-16). */
+/** PDF görüntüleme hataları: 403, 404, 409/422 ve ağ hatası ayrı mesajlar alır (FR-16). */
 export function getPdfErrorMessage(err: unknown): string {
   if (err instanceof PetitionApiError) {
     if (err.status === 403) return "PDF'i almak için önce dilekçeyi imzalayın.";
@@ -102,5 +102,5 @@ export function getPdfErrorMessage(err: unknown): string {
     }
     return err.message;
   }
-  return getErrorMessage(err, "PDF indirilemedi. Lütfen tekrar deneyin.");
+  return getErrorMessage(err, "PDF açılamadı. Lütfen tekrar deneyin.");
 }

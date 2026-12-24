@@ -4,12 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   PetitionApiError,
   courseSearchOptions,
+  createPdfLink,
   createPetition,
-  downloadPetitionPdf,
   draftPetition,
-  fetchPetitionPdf,
-  parseContentDispositionFilename,
-  saveBlob,
   petitionKeys,
   petitionDetailOptions,
   petitionListOptions,
@@ -234,158 +231,83 @@ describe("petitions api", () => {
 describe("petition pdf", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  const pdfBlob = new Blob(["%PDF-1.4"], { type: "application/pdf" });
+  const LINK = "https://api.example/api/v1/petitions/pdf/anahtar";
+  const linkOk = () => ({
+    data: { path: "/api/v1/petitions/pdf/anahtar", expires_at: "2026-12-24T20:00:00Z" },
+    response: { ok: true, status: 201, url: "https://api.example/api/v1/petitions/5/pdf-link" },
+  });
+  const makeTab = () => ({ opener: {}, location: { href: "" }, close: vi.fn() });
 
-  it("PDF'i blob olarak ister ve dosya adını Content-Disposition'dan alır", async () => {
-    const GET = vi.fn().mockResolvedValue({
-      data: pdfBlob,
-      response: new Response(null, {
-        status: 200,
-        headers: { "Content-Disposition": 'attachment; filename="dilekce-5.pdf"' },
-      }),
-    });
+  function stubTab(tab: unknown) {
+    const open = vi.fn().mockReturnValue(tab);
+    vi.stubGlobal("open", open);
+    return open;
+  }
 
-    const result = await fetchPetitionPdf(fakeClient({ GET }), 5);
+  it("bağlantıyı API'den ister ve API adresiyle tamamlar", async () => {
+    const POST = vi.fn().mockResolvedValue(linkOk());
 
-    expect(GET).toHaveBeenCalledWith("/api/v1/petitions/{petition_id}/pdf", {
+    expect(await createPdfLink(fakeClient({ POST }), 5)).toBe(LINK);
+    expect(POST).toHaveBeenCalledWith("/api/v1/petitions/{petition_id}/pdf-link", {
       params: { path: { petition_id: 5 } },
-      parseAs: "blob",
     });
-    expect(result).toEqual({ blob: pdfBlob, filename: "dilekce-5.pdf" });
-  });
-
-  it("başlık yoksa dosya adı dilekce-<id>.pdf olur", async () => {
-    const GET = vi.fn().mockResolvedValue({ data: pdfBlob, response: response(200) });
-
-    const result = await fetchPetitionPdf(fakeClient({ GET }), 9);
-
-    expect(result.filename).toBe("dilekce-9.pdf");
   });
 
   it.each([
-    ['attachment; filename="a b.pdf"', "a b.pdf"],
-    ["attachment; filename=a.pdf", "a.pdf"],
-    ["attachment; filename*=UTF-8''dilek%C3%A7e.pdf", "dilekçe.pdf"],
-    ['attachment; filename="x.pdf"; filename*=UTF-8\'\'y.pdf', "y.pdf"],
-    ["attachment", null],
-    [null, null],
-  ])("Content-Disposition %s → %s", (header, expected) => {
-    expect(parseContentDispositionFilename(header)).toBe(expected);
-  });
-
-  it.each([
-    [403, "PETITION_NOT_CREATOR"],
+    [403, "PETITION_NOT_SIGNED"],
     [404, "PETITION_NOT_FOUND"],
     [422, "VALIDATION_ERROR"],
   ])("%i hatasında PetitionApiError fırlatır", async (status, code) => {
-    const GET = vi.fn().mockResolvedValue({
+    const POST = vi.fn().mockResolvedValue({
       error: { error: { code, message: "x" } },
       response: response(status),
     });
 
-    await expect(fetchPetitionPdf(fakeClient({ GET }), 1)).rejects.toMatchObject({ status, code });
+    await expect(createPdfLink(fakeClient({ POST }), 1)).rejects.toMatchObject({ status, code });
   });
 
-  it("ağ hatasını olduğu gibi (TypeError) yukarı verir", async () => {
-    const GET = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
-
-    await expect(fetchPetitionPdf(fakeClient({ GET }), 1)).rejects.toBeInstanceOf(TypeError);
-  });
-
-  it("saveBlob blob URL'si oluşturur, bağlantıyı tıklar ve URL'yi serbest bırakır", () => {
-    const click = vi.fn();
-    const link = { href: "", download: "", rel: "", click, remove: vi.fn() };
-    vi.stubGlobal("document", {
-      createElement: vi.fn().mockReturnValue(link),
-      body: { appendChild: vi.fn() },
+  it("sekmeyi istekten önce açar, bağlantı gelince PDF'e gider (#499)", async () => {
+    const tab = makeTab();
+    const open = stubTab(tab);
+    const POST = vi.fn().mockImplementation(() => {
+      // İstek beklendikten sonra açılan sekmeyi tarayıcı engellerdi.
+      expect(open).toHaveBeenCalledOnce();
+      return Promise.resolve(linkOk());
     });
-    const createObjectURL = vi.fn().mockReturnValue("blob:pdf-1");
-    const revokeObjectURL = vi.fn();
-    vi.stubGlobal("URL", { createObjectURL, revokeObjectURL });
 
-    saveBlob(pdfBlob, "dilekce-5.pdf");
+    await viewPetitionPdf(fakeClient({ POST }), 5);
 
-    expect(createObjectURL).toHaveBeenCalledWith(pdfBlob);
-    expect(link).toMatchObject({ href: "blob:pdf-1", download: "dilekce-5.pdf" });
-    expect(click).toHaveBeenCalledOnce();
-    expect(revokeObjectURL).toHaveBeenCalledWith("blob:pdf-1");
+    expect(tab.location.href).toBe(LINK);
+    expect(tab.opener).toBeNull();
   });
 
-  it("mobil uygulamada PDF'i uygulamaya bırakır, kendisi indirmez (#452)", async () => {
+  it("mobil uygulamada PDF'i uygulamaya bırakır, kendisi sekme açmaz (#452)", async () => {
     const postMessage = vi.fn();
     vi.stubGlobal("ReactNativeWebView", { postMessage });
-    const GET = vi.fn();
+    const open = stubTab(makeTab());
+    const POST = vi.fn();
 
-    await downloadPetitionPdf(fakeClient({ GET }), 5);
+    await viewPetitionPdf(fakeClient({ POST }), 5);
 
     expect(postMessage).toHaveBeenCalledExactlyOnceWith('{"type":"petition-pdf","petitionId":5}');
-    expect(GET).not.toHaveBeenCalled();
+    expect(POST).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
   });
 
-  it("tarayıcıda PDF'i alır ve indirtir (#452)", async () => {
-    const click = vi.fn();
-    const link = { href: "", download: "", rel: "", click, remove: vi.fn() };
-    vi.stubGlobal("document", {
-      createElement: vi.fn().mockReturnValue(link),
-      body: { appendChild: vi.fn() },
-    });
-    vi.stubGlobal("URL", {
-      createObjectURL: vi.fn().mockReturnValue("blob:pdf-1"),
-      revokeObjectURL: vi.fn(),
-    });
-    const GET = vi.fn().mockResolvedValue({ data: pdfBlob, response: response(200) });
+  it("ağ hatasında boş sekmeyi kapatır ve hatayı olduğu gibi iletir", async () => {
+    const tab = makeTab();
+    stubTab(tab);
+    const POST = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
 
-    await downloadPetitionPdf(fakeClient({ GET }), 9);
-
-    expect(link.download).toBe("dilekce-9.pdf");
-    expect(click).toHaveBeenCalledOnce();
+    await expect(viewPetitionPdf(fakeClient({ POST }), 5)).rejects.toBeInstanceOf(TypeError);
+    expect(tab.close).toHaveBeenCalledOnce();
   });
 
-  describe("yeni sekmede görüntüleme (#499)", () => {
-    function stubTab(tab: unknown) {
-      const open = vi.fn().mockReturnValue(tab);
-      const revokeObjectURL = vi.fn();
-      vi.stubGlobal("open", open);
-      vi.stubGlobal("URL", { createObjectURL: () => "blob:pdf-1", revokeObjectURL });
-      return { open, revokeObjectURL };
-    }
-    const makeTab = () => ({ opener: {}, location: { href: "" }, close: vi.fn() });
+  it("sekme engellenirse istek atmadan ne yapılacağını söyler", async () => {
+    stubTab(null);
+    const POST = vi.fn();
 
-    it("sekmeyi istekten önce açar, PDF gelince içine yükler", async () => {
-      vi.useFakeTimers();
-      const tab = makeTab();
-      const { open, revokeObjectURL } = stubTab(tab);
-      const GET = vi.fn().mockImplementation(() => {
-        // İstek beklendikten sonra açılan sekmeyi tarayıcı engellerdi.
-        expect(open).toHaveBeenCalledOnce();
-        return Promise.resolve({ data: pdfBlob, response: response(200) });
-      });
-
-      await viewPetitionPdf(fakeClient({ GET }), 5);
-
-      expect(tab.location.href).toBe("blob:pdf-1");
-      expect(tab.opener).toBeNull();
-      expect(revokeObjectURL).not.toHaveBeenCalled();
-      vi.runAllTimers();
-      expect(revokeObjectURL).toHaveBeenCalledWith("blob:pdf-1");
-      vi.useRealTimers();
-    });
-
-    it("istek başarısızsa boş sekmeyi kapatır ve hatayı iletir", async () => {
-      const tab = makeTab();
-      stubTab(tab);
-      const GET = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
-
-      await expect(viewPetitionPdf(fakeClient({ GET }), 5)).rejects.toBeInstanceOf(TypeError);
-      expect(tab.close).toHaveBeenCalledOnce();
-    });
-
-    it("sekme engellenirse istek atmadan ne yapılacağını söyler", async () => {
-      stubTab(null);
-      const GET = vi.fn();
-
-      await expect(viewPetitionPdf(fakeClient({ GET }), 5)).rejects.toThrow("açılır pencere");
-      expect(GET).not.toHaveBeenCalled();
-    });
+    await expect(viewPetitionPdf(fakeClient({ POST }), 5)).rejects.toThrow("açılır pencere");
+    expect(POST).not.toHaveBeenCalled();
   });
 });

@@ -214,93 +214,29 @@ export async function withdrawSignature(client: PetitionsApi, petitionId: number
   if (!response.ok) throw toApiError(error, response);
 }
 
-const PDF_FILENAME_FALLBACK = (petitionId: number) => `dilekce-${petitionId}.pdf`;
-
-/** `Content-Disposition` başlığından dosya adı (`filename*` önce); yoksa `null`. */
-export function parseContentDispositionFilename(header: string | null): string | null {
-  if (!header) return null;
-  const encoded = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)/.exec(header);
-  if (encoded?.[1]) {
-    try {
-      const name = decodeURIComponent(encoded[1].trim());
-      if (name) return name;
-    } catch {
-      // Bozuk kodlama: düz `filename`'e düş.
-    }
-  }
-  const plain = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/.exec(header);
-  const name = (plain?.[1] ?? plain?.[2] ?? "").trim();
-  return name === "" ? null : name;
-}
-
-export interface PetitionPdf {
-  blob: Blob;
-  filename: string;
-}
-
-/** Dilekçenin PDF'ini auth başlığıyla alır (FR-16); yalnızca imzalayan alır, PDF onun nüshasıdır. */
-export async function fetchPetitionPdf(
-  client: PetitionsApi,
-  petitionId: number,
-): Promise<PetitionPdf> {
-  const { data, error, response } = await client.GET("/api/v1/petitions/{petition_id}/pdf", {
+/** İmzalayanın PDF nüshasını giriş başlığı olmadan açan, 5 dakika geçerli tam adres (FR-16). */
+export async function createPdfLink(client: PetitionsApi, petitionId: number): Promise<string> {
+  const { data, error, response } = await client.POST("/api/v1/petitions/{petition_id}/pdf-link", {
     params: { path: { petition_id: petitionId } },
-    parseAs: "blob",
   });
-  if (data === undefined || !response.ok) throw toApiError(error, response);
-  return {
-    blob: data as unknown as Blob,
-    filename:
-      parseContentDispositionFilename(response.headers.get("Content-Disposition")) ??
-      PDF_FILENAME_FALLBACK(petitionId),
-  };
-}
-
-/** Blob'u geçici bir bağlantıyla tarayıcıya indirtir ve bağlantıyı hemen serbest bırakır. */
-export function saveBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  try {
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    link.rel = "noopener";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+  if (data === undefined) throw toApiError(error, response);
+  return new URL(data.path, response.url).href;
 }
 
 /**
- * PDF'i tarayıcıya indirtir. Mobil uygulamanın WebView'ı `blob:` adresini açamadığı için orada
- * indirmeyi uygulama üstlenir (#452).
- */
-export async function downloadPetitionPdf(client: PetitionsApi, petitionId: number) {
-  if (postToApp({ type: "petition-pdf", petitionId })) return;
-  const { blob, filename } = await fetchPetitionPdf(client, petitionId);
-  saveBlob(blob, filename);
-}
-
-const PDF_URL_LIFETIME_MS = 60_000;
-
-/**
- * PDF'i yeni sekmede açar (#499). Sekme istekten önce açılır: tarayıcılar tıklamadan sonra
- * beklenerek açılan sekmeyi engeller. Adres, sekme PDF'i yükleyebilsin diye hemen bırakılmaz.
+ * PDF'i tarayıcının görüntüleyicisinde, yeni sekmede açar; kullanıcı oradan indirir (#499).
+ * Mobil uygulamada bağlantıyı uygulama alır ve telefonun tarayıcısını açar. Sekme istekten önce
+ * açılır: tarayıcılar tıklamadan sonra beklenerek açılan sekmeyi engeller.
  */
 export async function viewPetitionPdf(client: PetitionsApi, petitionId: number) {
+  if (postToApp({ type: "petition-pdf", petitionId })) return;
   const tab = globalThis.open("", "_blank");
   if (!tab) {
-    throw new Error(
-      "Tarayıcı yeni sekmeyi engelledi. Bu site için açılır pencerelere izin verin ya da PDF'i indirin.",
-    );
+    throw new Error("Tarayıcı yeni sekmeyi engelledi. Bu site için açılır pencerelere izin verin.");
   }
   tab.opener = null;
   try {
-    const { blob } = await fetchPetitionPdf(client, petitionId);
-    const url = URL.createObjectURL(blob);
-    tab.location.href = url;
-    setTimeout(() => URL.revokeObjectURL(url), PDF_URL_LIFETIME_MS);
+    tab.location.href = await createPdfLink(client, petitionId);
   } catch (error) {
     tab.close();
     throw error;
@@ -380,16 +316,9 @@ export function useIsStudent() {
   return useQuery({ ...currentUserOptions, select: (user) => user.roles.includes("student") });
 }
 
-export function usePetitionPdfDownload() {
-  return useMutation({
-    // Varsayılan kip çevrimdışıyken isteği bekletir; düğme takılı kalır ve hata görünmezdi.
-    networkMode: "always",
-    mutationFn: (petitionId: number) => downloadPetitionPdf(api, petitionId),
-  });
-}
-
 export function usePetitionPdfView() {
   return useMutation({
+    // Varsayılan kip çevrimdışıyken isteği bekletir; düğme takılı kalır ve hata görünmezdi.
     networkMode: "always",
     mutationFn: (petitionId: number) => viewPetitionPdf(api, petitionId),
   });

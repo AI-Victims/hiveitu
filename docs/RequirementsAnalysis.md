@@ -452,7 +452,7 @@ Nine screens cover the main workflows; similar screens are shown once. Web and m
 ![UI-04 — Petitions and Proposals](ui_04_petitions.png)
 
 - **Purpose:** Students create, AI-draft, sign/withdraw (≤3 steps), and export petitions (`FR-13–17, 46`).
-- **Elements & actions:** Sign/Withdraw (`NFR-07`), `"Draft with AI"` editor (`FR-15`), signer `"View PDF"`/`"Download PDF"` (`FR-16` Should). Blocks duplicate signs; AI outage falls back to manual text (`NFR-09`); threshold opens `UI-03`.
+- **Elements & actions:** Sign/Withdraw (`NFR-07`), `"Draft with AI"` editor (`FR-15`), signer `"View PDF"` (`FR-16` Should). Blocks duplicate signs; AI outage falls back to manual text (`NFR-09`); threshold opens `UI-03`.
 - **Flow:** From the top bar, `UI-03` or `UI-06`.
 
 #### 4.2.5 UI-05 — AI Doc Assistant & Q&A

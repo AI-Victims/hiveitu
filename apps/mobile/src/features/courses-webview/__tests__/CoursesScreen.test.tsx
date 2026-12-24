@@ -12,9 +12,9 @@ const WEB = "http://192.168.1.10:5173";
 const mockClient = { POST: jest.fn() };
 jest.mock("@/lib/api", () => ({ getApi: () => mockClient }));
 
-const mockSharePetitionPdf = jest.fn();
+const mockOpenPetitionPdf = jest.fn();
 jest.mock("../petitionPdf", () => ({
-  sharePetitionPdf: (petitionId: number) => mockSharePetitionPdf(petitionId),
+  openPetitionPdf: (petitionId: number) => mockOpenPetitionPdf(petitionId),
 }));
 
 // Testte gerçek WebView yok: son verilen prop'lar saklanır, olaylar elle tetiklenir.
@@ -401,7 +401,7 @@ describe("dilekçe PDF'i (FR-16, #452)", () => {
 
   async function requestPdf(url = PETITION) {
     const data = JSON.stringify({ type: "petition-pdf", petitionId: 5 });
-    // İndirmenin bitmesi beklenmez; süren indirme de sınanıyor.
+    // İsteğin bitmesi beklenmez; süren istek de sınanıyor.
     await act(async () => {
       webView().onMessage({ nativeEvent: { data, url } });
     });
@@ -413,41 +413,41 @@ describe("dilekçe PDF'i (FR-16, #452)", () => {
     await navigate(PETITION);
   });
 
-  test("indirme sürerken bilgi verir ve ikinci isteği başlatmaz; bitince yenisi başlar", async () => {
+  test("istek sürerken bilgi verir ve ikinci isteği başlatmaz; bitince yenisi başlar", async () => {
     let finish = () => {};
-    mockSharePetitionPdf.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
+    mockOpenPetitionPdf.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
 
     await requestPdf();
-    expect(mockSharePetitionPdf).toHaveBeenCalledWith(5);
+    expect(mockOpenPetitionPdf).toHaveBeenCalledWith(5);
     expect(screen.getByText(PROGRESS)).toBeTruthy();
     await requestPdf();
-    expect(mockSharePetitionPdf).toHaveBeenCalledTimes(1);
+    expect(mockOpenPetitionPdf).toHaveBeenCalledTimes(1);
 
     await act(async () => finish());
     expect(screen.queryByText(PROGRESS)).toBeNull();
-    mockSharePetitionPdf.mockResolvedValueOnce(undefined);
+    mockOpenPetitionPdf.mockResolvedValueOnce(undefined);
     await requestPdf();
-    expect(mockSharePetitionPdf).toHaveBeenCalledTimes(2);
+    expect(mockOpenPetitionPdf).toHaveBeenCalledTimes(2);
   });
 
   test("hata olursa Türkçe uyarı gösterir", async () => {
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
-    mockSharePetitionPdf.mockRejectedValueOnce(new Error("Sunucuya ulaşılamadı."));
+    mockOpenPetitionPdf.mockRejectedValueOnce(new Error("Sunucuya ulaşılamadı."));
 
     await requestPdf();
 
-    expect(alert).toHaveBeenCalledWith("PDF indirilemedi", "Sunucuya ulaşılamadı.");
+    expect(alert).toHaveBeenCalledWith("PDF açılamadı", "Sunucuya ulaşılamadı.");
     expect(screen.queryByText(PROGRESS)).toBeNull();
     alert.mockRestore();
   });
 
-  test("Android'de adres yalnızca köken gelse de PDF'i indirir (#493)", async () => {
+  test("Android'de adres yalnızca köken gelse de PDF'i açar (#493)", async () => {
     await requestPdf(WEB);
-    expect(mockSharePetitionPdf).toHaveBeenCalledWith(5);
+    expect(mockOpenPetitionPdf).toHaveBeenCalledWith(5);
   });
 
   test("yabancı kökenden gelen mesaj yok sayılır", async () => {
     await requestPdf("https://evil.example/embed/petitions/5");
-    expect(mockSharePetitionPdf).not.toHaveBeenCalled();
+    expect(mockOpenPetitionPdf).not.toHaveBeenCalled();
   });
 });

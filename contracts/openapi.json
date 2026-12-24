@@ -3563,6 +3563,26 @@
         "title": "PetitionOut",
         "type": "object"
       },
+      "PetitionPdfLinkOut": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "path": {
+            "description": "API kökenine göre yol; giriş başlığı olmadan tarayıcıda açılır.",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "expires_at"
+        ],
+        "title": "PetitionPdfLinkOut",
+        "type": "object"
+      },
       "PetitionThresholdIn": {
         "additionalProperties": false,
         "properties": {
@@ -11594,6 +11614,80 @@
         ]
       }
     },
+    "/api/v1/petitions/pdf/{token}": {
+      "get": {
+        "description": "Giriş istemez; yetki `pdf-link` ucunun verdiği kısa ömürlü anahtardadır. PDF tarayıcıda açılır (`inline`). Süresi dolan ya da bozuk bağlantı 401 `PDF_LINK_INVALID`.",
+        "operationId": "petitions_open_pdf_link",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Dilekçenin PDF'i."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "summary": "Bağlantıdaki PDF",
+        "tags": [
+          "petitions"
+        ]
+      }
+    },
     "/api/v1/petitions/{petition_id}": {
       "get": {
         "operationId": "petitions_get_petition",
@@ -11686,7 +11780,7 @@
                 }
               }
             },
-            "description": "Dilekçenin PDF'i (`Content-Disposition: attachment`)."
+            "description": "Dilekçenin PDF'i."
           },
           "401": {
             "content": {
@@ -11735,6 +11829,84 @@
           }
         ],
         "summary": "Dilekçenin PDF'i",
+        "tags": [
+          "petitions"
+        ]
+      }
+    },
+    "/api/v1/petitions/{petition_id}/pdf-link": {
+      "post": {
+        "description": "İmzalayanın nüshasını 5 dakika boyunca giriş başlığı olmadan açar (FR-16). İmzalamayan 403 `PETITION_NOT_SIGNED`.",
+        "operationId": "petitions_create_pdf_link",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "petition_id",
+            "required": true,
+            "schema": {
+              "title": "Petition Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetitionPdfLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için giriş yapmalısınız."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bu işlem için yetkiniz yok."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Kayıt bulunamadı."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gönderilen veriler geçersiz."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "PDF'i tarayıcıda açan bağlantı",
         "tags": [
           "petitions"
         ]
