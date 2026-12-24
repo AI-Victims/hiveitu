@@ -136,7 +136,7 @@ var (ekran adımı, ertesi gün, ⏳ işi), adım kayıtta yazılıdır; **kald�
 | Dilekçe PDF'i, iPhone (M-01; MT-US06-01) | 2026-12-23 | iPhone, Expo Go, **yerel** API | PR #456 dalı | 1 senaryo | 1 kısmi (Android'deki hata #493, PR #495 ile düzeltildi) | §4.4 |
 | Kampüs saha testi, check-in (M-03; senaryo koşusu değil) | 2026-12-24 | Ayazağa, Android, Expo Go, canlı API | Kaydedilmedi | 5 lokasyon | 23 kayıtlı deneme: 12 kabul, 11 ret; ayrıca yaklaşık 3–4 beklenmedik ret | §6.2; PR #486 |
 | Kullanılabilirlik testi (kolaylaştırıcı M-03; senaryo koşusu değil) | 2026-12-24 | Samsung S24 FE, Android 17; Expo Go ve telefon tarayıcısı | Kaydedilmedi | 3 öğrenci, 3 görev | Görevlerin hepsi tamamlandı. En fazla 3 adım: ilan 3/3, dilekçe 3/3, check-in 2/3 | §6.2; PR #494 |
-| Demo modunda check-in, iPhone (senaryo koşusu değil) | 2026-12-24 | iPhone, Expo Go, canlı API, demo modu (konum okunmaz) | Bildirilmedi | 1 deneme | Geçti | §4.4 |
+| Demo modunda check-in, iPhone (M-05; senaryo koşusu değil) | 2026-12-24 | iPhone, Expo Go, canlı API, demo modu (konum okunmaz) | `e8d56d3` | 1 deneme | Geçti | §4.4 |
 
 ### 4.1 Tur 1 (7 Aralık)
 
@@ -291,7 +291,7 @@ iPhone'da yeniden denenmedi. Bu deneme aşağıdaki sayılara dahil değildir.
 
 #### iPhone: demo modunda check-in, canlı API (24 Aralık)
 
-18.58 TSİ, iPhone, Expo Go, canlı API, **demo modu**. Testçi ve commit: **bildirilmedi**. Kimya-Metalurji Fakültesi
+18.58 TSİ, iPhone, Expo Go, canlı API, **demo modu**, testçi M-05 (Cenk), canlıdaki commit `e8d56d3`. Kimya-Metalurji Fakültesi
 seçilerek check-in yapıldı, "Yeni rozet!" ekranı çıktı ve rozet Rozetlerim'de göründü. **Geçti.**
 
 Demo modunda konum okunmaz ve mesafe kontrol edilmez (ADR-0010 §4); bu deneme gerçek konumla check-in'i (FR-33)
@@ -473,8 +473,8 @@ tutturuldu.
 
 **Bulgular** (öncelikler kullanılabilirlik önceliğidir, hata önem derecesi değildir):
 
-- **Yüksek:** check-in yapılacak doğru lokasyonu bulmak zor olabiliyor (1/3 katılımcı). Issue'su yok.
-- **Orta:** Dilekçeler sayfasını bulmak zor olabiliyor (1/3 katılımcı). Issue'su yok.
+- **Yüksek:** check-in yapılacak doğru lokasyonu bulmak zor olabiliyor (1/3 katılımcı). #501, sürüm sonrası.
+- **Orta:** Dilekçeler sayfasını bulmak zor olabiliyor (1/3 katılımcı). #502, sürüm sonrası.
 - **Orta:** mobil "Hızlı geçiş" menüsünde Dilekçeler ve Topluluklar yoktu (#491); PR #497 ile düzeltildi (§7).
 
 **Sınırlamalar:** 3 katılımcı, tek gün, tek telefon; başlangıç ekranları farklıydı. İlana katılma web'de, dilekçe imzalama
@@ -641,7 +641,7 @@ bu raporda ayrı bir yeniden test kaydı yoktur.
 | #75 | API temeli inceleme bulguları (test DB koruması, cursor doğrulaması, 500'de CORS, Türkçe mesajlar) | Orta | Kapandı (5 Aralık) |
 | #59 | `ai_usage_report.py --import-ccusage` 0 oturum buluyor (geliştirme aracı) | Düşük | Kapandı (14 Aralık) |
 
-§4.4'te bildirilen elle koşularda kaydedilen hata #452'dir. Uçak modundaki takılma PR #456 birleşmeden önce düzeltildiği için ayrı issue açılmadı. Kampüs saha testinin bulgusu yukarıdaki SAHA-1'dir (#489). #490, 24 Aralık'taki yerel 360 px betik kontrolünde bulundu (§4.4). #491 ve #492 aynı gün iPhone simülatöründe, #493 Android telefonda yapılan yerel denemelerde bulundu. Kullanılabilirlik testinin (#49) bulguları §6.2'dedir; check-in lokasyonunu ve Dilekçeler sayfasını bulma zorluğu için issue açılmadı. Maestro (#37) için 24 Aralık itibarıyla sonuç bildirilmedi.
+§4.4'te bildirilen elle koşularda kaydedilen hata #452'dir. Uçak modundaki takılma PR #456 birleşmeden önce düzeltildiği için ayrı issue açılmadı. Kampüs saha testinin bulgusu yukarıdaki SAHA-1'dir (#489). #490, 24 Aralık'taki yerel 360 px betik kontrolünde bulundu (§4.4). #491 ve #492 aynı gün iPhone simülatöründe, #493 Android telefonda yapılan yerel denemelerde bulundu. Kullanılabilirlik testinin (#49) bulguları §6.2'dedir; check-in lokasyonunu (#501) ve Dilekçeler sayfasını (#502) bulma zorluğu sürüm sonrasına bırakıldı. Maestro (#37) için 24 Aralık itibarıyla sonuç bildirilmedi.
 
 ## 8. İzlenebilirlik: FR → Kullanıcı Hikâyesi → Test
 
@@ -798,7 +798,7 @@ kayıtlarına göredir.
 - NFR-08: `/notifications` ve `/profile` boşluksuz çok uzun kelimede 360 px'te yana taşıyor (#490).
 - Maestro (#37): akışlar `main`'de, henüz koşulmadı; 24 Aralık itibarıyla sonuç bildirilmedi.
 - NFR-07: kullanılabilirlik testinde (#49, 3 öğrenci) ilan ve dilekçe 3/3, check-in 2/3; bir katılımcı check-in'de 9 adım
-  attı (hedef en fazla 3). Bulgunun issue'su yok (§6.2).
+  attı (hedef en fazla 3). Bulgu #501'de, sürüm sonrası (§6.2).
 - #491 ve #492 düzeltmeleri iPhone simülatöründe denendi, Android'de denenmedi (§7).
 - Kampüste check-in: FR-33'ün tam karşılandığı söylenemez (SAHA-1, #489); iOS'ta gerçek konumla ve 18 lokasyonda
   saha denemesi yok (§6.2). iPhone'daki demo modu denemesi konum okumaz (§4.4).
