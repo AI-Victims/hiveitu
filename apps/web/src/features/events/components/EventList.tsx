@@ -24,7 +24,7 @@ export function EventList({ events, withDate = false, showLocation = true }: Eve
           <ListItemButton
             component={RouterLink}
             to={`/events/${event.id}`}
-            sx={{ alignItems: "flex-start", gap: 1.5 }}
+            sx={{ alignItems: "flex-start", gap: 3 }}
           >
             <ClubBadge club={event.club} />
             <Stack spacing={0.25} sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
@@ -44,7 +44,7 @@ export function EventList({ events, withDate = false, showLocation = true }: Eve
 
 function Detail({ Icon, text }: { Icon: SvgIconComponent; text: string }) {
   return (
-    <Stack direction="row" spacing={0.5} sx={{ color: "text.secondary" }}>
+    <Stack direction="row" spacing={1} sx={{ color: "text.secondary" }}>
       <Icon fontSize="inherit" sx={{ mt: "0.2em", flexShrink: 0 }} />
       <Typography variant="body2" sx={{ minWidth: 0 }}>
         {text}

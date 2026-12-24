@@ -13,8 +13,8 @@ export function ClubBadge({ club }: { club: EventOut["club"] }) {
         const tone = colorSchemes[`${clubPalette(club.id)}-${theme.palette.mode}`];
         return {
           flexShrink: 0,
-          width: theme.spacing(6),
-          height: theme.spacing(6),
+          width: theme.spacing(12),
+          height: theme.spacing(12),
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
