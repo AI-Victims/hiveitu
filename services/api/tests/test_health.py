@@ -6,6 +6,7 @@ yoksa `null`. `GIT_SHA` Railway'de servis değişkeni de olduğu için çalışm
 ezebilir; bu yüzden gömülü değer ayrı adla tutulur (#100 incelemesi, M-01).
 """
 
+import tomllib
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -18,7 +19,8 @@ SHA = "0123456789abcdef0123456789abcdef01234567"
 OTHER_SHA = "fedcba9876543210fedcba9876543210fedcba98"
 BUILD_SHA = "00112233445566778899aabbccddeeff00112233"
 SHA_VARS = ("BUILD_GIT_SHA", "GIT_SHA", "RAILWAY_GIT_COMMIT_SHA")
-DOCKERFILE = Path(__file__).resolve().parents[1] / "Dockerfile"
+API_DIR = Path(__file__).resolve().parents[1]
+DOCKERFILE = API_DIR / "Dockerfile"
 
 
 @pytest.fixture
@@ -37,6 +39,13 @@ def test_health_returns_ok(client: TestClient) -> None:
     body = response.json()
     assert body["status"] == "ok"
     assert body["env"] == "test"
+
+
+def test_health_returns_the_version_in_pyproject(client: TestClient) -> None:
+    """Sürüm iki yerde yazılıdır (`app/__init__.py`, `pyproject.toml`); biri unutulmasın (#481)."""
+    project = tomllib.loads((API_DIR / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+
+    assert client.get("/api/v1/health").json()["version"] == project["version"]
 
 
 def test_health_commit_is_null_without_a_build_sha(client: TestClient, sha_env) -> None:
