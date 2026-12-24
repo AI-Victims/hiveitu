@@ -3574,10 +3574,16 @@
             "description": "API kökenine göre yol; giriş başlığı olmadan tarayıcıda açılır.",
             "title": "Path",
             "type": "string"
+          },
+          "token": {
+            "description": "Yolun sonundaki anahtar; web görüntüleyicisi adresinde kullanır.",
+            "title": "Token",
+            "type": "string"
           }
         },
         "required": [
           "path",
+          "token",
           "expires_at"
         ],
         "title": "PetitionPdfLinkOut",

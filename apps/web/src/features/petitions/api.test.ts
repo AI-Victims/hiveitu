@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   PetitionApiError,
@@ -7,6 +7,7 @@ import {
   createPdfLink,
   createPetition,
   draftPetition,
+  fetchLinkedPdf,
   petitionKeys,
   petitionDetailOptions,
   petitionListOptions,
@@ -233,7 +234,7 @@ describe("petition pdf", () => {
 
   const LINK = "https://api.example/api/v1/petitions/pdf/anahtar";
   const linkOk = () => ({
-    data: { path: "/api/v1/petitions/pdf/anahtar", expires_at: "2026-12-24T20:00:00Z" },
+    data: { path: "/api/v1/petitions/pdf/anahtar", token: "anahtar", expires_at: "2026-12-24T20:00:00Z" },
     response: { ok: true, status: 201, url: "https://api.example/api/v1/petitions/5/pdf-link" },
   });
   const makeTab = () => ({ opener: {}, location: { href: "" }, close: vi.fn() });
@@ -243,6 +244,27 @@ describe("petition pdf", () => {
     vi.stubGlobal("open", open);
     return open;
   }
+
+  // Masaüstü tarayıcısı: PDF'i kendisi gösterir.
+  beforeEach(() => vi.stubGlobal("navigator", { pdfViewerEnabled: true }));
+
+  it("tarayıcı PDF gösteremiyorsa (Android Chrome) uygulamanın PDF sayfasını verir", async () => {
+    vi.stubGlobal("navigator", { pdfViewerEnabled: false });
+    const POST = vi.fn().mockResolvedValue(linkOk());
+
+    expect(await createPdfLink(fakeClient({ POST }), 5)).toBe("/embed/petitions/pdf#anahtar");
+  });
+
+  it("bağlantıdaki PDF'i anahtarla alır", async () => {
+    const content = new Blob(["%PDF-1.4"]);
+    const GET = vi.fn().mockResolvedValue({ data: content, response: response(200) });
+
+    expect(await fetchLinkedPdf(fakeClient({ GET }), "anahtar")).toBe(content);
+    expect(GET).toHaveBeenCalledWith("/api/v1/petitions/pdf/{token}", {
+      params: { path: { token: "anahtar" } },
+      parseAs: "blob",
+    });
+  });
 
   it("bağlantıyı API'den ister ve API adresiyle tamamlar", async () => {
     const POST = vi.fn().mockResolvedValue(linkOk());

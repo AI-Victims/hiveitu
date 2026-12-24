@@ -7,6 +7,7 @@ describe("petitions routes", () => {
     expect(routes.map((route) => route.path)).toEqual([
       "petitions",
       "petitions/new",
+      "petitions/pdf",
       "petitions/:petitionId",
     ]);
     expect(routes[0]?.navLabel).toBe("Dilekçeler");

@@ -3461,6 +3461,11 @@ export interface components {
              * @description API kökenine göre yol; giriş başlığı olmadan tarayıcıda açılır.
              */
             path: string;
+            /**
+             * Token
+             * @description Yolun sonundaki anahtar; web görüntüleyicisi adresinde kullanır.
+             */
+            token: string;
         };
         /** PetitionThresholdIn */
         PetitionThresholdIn: {

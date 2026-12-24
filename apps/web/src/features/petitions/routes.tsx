@@ -4,6 +4,7 @@ import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import type { FeatureRoute } from "../../app/types";
 import { NewPetitionPage } from "./pages/NewPetitionPage";
 import { PetitionDetailPage } from "./pages/PetitionDetailPage";
+import { PetitionPdfPage } from "./pages/PetitionPdfPage";
 import { PetitionsPage } from "./pages/PetitionsPage";
 
 const routes: FeatureRoute[] = [
@@ -19,6 +20,11 @@ const routes: FeatureRoute[] = [
   {
     path: "petitions/new",
     element: <NewPetitionPage />,
+    embed: true,
+  },
+  {
+    path: "petitions/pdf",
+    element: <PetitionPdfPage />,
     embed: true,
   },
   {

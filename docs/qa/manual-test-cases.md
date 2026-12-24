@@ -1054,7 +1054,7 @@
 - **Adımlar:**
   1. `ogrenci-b` ile dilekçeyi aç ve PDF seçeneklerini ara.
   2. `ogrenci-b` ile imzala ve "PDF görüntüle"ye bas (mobilde telefonun tarayıcısı açılır).
-  3. Açılan PDF'i incele ve tarayıcının indirme düğmesiyle indir.
+  3. Açılan PDF'i incele ve sağ üstteki indirme düğmesiyle indir (Android'de PDF, uygulamanın kendi sayfasında görünür).
   4. `ogrenci-b` ile imzayı geri çek.
 - **Beklenen sonuç:**
   - 1. ve 4. adımda `ogrenci-b` için PDF seçeneği yoktur.

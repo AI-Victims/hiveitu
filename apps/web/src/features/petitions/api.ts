@@ -214,17 +214,45 @@ export async function withdrawSignature(client: PetitionsApi, petitionId: number
   if (!response.ok) throw toApiError(error, response);
 }
 
-/** İmzalayanın PDF nüshasını giriş başlığı olmadan açan, 5 dakika geçerli tam adres (FR-16). */
+/** Uygulamanın kendi PDF sayfası; anahtar `#` sonrasında kalır, web sunucusuna gönderilmez. */
+export const PDF_VIEWER_PATH = "/embed/petitions/pdf";
+
+/**
+ * İmzalayanın PDF nüshasını girişsiz açan, 5 dakika geçerli adres (FR-16). Tarayıcı PDF
+ * gösterebiliyorsa dosyanın kendisi, gösteremiyorsa (Android Chrome) uygulamanın PDF sayfası.
+ */
 export async function createPdfLink(client: PetitionsApi, petitionId: number): Promise<string> {
   const { data, error, response } = await client.POST("/api/v1/petitions/{petition_id}/pdf-link", {
     params: { path: { petition_id: petitionId } },
   });
   if (data === undefined) throw toApiError(error, response);
-  return new URL(data.path, response.url).href;
+  if (navigator.pdfViewerEnabled) return new URL(data.path, response.url).href;
+  return `${PDF_VIEWER_PATH}#${data.token}`;
+}
+
+/** Bağlantı anahtarındaki PDF'in içeriği. */
+export async function fetchLinkedPdf(client: PetitionsApi, token: string): Promise<Blob> {
+  const { data, error, response } = await client.GET("/api/v1/petitions/pdf/{token}", {
+    params: { path: { token } },
+    parseAs: "blob",
+  });
+  if (data === undefined) throw toApiError(error, response);
+  return data as unknown as Blob;
+}
+
+export function useLinkedPdf(token: string) {
+  return useQuery({
+    queryKey: ["petitions", "linked-pdf", token] as const,
+    queryFn: () => fetchLinkedPdf(api, token),
+    enabled: token !== "",
+    retry: shouldRetry,
+    // Bağlantının süresi dolunca açık PDF hataya dönmesin.
+    staleTime: Infinity,
+  });
 }
 
 /**
- * PDF'i tarayıcının görüntüleyicisinde, yeni sekmede açar; kullanıcı oradan indirir (#499).
+ * PDF'i yeni sekmede açar; kullanıcı oradan indirir (#499).
  * Mobil uygulamada bağlantıyı uygulama alır ve telefonun tarayıcısını açar. Sekme istekten önce
  * açılır: tarayıcılar tıklamadan sonra beklenerek açılan sekmeyi engeller.
  */
