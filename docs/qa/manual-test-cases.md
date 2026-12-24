@@ -772,7 +772,7 @@
 
 ### US-10 — Paylaşılan sorular
 
-#### MT-US10-01 — Başkasının sorusu listede görünür; tekrar sorulan soru yukarı çıkar (⏳ #42)
+#### MT-US10-01 — Başkasının sorusu listede görünür; tekrar sorulan soru yukarı çıkar
 
 - **Ön koşul:** X'teki bir dokümanda en az iki farklı soru var. S2, listede S1'in altında.
 - **Adımlar:**
@@ -802,7 +802,7 @@
 
 ### US-11 — İlanlar (P1 akış: kapasite)
 
-#### MT-US11-01 — Kapasitesi dolan ilana katılım reddedilir; ayrılan kişinin yeri açılır (⏳ #23)
+#### MT-US11-01 — Kapasitesi dolan ilana katılım reddedilir; ayrılan kişinin yeri açılır
 
 - **Ön koşul:** `ogrenci-a`, `ogrenci-b` ve `ogrenci-c` giriş yapmış.
 - **Adımlar:**
@@ -893,7 +893,7 @@
   - 2. adımda iki öğe de gerekçeleriyle kuyrukta görünür.
   - 4. adımda yorumun yerinde "moderatör tarafından kaldırıldı" yazar ve yorum metni görünmez.
 
-#### MT-US16-02 — Bildirilen ilan yalnızca admin kuyruğuna düşer (⏳ #23)
+#### MT-US16-02 — Bildirilen ilan yalnızca admin kuyruğuna düşer
 
 - **Ön koşul:** `ogrenci-a`'nın yayımlanmış bir ilanı var. `moderator-x` ve `admin` web'de giriş yapmış.
 - **Adımlar:**
@@ -902,7 +902,8 @@
   3. `admin` ile moderasyon kuyruğunu aç ve ilanı kaldır.
 - **Beklenen sonuç:**
   - 2. adımda ilan `moderator-x`'in kuyruğunda görünmez.
-  - 3. adımda ilan admin kuyruğunda görünür. Kaldırıldıktan sonra ilanlar listesinde "moderatör tarafından kaldırıldı" olarak görünür.
+  - 3. adımda ilan admin kuyruğunda görünür. Kaldırıldıktan sonra ilan, ilanlar listesinde görünmez; ilanın kendi sayfasında
+    "Bu ilan bir moderatör tarafından kaldırıldı." yazar.
 
 #### MT-US16-03 — Moderatörün reddettiği bildirim kuyruktan çıkar; içerik görünür kalır
 
@@ -1054,17 +1055,21 @@
 - **Adımlar:**
   1. `ogrenci-b` ile dilekçeyi aç ve PDF seçeneklerini ara.
   2. `ogrenci-b` ile imzala ve "PDF görüntüle"ye bas (mobilde telefonun tarayıcısı açılır).
-  3. Açılan PDF'i incele ve sağ üstteki indirme düğmesiyle indir (Android'de PDF, uygulamanın kendi sayfasında görünür).
+  3. Açılan PDF'i incele ve sağ üstteki indirme düğmesiyle indir (Android'de ve mobil uygulamadan açılınca PDF, HiveITU'nun kendi PDF sayfasında görünür).
   4. `ogrenci-b` ile imzayı geri çek.
 - **Beklenen sonuç:**
   - 1. ve 4. adımda `ogrenci-b` için PDF seçeneği yoktur.
   - 3. adımda PDF tek sayfalık resmî dilekçedir: dersin kodu ve adı ile türe uygun talep doludur; altbilgide sayfadaki güncel imza sayısı yazar. Türkçe karakterler doğru görünür.
   - Altta `ogrenci-b`'nin imza tarihi, adı, e-postası ve boş imza alanı vardır. `ogrenci-a`'nın e-postası yoktur.
   - Fakülte, bölüm, sınıf, öğrenci no, dönem, gerekçe ve telefon elle yazılmak üzere noktalıdır.
+  - Dilekçenin uygulamadaki başlığı ve metni PDF sayfasında yoktur.
+- **Not:** Dilekçeyi açan kişi de PDF'i almak için önce imzalar. Teslim edilen Requirements Specification v1.1'de (FR-16) PDF
+  yalnızca dilekçeyi açana verilir ve dilekçe metnini içerir; bu senaryo #500 ve #505 ile değişen hâli sınar.
+  Yeni PDF'le sonuçlar 24 Aralık 2026'dadır (web ve Android geçti, iPhone kısmi); daha önceki kayıtlar #500 öncesi sürümdendir.
 
 ### US-11 — İlanlar (P2)
 
-#### MT-US11-02 — İlan oluşturulur ve kategoriye göre filtrelenir (⏳ #23: ilan API'si yok)
+#### MT-US11-02 — İlan oluşturulur ve kategoriye göre filtrelenir
 
 - **Ön koşul:** `ogrenci-a` ve `ogrenci-b` giriş yapmış.
 - **Adımlar:**
@@ -1074,7 +1079,7 @@
 - **Beklenen sonuç:**
   - 3. adımda yalnızca spor ilanı görünür. İlanın yeri, saati ve boş yer sayısı doğrudur.
 
-#### MT-US11-03 — Geçmiş saatli ilan yayımlanmaz (⏳ #23: ilan API'si yok)
+#### MT-US11-03 — Geçmiş saatli ilan yayımlanmaz
 
 - **Ön koşul:** `ogrenci-a` giriş yapmış.
 - **Adımlar:**
@@ -1083,7 +1088,7 @@
   - İlan yayımlanmaz ve saatin ileri bir tarih olması gerektiği söylenir.
   - Girilen diğer alanlar korunur.
 
-#### MT-US11-04 — İlan düzenlenir ve iptal edilir (⏳ #23: ilan API'si yok)
+#### MT-US11-04 — İlan düzenlenir ve iptal edilir
 
 - **Ön koşul:** `ogrenci-a`'nın bir ilanı var ve `ogrenci-b` bu ilana katılmış.
 - **Adımlar:**
@@ -1539,16 +1544,16 @@ bağlı iş merge edilene kadar "çalıştırılamaz (merge edilmedi)" olarak ka
 | MT-US09-02 | → 200, `is_not_covered: true`, `page_refs: []`, `answer_text` "Bu sorunun yanıtı yüklenen ders slaytlarında bulunamadı."; AI çağrılmaz (`AI kullanımı` satırı yok). 2. adım (`ogrenci-b`) → 200, aynı `qa_id` ve `answer_text`, `is_not_covered: true`; API logunda `qcache hit kind=exact qa_id=<aynı>`. |
 | MT-US09-03 | Aynı soru (aynı doküman sürümü; büyük/küçük harf, noktalama ve boşluk farkı aynı soru sayılır) → 200, aynı `qa_id`, `answer_version`, `answer_text` ve `page_refs`, 1 saniye içinde; API logunda `qcache hit kind=exact qa_id=<aynı>`, yeni `AI kullanımı` satırı yok. |
 | MT-US09-04 | Üye olmayan: `GET /slides/courses/{course_id}/documents` ve `POST /slides/documents/{id}/questions` → 403 `NOT_COMMUNITY_MEMBER`. |
-| MT-US10-01 | ⏳ #42 (soru listesi). |
+| MT-US10-01 | `GET /slides/documents/{id}/questions` (`ogrenci-b`) → 200; `ogrenci-a`'nın soruları `answer_text` dolu olarak listede. S2 için `POST /slides/documents/{id}/questions` iki kez → 200. Aynı `GET` → S2'nin `ask_count` değeri artmış ve S2, S1'den önce (güncel sürümün soruları en çok sorulan önce gelir). |
 | MT-US10-02 | Soru yanıtında `qa_id`, `answer_version`. `POST /reports` (`item_type: answer`, `item_id: <qa_id>`, `answer_version`, `reason`) → 201. `POST /moderation/items/{id}/remove` → 200, `state: removed`. Aynı soru → 200, yeni cevap, aynı `qa_id`, `answer_version` +1. Eski sürümle `POST /reports` → 409 `ANSWER_VERSION_OUTDATED`. `answer` dışında `answer_version` vermek ya da `answer`'da vermemek → 422 `VALIDATION_ERROR`. |
-| MT-US11-01 | ⏳ #23 (ilan API'si). |
+| MT-US11-01 | `POST /listings` (`ogrenci-a`; `category`, `title`, `place`, ileri `starts_at`, `capacity: 1`) → 201. `POST /listings/{id}/join` (`ogrenci-b`) → 200, `participant_count: 1`. Aynı istek (`ogrenci-c`) → 409 `LISTING_FULL`, "İlanın kapasitesi doldu.". `POST /listings/{id}/leave` (`ogrenci-b`) → 200, `participant_count: 0`. `POST /listings/{id}/join` (`ogrenci-c`) → 200, `participant_count: 1`. |
 | MT-US13-01 | `POST /checkins` (`location_id`, `latitude`, `longitude`, isteğe bağlı `accuracy_m`) yarıçap içinde → 201, `is_repeat: false`, `new_badges` (ilk ziyarette lokasyon rozeti). |
 | MT-US13-02 | Yarıçap dışında → 422 `OUTSIDE_CHECKIN_RADIUS`, "Bu noktaya yaklaşık {d} m uzaktasınız. Check-in için en fazla {r} m yakında olmalısınız."; `details.distance_m` 10'a yukarı yuvarlanmış, `details.checkin_radius_m`. `GET /badges` değişmez. Kaldırılmış ya da olmayan lokasyon → 404 `LOCATION_NOT_FOUND`. |
 | MT-US13-03 | Mobil izin akışı (⏳ #30). API karşılığı yok; konum yalnızca istek gövdesinde gelir ve saklanmaz. |
 | MT-US14-06 | `POST /notifications/{id}/read` başkasının bildirimi → 404 `NOTIFICATION_NOT_FOUND`, "Bildirim bulunamadı."; `GET /notifications/unread-count` (`ogrenci-a`) değişmez. |
 | MT-US15-01, 02 | ⏳ #12 (mobil WebView). |
 | MT-US16-01, 03 | `POST /reports` (`item_type: thread` ya da `comment`, `item_id`, `reason`) → 201. `GET /moderation/queue` (`moderator-x`) → 200, öğe `state: open`, `reports` gerekçeleriyle. `POST /moderation/items/{id}/remove` → 200, `state: removed`; `GET /communities/threads/{thread_id}/comments` → yorum `is_removed: true`, `body: null`. `POST /moderation/items/{id}/dismiss` → 200, `state: dismissed`; kaldırılmış öğede → 409 `ITEM_REMOVED`. |
-| MT-US16-02 | ⏳ #23 (ilan API'si). |
+| MT-US16-02 | `POST /reports` (`ogrenci-b`; `item_type: listing`, `item_id`, `reason`) → 201. `GET /moderation/queue` (`moderator-x`) → ilan listede yok; (`admin`) → ilan `item_type: listing` olarak listede. `POST /moderation/items/{id}/remove` (`admin`) → 200, `state: removed`. `GET /listings` → ilan yok; `GET /listings/{ilan_id}` → 200, `is_removed: true`, `title` boş. |
 | MT-US16-04 | `POST /communities/threads/{thread_id}/comments` → 201 (kontrol arka planda, yanıtı bekletmez). `GET /communities/threads/{thread_id}/comments` (`ogrenci-b`) → yorum `is_removed: false`, `body` dolu. AI skoru `MODERATION_FLAG_THRESHOLD` (varsayılan 0.5) ve üstündeyse `GET /moderation/queue` (`moderator-x`) → öğe `item_type: comment`, `state: open`, `report_count: 0`, `reports: []`, `ai_score` ≥ eşik, `ai_category` ve `ai_reason` dolu. Kontrol yapılamadıysa yorum kuyrukta değil, `GET /moderation/unchecked`'te görünür: senaryo "çalıştırılamaz (AI kontrolü yapılamadı)" olarak kaydedilir. |
 | MT-US16-05 | Moderatör kendi öğesinde `…/remove` ya da `…/dismiss` → 403 `CANNOT_MODERATE_OWN_ITEM`; admin → 200. Admin kendi öğesini kaldırınca `GET /notifications`'ta `content_removed` yok. |
 | MT-US16-06 | Kendi öğesi → 409 `CANNOT_REPORT_OWN_ITEM`; ikinci bildirim → 409 `ALREADY_REPORTED`; üye olmayan → 403 `COMMUNITY_MEMBERS_ONLY`; kaldırılmış öğe → 409 `ITEM_REMOVED`; olmayan öğe → 404 `ITEM_NOT_FOUND`. |
