@@ -16,6 +16,7 @@ import {
   refreshPetitions,
   signPetition,
   unofferedSearchOptions,
+  viewPetitionPdf,
   withdrawSignature,
   type PetitionsApi,
 } from "./api";
@@ -338,5 +339,53 @@ describe("petition pdf", () => {
 
     expect(link.download).toBe("dilekce-9.pdf");
     expect(click).toHaveBeenCalledOnce();
+  });
+
+  describe("yeni sekmede görüntüleme (#499)", () => {
+    function stubTab(tab: unknown) {
+      const open = vi.fn().mockReturnValue(tab);
+      const revokeObjectURL = vi.fn();
+      vi.stubGlobal("open", open);
+      vi.stubGlobal("URL", { createObjectURL: () => "blob:pdf-1", revokeObjectURL });
+      return { open, revokeObjectURL };
+    }
+    const makeTab = () => ({ opener: {}, location: { href: "" }, close: vi.fn() });
+
+    it("sekmeyi istekten önce açar, PDF gelince içine yükler", async () => {
+      vi.useFakeTimers();
+      const tab = makeTab();
+      const { open, revokeObjectURL } = stubTab(tab);
+      const GET = vi.fn().mockImplementation(() => {
+        // İstek beklendikten sonra açılan sekmeyi tarayıcı engellerdi.
+        expect(open).toHaveBeenCalledOnce();
+        return Promise.resolve({ data: pdfBlob, response: response(200) });
+      });
+
+      await viewPetitionPdf(fakeClient({ GET }), 5);
+
+      expect(tab.location.href).toBe("blob:pdf-1");
+      expect(tab.opener).toBeNull();
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+      vi.runAllTimers();
+      expect(revokeObjectURL).toHaveBeenCalledWith("blob:pdf-1");
+      vi.useRealTimers();
+    });
+
+    it("istek başarısızsa boş sekmeyi kapatır ve hatayı iletir", async () => {
+      const tab = makeTab();
+      stubTab(tab);
+      const GET = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+
+      await expect(viewPetitionPdf(fakeClient({ GET }), 5)).rejects.toBeInstanceOf(TypeError);
+      expect(tab.close).toHaveBeenCalledOnce();
+    });
+
+    it("sekme engellenirse istek atmadan ne yapılacağını söyler", async () => {
+      stubTab(null);
+      const GET = vi.fn();
+
+      await expect(viewPetitionPdf(fakeClient({ GET }), 5)).rejects.toThrow("açılır pencere");
+      expect(GET).not.toHaveBeenCalled();
+    });
   });
 });

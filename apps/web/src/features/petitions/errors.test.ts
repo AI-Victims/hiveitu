@@ -73,7 +73,7 @@ describe("getPdfErrorMessage", () => {
   it("403, 404, 409/422 ve ağ hatası için ayrı Türkçe mesaj verir", () => {
     const network = getPdfErrorMessage(new TypeError("Failed to fetch"));
 
-    expect(msgs[0]).toContain("yalnızca dilekçeyi açan kişi");
+    expect(msgs[0]).toContain("önce dilekçeyi imzalayın");
     expect(msgs[1]).toContain("bulunamadı");
     expect(msgs[2]).toBe(msgs[3]);
     expect(msgs[2]).toContain("oluşturulamadı");

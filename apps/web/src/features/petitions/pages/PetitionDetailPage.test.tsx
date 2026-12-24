@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PetitionApiError } from "../errors";
 import { makePetition } from "../testData";
@@ -8,8 +8,8 @@ import { PetitionDetailPage } from "./PetitionDetailPage";
 
 const hooks = vi.hoisted(() => ({
   usePetition: vi.fn(),
-  useCurrentUserId: vi.fn(),
   usePetitionPdfDownload: vi.fn(),
+  usePetitionPdfView: vi.fn(),
   useSignPetition: vi.fn(),
   useWithdrawSignature: vi.fn(),
 }));
@@ -41,8 +41,8 @@ function render(path = "/petitions/1") {
 describe("PetitionDetailPage", () => {
   beforeEach(() => {
     hooks.usePetition.mockReset();
-    hooks.useCurrentUserId.mockReturnValue({ data: undefined });
     hooks.usePetitionPdfDownload.mockReturnValue(idleMutation());
+    hooks.usePetitionPdfView.mockReturnValue(idleMutation());
     hooks.useSignPetition.mockReturnValue(idleMutation());
     hooks.useWithdrawSignature.mockReturnValue(idleMutation());
   });
@@ -134,46 +134,64 @@ describe("PetitionDetailPage", () => {
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>İmzala/);
   });
 
-  describe("PDF indirme (FR-16)", () => {
-    it("dilekçeyi açan kişiye PDF düğmesini gösterir", () => {
-      hooks.usePetition.mockReturnValue(loaded({ creator: { id: 7, full_name: "Ayşe Yılmaz" } }));
-      hooks.useCurrentUserId.mockReturnValue({ data: 7 });
+  describe("PDF (FR-16, #499)", () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("imzalayana görüntüle ve indir düğmelerini gösterir", () => {
+      hooks.usePetition.mockReturnValue(loaded({ my_signature: true }));
 
       const html = render();
 
+      expect(html).toMatch(/<button[^>]*aria-label="[^"]*PDF olarak görüntüle"[^>]*>/);
       expect(html).toMatch(/<button[^>]*aria-label="[^"]*PDF olarak indir"[^>]*>/);
+      expect(html).toContain("PDF görüntüle");
       expect(html).toContain("PDF indir");
     });
 
-    it("başkasının dilekçesinde ve kullanıcı bilinmiyorken düğmeyi gizler", () => {
-      hooks.usePetition.mockReturnValue(loaded({ creator: { id: 7, full_name: "Ayşe Yılmaz" } }));
-
-      hooks.useCurrentUserId.mockReturnValue({ data: 8 });
-      expect(render()).not.toContain("PDF indir");
-
-      hooks.useCurrentUserId.mockReturnValue({ data: undefined });
-      expect(render()).not.toContain("PDF indir");
-    });
-
-    it("indirirken düğme devre dışı ve yükleniyor metnini gösterir", () => {
-      hooks.usePetition.mockReturnValue(loaded());
-      hooks.useCurrentUserId.mockReturnValue({ data: 7 });
-      hooks.usePetitionPdfDownload.mockReturnValue(idleMutation({ isPending: true }));
+    it("imzalamayana düğme yerine imzalaması gerektiğini söyler", () => {
+      hooks.usePetition.mockReturnValue(loaded({ my_signature: false }));
 
       const html = render();
 
-      expect(html).toMatch(/<button[^>]*disabled[^>]*aria-label="[^"]*PDF olarak indir"/);
-      expect(html).toContain("PDF hazırlanıyor");
+      expect(html).not.toContain("PDF görüntüle");
+      expect(html).not.toContain("PDF indir");
+      expect(html).toContain("İmzaladıktan sonra");
     });
 
-    it("hatada Türkçe mesajı gösterir", () => {
-      hooks.usePetition.mockReturnValue(loaded());
-      hooks.useCurrentUserId.mockReturnValue({ data: 7 });
-      hooks.usePetitionPdfDownload.mockReturnValue(
-        idleMutation({ error: new PetitionApiError("x", 403, "PETITION_NOT_CREATOR") }),
-      );
+    it("mobil uygulamada yalnızca indir düğmesi çıkar; dosyayı uygulama açar", () => {
+      vi.stubGlobal("ReactNativeWebView", { postMessage: vi.fn() });
+      hooks.usePetition.mockReturnValue(loaded({ my_signature: true }));
 
-      expect(render()).toContain("PDF&#x27;i yalnızca dilekçeyi açan kişi indirebilir.");
+      const html = render("/embed/petitions/1");
+
+      expect(html).not.toContain("PDF görüntüle");
+      expect(html).toContain("PDF indir");
     });
+
+    it.each(["usePetitionPdfDownload", "usePetitionPdfView"] as const)(
+      "%s sürerken iki düğme de devre dışıdır",
+      (hook) => {
+        hooks.usePetition.mockReturnValue(loaded({ my_signature: true }));
+        hooks[hook].mockReturnValue(idleMutation({ isPending: true }));
+
+        const html = render();
+
+        expect(html).toMatch(/<button[^>]*disabled[^>]*aria-label="[^"]*PDF olarak görüntüle"/);
+        expect(html).toMatch(/<button[^>]*disabled[^>]*aria-label="[^"]*PDF olarak indir"/);
+        expect(html).toContain("PDF hazırlanıyor");
+      },
+    );
+
+    it.each(["usePetitionPdfDownload", "usePetitionPdfView"] as const)(
+      "%s hatasında Türkçe mesajı gösterir",
+      (hook) => {
+        hooks.usePetition.mockReturnValue(loaded({ my_signature: true }));
+        hooks[hook].mockReturnValue(
+          idleMutation({ error: new PetitionApiError("x", 403, "PETITION_NOT_SIGNED") }),
+        );
+
+        expect(render()).toContain("PDF&#x27;i almak için önce dilekçeyi imzalayın.");
+      },
+    );
   });
 });
