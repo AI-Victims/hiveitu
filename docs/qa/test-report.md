@@ -135,6 +135,8 @@ var (ekran adımı, ertesi gün, ⏳ işi), adım kayıtta yazılıdır; **kald�
 | Elle senaryolar, iPhone (M-01) | 2026-12-18 | iPhone, Expo Go, canlı API | `7393b42` | 4 senaryo | 2 geçti, 2 kısmi | §4.4 |
 | Dilekçe PDF'i, iPhone (M-01; MT-US06-01) | 2026-12-23 | iPhone, Expo Go, **yerel** API | PR #456 dalı | 1 senaryo | 1 kısmi; **#500 öncesi sürümde**, eski PDF ile (Android'deki hata #493, PR #495 ile düzeltildi) | §4.4 |
 | Dilekçe PDF'inin yeni hâli, web (M-05; MT-US06-01) | 2026-12-24 | Canlı web, Mac'te Chrome | `a8ea008` (deploy #273) | 1 senaryo | Geçti | §4.4 |
+| Dilekçe PDF'inin yeni hâli, Android (M-03; MT-US06-01) | 2026-12-24 | Samsung S24 FE, Android 17, Expo Go, canlı API | `a8ea008` | 1 senaryo | Geçti | §4.4 |
+| Dilekçe PDF'inin yeni hâli, iPhone (M-01; MT-US06-01) | 2026-12-24 | iPhone, Expo Go, canlı API | `a8ea008` | 1 senaryo | 1 kısmi | §4.4 |
 | Kampüs saha testi, check-in (M-03; senaryo koşusu değil) | 2026-12-24 | Ayazağa, Android, Expo Go, canlı API | Kaydedilmedi | 5 lokasyon | 23 kayıtlı deneme: 12 kabul, 11 ret; ayrıca yaklaşık 3–4 beklenmedik ret | §6.2; PR #486 |
 | Kullanılabilirlik testi (kolaylaştırıcı M-03; senaryo koşusu değil) | 2026-12-24 | Samsung S24 FE, Android 17; Expo Go ve telefon tarayıcısı | Kaydedilmedi | 3 öğrenci, 3 görev | Görevlerin hepsi tamamlandı. En fazla 3 adım: ilan 3/3, dilekçe 3/3, check-in 2/3 | §6.2; PR #494 |
 | Demo modunda check-in, iPhone (M-05; senaryo koşusu değil) | 2026-12-24 | iPhone, Expo Go, canlı API, demo modu (konum okunmaz) | `e8d56d3` | 1 deneme | Geçti | §4.4 |
@@ -290,8 +292,8 @@ Android denemelerinin hepsi **#500 öncesi sürümde**, eski PDF ile yapıldı.
 | MT-US06-01 (mobil) | geçti (kısmi) | PR #456 öncesinde PDF inmiyordu (#452). PDF indi ve kaydedildi; Türkçe karakterler ve imza sayısı doğruydu. Uçak modunda ilk denemede düğme takılı kaldı; düzeltildi ve aynı gün yeniden denendi, uyarı çıktı. #456'nın son düzeltmesinden sonra bir kez daha sorunsuz indi |
 
 **Android:** Aynı düğme Android'de hiçbir şey yapmıyordu (#493); PR #495 ile düzeltildi. PR #495'e göre düzeltmeden sonra
-gerçek bir Android telefonda (Expo Go) paylaş/kaydet penceresi açıldı ve API'ye giden istek 200 döndü. PR #495'ten sonra
-iPhone'da yeniden denenmedi. Bu deneme aşağıdaki sayılara dahil değildir.
+gerçek bir Android telefonda (Expo Go) paylaş/kaydet penceresi açıldı ve API'ye giden istek 200 döndü. Bu eski sürüm,
+PR #495'ten sonra iPhone'da yeniden denenmedi. Bu deneme aşağıdaki sayılara dahil değildir.
 
 #### Dilekçe PDF'inin son hâli (#499; PR #500, #504, #505; 24 Aralık)
 
@@ -305,7 +307,7 @@ Yukarıdaki denemelerden sonra PDF'in kimlere açık olduğu, içeriği ve açı
   HiveITU'nun kendi PDF sayfası (`/embed/petitions/pdf`) açılır; mobil uygulama bu sayfayı telefonun tarayıcısında açar.
 
 Teslim edilen Requirements Specification v1.1'den farkı §8'dedir. Otomatik testler geçti (§3). PR #500 ve #505'e göre yeni
-akış geliştirme sırasında bilgisayardaki tarayıcıda denendi; **gerçek Android telefonda ve iPhone'da denenmedi**.
+akış geliştirme sırasında bilgisayardaki tarayıcıda denendi.
 
 **MT-US06-01, yeni PDF'le canlı web sonucu: geçti.** 24 Aralık 2026, yaklaşık 22.15 TSİ, testçi M-05 (Cenk), Mac'te Chrome,
 canlı web, `regr1.demo` hesabı. Canlıdaki commit `a8ea008`: son başarılı deploy
@@ -316,6 +318,12 @@ için "yeni SHA" kontrolleri 22.02 TSİ'de geçti.
 - PDF tarayıcıda açıldı ve indirildi. Tek sayfa; ders, imza tarihi, ad ve e-posta dolu, diğer alanlar boş; Türkçe
   karakterler düzgün; altbilgide imza sayısı var.
 - Deneme imzası sonra geri çekildi. Geri çektikten sonra düğmenin kaybolup kaybolmadığı (4. adım) bildirilmedi.
+
+Gerçek telefonda, Expo Go ve canlı API ile (24 Aralık, `a8ea008`):
+
+- **Android (M-03, Samsung S24 FE, Android 17): geçti.** PDF tarayıcıda açıldı ve indi; imza geri çekilince alınamadı.
+- **iPhone (M-01, 22.19 TSİ): kısmi.** PDF Safari'de açıldı; ders, tarih, ad, e-posta ve imza sayısı doğruydu. "İndir"
+  dosyayı doğrudan kaydetmedi, PDF'i Safari'nin görüntüleyicisinde açtı. İmzasız hesap ve imzayı geri çekme denenmedi.
 
 #### iPhone: demo modunda check-in, canlı API (24 Aralık)
 
@@ -339,8 +347,9 @@ yerelde (M-04); Android'deki 7'nin tamamı yereldedir; iOS'taki 2 canlı API ile
 | iOS | 48 | 2 | 2 kısmi | 46 |
 
 Web'de elle koşulmayanların API düzeyindeki sonuçları için §4.2 ve §4.3'e bakılır. P2'den web'de 8 (MT-US03-08, 06-01,
-11-02, 11-03, 11-04, 12-03, 12-04, 12-05), Android'de 5 (MT-US11-02, 11-03, 11-04, 12-04, 12-05) senaryo geçti;
-iPhone'da 2'si geçti (MT-US12-04, 12-05), 1'i kısmi (MT-US06-01, yerel API; #500 öncesi sürümde).
+11-02, 11-03, 11-04, 12-03, 12-04, 12-05), Android'de 6 (MT-US06-01, 11-02, 11-03, 11-04, 12-04, 12-05) senaryo geçti;
+iPhone'da 2'si geçti (MT-US12-04, 12-05), 1'i kısmi (MT-US06-01: 23 Aralık'ta yerel API, #500 öncesi sürümde;
+24 Aralık'ta yeni PDF'le canlı API).
 
 Kampüs saha testinde (#38) check-in gerçek cihazda denendi (§6.2); senaryo koşusu olmadığı için yukarıdaki sayılara
 dahil edilmedi.
@@ -652,8 +661,8 @@ bu raporda ayrı bir yeniden test kaydı yoktur.
 | #489 | Merkezi Derslik B kapısında check-in ilk denemelerde reddedildi (SAHA-1); neden **doğrulanmadı** | Orta | **Açık** |
 | #490 | Web: `/notifications` ve `/profile` 360 px'te boşluksuz çok uzun kelimede yana kayıyor (NFR-08) | Düşük | **Açık** |
 | #493 | Android: Dersler sekmesinde "PDF indir" hiçbir şey yapmıyor (FR-16) | Orta | Kapandı (PR #495, 24 Aralık); gerçek Android telefonda paylaş/kaydet penceresi açıldı (#500 öncesi sürümde; bu akış sonra değişti, §4.4) |
-| #492 | Mobil: ilan formunda tarih seçici uygulama temasına uymuyor ve klavyenin arkasında kalıyor | Orta | Kapandı (PR #496, 24 Aralık); iPhone simülatöründe denendi, **Android'de denenmedi** |
-| #491 | Mobil: hızlı geçiş menüsünde Dilekçeler ve Topluluklar yok | Düşük | Kapandı (PR #497, 24 Aralık); iPhone simülatöründe denendi (Topluluklar'ın açılışı yalnızca otomatik testle), **Android'de denenmedi** |
+| #492 | Mobil: ilan formunda tarih seçici uygulama temasına uymuyor ve klavyenin arkasında kalıyor | Orta | Kapandı (PR #496, 24 Aralık); iPhone simülatöründe denendi, Android'de de denendi (M-03, Samsung S24 FE) |
+| #491 | Mobil: hızlı geçiş menüsünde Dilekçeler ve Topluluklar yok | Düşük | Kapandı (PR #497, 24 Aralık); iPhone simülatöründe denendi (Topluluklar'ın açılışı yalnızca otomatik testle), Android'de de denendi (M-03, Samsung S24 FE) |
 | #452 | Mobil: Dersler sekmesinde dilekçe PDF'i inmiyor (FR-16) | Orta | Kapandı (PR #456); iPhone'da indi (#500 öncesi sürümde; bu akış sonra değişti, §4.4). Android'deki ayrı hata #493'tür |
 | #399 | Prod'da `/docs` açıktı, güvenlik başlıkları yoktu (#37 bulgusu) | Orta | Kapandı (PR #401); 22 Aralık'ta prod'da doğrulandı (§6.2) |
 | #426 | Web: oturum açıkken giriş sayfası yeniden giriş formu gösteriyor | Orta | Kapandı (22 Aralık) |
@@ -756,7 +765,7 @@ bu tabloda güncel hâliyle yer alır. R1, R2, R4 ve R5, 24 Aralık'ta bildirile
 | R2 | #42, #23, #30, #12, #218 ve #31 kapandı (#42, #23, #30, #12: PR #323, #269/#272/#273, #345, #325); §5'teki ⏳ işaretleri bu işlerin merge edilmesinden önceki (2026-12-14) durumu gösterir | ⏳ işaretli 10 senaryo (ayrıca 4 senaryoda adım düzeyinde; §5) artık `main`'deki kodla çalıştırılabilir; ancak 17 Aralık Railway koşusundan sonra merge edilen işler (#42, #30, #12) için senaryoların, MT-US10-01 dışında (§4.4), yeniden koşu kaydı yok | 23 Aralık web turunda MT-US10-01, MT-US11-01 ve MT-US16-02 koşuldu ve başlık işaretleri kaldırıldı (§4.4). MT-US11-02, 03, 04 de 23 Aralık'ta yerel ortamda elle koşuldu ve başlık işaretleri kaldırıldı; kalan işaretler `manual-test-cases.md`'de duruyor. MT-US13-03, 15-01 ve 15-02'nin koşu kaydı yok | §5; test stratejisi §12 |
 | R3 | 8 senaryodaki ve bir adımdaki ⏳ işaretleri eskidi (bağlı işler merge edildi) | Testçiler çalıştırılabilir senaryoları atlayabilir | Giderildi: #240 (PR #245, 2026-12-15'te merge edildi) işaretleri kaldırdı ve §8'e API adımlarını ekledi | §5; PR #245 |
 | R4 | iOS WebView (WKWebView) çerez kısıtları auth handoff akışını bozabilir | Mobilde ders özelliklerine erişilemez | Handoff akışı iOS'ta P1 test edilir; #12 (PR #325) `main`'de; handoff senaryosu (MT-US15-01) iOS'ta koşulmadı | Test stratejisi §14; #12 |
-| R5 | Ekipte iki Mac ve iki iPhone var: M-01'de (Yusuf) ve M-05'te (Cenk) | iOS simülatörü, masaüstü Safari ve iPhone testleri yalnızca bu iki kişiyle yapılabilir; M-05'in iPhone'unda yalnızca demo modunda check-in denendi | 18 ve 23 Aralık'ta M-01'in iPhone'unda kısmi denemeler yapıldı (§4.4); iOS P1'in 46'sının koşu kaydı yok; saha testi yalnızca Android'de yapıldı (§6.2). 24 Aralık'ta M-05'in iPhone'unda demo modunda bir check-in geçti (§4.4); iOS'ta gerçek konumla check-in denenmedi. Gerçek konum yerine demo modu (FR-35, #196) ve simülatör konumu kullanılabilir | Test stratejisi §10.2, §14; #28 |
+| R5 | Ekipte iki Mac ve iki iPhone var: M-01'de (Yusuf) ve M-05'te (Cenk) | iOS simülatörü, masaüstü Safari ve iPhone testleri yalnızca bu iki kişiyle yapılabilir; M-05'in iPhone'unda yalnızca demo modunda check-in denendi | 18, 23 ve 24 Aralık'ta M-01'in iPhone'unda kısmi denemeler yapıldı (§4.4); iOS P1'in 46'sının koşu kaydı yok; saha testi yalnızca Android'de yapıldı (§6.2). 24 Aralık'ta M-05'in iPhone'unda demo modunda bir check-in geçti (§4.4); iOS'ta gerçek konumla check-in denenmedi. Gerçek konum yerine demo modu (FR-35, #196) ve simülatör konumu kullanılabilir | Test stratejisi §10.2, §14; #28 |
 | R6 | Railway'de ayrı test ortamı yok; regresyon verisi canlı veritabanına yazılır | Test verisi demo ve saha testini etkileyebilir | Test hesapları ayrı (`docs/qa/test-accounts.md`); her kayda test edilen commit SHA'sı yazılır | Test stratejisi §7 |
 | R7 | AI yanıt kalitesi (doküman asistanı, dilekçe taslağı, moderasyon) çoğunlukla manuel değerlendirilir ve CI'da koşmaz | AI davranışındaki gerilemeler otomatik yakalanmaz | Değerlendirme seti ve rubrik (#36). İlk ölçüm 15–16 Aralık'ta Claude Haiku 5.5 ile yapıldı (§6.1); set küçük ve NFR-13 için yetersiz (16 Aralık'ta n=2; 21 Aralık ön denemesiyle 11) | Test stratejisi §3; #36; PR #302, #303 |
 | R8 | Requirements Specification v1.1 ve Project Plan v1.2 sürümlü raporlardır; repodaki dosya sonradan değişirse tablo eskir | İzlenebilirlik tablosu (§8) FR metnini `docs/RequirementsSpec.md`'den alır; dosya v1.1 tag'inden ayrışırsa tablo teslim edilen belgeyle uyuşmaz. 24 Aralık'ta FR-16, US-06 ve UC-05 A3 metni değişti (PR #500); numaralar aynı kaldı | Tag'ler `requirements-spec-v1.1` ve `project-plan-v1.2` referans alınır; bölüm numaraları (§2.1, §3.2, §3.4) belirtilir; FR-16 farkı §8'de yazılıdır | PR #500 |
@@ -809,7 +818,7 @@ kayıtlarına göredir.
 
 | Kriter | Durum | Kanıt |
 |---|---|---|
-| Tüm P1 ve P2 senaryoları geçmiştir | kısmen | §4.3: 17 Aralık Railway API koşusunda 74 senaryonun 67'si geçti (7'si kısmi), 1'i kaldı (MT-US09-03; 21 Aralık'ta geçti), 5'i çalıştırılamadı, MT-US17-01 prod'da koşulmadı. §4.4: elle koşulan P1 web'de 14/58 (13 geçti, 1 kısmi), Android'de 7/48 (hepsi geçti), iOS'ta 2/48 (ikisi de kısmi); bu sayılar yerel koşuları da içerir (web'de 7'si ve Android'in tamamı yerel). Embed'de senaryo koşusu yok; görünüm kontrolü ve yerel 360 px betik kontrolü var (§4.4). Kampüs saha testi, kullanılabilirlik testi (§6.2) ve iPhone'daki demo modu denemesi (§4.4) senaryo sayılarına dahil değil. MT-US13-03, MT-US15-01, MT-US15-02 ve 4 P2 senaryosunun (MT-US12-07, 08, MT-US14-03, 04) koşu kaydı yok (§5). MT-US06-01 yeni PDF'le 24 Aralık'ta canlı web'de geçti; gerçek telefonda yeni PDF'le denenmedi (§4.4) |
+| Tüm P1 ve P2 senaryoları geçmiştir | kısmen | §4.3: 17 Aralık Railway API koşusunda 74 senaryonun 67'si geçti (7'si kısmi), 1'i kaldı (MT-US09-03; 21 Aralık'ta geçti), 5'i çalıştırılamadı, MT-US17-01 prod'da koşulmadı. §4.4: elle koşulan P1 web'de 14/58 (13 geçti, 1 kısmi), Android'de 7/48 (hepsi geçti), iOS'ta 2/48 (ikisi de kısmi); bu sayılar yerel koşuları da içerir (web'de 7'si ve Android'in tamamı yerel). Embed'de senaryo koşusu yok; görünüm kontrolü ve yerel 360 px betik kontrolü var (§4.4). Kampüs saha testi, kullanılabilirlik testi (§6.2) ve iPhone'daki demo modu denemesi (§4.4) senaryo sayılarına dahil değil. MT-US13-03, MT-US15-01, MT-US15-02 ve 4 P2 senaryosunun (MT-US12-07, 08, MT-US14-03, 04) koşu kaydı yok (§5). MT-US06-01 yeni PDF'le 24 Aralık'ta canlı web'de ve Android'de geçti, iPhone'da kısmi (§4.4) |
 | Açık Kritik veya Yüksek hata yoktur | kısmen | §7: açık kayıtlar #261 (Orta), #489 (SAHA-1, Orta), #490 (Düşük), #445 (Düşük) ve issue'su olmayan AI-10s (Orta); Kritik ya da Yüksek olarak önerilen açık hata yok. Dereceler öneridir, #50 triyajında kesinleşmedi; koşulmayan senaryolardaki hatalar bilinmiyor |
 | Backend coverage ≥ %70 | karşılandı | §3: %99,33 (CI #927, `a8ea008`) |
 | Orta ve Düşük hatalar issue olarak açılmış ve triyajda kabul edilmiştir | kısmen | §7: açık hatalardan dördü issue olarak kayıtlı (#261, #445, #489, #490); AI-10s bilinen sınırlamadır, issue'su yok; bu raporda triyaj kabul kaydı yok (#50 açık) |
@@ -827,17 +836,17 @@ kayıtlarına göredir.
 **Doğrulanmayanlar**
 
 - Elle koşu kaydı olmayan P1: web'de 58'in 44'ü, Android'de 48'in 41'i, iOS'ta 48'in 46'sı (§4.4). iOS'taki 2
-  P1 de kısmi. Android'deki elle koşular yalnızca yerel ortamdadır.
+  P1 de kısmi. Android'de elle koşulan P1'ler yalnızca yerel ortamdadır.
 - Embed modu: senaryo koşusu yok. Canlıda masaüstü görünüm kontrolü, yerelde Claude Code betiğiyle 360 px ve akış
-  kontrolü yapıldı; gerçek telefonda uygulama içinde yalnızca dilekçe PDF'i denemeleri kayıtlı (#500 öncesi sürümde); Safari ve Firefox'ta denenmedi. Web E2E embed modunu kapsamıyor
+  kontrolü yapıldı; gerçek telefonda uygulama içinde yalnızca dilekçe PDF'i denemeleri kayıtlı (yeni PDF Android'de geçti, iPhone'da kısmi); PDF sayfası dışında Safari'de, Firefox'ta ise hiç denenmedi. Web E2E embed modunu kapsamıyor
   (§4.4, §9 R10).
-- Dilekçe PDF'inin yeni hâli (FR-16, PR #500 ve #505): canlı web'de geçti (MT-US06-01), gerçek telefonda
-  denenmedi (§4.4). Teslim edilen Requirements Specification v1.1'den farkı §8'dedir.
+- Dilekçe PDF'inin yeni hâli (FR-16, PR #500 ve #505): canlı web'de ve Android'de geçti, iPhone'da kısmi
+  (MT-US06-01, §4.4). Teslim edilen Requirements Specification v1.1'den farkı §8'dedir.
 - NFR-08: `/notifications` ve `/profile` boşluksuz çok uzun kelimede 360 px'te yana taşıyor (#490).
 - Maestro (#37): akışlar `main`'de, henüz koşulmadı; 24 Aralık itibarıyla sonuç bildirilmedi.
 - NFR-07: kullanılabilirlik testinde (#49, 3 öğrenci) ilan ve dilekçe 3/3, check-in 2/3; bir katılımcı check-in'de 9 adım
   attı (hedef en fazla 3). Bulgu #501'de, sürüm sonrası (§6.2).
-- #491 ve #492 düzeltmeleri iPhone simülatöründe denendi, Android'de denenmedi (§7).
+- #491 ve #492 düzeltmeleri iPhone simülatöründe denendi, Android'de de denendi (M-03, Samsung S24 FE) (§7).
 - Kampüste check-in: FR-33'ün tam karşılandığı söylenemez (SAHA-1, #489); iOS'ta gerçek konumla ve 18 lokasyonda
   saha denemesi yok (§6.2). iPhone'daki demo modu denemesi konum okumaz (§4.4).
 - NFR-03 canlıda doğrulanmadı; iki yerel ölçüm eşiğin farklı taraflarında (§6.2). NFR-13 için veri yetersiz (§6.1).
