@@ -1,7 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import type { ReactNode } from "react";
-import { Text } from "react-native";
+import { Keyboard, Text } from "react-native";
+
+import { DEFAULT_THEME_PREFERENCE, type ThemeMode } from "@/lib/themePreference";
+import { ThemeProvider } from "@/theme";
 
 import type { Listing } from "../api";
 import NewListingScreen from "../screens/NewListingScreen";
@@ -54,10 +57,16 @@ function Detail() {
   return <Text>detay ekranı</Text>;
 }
 
-async function renderScreen() {
+async function renderScreen(mode: ThemeMode = "system") {
+  const store = {
+    load: async () => ({ ...DEFAULT_THEME_PREFERENCE, mode }),
+    save: async () => undefined,
+  };
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    <ThemeProvider store={store}>
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    </ThemeProvider>
   );
   return renderRouter(
     { "listings/new": NewListingScreen, "listings/[id]": Detail },
@@ -157,6 +166,31 @@ test("tarih seçici 2100'den sonrasını seçtirmez (sunucu sınırı, #270)", a
 
   const max = (await screen.findByTestId("picker-date")).props.maximumDate as Date;
   expect([max.getFullYear(), max.getMonth(), max.getDate()]).toEqual([2100, 11, 31]);
+});
+
+test.each([
+  ["dark", "Tarih seç", "picker-date"],
+  ["dark", "Saat seç", "picker-time"],
+  ["light", "Tarih seç", "picker-date"],
+  ["light", "Saat seç", "picker-time"],
+] as const)("uygulama %s temadayken %s aynı temayla açılır (#492)", async (mode, button, picker) => {
+  await renderScreen(mode);
+
+  await fireEvent.press(await screen.findByRole("button", { name: button }));
+
+  expect(await screen.findByTestId(picker)).toHaveProp("themeVariant", mode);
+});
+
+test.each(["Tarih seç", "Saat seç"])("%s açık klavyeyi kapatır (#492)", async (name) => {
+  const dismiss = jest.spyOn(Keyboard, "dismiss");
+  await renderScreen();
+  await fireEvent.changeText(await screen.findByLabelText("Kapasite"), "4");
+  expect(dismiss).not.toHaveBeenCalled();
+
+  await fireEvent.press(screen.getByRole("button", { name }));
+
+  expect(dismiss).toHaveBeenCalledTimes(1);
+  dismiss.mockRestore();
 });
 
 test("eksik alanlarda hataları gösterir ve istek göndermez", async () => {
