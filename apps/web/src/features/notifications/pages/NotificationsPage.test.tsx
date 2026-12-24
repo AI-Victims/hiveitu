@@ -253,4 +253,37 @@ describe("NotificationsPage", () => {
     expect(screen.getByText("Oturum gerekli")).toBeTruthy();
     expect(api.GET).not.toHaveBeenCalled();
   });
+
+  describe("unread filter while older notifications are not loaded (#464)", () => {
+    beforeEach(() => {
+      state.pages = {
+        first: { items: [make(3, { is_read: true })], next_cursor: "p2" },
+        p2: { items: [make(1)], next_cursor: null },
+      };
+      state.unread = 1;
+    });
+
+    it("does not claim there are no unread ones and lets the user load more", async () => {
+      renderPage();
+      await screen.findByText(/İlan 3/);
+      fireEvent.click(screen.getByRole("button", { name: "Okunmamış" }));
+
+      expect(screen.getByRole("heading", { name: "Yüklenen bildirimlerde okunmamış yok" })).toBeTruthy();
+      expect(screen.queryByText("Okunmamış bildiriminiz yok")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Daha fazla yükle" }));
+      expect(await screen.findByText(/İlan 1/)).toBeTruthy();
+      expect(screen.queryByTestId("empty-illustration-notifications")).toBeNull();
+    });
+
+    it("says there are none when the server counts no unread ones", async () => {
+      state.unread = 0;
+      renderPage();
+      await screen.findByText(/İlan 3/);
+      await screen.findByText("Tümü okundu");
+      fireEvent.click(screen.getByRole("button", { name: "Okunmamış" }));
+
+      expect(await screen.findByRole("heading", { name: "Okunmamış bildiriminiz yok" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Daha fazla yükle" })).toBeNull();
+    });
+  });
 });
