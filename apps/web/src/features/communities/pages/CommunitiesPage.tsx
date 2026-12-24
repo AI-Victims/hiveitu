@@ -10,6 +10,7 @@ import {
 } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 
+import { CourseCodeBadge } from "../../../components/CourseCodeBadge";
 import { EmptyState } from "../../../components/EmptyState";
 import { useMyCommunitiesQuery } from "../api";
 import { errorMessage } from "../errors";
@@ -65,10 +66,12 @@ export function CommunitiesPage() {
               divider
               component={RouterLink}
               to={communityPath(prefix, community.id)}
+              sx={{ gap: 3 }}
             >
+              <CourseCodeBadge code={community.code} />
               <ListItemText
-                primary={`${community.code} · ${community.name}`}
-                secondary={`${community.member_count} üye${community.is_member ? "" : " · Üye değilsiniz"}`}
+                primary={community.name}
+                secondary={`${community.code} · ${community.member_count} üye${community.is_member ? "" : " · Üye değilsiniz"}`}
                 sx={wrapText}
               />
             </ListItemButton>
