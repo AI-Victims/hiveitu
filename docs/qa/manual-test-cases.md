@@ -1055,13 +1055,17 @@
 - **Adımlar:**
   1. `ogrenci-b` ile dilekçeyi aç ve PDF seçeneklerini ara.
   2. `ogrenci-b` ile imzala ve "PDF görüntüle"ye bas (mobilde telefonun tarayıcısı açılır).
-  3. Açılan PDF'i incele ve sağ üstteki indirme düğmesiyle indir (Android'de PDF, uygulamanın kendi sayfasında görünür).
+  3. Açılan PDF'i incele ve sağ üstteki indirme düğmesiyle indir (Android'de ve mobil uygulamadan açılınca PDF, HiveITU'nun kendi PDF sayfasında görünür).
   4. `ogrenci-b` ile imzayı geri çek.
 - **Beklenen sonuç:**
   - 1. ve 4. adımda `ogrenci-b` için PDF seçeneği yoktur.
   - 3. adımda PDF tek sayfalık resmî dilekçedir: dersin kodu ve adı ile türe uygun talep doludur; altbilgide sayfadaki güncel imza sayısı yazar. Türkçe karakterler doğru görünür.
   - Altta `ogrenci-b`'nin imza tarihi, adı, e-postası ve boş imza alanı vardır. `ogrenci-a`'nın e-postası yoktur.
   - Fakülte, bölüm, sınıf, öğrenci no, dönem, gerekçe ve telefon elle yazılmak üzere noktalıdır.
+  - Dilekçenin uygulamadaki başlığı ve metni PDF sayfasında yoktur.
+- **Not:** Dilekçeyi açan kişi de PDF'i almak için önce imzalar. Teslim edilen Requirements Specification v1.1'de (FR-16) PDF
+  yalnızca dilekçeyi açana verilir ve dilekçe metnini içerir; bu senaryo #500 ve #505 ile değişen hâli sınar.
+  24 Aralık 2026'dan önceki sonuç kayıtları #500 öncesi sürümdendir.
 
 ### US-11 — İlanlar (P2)
 
