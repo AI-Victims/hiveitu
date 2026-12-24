@@ -482,6 +482,26 @@ describe("StudyGroupsPage", () => {
       ).toBeTruthy();
     });
 
+    it("does not offer creating a group in a linked community the user has not joined", async () => {
+      const mock = createMockStudyGroupsClient();
+      mock.GET.mockImplementation(async (path: string) => {
+        if (path === "/api/v1/communities/mine") {
+          return okResponse({ ...emptyPage, items: [makeCommunity({ id: 1 })] });
+        }
+        if (path === "/api/v1/communities/{community_id}") {
+          return okResponse({ ...makeCommunity({ id: 2 }), is_member: false });
+        }
+        return okResponse(emptyPage);
+      });
+      renderStudyGroupsPage(mock.client, "/study-groups?communityId=2");
+
+      expect(
+        await screen.findByRole("heading", { name: "Bu toplulukta henüz çalışma grubu yok" }),
+      ).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Grup oluştur" })).toBeNull();
+      expect(screen.queryByText("Birlikte çalışmak için ilk grubu siz açabilirsiniz.")).toBeNull();
+    });
+
     it("announces again when moving between empty communities that were already loaded", async () => {
       const mock = createMockStudyGroupsClient();
       const communities = [
