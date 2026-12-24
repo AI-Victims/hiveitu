@@ -1,9 +1,12 @@
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import type { ComponentProps } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { createStyles } from "@/theme";
+import { createStyles, useTheme } from "@/theme";
 
 import type { CampusEvent } from "../api";
 import { timeRange } from "../schedule";
+import { ClubBadge } from "./ClubBadge";
 
 function isOngoing(event: CampusEvent, now: Date): boolean {
   return new Date(event.starts_at) <= now && now < new Date(event.ends_at);
@@ -31,13 +34,38 @@ export function EventRow({
       accessible
       accessibilityLabel={`${event.title}. ${time}. ${place}${description ? `. ${description}` : ""}${ongoing ? ". Şu an sürüyor" : ""}`}
     >
-      <View style={styles.header}>
-        <Text style={styles.title}>{event.title}</Text>
-        {ongoing ? <Text style={styles.badge}>Şu an</Text> : null}
+      <ClubBadge club={event.club} />
+      <View style={styles.body}>
+        <View style={styles.header}>
+          <Text style={styles.title}>{event.title}</Text>
+          {ongoing ? <Text style={styles.badge}>Şu an</Text> : null}
+        </View>
+        <Detail icon="clock-outline" text={time} />
+        {showLocation ? <Detail icon="map-marker-outline" text={event.location.name} /> : null}
+        <Text style={styles.meta}>{event.club.name}</Text>
+        {description ? <Text style={styles.description}>{description}</Text> : null}
       </View>
-      <Text style={styles.meta}>{time}</Text>
-      <Text style={styles.meta}>{place}</Text>
-      {description ? <Text style={styles.description}>{description}</Text> : null}
+    </View>
+  );
+}
+
+function Detail({
+  icon,
+  text,
+}: {
+  icon: ComponentProps<typeof MaterialCommunityIcons>["name"];
+  text: string;
+}) {
+  const styles = useStyles();
+  const theme = useTheme();
+  return (
+    <View style={styles.detail}>
+      <MaterialCommunityIcons
+        name={icon}
+        size={theme.fontSize.md}
+        style={{ color: theme.colors.textSecondary }}
+      />
+      <Text style={[styles.meta, styles.detailText]}>{text}</Text>
     </View>
   );
 }
@@ -48,11 +76,22 @@ const useStyles = createStyles((theme) =>
       minHeight: theme.minTouchTarget,
       paddingVertical: theme.spacing[3],
       paddingHorizontal: theme.spacing[4],
-      gap: theme.spacing[1],
+      flexDirection: "row",
+      gap: theme.spacing[3],
       backgroundColor: theme.colors.surface,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.colors.border,
     },
+    body: {
+      flex: 1,
+      gap: theme.spacing[1],
+    },
+    detail: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing[1],
+    },
+    detailText: { flexShrink: 1 },
     header: {
       flexDirection: "row",
       alignItems: "center",

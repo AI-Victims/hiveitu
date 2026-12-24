@@ -42,18 +42,19 @@ test.each(EXPECTED_INITIALS)("%s adının baş harfleri %s", (name, initials) =>
 });
 
 function luminance(rgb: string): number {
-  const [r, g, b] = rgb.match(/\d+/g)!.map((part) => {
-    const value = Number(part) / 255;
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const weights = [0.2126, 0.7152, 0.0722];
+  return weights.reduce((sum, weight, index) => {
+    const value = Number(rgb.match(/\d+/g)?.[index]) / 255;
+    return sum + weight * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  }, 0);
 }
 
 test.each(CLUB_PALETTES.flatMap((name) => [`${name}-light`, `${name}-dark`] as const))(
   "%s kutusunda baş harfler okunur (en az 4,5:1)",
   (scheme) => {
     const { primary, primaryContrast } = colorSchemes[scheme];
-    const [low, high] = [luminance(primary), luminance(primaryContrast)].sort((a, b) => a - b);
-    expect((high + 0.05) / (low + 0.05)).toBeGreaterThanOrEqual(4.5);
+    const box = luminance(primary) + 0.05;
+    const text = luminance(primaryContrast) + 0.05;
+    expect(Math.max(box / text, text / box)).toBeGreaterThanOrEqual(4.5);
   },
 );
