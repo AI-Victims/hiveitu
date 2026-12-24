@@ -1065,7 +1065,7 @@
 
 ### US-11 — İlanlar (P2)
 
-#### MT-US11-02 — İlan oluşturulur ve kategoriye göre filtrelenir (⏳ #23: ilan API'si yok)
+#### MT-US11-02 — İlan oluşturulur ve kategoriye göre filtrelenir
 
 - **Ön koşul:** `ogrenci-a` ve `ogrenci-b` giriş yapmış.
 - **Adımlar:**
@@ -1075,7 +1075,7 @@
 - **Beklenen sonuç:**
   - 3. adımda yalnızca spor ilanı görünür. İlanın yeri, saati ve boş yer sayısı doğrudur.
 
-#### MT-US11-03 — Geçmiş saatli ilan yayımlanmaz (⏳ #23: ilan API'si yok)
+#### MT-US11-03 — Geçmiş saatli ilan yayımlanmaz
 
 - **Ön koşul:** `ogrenci-a` giriş yapmış.
 - **Adımlar:**
@@ -1084,7 +1084,7 @@
   - İlan yayımlanmaz ve saatin ileri bir tarih olması gerektiği söylenir.
   - Girilen diğer alanlar korunur.
 
-#### MT-US11-04 — İlan düzenlenir ve iptal edilir (⏳ #23: ilan API'si yok)
+#### MT-US11-04 — İlan düzenlenir ve iptal edilir
 
 - **Ön koşul:** `ogrenci-a`'nın bir ilanı var ve `ogrenci-b` bu ilana katılmış.
 - **Adımlar:**
