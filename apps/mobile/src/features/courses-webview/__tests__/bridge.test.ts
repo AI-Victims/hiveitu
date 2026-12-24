@@ -11,8 +11,16 @@ test("web'in PDF isteğini okur (#452)", () => {
   });
 });
 
+test.each([WEB, `${WEB}/`])("Android yalnızca kökeni bildirir (%s): istek okunur (#493)", (url) => {
+  const data = JSON.stringify({ type: "petition-pdf", petitionId: 5 });
+  expect(parseBridgeMessage(WEB, { data, url })).toEqual({ type: "petition-pdf", petitionId: 5 });
+});
+
 test.each([
   ["yabancı köken", "https://evil.example/embed/petitions/5"],
+  ["yabancı kökenin yalnız kendisi", "https://evil.example"],
+  ["farklı port", "http://192.168.1.10:8000"],
+  ["kökeni olmayan sayfa", "null"],
   ["embed dışı sayfa", `${WEB}/petitions/5`],
   ["bozuk adres", "adres değil"],
 ])("%s: mesaj yok sayılır", (_name, url) => {
