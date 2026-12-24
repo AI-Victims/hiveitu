@@ -27,6 +27,7 @@ from app.core.pagination import CursorPage, CursorParams, paginate
 from app.modules.communities.public import ensure_community_for_course
 from app.modules.courses.public import CourseRef, find_active_course_by_code, get_course
 from app.modules.notifications.public import NotificationEvent, NotificationTarget, notify_many
+from app.modules.users.public import get_user
 
 from .models import SETTINGS_ID, Petition, PetitionSettings, PetitionSignature, PetitionType
 from .pdf import PetitionDocument, render_petition_pdf
@@ -333,18 +334,25 @@ def get_petition(db: Session, user_id: int, petition_id: int) -> PetitionOut:
 
 
 def export_pdf(db: Session, user_id: int, petition_id: int) -> tuple[str, bytes]:
-    """Dilekçenin PDF'i: `(dosya adı, içerik)` (FR-16, #155).
+    """İmzalayanın kendi PDF nüshası: `(dosya adı, içerik)` (FR-16, #155, #499).
 
-    Yalnızca dilekçeyi açan kişi indirir; yönetici dahil diğerleri 403. Dilekçeler herkese açık
-    okunduğu için önce 404, sonra 403 gelir. İmza sayısı istek anındaki değerdir (kilit gerekmez).
+    Yalnızca dilekçeyi imzalamış kişi indirir; dilekçeyi açan ve yönetici dahil diğerleri 403.
+    Dilekçeler herkese açık okunduğu için önce 404, sonra 403 gelir. İmza sayısı istek
+    anındaki değerdir (kilit gerekmez).
     """
     petition = db.get(Petition, petition_id)
     if petition is None:
         raise _not_found()
-    if petition.creator_id != user_id:
-        raise ForbiddenError(
-            "PETITION_NOT_CREATOR", "Dilekçenin PDF'ini yalnızca dilekçeyi açan kişi indirebilir."
+    signed_at = db.scalar(
+        select(PetitionSignature.signed_at).where(
+            PetitionSignature.petition_id == petition.id, PetitionSignature.user_id == user_id
         )
+    )
+    if signed_at is None:
+        raise ForbiddenError(
+            "PETITION_NOT_SIGNED", "Dilekçenin PDF'ini almak için önce dilekçeyi imzalayın."
+        )
+    signer = get_user(db, user_id)
     out = _out(db, petition, user_id)
     document = PetitionDocument(
         id=out.id,
@@ -354,6 +362,9 @@ def export_pdf(db: Session, user_id: int, petition_id: int) -> tuple[str, bytes]
         title=out.title,
         body=out.body,
         creator_name=out.creator.full_name,
+        signer_name=signer.full_name,
+        signer_email=signer.email,
+        signed_at=signed_at,
         signature_count=out.signature_count,
         created_at=out.created_at,
         generated_at=_now(),

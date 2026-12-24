@@ -2,7 +2,8 @@
 
 Dilekçeyi imzalayan herkes kendi nüshasını indirir; imzalamayan herkes (dilekçeyi açan ve yönetici
 dahil) `403 PETITION_NOT_SIGNED` alır. PDF metni, güncel imza sayısını ve indirenin imza tarihini,
-adını ve e-postasını içerir; diğer imzalayanların bilgisi yer almaz. Metin `pypdf` ile okunur: Türkçe harflerin doğru çıkması, fontun gömüldüğünü ve harflerin
+adını ve e-postasını içerir; diğer imzalayanların bilgisi yer almaz. Metin `pypdf` ile
+okunur: Türkçe harflerin doğru çıkması, fontun gömüldüğünü ve harflerin
 metin olarak eşlendiğini gösterir.
 """
 

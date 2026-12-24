@@ -1,10 +1,11 @@
-"""Dilekçenin PDF'i (FR-16, UC-05 A3, #155).
+"""Dilekçenin PDF'i: imzalayan öğrencinin kendi nüshası (FR-16, UC-05 A3, #155, #499).
 
 `fpdf2` ile üretilir (karar #174). Standart PDF fontlarında ğ, ş, ı ve İ olmadığı için
 `fonts/` altındaki Noto Sans (OFL) gömülür; PDF'e yalnızca kullanılan harfler girer.
 Metin düz yazılır (`markdown=False`): dilekçedeki `<`, `&`, `**` biçimlendirme sayılmaz.
 Uzun metin kendiliğinden sonraki sayfaya geçer; her sayfanın altında "Sayfa i / N" yazar.
-İmzalayanların adları bilerek yok: FR-16 yalnızca güncel imza sayısını ister.
+Üstte öğrencinin imza tarihi, altta adı, e-postası ve boş ıslak imza alanı vardır: öğrenci çıktıyı
+yalnızca imzalar. Diğer imzalayanların bilgisi bilerek yok; yalnızca güncel sayıları yazar.
 Bu modül saf: veritabanına ve HTTP'ye dokunmaz, `PetitionDocument` alır, bayt döndürür.
 """
 
@@ -28,6 +29,7 @@ TYPE_LABELS = {
 }
 
 _LINE = 6  # mm, 11 punto metin için satır yüksekliği
+_SIGNATURE_SPACE = 25  # mm, ıslak imza için boş alan
 
 
 @dataclass(frozen=True)
@@ -39,15 +41,22 @@ class PetitionDocument:
     title: str
     body: str
     creator_name: str
+    signer_name: str
+    signer_email: str
+    signed_at: datetime
     signature_count: int
     created_at: datetime
     generated_at: datetime
 
 
-def _tsi(value: datetime) -> str:
+def _local(value: datetime) -> datetime:
     """MySQL saat dilimsiz döndürür; değer UTC'dir."""
     aware = value.replace(tzinfo=UTC) if value.tzinfo is None else value
-    return aware.astimezone(_TSI).strftime("%d.%m.%Y %H:%M") + " (TSİ)"
+    return aware.astimezone(_TSI)
+
+
+def _tsi(value: datetime) -> str:
+    return _local(value).strftime("%d.%m.%Y %H:%M") + " (TSİ)"
 
 
 class _PetitionPdf(FPDF):
@@ -72,14 +81,21 @@ def render_petition_pdf(doc: PetitionDocument) -> bytes:
     pdf.add_page()
 
     def paragraph(
-        text: str, *, size: float = 11, bold: bool = False, height: float = _LINE
+        text: str,
+        *,
+        size: float = 11,
+        bold: bool = False,
+        height: float = _LINE,
+        align: str = "L",
+        to: FPDF = pdf,
     ) -> None:
-        pdf.set_font(_FONT, "B" if bold else "", size)
-        pdf.multi_cell(0, height, text, align="L", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        to.set_font(_FONT, "B" if bold else "", size)
+        to.multi_cell(0, height, text, align=align, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
     pdf.set_text_color(90)
     paragraph("HiveITU · Dilekçe", size=10)
     pdf.set_text_color(0)
+    paragraph(f"İmza tarihi: {_local(doc.signed_at):%d.%m.%Y}", align="R")
     pdf.ln(2)
     paragraph(doc.title, size=15, bold=True, height=8)
     pdf.ln(2)
@@ -99,8 +115,16 @@ def render_petition_pdf(doc: PetitionDocument) -> bytes:
 
     paragraph(doc.body)
     pdf.ln(6)
-    paragraph(f"İmza sayısı: {doc.signature_count}", bold=True)
-    pdf.set_text_color(90)
-    paragraph(f"Bu belge {_tsi(doc.generated_at)} tarihinde oluşturuldu.", size=9)
+    # Sayfaya sığmazsa bütün olarak sonrakine geçer: ad ile imza yeri ayrı sayfalara düşmez.
+    with pdf.unbreakable() as block:
+        paragraph(f"İmza sayısı: {doc.signature_count}", bold=True, to=block)
+        block.set_text_color(90)
+        paragraph(f"Bu belge {_tsi(doc.generated_at)} tarihinde oluşturuldu.", size=9, to=block)
+        block.set_text_color(0)
+        block.ln(6)
+        paragraph(f"Ad Soyad: {doc.signer_name}", to=block)
+        paragraph(f"E-posta: {doc.signer_email}", to=block)
+        paragraph("İmza:", to=block)
+        block.ln(_SIGNATURE_SPACE)
 
     return bytes(pdf.output())

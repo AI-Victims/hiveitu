@@ -110,8 +110,9 @@ _PDF_RESPONSE = {
     response_class=Response,
     responses={**_PDF_RESPONSE, **error_responses(401, 403, 404, 422)},
     summary="Dilekçenin PDF'i",
-    description="Metin ve güncel imza sayısı; imzalayanların adları yok (FR-16, UC-05 A3). "
-    "Yalnızca dilekçeyi açan kişi indirir; diğerleri 403 `PETITION_NOT_CREATOR`.",
+    description="İmzalayanın kendi nüshası: metin, güncel imza sayısı, kendi imza tarihi, adı ve "
+    "e-postası; diğer imzalayanların bilgisi yok (FR-16, UC-05 A3). Yalnızca dilekçeyi imzalayan "
+    "indirir; diğerleri 403 `PETITION_NOT_SIGNED`.",
 )
 def export_pdf(
     petition_id: int,
