@@ -211,7 +211,13 @@ export default function ExploreScreen() {
               {selectedEvents.length > 0 ? (
                 <ScrollView style={styles.panelList}>
                   {selectedEvents.map((event) => (
-                    <EventRow key={event.id} event={event} now={now} showLocation={false} />
+                    <EventRow
+                      key={event.id}
+                      event={event}
+                      now={now}
+                      withDay={scope === "week"}
+                      showLocation={false}
+                    />
                   ))}
                 </ScrollView>
               ) : (

@@ -123,6 +123,16 @@ export function timeRange(event: CampusEvent): string {
   return `${date(start)} ${clock(start)} – ${date(end)} ${clock(end)}`;
 }
 
+/** Gün başlığı olmayan listeler için: "26 Aralık Cumartesi · 14:00–16:00". */
+export function timeRangeWithDay(event: CampusEvent, now: Date): string {
+  const start = new Date(event.starts_at);
+  const range = timeRange(event);
+  // Farklı günlere yayılan aralıkta tarihler zaten yazar.
+  return dayKey(start) === dayKey(new Date(event.ends_at))
+    ? `${dayTitle(start, now)} · ${range}`
+    : range;
+}
+
 /** Lokasyon kimliği → o lokasyondaki etkinlikler (gelen sırayla). */
 export function eventsByLocation(events: CampusEvent[]): Map<number, CampusEvent[]> {
   const byLocation = new Map<number, CampusEvent[]>();

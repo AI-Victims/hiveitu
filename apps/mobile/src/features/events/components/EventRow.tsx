@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { createStyles, useTheme } from "@/theme";
 
 import type { CampusEvent } from "../api";
-import { timeRange } from "../schedule";
+import { timeRange, timeRangeWithDay } from "../schedule";
 import { ClubBadge } from "./ClubBadge";
 
 function isOngoing(event: CampusEvent, now: Date): boolean {
@@ -16,15 +16,18 @@ function isOngoing(event: CampusEvent, now: Date): boolean {
 export function EventRow({
   event,
   now,
+  withDay = false,
   showLocation = true,
 }: {
   event: CampusEvent;
   now: Date;
+  /** Takvimde gün başlığı zaten var; haritada yaklaşanların günü satırda yazılır. */
+  withDay?: boolean;
   showLocation?: boolean;
 }) {
   const styles = useStyles();
   const ongoing = isOngoing(event, now);
-  const time = timeRange(event);
+  const time = withDay ? timeRangeWithDay(event, now) : timeRange(event);
   const place = showLocation ? `${event.location.name} · ${event.club.name}` : event.club.name;
   const description = event.description.trim();
 
