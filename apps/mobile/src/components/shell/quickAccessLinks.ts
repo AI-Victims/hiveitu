@@ -23,6 +23,13 @@ export const QUICK_ACCESS_LINKS: readonly QuickAccessLink[] = [
   { label: "Dersler", icon: "school-outline", pathname: "/courses", section: "catalog" },
   { label: "İlanlar", icon: "bullhorn-outline", pathname: "/listings" },
   { label: "Bildirimler", icon: "bell-outline", pathname: "/notifications" },
+  { label: "Topluluklar", icon: "forum-outline", pathname: "/courses", section: "communities" },
+  {
+    label: "Dilekçeler",
+    icon: "file-document-outline",
+    pathname: "/courses",
+    section: "petitions",
+  },
   {
     label: "Çalışma Grupları",
     icon: "account-group-outline",

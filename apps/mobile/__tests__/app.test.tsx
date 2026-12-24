@@ -303,6 +303,8 @@ test("sol üstte profil düğmesi yok; sağdaki hızlı geçiş profili ve bağl
     "Dersler",
     "İlanlar",
     "Bildirimler",
+    "Topluluklar",
+    "Dilekçeler",
     "Çalışma Grupları",
     "Slayt Asistanı",
     "Profil",
@@ -327,6 +329,25 @@ test("hızlı geçişteki ders bağlantıları Dersler sekmesini ilgili bölüml
 
   await waitFor(() => expect(screen).toHavePathname("/courses"));
   expect(screen).toHaveSearchParams(expect.objectContaining({ section: "slides" }));
+});
+
+test.each([
+  ["Topluluklar", "communities"],
+  ["Dilekçeler", "petitions"],
+])("hızlı geçişteki %s ilgili bölümü açar ve menüde seçili görünür (#491)", async (name, section) => {
+  await signedInBefore();
+  await renderRouter(APP_DIR);
+  await fireEvent.press(await screen.findByRole("button", { name: "Hızlı geçiş menüsünü aç" }));
+  expect(await screen.findByRole("link", { name })).not.toBeSelected();
+  await fireEvent.press(screen.getByRole("link", { name }));
+
+  await waitFor(() => expect(screen).toHavePathname("/courses"));
+  expect(screen).toHaveSearchParams(expect.objectContaining({ section }));
+
+  await waitFor(() => expect(screen.queryByTestId("quick-access-sheet")).toBeNull());
+  await fireEvent.press(await screen.findByRole("button", { name: "Hızlı geçiş menüsünü aç" }));
+  expect(await screen.findByRole("link", { name })).toBeSelected();
+  expect(screen.getByRole("link", { name: "Dersler" })).not.toBeSelected();
 });
 
 test("hızlı geçişte Çıkış yap kırmızıdır (#370)", async () => {
