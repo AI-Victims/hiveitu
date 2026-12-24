@@ -18,8 +18,8 @@ describe("coursePalette", () => {
     ["FIZ 101E", "murdum"],
     ["ING 201E", "kiremit"],
     ["EKO 201", "kehribar"],
-    ["PYZO 253", "kiremit"],
-    ["ÇEV 101", "murdum"],
+    ["PYZO 253", "tas"],
+    ["ÇEV 101", "arduvaz"],
     ["", "arduvaz"],
   ])("%s dersinin paleti %s", (code, palette) => {
     expect(coursePalette(code)).toBe(palette);
