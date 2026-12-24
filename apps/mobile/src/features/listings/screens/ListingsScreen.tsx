@@ -34,7 +34,8 @@ export default function ListingsScreen() {
   const { refetch } = listings;
   const me = useMe();
   const isStudent = me.data?.roles.includes("student") ?? false;
-  const isEmpty = listings.isSuccess && items.length === 0;
+  // `isSuccess` değil: yenileme başarısız olunca eldeki boş liste görünmeye devam eder.
+  const isEmpty = listings.data !== undefined && items.length === 0;
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
