@@ -1,0 +1,39 @@
+import { clubInitials, clubPalette } from "../clubLook";
+
+/** Mobil ve web'de aynı tablo; biri değişirse diğerinin testi de değişmeli. */
+const EXPECTED_PALETTES = [
+  [1, "civit"],
+  [2, "visne"],
+  [3, "adacayi"],
+  [4, "murdum"],
+  [5, "kehribar"],
+  [6, "kiyi"],
+  [7, "gulkurusu"],
+  [8, "zeytin"],
+  [9, "arduvaz"],
+  [10, "kiremit"],
+  [11, "tas"],
+  [12, "ceviz"],
+  [13, "civit"],
+] as const;
+
+const EXPECTED_INITIALS = [
+  ["Müzik Kulübü", "MK"],
+  ["İşletme Kulübü", "İK"],
+  ["ışık ve ses kulübü", "IK"],
+  ["Dağcılık", "D"],
+  ["İTÜ Robotik Kulübü", "RK"],
+  ["itü Satranç Kulübü", "SK"],
+  ["İTÜ ACM", "A"],
+  ["İTÜ", "İ"],
+  ["  “Genç”   (Yeşilay) ", "GY"],
+  ["", "?"],
+] as const;
+
+test.each(EXPECTED_PALETTES)("%i numaralı kulübün paleti %s", (id, palette) => {
+  expect(clubPalette(id)).toBe(palette);
+});
+
+test.each(EXPECTED_INITIALS)("%s adının baş harfleri %s", (name, initials) => {
+  expect(clubInitials(name)).toBe(initials);
+});
