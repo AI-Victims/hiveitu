@@ -276,7 +276,7 @@ test("süren etkinlik yoksa takvimde bunu söyler", async () => {
   await fireEvent.press(await screen.findByRole("tab", { name: "Takvim" }));
   await fireEvent.press(screen.getByRole("radio", { name: "Şu an gerçekleşenler" }));
 
-  expect(await screen.findByText("Şu an gerçekleşen etkinlik yok.")).toBeOnTheScreen();
+  expect(await screen.findByRole("header", { name: "Şu an gerçekleşen etkinlik yok" })).toBeOnTheScreen();
 });
 
 test("seçili haftada etkinlik yoksa takvimde bunu söyler", async () => {
@@ -284,7 +284,7 @@ test("seçili haftada etkinlik yoksa takvimde bunu söyler", async () => {
   await renderScreen();
   await fireEvent.press(await screen.findByRole("tab", { name: "Takvim" }));
 
-  expect(await screen.findByText("Seçili haftada etkinlik yok.")).toBeOnTheScreen();
+  expect(await screen.findByRole("header", { name: "Seçili haftada etkinlik yok" })).toBeOnTheScreen();
 });
 
 test("takvim haftayı from/to ile ister; oklarla haftalar arasında gezilir (#371)", async () => {

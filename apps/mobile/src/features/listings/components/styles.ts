@@ -70,10 +70,5 @@ export const useSharedStyles = createStyles((theme) =>
       color: theme.colors.textSecondary,
       fontSize: theme.fontSize.sm,
     },
-    emptyText: {
-      color: theme.colors.textSecondary,
-      fontSize: theme.fontSize.md,
-      textAlign: "center",
-    },
   }),
 );

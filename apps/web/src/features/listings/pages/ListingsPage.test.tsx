@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -200,5 +200,72 @@ describe("ListingsPage", () => {
     ).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Yeni ilan" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Katıl" })).toBeNull();
+  });
+
+  describe("empty state (#464)", () => {
+    function serveEmpty(user: unknown, listings: () => Promise<unknown> = () =>
+      Promise.resolve({ data: { items: [], next_cursor: null } })) {
+      vi.mocked(api.GET).mockImplementation(((path: string) =>
+        path === "/api/v1/users/me" ? Promise.resolve({ data: user }) : listings()) as never);
+    }
+
+    it("offers students to open the first listing, also in an empty category", async () => {
+      serveEmpty(STUDENT_USER);
+      renderListingsPage();
+
+      expect(await screen.findByRole("heading", { name: "Henüz yaklaşan ilan yok" })).toBeTruthy();
+      expect(screen.getByTestId("empty-illustration-listings")).toBeTruthy();
+      const create = await screen.findByRole("link", { name: "İlan ver" });
+      expect(create.getAttribute("href")).toBe("/listings/new");
+
+      fireEvent.click(screen.getByRole("button", { name: "Oyun" }));
+      expect(
+        await screen.findByRole("heading", { name: "Bu kategoride yaklaşan ilan yok" }),
+      ).toBeTruthy();
+      expect(screen.getByRole("link", { name: "İlan ver" })).toBeTruthy();
+    });
+
+    it("announces again when moving between empty categories that were already loaded", async () => {
+      serveEmpty(STUDENT_USER);
+      renderListingsPage();
+      for (const name of ["Oyun", "Diğer"]) {
+        fireEvent.click(await screen.findByRole("button", { name }));
+        await screen.findByRole("heading", { name: "Bu kategoride yaklaşan ilan yok" });
+      }
+      await waitFor(() => expect(screen.getByRole("status").textContent).not.toBe(""));
+
+      fireEvent.click(screen.getByRole("button", { name: "Oyun" }));
+
+      // Metin aynı kaldığı için ancak alan baştan kurulursa yeniden okunur.
+      expect(screen.getByRole("status").textContent).toBe("");
+      await waitFor(() =>
+        expect(screen.getByRole("status").textContent).toContain("Bu kategoride yaklaşan ilan yok."),
+      );
+    });
+
+    it("does not offer it to accounts that cannot open a listing", async () => {
+      serveEmpty(CLUB_REP_USER);
+      renderListingsPage();
+
+      expect(await screen.findByRole("heading", { name: "Henüz yaklaşan ilan yok" })).toBeTruthy();
+      expect(await screen.findByText(/yalnızca öğrenci hesaplarına açıktır/)).toBeTruthy();
+      expect(screen.queryByRole("link", { name: "İlan ver" })).toBeNull();
+      expect(screen.queryByText(/ilk ilanı siz/)).toBeNull();
+    });
+
+    it("is not shown while loading or on errors", async () => {
+      serveEmpty(STUDENT_USER, () => new Promise(() => {}));
+      renderListingsPage();
+      expect(await screen.findByText("İlanlar yükleniyor…")).toBeTruthy();
+      expect(screen.queryByTestId("empty-illustration-listings")).toBeNull();
+      cleanup();
+
+      serveEmpty(STUDENT_USER, () =>
+        Promise.resolve({ error: { error: { code: "INTERNAL" } }, response: { status: 500 } }),
+      );
+      renderListingsPage();
+      expect(await screen.findByRole("button", { name: "Tekrar dene" })).toBeTruthy();
+      expect(screen.queryByTestId("empty-illustration-listings")).toBeNull();
+    });
   });
 });

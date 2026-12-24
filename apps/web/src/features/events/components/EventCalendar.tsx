@@ -11,8 +11,10 @@ import {
   Typography,
 } from "@mui/material";
 import { useState } from "react";
+import { Link as RouterLink } from "react-router-dom";
 
-import { useEventListQuery, type EventListFilter } from "../api";
+import { EmptyState } from "../../../components/EmptyState";
+import { manageableClubs, useClubsQuery, useEventListQuery, type EventListFilter } from "../api";
 import { errorMessage } from "../errors";
 import {
   addDays,
@@ -36,10 +38,10 @@ const SCOPE_TITLE: Record<Exclude<EventScope, "week">, string> = {
   now: "Şu an gerçekleşen etkinlikler",
 };
 
-const EMPTY_MESSAGE: Record<EventScope, string> = {
-  week: "Seçili haftada etkinlik yok.",
-  today: "Bugün etkinlik yok.",
-  now: "Şu an gerçekleşen etkinlik yok.",
+const EMPTY_TITLE: Record<EventScope, string> = {
+  week: "Seçili haftada etkinlik yok",
+  today: "Bugün etkinlik yok",
+  now: "Şu an gerçekleşen etkinlik yok",
 };
 
 export function EventCalendar({ weekStart, onWeekChange, scope }: EventCalendarProps) {
@@ -58,6 +60,10 @@ export function EventCalendar({ weekStart, onWeekChange, scope }: EventCalendarP
     ? groupEventsByDay(query.data, scope === "week" ? weekStart : now)
     : [];
   const isCurrentWeek = weekStart.getTime() === currentWeek.getTime();
+  const clubsQuery = useClubsQuery();
+  // Geçmiş haftaya etkinlik eklenemez; "bugün" ve "şu an" da yeni etkinlik için dar.
+  const canAdd =
+    scope === "week" && weekStart >= currentWeek && manageableClubs(clubsQuery.data).length > 0;
 
   return (
     <Stack spacing={2}>
@@ -106,9 +112,20 @@ export function EventCalendar({ weekStart, onWeekChange, scope }: EventCalendarP
           {errorMessage(query.error, "Etkinlikler yüklenemedi.")}
         </Alert>
       ) : sections.length === 0 ? (
-        <Alert severity="info">
-          {EMPTY_MESSAGE[scope]}
-        </Alert>
+        <EmptyState
+          // Boş haftalar arasında metin aynı kalır; anahtar yeniden duyurulmasını sağlar.
+          key={`${scope}-${weekStart.getTime()}`}
+          illustration="events"
+          title={EMPTY_TITLE[scope]}
+          headingLevel="h3"
+          action={
+            canAdd ? (
+              <Button component={RouterLink} to="/events/new" variant="contained">
+                Etkinlik ekle
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
         <Stack spacing={2}>
           {sections.map((section) => (

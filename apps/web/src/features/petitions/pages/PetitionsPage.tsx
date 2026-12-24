@@ -11,10 +11,12 @@ import {
 import { useState } from "react";
 import { Link as RouterLink, useSearchParams } from "react-router-dom";
 
+import { EmptyState } from "../../../components/EmptyState";
 import {
   type CourseSummary,
   PETITION_TYPE_LABELS,
   type PetitionType,
+  useIsStudent,
   usePetitions,
   useSignPetition,
   useWithdrawSignature,
@@ -39,10 +41,47 @@ function parseCourseId(raw: string | null): number | null {
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
-function emptyMessage(type: PetitionType | null, courseId: number | null): string {
-  if (courseId !== null) return "Bu ders için henüz dilekçe açılmamış.";
-  if (type !== null) return "Bu türde dilekçe yok.";
-  return "Henüz dilekçe yok. İlk dilekçeyi siz açabilirsiniz.";
+function emptyTitle(type: PetitionType | null, courseId: number | null): string {
+  if (courseId !== null) return "Bu ders için henüz dilekçe açılmamış";
+  if (type !== null) return "Bu türde henüz dilekçe yok";
+  return "Henüz dilekçe yok";
+}
+
+function PetitionsLoading() {
+  return (
+    <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+      <CircularProgress aria-label="Dilekçeler yükleniyor" />
+    </Box>
+  );
+}
+
+/**
+ * Boş liste; dilekçe açmayı yalnızca açabilene önerir. Rol ancak liste boşken sorulur ve
+ * beklenir: metin sonradan değişseydi ekran okuyucu başlığı iki kez okurdu.
+ */
+function EmptyPetitions({ title, newPath }: { title: string; newPath: string }) {
+  const role = useIsStudent();
+  // `isPending` değil: bağlantı yokken istek beklemede kalır, gösterge de takılırdı.
+  if (role.isLoading) return <PetitionsLoading />;
+  const isStudent = role.data === true;
+  return (
+    <EmptyState
+      illustration="petitions"
+      title={title}
+      description={
+        isStudent
+          ? "Kontenjan, yeni şube ya da açılmayan ders için ilk dilekçeyi siz açabilirsiniz."
+          : undefined
+      }
+      action={
+        isStudent ? (
+          <Button component={RouterLink} to={newPath} variant="contained">
+            Dilekçe yaz
+          </Button>
+        ) : undefined
+      }
+    />
+  );
 }
 
 /** Dilekçeler ana sayfası: tür filtresi, imza sayısı, tek tıkla imzala / geri çek. */
@@ -146,9 +185,7 @@ export function PetitionsPage() {
       )}
 
       {petitions.isPending ? (
-        <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
-          <CircularProgress aria-label="Dilekçeler yükleniyor" />
-        </Box>
+        <PetitionsLoading />
       ) : petitions.isError && !petitions.data ? (
         <QueryErrorAlert
           error={petitions.error}
@@ -156,7 +193,12 @@ export function PetitionsPage() {
           onRetry={() => void petitions.refetch()}
         />
       ) : petitions.data.items.length === 0 ? (
-        <Typography color="text.secondary">{emptyMessage(type, courseId)}</Typography>
+        <EmptyPetitions
+          // Boş süzgeçler arasında metin aynı kalabilir; anahtar yeniden duyurulmasını sağlar.
+          key={`${type}-${courseId}`}
+          title={emptyTitle(type, courseId)}
+          newPath={`${basePath}/new`}
+        />
       ) : (
         <Stack spacing={1.5} component="section" aria-label="Dilekçe listesi">
           {petitions.data.items.map((petition) => (

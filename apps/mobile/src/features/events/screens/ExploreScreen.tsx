@@ -13,6 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { CheckInButton } from "@/features/badges";
 import { COMPOSE_BUTTON_CLEARANCE, ComposeButton } from "@/components/ComposeButton";
+import { EmptyState } from "@/components/EmptyState";
 import { createStyles, useTheme } from "@/theme";
 
 import { useEvents, useLocations, type EventListFilter } from "../api";
@@ -38,10 +39,10 @@ const VIEWS: { key: ExploreView; label: string }[] = [
   { key: "calendar", label: "Takvim" },
 ];
 
-const EMPTY_MESSAGE: Record<EventScope, string> = {
-  week: "Seçili haftada etkinlik yok.",
-  today: "Bugün etkinlik yok.",
-  now: "Şu an gerçekleşen etkinlik yok.",
+const EMPTY_TITLE: Record<EventScope, string> = {
+  week: "Seçili haftada etkinlik yok",
+  today: "Bugün etkinlik yok",
+  now: "Şu an gerçekleşen etkinlik yok",
 };
 
 const LOCATION_EMPTY: Record<EventScope, string> = {
@@ -244,7 +245,7 @@ export default function ExploreScreen() {
         onEndReachedThreshold={0.5}
         contentContainerStyle={items.length === 0 ? styles.emptyContainer : styles.listContent}
         ListEmptyComponent={
-          <Text style={styles.emptyText}>{EMPTY_MESSAGE[scope]}</Text>
+          <EmptyState illustration="events" title={EMPTY_TITLE[scope]} />
         }
         ListFooterComponent={
           <ListFooter

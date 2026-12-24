@@ -1,15 +1,17 @@
-import { Alert, List, ListItem, ListItemButton, ListItemText, Stack, Typography } from "@mui/material";
+import { Button, List, ListItem, ListItemButton, ListItemText, Stack, Typography } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 
+import { EmptyState } from "../../../components/EmptyState";
 import { useMyCommunities } from "../api";
 import { CourseSearch } from "../components/CourseSearch";
 import { retryPages } from "../errors";
-import { LoadMore, Loading, RetryAlert, useSlidesBase, wrapText } from "../components/common";
+import { LoadMore, Loading, RetryAlert, useIsEmbed, useSlidesBase, wrapText } from "../components/common";
 
 const MY_COURSES_ID = "slides-my-courses";
 
 export function CommunitiesPage() {
   const base = useSlidesBase();
+  const coursesPath = useIsEmbed() ? "/embed/courses" : "/courses";
   const communities = useMyCommunities();
   const items = communities.data?.pages.flatMap((page) => page.items) ?? [];
 
@@ -28,10 +30,16 @@ export function CommunitiesPage() {
       ) : communities.isError && items.length === 0 ? (
         <RetryAlert error={communities.error} onRetry={() => void communities.refetch()} />
       ) : items.length === 0 ? (
-        <Alert severity="info" sx={wrapText}>
-          Henüz bir ders topluluğuna üye değilsiniz. Bir dersin topluluğuna katıldığınızda o
-          dersin dokümanları burada listelenir.
-        </Alert>
+        <EmptyState
+          illustration="slides"
+          title="Henüz bir ders topluluğuna üye değilsiniz"
+          description="Bir dersin topluluğuna katıldığınızda o dersin dokümanları burada listelenir."
+          action={
+            <Button component={RouterLink} to={coursesPath} variant="contained">
+              Derslere göz at
+            </Button>
+          }
+        />
       ) : (
         <Stack spacing={1} component="section" aria-labelledby={MY_COURSES_ID}>
           <Typography id={MY_COURSES_ID} variant="h6" component="h2">

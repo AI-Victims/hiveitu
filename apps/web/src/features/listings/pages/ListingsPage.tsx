@@ -11,6 +11,7 @@ import {
 import { useState } from "react";
 import { Link as RouterLink, useSearchParams } from "react-router-dom";
 
+import { EmptyState } from "../../../components/EmptyState";
 import {
   isStudentUser,
   useCurrentUserQuery,
@@ -175,11 +176,22 @@ function ListingsContent() {
             {errorMessage(listingsQuery.error, "İlanlar yüklenemedi.")}
           </Alert>
         ) : items.length === 0 ? (
-          <Alert severity="info">
-            {category
-              ? "Bu kategoride yaklaşan ilan bulunamadı."
-              : "Henüz yaklaşan sosyal ilan yok."}
-          </Alert>
+          <EmptyState
+            // Boş süzgeçler arasında metin aynı kalabilir; anahtar yeniden duyurulmasını sağlar.
+            key={category ?? "all"}
+            illustration="listings"
+            title={category ? "Bu kategoride yaklaşan ilan yok" : "Henüz yaklaşan ilan yok"}
+            description={
+              isStudent ? "Maç, oyun ya da buluşma için ilk ilanı siz açabilirsiniz." : undefined
+            }
+            action={
+              isStudent ? (
+                <Button component={RouterLink} to="/listings/new" variant="contained">
+                  İlan ver
+                </Button>
+              ) : undefined
+            }
+          />
         ) : (
           <Stack spacing={3}>
             <Box

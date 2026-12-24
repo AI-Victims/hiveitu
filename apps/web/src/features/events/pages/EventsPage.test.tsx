@@ -234,7 +234,7 @@ describe("EventsPage", () => {
 
     renderEventsPage();
 
-    expect(await screen.findByText("Seçili haftada etkinlik yok.")).toBeTruthy();
+    expect(await screen.findByText("Seçili haftada etkinlik yok")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Sonraki hafta" }));
     expect(await screen.findByText("28 Aralık 2026 – 3 Ocak 2027")).toBeTruthy();
@@ -245,7 +245,7 @@ describe("EventsPage", () => {
         to: new Date(2027, 0, 4).toISOString(),
       });
     });
-    expect(await screen.findByText("Seçili haftada etkinlik yok.")).toBeTruthy();
+    expect(await screen.findByText("Seçili haftada etkinlik yok")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Önceki hafta" }));
     fireEvent.click(screen.getByRole("button", { name: "Önceki hafta" }));
@@ -260,7 +260,7 @@ describe("EventsPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Bu hafta" }));
     expect(await screen.findByText("21 – 27 Aralık 2026")).toBeTruthy();
-    expect(await screen.findByText("Seçili haftada etkinlik yok.")).toBeTruthy();
+    expect(await screen.findByText("Seçili haftada etkinlik yok")).toBeTruthy();
   });
 
   it("switches to happening-now events without a week range", async () => {
@@ -278,7 +278,7 @@ describe("EventsPage", () => {
     });
 
     renderEventsPage();
-    expect(await screen.findByText("Seçili haftada etkinlik yok.")).toBeTruthy();
+    expect(await screen.findByText("Seçili haftada etkinlik yok")).toBeTruthy();
 
     fireEvent.click(screen.getByLabelText("Şu an gerçekleşenler"));
 
@@ -295,7 +295,7 @@ describe("EventsPage", () => {
     const weekCalls = () => eventCalls().filter((query) => query.from !== undefined).length;
 
     renderEventsPage();
-    expect(await screen.findByText("Seçili haftada etkinlik yok.")).toBeTruthy();
+    expect(await screen.findByText("Seçili haftada etkinlik yok")).toBeTruthy();
     await act(async () => {
       vi.advanceTimersByTime(HAPPENING_NOW_REFRESH_MS);
     });
@@ -353,7 +353,7 @@ describe("EventsPage", () => {
   it("shows 'Bu hafta' only when another week is selected (#367)", async () => {
     setupApi({ events: () => ({ items: [], next_cursor: null }) });
     renderEventsPage();
-    expect(await screen.findByText("Seçili haftada etkinlik yok.")).toBeTruthy();
+    expect(await screen.findByText("Seçili haftada etkinlik yok")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Bu hafta" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Sonraki hafta" }));
@@ -366,7 +366,7 @@ describe("EventsPage", () => {
 
     fireEvent.click(screen.getByLabelText("Şu an gerçekleşenler"));
 
-    expect(await screen.findByText("Şu an gerçekleşen etkinlik yok.")).toBeTruthy();
+    expect(await screen.findByText("Şu an gerçekleşen etkinlik yok")).toBeTruthy();
   });
 
   it("shows the create button only for users who can manage a club", async () => {
@@ -381,11 +381,60 @@ describe("EventsPage", () => {
     setupApi({ clubs: [FOREIGN_CLUB] });
     renderEventsPage();
 
-    expect(await screen.findByText("Seçili haftada etkinlik yok.")).toBeTruthy();
+    expect(await screen.findByText("Seçili haftada etkinlik yok")).toBeTruthy();
     await waitFor(() => {
       expect(getCalls().some(([path]) => path === "/api/v1/clubs")).toBe(true);
     });
     expect(screen.queryByRole("link", { name: "Etkinlik oluştur" })).toBeNull();
+  });
+
+  it("offers to create an event on an empty week only to users who can manage a club (#464)", async () => {
+    setupApi({ clubs: [MANAGED_CLUB] });
+    renderEventsPage();
+
+    expect(
+      await screen.findByRole("heading", { level: 3, name: "Seçili haftada etkinlik yok" }),
+    ).toBeTruthy();
+    expect(screen.getByTestId("empty-illustration-events")).toBeTruthy();
+    const add = await screen.findByRole("link", { name: "Etkinlik ekle" });
+    expect(add.getAttribute("href")).toBe("/events/new");
+
+    // Geçmiş haftaya etkinlik eklenemez.
+    fireEvent.click(screen.getByRole("button", { name: "Önceki hafta" }));
+    expect(await screen.findByText("Seçili haftada etkinlik yok")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Etkinlik ekle" })).toBeNull();
+    cleanup();
+
+    setupApi({ clubs: [FOREIGN_CLUB] });
+    renderEventsPage();
+    expect(await screen.findByText("Seçili haftada etkinlik yok")).toBeTruthy();
+    await waitFor(() => expect(getCalls().some(([path]) => path === "/api/v1/clubs")).toBe(true));
+    expect(screen.queryByRole("link", { name: "Etkinlik ekle" })).toBeNull();
+  });
+
+  it("announces again when moving between empty weeks that were already loaded (#464)", async () => {
+    setupApi();
+    renderEventsPage();
+    expect(await screen.findByText("Seçili haftada etkinlik yok")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Sonraki hafta" }));
+    expect(await screen.findByText("Seçili haftada etkinlik yok")).toBeTruthy();
+    const status = screen.getByRole("status");
+
+    fireEvent.click(screen.getByRole("button", { name: "Önceki hafta" }));
+
+    // Metin aynı kaldığı için ancak alan baştan kurulursa yeniden okunur.
+    expect(screen.getByText("Seçili haftada etkinlik yok")).toBeTruthy();
+    expect(screen.getByRole("status")).not.toBe(status);
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  it("does not show the empty state while loading or on errors (#464)", async () => {
+    setupApi({ events: () => "error" });
+    renderEventsPage();
+
+    expect(screen.queryByTestId("empty-illustration-events")).toBeNull();
+    expect(await screen.findByRole("button", { name: "Tekrar dene" })).toBeTruthy();
+    expect(screen.queryByTestId("empty-illustration-events")).toBeNull();
   });
 
   it("maps API error codes on the calendar", async () => {
