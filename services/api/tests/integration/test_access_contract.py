@@ -41,6 +41,9 @@ PUBLIC = {
     ("POST", f"{A}/auth/refresh"),
     ("POST", f"{A}/auth/handoff/exchange"),
     ("GET", f"{A}/health"),
+    # Tarayıcı sekmesi giriş başlığı gönderemez; yetki adresteki 5 dakikalık anahtardadır (#499).
+    # Bozuk, süresi dolmuş ve başka türden anahtarın reddi `test_petitions_pdf.py`'de.
+    ("GET", f"{A}/petitions/pdf/{{token}}"),
 }
 
 # Rol isteyen uçların sözleşmesi (FR-04). Burada olmayan korumalı uçlar her girişli kullanıcıya
