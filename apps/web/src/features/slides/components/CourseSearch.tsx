@@ -2,6 +2,7 @@ import { Alert, List, ListItemButton, ListItemText, Stack, TextField, Typography
 import { useEffect, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 
+import { CourseCodeBadge } from "../../../components/CourseCodeBadge";
 import { useCourseSearch } from "../api";
 import { Loading, RetryAlert, useSlidesBase, wrapText } from "./common";
 
@@ -42,8 +43,15 @@ export function CourseSearch() {
           <>
             <List disablePadding aria-label="Arama sonuçları">
               {items.map((course) => (
-                <ListItemButton key={course.id} divider component={RouterLink} to={`${base}/courses/${course.id}`}>
-                  <ListItemText primary={course.code} secondary={course.name} sx={wrapText} />
+                <ListItemButton
+                  key={course.id}
+                  divider
+                  component={RouterLink}
+                  to={`${base}/courses/${course.id}`}
+                  sx={{ gap: 3 }}
+                >
+                  <CourseCodeBadge code={course.code} />
+                  <ListItemText primary={course.name} secondary={course.code} sx={wrapText} />
                 </ListItemButton>
               ))}
             </List>
