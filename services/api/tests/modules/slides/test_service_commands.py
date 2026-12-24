@@ -237,6 +237,34 @@ def test_corrections_of_the_slide_stay_out_of_the_main_answer_only_with_ai(
     assert CORRECTION_RULE not in call["system"]  # genel kurallar değişmez
 
 
+AI_LENGTH_RULE = "Bu bölüm en fazla 100 kelime olsun"
+
+
+@pytest.mark.parametrize(
+    ("question", "raw", "expected"),
+    [
+        ("TCP nedir?", "[ai] TCP nedir?", True),
+        ("TCP nedir?", "[ai] [basit] TCP nedir?", True),
+        ("", "[slayt 3] [ai]", True),
+        ("TCP nedir?", "TCP nedir?", False),
+        ("TCP nedir?", "[basit] TCP nedir?", False),
+        ("", "[slayt 3]", False),
+    ],
+    ids=["ai", "ai-simple", "slide-task-ai", "plain", "simple", "slide-task"],
+)
+def test_ai_section_has_a_word_limit_only_with_ai(question: str, raw: str, expected: bool) -> None:
+    """Süreyi üretilen metin belirler; sınırsız AI bölümü 10 sn'yi aşıyordu (NFR-04, #484)."""
+    llm = FakeLLM()
+
+    service.answer(question, _retrieval(_hit(3, "TCP")), llm=llm, commands=parse_commands(raw))
+
+    call = llm.calls[0]
+    assert (AI_LENGTH_RULE in call["prompt"]) is expected
+    assert AI_LENGTH_RULE not in call["system"]  # genel kurallar değişmez
+    assert "Birkaç paragrafı geçme" not in call["prompt"]  # belirsiz eski sınır
+    assert "eksiksiz cevapla" not in call["prompt"]  # kelime sınırıyla çelişir
+
+
 def test_ai_asks_for_a_labelled_section_and_raises_max_tokens() -> None:
     llm = FakeLLM()
 
