@@ -7,6 +7,7 @@ import {
   shiftWeek,
   startOfWeek,
   timeRange,
+  timeRangeWithDay,
   todayRange,
   weekRange,
 } from "../schedule";
@@ -67,6 +68,20 @@ test("saat aralığı: aynı gün kısa, farklı günlerde tarihli", () => {
     "09:05–12:00",
   );
   expect(timeRange(event(1, { starts_at: at(18, 22), ends_at: at(19, 2) }))).toBe(
+    "18.12 22:00 – 19.12 02:00",
+  );
+});
+
+test("günlü saat aralığı: gün başta; farklı günlere yayılıyorsa tarih zaten yazar", () => {
+  const now = new Date(2026, 11, 18, 9, 30);
+
+  expect(timeRangeWithDay(event(1, { starts_at: at(18, 17), ends_at: at(18, 20) }), now)).toBe(
+    "Bugün · 17:00–20:00",
+  );
+  expect(timeRangeWithDay(event(1, { starts_at: at(20, 14), ends_at: at(20, 16) }), now)).toBe(
+    "20 Aralık Pazar · 14:00–16:00",
+  );
+  expect(timeRangeWithDay(event(1, { starts_at: at(18, 22), ends_at: at(19, 2) }), now)).toBe(
     "18.12 22:00 – 19.12 02:00",
   );
 });

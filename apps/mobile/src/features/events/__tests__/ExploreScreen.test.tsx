@@ -202,6 +202,22 @@ test("pine dokununca o lokasyonun etkinlikleri altta listelenir", async () => {
   expect(screen.queryByText("Kod Gecesi")).toBeNull();
 });
 
+test("haritada 'Hafta' yaklaşanların hepsidir: panel etkinliğin gününü yazar ve okur (#465)", async () => {
+  serve();
+  await renderScreen();
+  await fireEvent.press(await screen.findByLabelText("Mustafa İnan Kütüphanesi, 2 etkinlik"));
+
+  const panel = within(screen.getByTestId("location-panel"));
+  expect(panel.getByText("Bugün · 09:00–12:00")).toBeOnTheScreen();
+  expect(panel.getByText("20 Aralık Pazar · 14:00–15:00")).toBeOnTheScreen();
+  expect(
+    panel.getByLabelText("Kitap Kulübü. 20 Aralık Pazar · 14:00–15:00. Robotik Kulübü"),
+  ).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByRole("radio", { name: "Şu an gerçekleşenler" }));
+  expect(await panel.findByText("09:00–12:00")).toBeOnTheScreen();
+});
+
 test("lokasyon panelinde haritadaki '+' düğmesi için boşluk ayrılmaz; liste kesilmesin (#392)", async () => {
   serve();
   await renderScreen();
