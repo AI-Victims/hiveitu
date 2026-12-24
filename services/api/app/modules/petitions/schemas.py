@@ -80,6 +80,11 @@ class PetitionCreate(_PetitionCourse):
     body: BodyText = Field(description="Gerekçe ve dilekçe metni.")
 
 
+class PetitionPdfLinkOut(BaseModel):
+    path: str = Field(description="API kökenine göre yol; giriş başlığı olmadan tarayıcıda açılır.")
+    expires_at: datetime
+
+
 class PetitionDraftIn(_PetitionCourse):
     reason: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=REASON_MAX)

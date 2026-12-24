@@ -3,7 +3,7 @@
  * taşınmaz. Alan taraf: `apps/mobile/src/features/courses-webview/bridge.ts`.
  */
 export type BridgeMessage = {
-  /** Uygulama bu dilekçenin PDF'ini kendi oturumuyla indirip paylaşım penceresini açar (FR-16). */
+  /** Uygulama bu dilekçenin PDF'ini telefonun tarayıcısında açar (FR-16). */
   type: "petition-pdf";
   petitionId: number;
 };

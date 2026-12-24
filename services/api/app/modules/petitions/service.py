@@ -27,10 +27,12 @@ from app.core.pagination import CursorPage, CursorParams, paginate
 from app.modules.communities.public import ensure_community_for_course
 from app.modules.courses.public import CourseRef, find_active_course_by_code, get_course
 from app.modules.notifications.public import NotificationEvent, NotificationTarget, notify_many
+from app.modules.users.public import get_user
 
 from .models import SETTINGS_ID, Petition, PetitionSettings, PetitionSignature, PetitionType
 from .pdf import PetitionDocument, render_petition_pdf
-from .schemas import PetitionCreate, PetitionOut, PetitionUserOut
+from .pdf_links import PDF_LINK_TTL, create_pdf_token, read_pdf_token
+from .schemas import PetitionCreate, PetitionOut, PetitionPdfLinkOut, PetitionUserOut
 
 _MYSQL_DUPLICATE_ENTRY = 1062  # ER_DUP_ENTRY: unique ihlali
 _LIKE_ESCAPE = "!"
@@ -332,30 +334,55 @@ def get_petition(db: Session, user_id: int, petition_id: int) -> PetitionOut:
     return _out(db, petition, user_id)
 
 
-def export_pdf(db: Session, user_id: int, petition_id: int) -> tuple[str, bytes]:
-    """Dilekçenin PDF'i: `(dosya adı, içerik)` (FR-16, #155).
-
-    Yalnızca dilekçeyi açan kişi indirir; yönetici dahil diğerleri 403. Dilekçeler herkese açık
-    okunduğu için önce 404, sonra 403 gelir. İmza sayısı istek anındaki değerdir (kilit gerekmez).
-    """
+def _signed_petition(db: Session, user_id: int, petition_id: int) -> tuple[Petition, datetime]:
+    """Dilekçe ve kullanıcının imza zamanı. Dilekçeler herkese açık okunduğu için önce 404,
+    imza yoksa 403 (dilekçeyi açan ve yönetici dahil)."""
     petition = db.get(Petition, petition_id)
     if petition is None:
         raise _not_found()
-    if petition.creator_id != user_id:
-        raise ForbiddenError(
-            "PETITION_NOT_CREATOR", "Dilekçenin PDF'ini yalnızca dilekçeyi açan kişi indirebilir."
+    signed_at = db.scalar(
+        select(PetitionSignature.signed_at).where(
+            PetitionSignature.petition_id == petition.id, PetitionSignature.user_id == user_id
         )
+    )
+    if signed_at is None:
+        raise ForbiddenError(
+            "PETITION_NOT_SIGNED", "Dilekçenin PDF'ini almak için önce dilekçeyi imzalayın."
+        )
+    return petition, signed_at
+
+
+def create_pdf_link(db: Session, user_id: int, petition_id: int) -> PetitionPdfLinkOut:
+    """İmzalayanın nüshasını tarayıcıda açan kısa ömürlü bağlantı (#499)."""
+    petition, _ = _signed_petition(db, user_id, petition_id)
+    expires_at = _now().replace(microsecond=0) + PDF_LINK_TTL
+    token = create_pdf_token(user_id=user_id, petition_id=petition.id, expires_at=expires_at)
+    return PetitionPdfLinkOut(path=f"/api/v1/petitions/pdf/{token}", expires_at=expires_at)
+
+
+def open_pdf_link(db: Session, token: str) -> tuple[str, bytes]:
+    """Bağlantıdaki PDF. İmza yeniden kontrol edilir: geri çekildiyse bağlantı da açılmaz."""
+    claims = read_pdf_token(token, now=_now())
+    return export_pdf(db, claims.user_id, claims.petition_id)
+
+
+def export_pdf(db: Session, user_id: int, petition_id: int) -> tuple[str, bytes]:
+    """İmzalayanın kendi PDF nüshası: `(dosya adı, içerik)` (FR-16, #155, #499).
+
+    Yalnızca dilekçeyi imzalamış kişi alır. İmza sayısı istek anındaki değerdir (kilit gerekmez).
+    """
+    petition, signed_at = _signed_petition(db, user_id, petition_id)
+    signer = get_user(db, user_id)
     out = _out(db, petition, user_id)
     document = PetitionDocument(
-        id=out.id,
         type=out.type,
         course_code=out.course_code,
         course_name=out.course_name,
         title=out.title,
-        body=out.body,
-        creator_name=out.creator.full_name,
+        signer_name=signer.full_name,
+        signer_email=signer.email,
+        signed_at=signed_at,
         signature_count=out.signature_count,
-        created_at=out.created_at,
         generated_at=_now(),
     )
     return f"dilekce-{petition.id}.pdf", render_petition_pdf(document)

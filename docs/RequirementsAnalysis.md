@@ -48,7 +48,7 @@ Section 2 lists the requirements; Section 3 covers actors, personas, scenarios, 
 | FR-13 | T-04 | D-01, 02 | HiveITU shall let students publish quota-increase/new-section petitions (catalog) or unoffered-course petitions (name/code + reason). | Must | Shown in list and linked community. |
 | FR-14 | T-04 | D-01, 02 | HiveITU shall let students sign a petition once, withdraw their signature, and view the signature count. | Must | Duplicate blocked; count shifts ±1. |
 | FR-15 | T-04 | D-01, D-02, D-04 | HiveITU shall, on request, generate an editable draft petition text before publishing. | Must | Draft editable; edits published. |
-| FR-16 | T-04 | D-01, 02 | HiveITU shall let the petition creator export the petition as a PDF with its text and signature count. | Should | PDF shows text and live count. |
+| FR-16 | T-04 | D-01, 02 | HiveITU shall let every petition signer view and download it as an official petition PDF with the course, signature count, their own signing date, name and email, and blanks for handwritten details and signature. | Should | PDF shows course, live count and only the signer's own details; non-signers blocked. |
 | FR-17 | T-04 | D-01, 02 | HiveITU shall create a community with signers as members when an unoffered-course petition hits the admin threshold. | Must | Threshold creates community with signers. |
 | FR-18 | T-05 | D-01, 02 | HiveITU shall let community members create public or private study groups. | Must | Listed under community groups. |
 | FR-19 | T-05 | D-01, 02 | HiveITU shall allow direct join to public groups and owner acceptance/rejection of private group join requests on the group page. | Must | Public immediate; private upon approval. |
@@ -202,7 +202,7 @@ Shared web/mobile behaviors map to one user story; technical activities appear l
 | US-03 | SC-01 | WBS-2.1, 2.2, 2.3 | As a student, I want to mark wanted courses and view demand, so that I know popular courses. | FR-06–08 |
 | US-04 | SC-04 | WBS-3.1, 3.2, 3.3 | As a member, I want to follow announcements and live-updating comments, so that I keep up with courses. | FR-09–12, FR-39 |
 | US-05 | SC-01, SC-02 | WBS-4.1, 4.2, 4.4 | As a student, I want to create and sign petitions with an AI draft, so that demand reaches the department. | FR-13–15, FR-17, FR-46 |
-| US-06 | SC-01 | WBS-4.3 | As a petition creator, I want to export a petition PDF, so that I can submit it. | FR-16 |
+| US-06 | SC-01 | WBS-4.3 | As a petition signer, I want an official petition PDF with my known details, so that I complete it by hand, sign and submit it. | FR-16 |
 | US-07 | SC-04 | WBS-5.1, 5.2 | As a student, I want public/private study groups with invites and requests, so that I study with chosen peers. | FR-18–21 |
 | US-08 | SC-05 | WBS-6.2 | As a moderator, I want to add and replace course PDFs, so that students can query them. | FR-22, FR-26 |
 | US-09 | SC-03 | WBS-6.3, 6.4, 6.6 | As a student, I want cited PDF answers (at once if asked before), so that I prepare quickly for exams. | FR-23, FR-24, FR-27 |
@@ -452,7 +452,7 @@ Nine screens cover the main workflows; similar screens are shown once. Web and m
 ![UI-04 — Petitions and Proposals](ui_04_petitions.png)
 
 - **Purpose:** Students create, AI-draft, sign/withdraw (≤3 steps), and export petitions (`FR-13–17, 46`).
-- **Elements & actions:** Sign/Withdraw (`NFR-07`), `"Draft with AI"` editor (`FR-15`), creator `"Export PDF"` (`FR-16` Should). Blocks duplicate signs; AI outage falls back to manual text (`NFR-09`); threshold opens `UI-03`.
+- **Elements & actions:** Sign/Withdraw (`NFR-07`), `"Draft with AI"` editor (`FR-15`), signer `"View PDF"` (`FR-16` Should). Blocks duplicate signs; AI outage falls back to manual text (`NFR-09`); threshold opens `UI-03`.
 - **Flow:** From the top bar, `UI-03` or `UI-06`.
 
 #### 4.2.5 UI-05 — AI Doc Assistant & Q&A
@@ -540,7 +540,7 @@ The table lists keys and significant attributes; the diagram shows all attribute
 | Login and mobile session (`FR-05, 39`) | Expiring session; the phone keeps the user signed in | No second login in the app | Unreadable passwords; 1 d web / 30 d mobile (`NFR-02`) |
 | AI service `UT-06` (`FR-15, 23, 41`) | JSON over HTTPS | Answers, petition drafts, content checks | Stored answers checked first (`FR-24`); usage logged, ≤20 USD/month, alert at 80% (`NFR-12`); fallback (`NFR-09`) |
 | Email service `UT-07` (`FR-02`) | JSON over HTTPS | Sends verification links | Links expire; outage keeps account unverified (`NFR-09`) |
-| Petition PDF & check-in (`FR-16, 33`) | PDF file; location `(lat, lon)` as JSON | Submittable petitions; current position only | PDF shows text and count; location checked, then discarded (`NFR-10`) |
+| Petition PDF & check-in (`FR-16, 33`) | PDF file; location `(lat, lon)` as JSON | Submittable petitions; current position only | PDF shows course, count and signer details; location checked, then discarded (`NFR-10`) |
 
 **Effect on components:** Shared JSON lets screens be built against the mock server before the server is ready; page-tagged passages give answers their slide/page references; checking stored answers first keeps repeated questions fast (`NFR-04`) and within budget (`NFR-12`).
 

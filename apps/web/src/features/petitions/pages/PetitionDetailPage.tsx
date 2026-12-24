@@ -16,9 +16,8 @@ import { Link as RouterLink, useParams } from "react-router-dom";
 import {
   PETITION_TYPE_LABELS,
   type Petition,
-  useCurrentUserId,
   usePetition,
-  usePetitionPdfDownload,
+  usePetitionPdfView,
   useSignPetition,
   useWithdrawSignature,
 } from "../api";
@@ -77,8 +76,6 @@ function PetitionDetail({ petitionId, prefix }: { petitionId: number; prefix: st
   const petition = usePetition(petitionId);
   const sign = useSignPetition();
   const withdraw = useWithdrawSignature();
-  const pdf = usePetitionPdfDownload();
-  const currentUserId = useCurrentUserId();
 
   if (petition.isPending) {
     return (
@@ -155,28 +152,7 @@ function PetitionDetail({ petitionId, prefix }: { petitionId: number; prefix: st
         </Button>
       </Box>
 
-      {data.creator.id === currentUserId.data && (
-        <Box>
-          <Button
-            variant="outlined"
-            startIcon={
-              pdf.isPending ? <CircularProgress size={18} aria-hidden /> : <PictureAsPdfIcon />
-            }
-            disabled={pdf.isPending}
-            aria-label={`"${data.title}" dilekçesini PDF olarak indir`}
-            onClick={() => pdf.mutate(data.id)}
-            sx={{ minHeight: 44, maxWidth: "100%", whiteSpace: "normal" }}
-          >
-            {pdf.isPending ? "PDF hazırlanıyor…" : "PDF indir"}
-          </Button>
-        </Box>
-      )}
-
-      {pdf.error && (
-        <Alert severity="error" onClose={() => pdf.reset()}>
-          {getPdfErrorMessage(pdf.error)}
-        </Alert>
-      )}
+      <PetitionPdfActions petition={data} />
 
       {threshold && (
         <Alert
@@ -205,5 +181,42 @@ function PetitionDetail({ petitionId, prefix }: { petitionId: number; prefix: st
         </Alert>
       )}
     </Stack>
+  );
+}
+
+/** İmzalayanın kendi PDF nüshası (FR-16, #499): tarayıcıda açılır, oradan indirilir. */
+function PetitionPdfActions({ petition }: { petition: Petition }) {
+  const pdf = usePetitionPdfView();
+
+  if (!petition.my_signature) {
+    return (
+      <Typography variant="body2" color="text.secondary">
+        İmzaladıktan sonra dilekçeyi adınız ve imza tarihinizle PDF olarak alabilirsiniz.
+      </Typography>
+    );
+  }
+
+  return (
+    <>
+      <Box>
+        <Button
+          variant="outlined"
+          startIcon={
+            pdf.isPending ? <CircularProgress size={18} aria-hidden /> : <PictureAsPdfIcon />
+          }
+          disabled={pdf.isPending}
+          aria-label={`"${petition.title}" dilekçesini PDF olarak görüntüle`}
+          onClick={() => pdf.mutate(petition.id)}
+          sx={{ minHeight: 44, maxWidth: "100%", whiteSpace: "normal" }}
+        >
+          {pdf.isPending ? "PDF hazırlanıyor…" : "PDF görüntüle"}
+        </Button>
+      </Box>
+      {pdf.error && (
+        <Alert severity="error" onClose={() => pdf.reset()}>
+          {getPdfErrorMessage(pdf.error)}
+        </Alert>
+      )}
+    </>
   );
 }

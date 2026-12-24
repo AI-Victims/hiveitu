@@ -15,6 +15,7 @@ from .schemas import (
     PetitionDraftIn,
     PetitionDraftOut,
     PetitionOut,
+    PetitionPdfLinkOut,
     PetitionTypeValue,
 )
 
@@ -99,10 +100,23 @@ def get_petition(
 
 _PDF_RESPONSE = {
     200: {
-        "description": "Dilekçenin PDF'i (`Content-Disposition: attachment`).",
+        "description": "Dilekçenin PDF'i.",
         "content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}},
     }
 }
+
+
+def _pdf_response(pdf: tuple[str, bytes], *, disposition: str) -> Response:
+    filename, content = pdf
+    return Response(
+        content,
+        media_type="application/pdf",
+        # İmza sayısı değişir: tarayıcı eski PDF'i önbellekten göstermesin.
+        headers={
+            "Content-Disposition": f'{disposition}; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @router.get(
@@ -110,24 +124,45 @@ _PDF_RESPONSE = {
     response_class=Response,
     responses={**_PDF_RESPONSE, **error_responses(401, 403, 404, 422)},
     summary="Dilekçenin PDF'i",
-    description="Metin ve güncel imza sayısı; imzalayanların adları yok (FR-16, UC-05 A3). "
-    "Yalnızca dilekçeyi açan kişi indirir; diğerleri 403 `PETITION_NOT_CREATOR`.",
+    description="İmzalayanın kendi nüshası: ders, imza tarihi, adı ve e-postası dolu resmî dilekçe "
+    "şablonu ve güncel imza sayısı; diğer imzalayanların bilgisi yok (FR-16, UC-05 A3). Yalnızca "
+    "dilekçeyi imzalayan indirir; diğerleri 403 `PETITION_NOT_SIGNED`.",
 )
 def export_pdf(
     petition_id: int,
     user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Response:
-    filename, content = service.export_pdf(db, user.id, petition_id)
-    return Response(
-        content,
-        media_type="application/pdf",
-        # İmza sayısı değişir: tarayıcı eski PDF'i önbellekten göstermesin.
-        headers={
-            "Content-Disposition": f'attachment; filename="{filename}"',
-            "Cache-Control": "no-store",
-        },
-    )
+    return _pdf_response(service.export_pdf(db, user.id, petition_id), disposition="attachment")
+
+
+@router.post(
+    "/{petition_id}/pdf-link",
+    response_model=PetitionPdfLinkOut,
+    status_code=status.HTTP_201_CREATED,
+    responses=error_responses(401, 403, 404, 422),
+    summary="PDF'i tarayıcıda açan bağlantı",
+    description="İmzalayanın nüshasını 5 dakika boyunca giriş başlığı olmadan açar (FR-16). "
+    "İmzalamayan 403 `PETITION_NOT_SIGNED`.",
+)
+def create_pdf_link(
+    petition_id: int,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> PetitionPdfLinkOut:
+    return service.create_pdf_link(db, user.id, petition_id)
+
+
+@router.get(
+    "/pdf/{token}",
+    response_class=Response,
+    responses={**_PDF_RESPONSE, **error_responses(403, 404)},
+    summary="Bağlantıdaki PDF",
+    description="Giriş istemez; yetki `pdf-link` ucunun verdiği kısa ömürlü anahtardadır. PDF "
+    "tarayıcıda açılır (`inline`). Süresi dolan ya da bozuk bağlantı 404 `PDF_LINK_INVALID`.",
+)
+def open_pdf_link(token: str, db: Session = Depends(get_db)) -> Response:
+    return _pdf_response(service.open_pdf_link(db, token), disposition="inline")
 
 
 @router.put(

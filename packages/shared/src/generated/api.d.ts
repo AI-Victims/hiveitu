@@ -1287,6 +1287,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/petitions/pdf/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bağlantıdaki PDF
+         * @description Giriş istemez; yetki `pdf-link` ucunun verdiği kısa ömürlü anahtardadır. PDF tarayıcıda açılır (`inline`). Süresi dolan ya da bozuk bağlantı 404 `PDF_LINK_INVALID`.
+         */
+        get: operations["petitions_open_pdf_link"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/petitions/{petition_id}": {
         parameters: {
             query?: never;
@@ -1313,11 +1333,31 @@ export interface paths {
         };
         /**
          * Dilekçenin PDF'i
-         * @description Metin ve güncel imza sayısı; imzalayanların adları yok (FR-16, UC-05 A3). Yalnızca dilekçeyi açan kişi indirir; diğerleri 403 `PETITION_NOT_CREATOR`.
+         * @description İmzalayanın kendi nüshası: ders, imza tarihi, adı ve e-postası dolu resmî dilekçe şablonu ve güncel imza sayısı; diğer imzalayanların bilgisi yok (FR-16, UC-05 A3). Yalnızca dilekçeyi imzalayan indirir; diğerleri 403 `PETITION_NOT_SIGNED`.
          */
         get: operations["petitions_export_pdf"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/petitions/{petition_id}/pdf-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PDF'i tarayıcıda açan bağlantı
+         * @description İmzalayanın nüshasını 5 dakika boyunca giriş başlığı olmadan açar (FR-16). İmzalamayan 403 `PETITION_NOT_SIGNED`.
+         */
+        post: operations["petitions_create_pdf_link"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3408,6 +3448,19 @@ export interface components {
              * @enum {string}
              */
             type: "quota_increase" | "new_section" | "unoffered_course";
+        };
+        /** PetitionPdfLinkOut */
+        PetitionPdfLinkOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Path
+             * @description API kökenine göre yol; giriş başlığı olmadan tarayıcıda açılır.
+             */
+            path: string;
         };
         /** PetitionThresholdIn */
         PetitionThresholdIn: {
@@ -8634,6 +8687,55 @@ export interface operations {
             };
         };
     };
+    petitions_open_pdf_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dilekçenin PDF'i. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     petitions_get_petition: {
         parameters: {
             query?: never;
@@ -8694,13 +8796,71 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Dilekçenin PDF'i (`Content-Disposition: attachment`). */
+            /** @description Dilekçenin PDF'i. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/pdf": string;
+                };
+            };
+            /** @description Bu işlem için giriş yapmalısınız. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bu işlem için yetkiniz yok. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Kayıt bulunamadı. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gönderilen veriler geçersiz. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    petitions_create_pdf_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                petition_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PetitionPdfLinkOut"];
                 };
             };
             /** @description Bu işlem için giriş yapmalısınız. */
