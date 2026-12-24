@@ -47,9 +47,23 @@ function emptyTitle(type: PetitionType | null, courseId: number | null): string 
   return "Henüz dilekçe yok";
 }
 
-/** Boş liste; dilekçe açmayı yalnızca açabilene önerir. Rol ancak liste boşken sorulur. */
+function PetitionsLoading() {
+  return (
+    <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+      <CircularProgress aria-label="Dilekçeler yükleniyor" />
+    </Box>
+  );
+}
+
+/**
+ * Boş liste; dilekçe açmayı yalnızca açabilene önerir. Rol ancak liste boşken sorulur ve
+ * beklenir: metin sonradan değişseydi ekran okuyucu başlığı iki kez okurdu.
+ */
 function EmptyPetitions({ title, newPath }: { title: string; newPath: string }) {
-  const isStudent = useIsStudent().data === true;
+  const role = useIsStudent();
+  // `isPending` değil: bağlantı yokken istek beklemede kalır, gösterge de takılırdı.
+  if (role.isLoading) return <PetitionsLoading />;
+  const isStudent = role.data === true;
   return (
     <EmptyState
       illustration="petitions"
@@ -171,9 +185,7 @@ export function PetitionsPage() {
       )}
 
       {petitions.isPending ? (
-        <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
-          <CircularProgress aria-label="Dilekçeler yükleniyor" />
-        </Box>
+        <PetitionsLoading />
       ) : petitions.isError && !petitions.data ? (
         <QueryErrorAlert
           error={petitions.error}
