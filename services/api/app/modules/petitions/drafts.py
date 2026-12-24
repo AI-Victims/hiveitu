@@ -22,12 +22,19 @@ from app.modules.users.public import Role
 
 from . import service
 from .models import PetitionType
-from .pdf import TYPE_LABELS
 from .schemas import PetitionDraftIn, PetitionDraftOut
 
 logger = logging.getLogger(__name__)
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "v1_draft.md"
+
+# Taslak isteminde talebin adı.
+TYPE_LABELS = {
+    "quota_increase": "Kontenjan artırma",
+    "new_section": "Yeni şube",
+    "unoffered_course": "Açılmayan ders",
+}
+
 # 5000 karakterlik (`BODY_MAX`) Türkçe metin ile başlık ve JSON'a yeter. Yarım kalan yanıt geçersiz
 # JSON'dur ve 503 olur.
 MAX_TOKENS = 3000

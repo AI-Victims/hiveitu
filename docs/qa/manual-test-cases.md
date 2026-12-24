@@ -1058,8 +1058,9 @@
   4. `ogrenci-b` ile imzayı geri çek.
 - **Beklenen sonuç:**
   - 1. ve 4. adımda `ogrenci-b` için PDF seçeneği yoktur.
-  - 3. adımda PDF, yayımlanan dilekçe metnini ve sayfadaki güncel imza sayısını içerir. Türkçe karakterler doğru görünür.
-  - PDF'in üstünde `ogrenci-b`'nin imza tarihi, altında adı, e-postası ve boş imza alanı vardır. `ogrenci-a`'nın e-postası yoktur.
+  - 3. adımda PDF tek sayfalık resmî dilekçedir: dersin kodu ve adı ile türe uygun talep doludur; altbilgide sayfadaki güncel imza sayısı yazar. Türkçe karakterler doğru görünür.
+  - Altta `ogrenci-b`'nin imza tarihi, adı, e-postası ve boş imza alanı vardır. `ogrenci-a`'nın e-postası yoktur.
+  - Fakülte, bölüm, sınıf, öğrenci no, dönem, gerekçe ve telefon elle yazılmak üzere noktalıdır.
 
 ### US-11 — İlanlar (P2)
 

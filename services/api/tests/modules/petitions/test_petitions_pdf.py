@@ -1,10 +1,10 @@
 """T-04.1 (#155, #499): dilekçenin PDF'i (FR-16, UC-05 A3, MT-US06-01).
 
 Dilekçeyi imzalayan herkes kendi nüshasını indirir; imzalamayan herkes (dilekçeyi açan ve yönetici
-dahil) `403 PETITION_NOT_SIGNED` alır. PDF metni, güncel imza sayısını ve indirenin imza tarihini,
-adını ve e-postasını içerir; diğer imzalayanların bilgisi yer almaz. Metin `pypdf` ile
-okunur: Türkçe harflerin doğru çıkması, fontun gömüldüğünü ve harflerin
-metin olarak eşlendiğini gösterir.
+dahil) `403 PETITION_NOT_SIGNED` alır. PDF tek sayfalık resmî dilekçe şablonudur: ders ve indirenin
+imza tarihi, adı ve e-postası doludur; uygulamada olmayan bilgiler (bölüm, sınıf, numara, dönem,
+gerekçe, telefon) elle yazılsın diye noktalıdır. Metin `pypdf` ile okunur: Türkçe harflerin doğru
+çıkması, fontun gömüldüğünü ve harflerin metin olarak eşlendiğini gösterir.
 """
 
 import io
@@ -27,10 +27,11 @@ from pypdf import PdfReader
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from app.modules.petitions.models import BODY_MAX, PetitionSignature
+from app.modules.petitions.models import PetitionSignature
 from app.modules.users.public import Role
 
 TURKISH = "Çığır açan ŞİŞLİ dersi: ğüşıöç İĞÜŞÖÇ"
+DOTS = r"\.{5,}"
 
 
 def _pdf(client: TestClient, petition_id: int) -> bytes:
@@ -62,7 +63,7 @@ def _text(content: bytes) -> str:
 
 # --- İmzalayan indirir --------------------------------------------------------------------
 def test_signer_downloads_the_petition_as_pdf(as_creator) -> None:
-    petition = _signed(as_creator, unoffered(title=f"BLG 999E açılsın — {TURKISH}"))
+    petition = _signed(as_creator, unoffered(course_name=TURKISH))
 
     response = as_creator.get(f"{API}/{petition['id']}/pdf")
 
@@ -75,27 +76,25 @@ def test_signer_downloads_the_petition_as_pdf(as_creator) -> None:
     assert response.headers["cache-control"] == "no-store"
     assert response.content.startswith(b"%PDF-")
     text = _text(response.content)
-    assert f"BLG 999E açılsın — {TURKISH}" in text
-    assert _flat(petition["body"]) in text
-    assert "İmza sayısı: 1" in text
+    assert f"BLG 999E - {TURKISH} dersinin açılmasını;" in text
+    assert "Bu dilekçeyi 1 öğrenci imzaladı" in text
 
 
-def test_pdf_shows_type_course_and_creator(as_creator, courses) -> None:
-    unoffered_pdf = _text(_pdf(as_creator, _signed(as_creator, unoffered())["id"]))
-    catalog_pdf = _text(_pdf(as_creator, _signed(as_creator, catalog(courses["BLG 101E"]))["id"]))
-
-    assert "Açılmayan ders" in unoffered_pdf
-    assert "BLG 999E Kuantum Hesaplama" in unoffered_pdf
-    assert "Ayşe Açan" in unoffered_pdf
-    assert "Kontenjan artırma" in catalog_pdf
+def test_request_sentence_depends_on_the_petition_type(as_creator, courses) -> None:
     # Katalog dilekçesinde ders kodu ve adı katalogdan gelir.
-    assert "BLG 101E Bilgisayar Mühendisliğine Giriş" in catalog_pdf
+    expected = {
+        "BLG 999E - Kuantum Hesaplama dersinin açılmasını;": unoffered(),
+        "BLG 101E - Bilgisayar Mühendisliğine Giriş dersinin kontenjanının artırılmasını;": catalog(
+            courses["BLG 101E"]
+        ),
+        "MAT 103E - Matematik I dersine yeni şube açılmasını;": catalog(
+            courses["MAT 103E"], kind="new_section"
+        ),
+    }
 
-
-def test_new_section_petition_has_its_own_type_label(as_creator, courses) -> None:
-    petition = _signed(as_creator, catalog(courses["MAT 103E"], kind="new_section"))
-
-    assert "Yeni şube" in _text(_pdf(as_creator, petition["id"]))
+    for sentence, payload in expected.items():
+        petition = _signed(as_creator, payload)
+        assert sentence in _text(_pdf(as_creator, petition["id"]))
 
 
 def test_pdf_has_the_current_signature_count(as_creator, signers) -> None:
@@ -104,11 +103,11 @@ def test_pdf_has_the_current_signature_count(as_creator, signers) -> None:
     sign(first, petition["id"])
     sign(second, petition["id"])
 
-    assert "İmza sayısı: 3" in _text(_pdf(as_creator, petition["id"]))
+    assert "Bu dilekçeyi 3 öğrenci imzaladı" in _text(_pdf(as_creator, petition["id"]))
 
     withdraw(second, petition["id"])
 
-    assert "İmza sayısı: 2" in _text(_pdf(as_creator, petition["id"]))
+    assert "Bu dilekçeyi 2 öğrenci imzaladı" in _text(_pdf(as_creator, petition["id"]))
 
 
 def test_every_signer_gets_a_copy_with_only_their_own_details(as_creator, signers) -> None:
@@ -119,8 +118,8 @@ def test_every_signer_gets_a_copy_with_only_their_own_details(as_creator, signer
     for user, client in signers:
         text = _text(_pdf(client, petition["id"]))
 
-        assert "İmza sayısı: 4" in text
-        assert f"Ad Soyad: {user.full_name}" in text
+        assert "Bu dilekçeyi 4 öğrenci imzaladı" in text
+        assert f"Adı Soyadı: {user.full_name}" in text
         assert f"E-posta: {user.email}" in text
         for other, _ in signers:
             if other.id != user.id:
@@ -128,9 +127,7 @@ def test_every_signer_gets_a_copy_with_only_their_own_details(as_creator, signer
                 assert other.email not in text
 
 
-def test_signing_date_is_at_the_top_and_signature_block_at_the_bottom(
-    as_creator, creator, db: Session
-) -> None:
+def test_pdf_follows_the_official_petition_layout(as_creator, creator, db: Session) -> None:
     petition = _signed(as_creator, unoffered())
     # UTC 21:30 Türkiye'de ertesi gündür: tarih Türkiye saatiyle yazılır.
     db.execute(
@@ -142,64 +139,50 @@ def test_signing_date_is_at_the_top_and_signature_block_at_the_bottom(
 
     text = _text(_pdf(as_creator, petition["id"]))
 
-    positions = [
-        text.index(part)
-        for part in (
-            "İmza tarihi: 25.12.2026",
-            petition["title"],
-            _flat(petition["body"]),
-            f"Ad Soyad: {creator.full_name}",
-            f"E-posta: {creator.email}",
-            "İmza:",
-        )
-    ]
-    assert positions == sorted(positions)
+    layout = (
+        rf"İSTANBUL TEKNİK ÜNİVERSİTESİ {DOTS} FAKÜLTESİ DEKANLIĞINA / {DOTS} BAŞKANLIĞINA "
+        rf"Fakülteniz {DOTS} Programı {DOTS} sınıf, {DOTS} numaralı öğrencisiyim\. "
+        rf"{DOTS} döneminde BLG 999E - Kuantum Hesaplama dersinin açılmasını; "
+        rf"(?:{DOTS} )+nedeniyle gereğini bilgilerinize saygılarımla arz ederim\. "
+        rf"Tarih: 25\.12\.2026 Adı Soyadı: {re.escape(creator.full_name)} İmza: "
+        rf"Telefon: {DOTS} E-posta: {re.escape(creator.email)}"
+    )
+    assert re.search(layout, text), text
 
 
-@pytest.mark.parametrize("lines", range(20, 45, 2))
-def test_signature_block_is_never_split_across_pages(as_creator, creator, lines: int) -> None:
-    petition = _signed(as_creator, unoffered(body="\n".join(["satır"] * lines)))
+def test_petition_title_and_body_stay_in_the_app(as_creator) -> None:
+    petition = _signed(as_creator, unoffered(title="Uygulama başlığı", body="Uygulama metni."))
 
-    last = _flat(_pages(_pdf(as_creator, petition["id"]))[-1])
+    text = _text(_pdf(as_creator, petition["id"]))
 
-    for part in ("Ad Soyad:", creator.email, "İmza:"):
-        assert part in last
+    assert "Uygulama başlığı" not in text
+    assert "Uygulama metni" not in text
 
 
-def test_petition_text_is_printed_as_plain_text(as_creator) -> None:
-    body = "Koşul: 40 < kontenjan & <b>kalın değil</b> **yıldız** __alt__ çizgi."
-    petition = _signed(as_creator, unoffered(body=body))
+def test_course_name_is_printed_as_plain_text(as_creator) -> None:
+    name = "<b>Kalın</b> & **yıldız** __alt__"
+    petition = _signed(as_creator, unoffered(course_name=name))
 
-    assert body in _text(_pdf(as_creator, petition["id"]))
+    assert name in _text(_pdf(as_creator, petition["id"]))
 
 
 def test_characters_missing_from_the_font_do_not_break_the_pdf(as_creator) -> None:
     """Noto Sans'ta emoji ve CJK yok: fpdf2 yalnızca uyarı yazar, harf atlanır, PDF üretilir."""
-    petition = _signed(as_creator, unoffered(body="Mezuniyet 🎓 için gerekli ✓ 中文 son."))
+    petition = _signed(as_creator, unoffered(course_name="Kuantum 🎓 中文 Hesaplama"))
 
     text = _text(_pdf(as_creator, petition["id"]))
 
-    assert "Mezuniyet" in text
-    assert "son." in text
+    assert "Kuantum" in text
+    assert "Hesaplama dersinin açılmasını;" in text
 
 
-def test_long_petition_flows_onto_more_pages_without_losing_text(as_creator) -> None:
-    words = [f"k{i:04d}" for i in range(BODY_MAX // 6)]  # "k0001 " = 6 karakter
-    body = " ".join(words)
-    assert len(body) <= BODY_MAX
-    petition = _signed(as_creator, unoffered(body=body))
+def test_longest_course_name_still_fits_on_one_page(as_creator) -> None:
+    petition = _signed(as_creator, unoffered(course_name=("Uzun ders adı " * 20)[:200].strip()))
 
     pages = _pages(_pdf(as_creator, petition["id"]))
 
-    assert len(pages) >= 2
-    text = _flat(" ".join(pages))
-    # Her kelime bir kez ve sırasıyla var: sayfa geçişinde metin kaybolmadı, tekrarlanmadı.
-    assert re.findall(r"\bk\d{4}\b", text) == words
-    for number, page in enumerate(pages, start=1):
-        assert f"Sayfa {number} / {len(pages)}" in _flat(page)
-    # Dilekçenin ana bilgisi: okuyan sayıyı ilk sayfada görür, sonda da tekrar eder.
-    assert "İmza sayısı: 1" in _flat(pages[0])
-    assert "İmza sayısı: 1" in _flat(pages[-1])
+    assert len(pages) == 1
+    assert "E-posta:" in pages[0]
 
 
 # --- Yetki ve hatalar --------------------------------------------------------------------------

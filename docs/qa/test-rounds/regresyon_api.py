@@ -1615,17 +1615,18 @@ def us06_01() -> None:
         return
     p = b.get(f"/petitions/{pid}").json()
     check(
-        "3. Metin ve imza sayısı PDF'te",
-        f"'{p['title']}', '2'",
-        f"başlık={'var' if p['title'] in text else 'YOK'}, imza={'2' in text}",
-        p["title"] in text and str(p["signature_count"]) in text,
+        "3. Ders ve imza sayısı PDF'te",
+        f"'{p['course_code']}', '{p['signature_count']} öğrenci imzaladı'",
+        f"ders={'var' if p['course_code'] in text else 'YOK'}, "
+        f"imza={'öğrenci imzaladı' in text}",
+        p["course_code"] in text and f"{p['signature_count']} öğrenci imzaladı" in text,
     )
     check(
         "3. İmza tarihi, e-posta ve imza alanı; başkasının e-postası yok",
-        f"'İmza tarihi:', '{b.email}', 'İmza:'",
-        f"tarih={'İmza tarihi:' in text}, e-posta={b.email in text}, "
+        f"'Tarih:', '{b.email}', 'İmza:'",
+        f"tarih={'Tarih:' in text}, e-posta={b.email in text}, "
         f"diğer={U('ogrenci-a').email in text}",
-        "İmza tarihi:" in text
+        "Tarih:" in text
         and b.email in text
         and "İmza:" in text
         and U("ogrenci-a").email not in text,

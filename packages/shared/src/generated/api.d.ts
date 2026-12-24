@@ -1313,7 +1313,7 @@ export interface paths {
         };
         /**
          * Dilekçenin PDF'i
-         * @description İmzalayanın kendi nüshası: metin, güncel imza sayısı, kendi imza tarihi, adı ve e-postası; diğer imzalayanların bilgisi yok (FR-16, UC-05 A3). Yalnızca dilekçeyi imzalayan indirir; diğerleri 403 `PETITION_NOT_SIGNED`.
+         * @description İmzalayanın kendi nüshası: ders, imza tarihi, adı ve e-postası dolu resmî dilekçe şablonu ve güncel imza sayısı; diğer imzalayanların bilgisi yok (FR-16, UC-05 A3). Yalnızca dilekçeyi imzalayan indirir; diğerleri 403 `PETITION_NOT_SIGNED`.
          */
         get: operations["petitions_export_pdf"];
         put?: never;

@@ -355,18 +355,14 @@ def export_pdf(db: Session, user_id: int, petition_id: int) -> tuple[str, bytes]
     signer = get_user(db, user_id)
     out = _out(db, petition, user_id)
     document = PetitionDocument(
-        id=out.id,
         type=out.type,
         course_code=out.course_code,
         course_name=out.course_name,
         title=out.title,
-        body=out.body,
-        creator_name=out.creator.full_name,
         signer_name=signer.full_name,
         signer_email=signer.email,
         signed_at=signed_at,
         signature_count=out.signature_count,
-        created_at=out.created_at,
         generated_at=_now(),
     )
     return f"dilekce-{petition.id}.pdf", render_petition_pdf(document)
