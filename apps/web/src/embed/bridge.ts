@@ -10,6 +10,11 @@ export type BridgeMessage = {
 
 type AppWindow = { ReactNativeWebView?: { postMessage: (data: string) => void } };
 
+/** Sayfa mobil uygulamanın WebView'ında mı açık? */
+export function isInApp(): boolean {
+  return Boolean((globalThis as AppWindow).ReactNativeWebView);
+}
+
 /** Mesajı uygulamaya iletir. Uygulamanın içinde değilsek (tarayıcı) `false` döner. */
 export function postToApp(message: BridgeMessage): boolean {
   const app = (globalThis as AppWindow).ReactNativeWebView;

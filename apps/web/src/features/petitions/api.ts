@@ -238,7 +238,7 @@ export interface PetitionPdf {
   filename: string;
 }
 
-/** Dilekçenin PDF'ini auth başlığıyla alır (FR-16); yalnızca dilekçeyi açan kişi indirir. */
+/** Dilekçenin PDF'ini auth başlığıyla alır (FR-16); yalnızca imzalayan alır, PDF onun nüshasıdır. */
 export async function fetchPetitionPdf(
   client: PetitionsApi,
   petitionId: number,
@@ -280,6 +280,31 @@ export async function downloadPetitionPdf(client: PetitionsApi, petitionId: numb
   if (postToApp({ type: "petition-pdf", petitionId })) return;
   const { blob, filename } = await fetchPetitionPdf(client, petitionId);
   saveBlob(blob, filename);
+}
+
+const PDF_URL_LIFETIME_MS = 60_000;
+
+/**
+ * PDF'i yeni sekmede açar (#499). Sekme istekten önce açılır: tarayıcılar tıklamadan sonra
+ * beklenerek açılan sekmeyi engeller. Adres, sekme PDF'i yükleyebilsin diye hemen bırakılmaz.
+ */
+export async function viewPetitionPdf(client: PetitionsApi, petitionId: number) {
+  const tab = globalThis.open("", "_blank");
+  if (!tab) {
+    throw new Error(
+      "Tarayıcı yeni sekmeyi engelledi. Bu site için açılır pencerelere izin verin ya da PDF'i indirin.",
+    );
+  }
+  tab.opener = null;
+  try {
+    const { blob } = await fetchPetitionPdf(client, petitionId);
+    const url = URL.createObjectURL(blob);
+    tab.location.href = url;
+    setTimeout(() => URL.revokeObjectURL(url), PDF_URL_LIFETIME_MS);
+  } catch (error) {
+    tab.close();
+    throw error;
+  }
 }
 
 /** İmza, geri çekme ve yeni dilekçeden sonra tüm dilekçe listeleri tazelenir. */
@@ -360,6 +385,13 @@ export function usePetitionPdfDownload() {
     // Varsayılan kip çevrimdışıyken isteği bekletir; düğme takılı kalır ve hata görünmezdi.
     networkMode: "always",
     mutationFn: (petitionId: number) => downloadPetitionPdf(api, petitionId),
+  });
+}
+
+export function usePetitionPdfView() {
+  return useMutation({
+    networkMode: "always",
+    mutationFn: (petitionId: number) => viewPetitionPdf(api, petitionId),
   });
 }
 
