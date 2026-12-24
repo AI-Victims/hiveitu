@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useRef, type ComponentRef } from "react";
 import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
 
 import { createStyles } from "@/theme";
@@ -12,12 +13,39 @@ export interface SectionTabsProps {
   onSelect: (section: CourseSection) => void;
 }
 
-/** Dersler sekmesinin üstündeki bölüm seçici. */
+/**
+ * Dersler sekmesinin üstündeki bölüm seçici. Sekmeler ekrana sığmaz; seçim web sayfasından veya
+ * menüden de değişebildiği için seçili sekme görünür alana (ortaya) kaydırılır (#472).
+ */
 export function SectionTabs({ sections, selectedKey, disabled, onSelect }: SectionTabsProps) {
   const styles = useStyles();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const tabLayouts = useRef<Record<string, { x: number; width: number }>>({});
+  const barWidth = useRef(0);
+  const contentWidth = useRef(0);
+
+  const revealSelected = useCallback(() => {
+    const tab = tabLayouts.current[selectedKey];
+    if (!tab || !barWidth.current || !contentWidth.current) return;
+    const centered = tab.x - (barWidth.current - tab.width) / 2;
+    const max = Math.max(0, contentWidth.current - barWidth.current);
+    scrollRef.current?.scrollTo({ x: Math.min(Math.max(0, centered), max), animated: true });
+  }, [selectedKey]);
+  useEffect(revealSelected, [revealSelected]);
+
   return (
     <ScrollView
+      ref={scrollRef}
+      testID="section-tabs"
       horizontal
+      onLayout={(event) => {
+        barWidth.current = event.nativeEvent.layout.width;
+        revealSelected();
+      }}
+      onContentSizeChange={(width) => {
+        contentWidth.current = width;
+        revealSelected();
+      }}
       showsHorizontalScrollIndicator={false}
       style={styles.bar}
       contentContainerStyle={styles.content}
@@ -32,6 +60,11 @@ export function SectionTabs({ sections, selectedKey, disabled, onSelect }: Secti
             accessibilityLabel={section.label}
             accessibilityState={{ selected, disabled }}
             disabled={disabled}
+            onLayout={(event) => {
+              const { x, width } = event.nativeEvent.layout;
+              tabLayouts.current[section.key] = { x, width };
+              if (selected) revealSelected();
+            }}
             onPress={() => onSelect(section)}
             style={[styles.tab, selected && styles.tabSelected, disabled && styles.tabDisabled]}
           >

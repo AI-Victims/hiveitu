@@ -270,6 +270,131 @@ test("web adresi ayarlı değilse istek atmadan açıklama gösterir", async () 
   expect(mockClient.POST).not.toHaveBeenCalled();
 });
 
+describe("bölüm seçimi açık sayfayla uyuşur (#472)", () => {
+  const tab = (name: string) => screen.getByRole("tab", { name });
+  const openScript = (path: string) => expect.stringContaining(`location.assign("${WEB}${path}")`);
+
+  async function openCommunities() {
+    mockClient.POST.mockResolvedValueOnce(handoffOk("kod-1"));
+    await renderScreen();
+    await navigate(`${WEB}/embed/courses`);
+    await fireEvent.press(tab("Topluluklar"));
+    await navigate(`${WEB}/embed/communities`);
+    mockInjectJavaScript.mockClear();
+  }
+
+  test("web sayfası başka bölüme geçince seçim ona uyar; sayfa yeniden yüklenmez", async () => {
+    await openCommunities();
+    expect(tab("Topluluklar")).toBeSelected();
+
+    await navigate(`${WEB}/embed/courses/3`);
+    expect(tab("Katalog")).toBeSelected();
+    expect(tab("Topluluklar")).not.toBeSelected();
+
+    await navigate(`${WEB}/embed/courses/3/community`);
+    expect(tab("Topluluklar")).toBeSelected();
+
+    expect(webView().source.uri).toBe(`${WEB}/embed/communities`);
+    expect(mockInjectJavaScript).not.toHaveBeenCalled();
+    expect(mockClient.POST).toHaveBeenCalledTimes(1);
+  });
+
+  test("web başka bölüme geçtikten sonra eski bölüme basınca ana sayfası açılır", async () => {
+    await openCommunities();
+    await navigate(`${WEB}/embed/courses`);
+
+    await fireEvent.press(tab("Topluluklar"));
+    expect(tab("Topluluklar")).toBeSelected();
+    expect(mockInjectJavaScript).toHaveBeenCalledTimes(1);
+    expect(mockInjectJavaScript).toHaveBeenCalledWith(openScript("/embed/communities"));
+    expect(mockClient.POST).toHaveBeenCalledTimes(1);
+  });
+
+  test("detay sayfasındayken seçili bölüme her basışta ana sayfası açılır", async () => {
+    await openCommunities();
+    await navigate(`${WEB}/embed/communities/7`);
+    await fireEvent.press(tab("Topluluklar"));
+    await navigate(`${WEB}/embed/communities/8`);
+    await fireEvent.press(tab("Topluluklar"));
+
+    expect(mockInjectJavaScript).toHaveBeenCalledTimes(2);
+    expect(mockInjectJavaScript).toHaveBeenLastCalledWith(openScript("/embed/communities"));
+    expect(mockClient.POST).toHaveBeenCalledTimes(1);
+  });
+
+  test("menüden istenen bölüm, web arada başka bölüme geçmiş olsa da açılır", async () => {
+    mockClient.POST.mockResolvedValueOnce(handoffOk("kod-1"));
+    await renderRouter({ index: CoursesScreen }, { initialUrl: "/?section=catalog&t=1" });
+    await screen.findByTestId("courses-webview");
+    await navigate(`${WEB}/embed/courses`);
+    await act(async () => router.setParams({ section: "slides", t: "2" }));
+    await navigate(`${WEB}/embed/slides`);
+    await navigate(`${WEB}/embed/courses/3`);
+    mockInjectJavaScript.mockClear();
+
+    await act(async () => router.setParams({ section: "slides", t: "3" }));
+    expect(tab("Slayt Asistanı")).toBeSelected();
+    expect(mockInjectJavaScript).toHaveBeenCalledTimes(1);
+    expect(mockInjectJavaScript).toHaveBeenCalledWith(openScript("/embed/slides"));
+    expect(mockClient.POST).toHaveBeenCalledTimes(1);
+  });
+
+  test("menüden açık olan bölüm istenince ana sayfası açılır", async () => {
+    mockClient.POST.mockResolvedValueOnce(handoffOk("kod-1"));
+    await renderRouter({ index: CoursesScreen }, { initialUrl: "/?section=slides&t=1" });
+    await screen.findByTestId("courses-webview");
+    await navigate(`${WEB}/embed/slides/courses/3`);
+
+    await act(async () => router.setParams({ section: "slides", t: "2" }));
+    expect(webView().source.uri).toBe(`${WEB}/embed/slides`);
+    expect(mockClient.POST).toHaveBeenCalledTimes(1);
+  });
+
+  test("oturum açılırken aynı bölüm yeniden istenirse yeni handoff istenmez", async () => {
+    mockClient.POST.mockResolvedValueOnce(handoffOk("kod-1"));
+    await renderRouter({ index: CoursesScreen }, { initialUrl: "/?section=slides&t=1" });
+    await screen.findByTestId("courses-webview");
+
+    await act(async () => router.setParams({ section: "slides", t: "2" }));
+    expect(new URL(webView().source.uri).searchParams.get("code")).toBe("kod-1");
+    expect(mockClient.POST).toHaveBeenCalledTimes(1);
+  });
+
+  test("sayfa yüklenemediyse bölüme basmak onu yeni oturumla açar", async () => {
+    await openCommunities();
+    await act(async () => webView().onError());
+    expect(screen.getByText(LOAD_ERROR_MESSAGE)).toBeOnTheScreen();
+
+    mockClient.POST.mockResolvedValueOnce(handoffOk("kod-2"));
+    await fireEvent.press(tab("Dilekçeler"));
+    await screen.findByTestId("courses-webview");
+    expect(screen.queryByText(LOAD_ERROR_MESSAGE)).toBeNull();
+    const url = new URL(webView().source.uri);
+    expect(url.searchParams.get("code")).toBe("kod-2");
+    expect(url.searchParams.get("next")).toBe("/embed/petitions");
+  });
+
+  test.each([
+    ["seçili bölüm", "slides", "/embed/slides"],
+    ["başka bölüm", "study-groups", "/embed/study-groups"],
+  ])("sayfa yüklenemediyse menüden istenen %s yeni oturumla açılır", async (_, section, path) => {
+    mockClient.POST.mockResolvedValueOnce(handoffOk("kod-1"));
+    await renderRouter({ index: CoursesScreen }, { initialUrl: "/?section=slides&t=1" });
+    await screen.findByTestId("courses-webview");
+    await navigate(`${WEB}/embed/slides`);
+    await act(async () => webView().onError());
+    expect(screen.getByText(LOAD_ERROR_MESSAGE)).toBeOnTheScreen();
+
+    mockClient.POST.mockResolvedValueOnce(handoffOk("kod-2"));
+    await act(async () => router.setParams({ section, t: "2" }));
+    await screen.findByTestId("courses-webview");
+    expect(screen.queryByText(LOAD_ERROR_MESSAGE)).toBeNull();
+    const url = new URL(webView().source.uri);
+    expect(url.searchParams.get("code")).toBe("kod-2");
+    expect(url.searchParams.get("next")).toBe(path);
+  });
+});
+
 describe("dilekçe PDF'i (FR-16, #452)", () => {
   const PETITION = `${WEB}/embed/petitions/5`;
   const PROGRESS = "PDF hazırlanıyor…";

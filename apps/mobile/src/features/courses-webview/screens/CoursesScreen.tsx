@@ -27,11 +27,12 @@ import {
   isEmbedPage,
   isHandoffPage,
   isWebOrigin,
+  openUrlScript,
 } from "../embedUrl";
 import { useHandoffUrl } from "../hooks/useHandoffUrl";
 import { setCurrentCourseSection } from "@/components/shell";
 import { PDF_ERROR_MESSAGE, sharePetitionPdf } from "../petitionPdf";
-import { visibleSections, type CourseSection } from "../sections";
+import { sectionForUrl, visibleSections, type CourseSection } from "../sections";
 
 export const CONFIG_ERROR_MESSAGE = "Dersler şu anda açılamıyor: web adresi ayarlanmamış.";
 export const LOAD_ERROR_MESSAGE = "Sayfa yüklenemedi. Lütfen tekrar deneyin.";
@@ -80,18 +81,28 @@ export default function CoursesScreen() {
   const [sectionUri, setSectionUri] = useState<string | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  // WebView aynı `source`'u yeniden açmaz; her artışta `sectionUri` betikle açılır (#472).
+  const [reopenCount, setReopenCount] = useState(0);
+
+  // Açık oturumda bölümün ana sayfasına gider; yeni handoff istemez.
+  const openInSession = (baseUrl: string, section: CourseSection) => {
+    const target = buildEmbedUrl(baseUrl, section.path);
+    setSelected(section);
+    if (target === sectionUri) setReopenCount((count) => count + 1);
+    else setSectionUri(target);
+  };
 
   // Ekran açıkken yan menüden yeni bir bölüm istenirse ona geç (render sırasında ayarlanır).
   // Son işlenen istek tutulur; aynı istek gelmedikçe sekmeden yapılan seçim korunur.
   const [handledRequest, setHandledRequest] = useState(requestKey);
   if (requestKey !== handledRequest) {
     setHandledRequest(requestKey);
-    if (requested && requested.key !== selected.key) {
-      setSelected(requested);
-      setLoadError(false);
-      if (sessionReady && webBaseUrl) {
-        setSectionUri(buildEmbedUrl(webBaseUrl, requested.path));
-      } else {
+    if (requested && webBaseUrl) {
+      if (sessionReady && !loadError) {
+        openInSession(webBaseUrl, requested);
+      } else if (loadError || requested.key !== selected.key) {
+        setSelected(requested);
+        setLoadError(false);
         setSectionUri(null);
         setSessionReady(false);
         restart(requested.path);
@@ -107,6 +118,13 @@ export default function CoursesScreen() {
   useEffect(() => {
     webViewRef.current?.injectJavaScript(schemeScript);
   }, [schemeScript]);
+  useEffect(() => {
+    if (reopenCount > 0 && sectionUri) {
+      webViewRef.current?.injectJavaScript(openUrlScript(sectionUri));
+    }
+    // Yalnızca yeniden açma isteğinde çalışır; `sectionUri` değişince sayfayı `source` açar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reopenCount]);
   const canGoBackRef = useRef(false);
   const lastRenewRef = useRef(0);
 
@@ -133,14 +151,16 @@ export default function CoursesScreen() {
     }, []),
   );
 
-  const onSelect = useCallback(
-    (section: CourseSection) => {
-      if (!webBaseUrl) return;
+  const onSelect = (section: CourseSection) => {
+    if (!webBaseUrl) return;
+    if (loadError) {
+      // Hata ekranında WebView (ve içindeki oturum) yoktur; "Tekrar dene" gibi yeniden başlar.
       setSelected(section);
-      setSectionUri(buildEmbedUrl(webBaseUrl, section.path));
-    },
-    [webBaseUrl],
-  );
+      restartHandoff(section.path);
+      return;
+    }
+    openInSession(webBaseUrl, section);
+  };
 
   const onNavigationStateChange = useCallback(
     (navigation: WebViewNavigation) => {
@@ -148,6 +168,9 @@ export default function CoursesScreen() {
       canGoBackRef.current = navigation.canGoBack;
       if (isEmbedPage(webBaseUrl, navigation.url)) {
         setSessionReady(true);
+        // Web içindeki bir bağlantı başka bölüme götürdüyse seçim ona uyar; `source` değişmez.
+        const current = sectionForUrl(webBaseUrl, navigation.url, sections);
+        if (current) setSelected(current);
         return;
       }
       if (!isWebOrigin(webBaseUrl, navigation.url) || isHandoffPage(webBaseUrl, navigation.url)) {
@@ -162,7 +185,7 @@ export default function CoursesScreen() {
         setLoadError(true);
       }
     },
-    [webBaseUrl, restartHandoff, selected.path],
+    [webBaseUrl, restartHandoff, sections, selected.path],
   );
 
   const onShouldStartLoadWithRequest = useCallback(

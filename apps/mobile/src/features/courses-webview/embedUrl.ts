@@ -31,6 +31,11 @@ export function buildEmbedUrl(webBaseUrl: string, path: string): string {
   return new URL(path, webBaseUrl).toString();
 }
 
+/** Açık WebView'ı bir adrese götüren betik; `source` değişmediğinde sayfayı bu açar (#472). */
+export function openUrlScript(url: string): string {
+  return `window.location.assign(${JSON.stringify(url)}); true;`;
+}
+
 function parse(url: string): URL | null {
   try {
     return new URL(url);
