@@ -1,6 +1,7 @@
 import { Button, List, ListItem, ListItemButton, ListItemText, Stack, Typography } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 
+import { CourseCodeBadge } from "../../../components/CourseCodeBadge";
 import { EmptyState } from "../../../components/EmptyState";
 import { useMyCommunities } from "../api";
 import { CourseSearch } from "../components/CourseSearch";
@@ -48,10 +49,11 @@ export function CommunitiesPage() {
           <List disablePadding aria-labelledby={MY_COURSES_ID}>
             {items.map((community) =>
               community.course_id === null ? (
-                <ListItem key={community.id} divider>
+                <ListItem key={community.id} divider sx={{ gap: 3 }}>
+                  <CourseCodeBadge code={community.code} />
                   <ListItemText
-                    primary={community.code}
-                    secondary={`${community.name} · Bu topluluk bir derse bağlı olmadığı için dokümanı yok.`}
+                    primary={community.name}
+                    secondary={`${community.code} · Bu topluluk bir derse bağlı olmadığı için dokümanı yok.`}
                     sx={wrapText}
                   />
                 </ListItem>
@@ -61,8 +63,10 @@ export function CommunitiesPage() {
                   divider
                   component={RouterLink}
                   to={`${base}/courses/${community.course_id}`}
+                  sx={{ gap: 3 }}
                 >
-                  <ListItemText primary={community.code} secondary={community.name} sx={wrapText} />
+                  <CourseCodeBadge code={community.code} />
+                  <ListItemText primary={community.name} secondary={community.code} sx={wrapText} />
                 </ListItemButton>
               ),
             )}

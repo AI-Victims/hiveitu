@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -53,5 +53,38 @@ describe("CommunitiesPage (#464)", () => {
     expect(screen.queryByTestId("empty-illustration-communities")).toBeNull();
     expect(await screen.findByRole("button", { name: "Tekrar dene" })).toBeTruthy();
     expect(screen.queryByTestId("empty-illustration-communities")).toBeNull();
+  });
+});
+
+describe("CommunitiesPage listesi (#466)", () => {
+  const COMMUNITY = {
+    id: 3,
+    course_id: 42,
+    code: "BLG 223E",
+    name: "Data Structures",
+    member_count: 146,
+    is_member: true,
+  };
+
+  it("ders kodu kutusunu, dersin adını, kodunu ve üye sayısını gösterir", async () => {
+    serve({ data: { items: [COMMUNITY], next_cursor: null }, response: { status: 200, ok: true } });
+    renderPage();
+
+    // Kutu ada girmez: ekran okuyucu ders kodunu bir kez okur.
+    const link = await screen.findByRole("link", { name: "Data Structures BLG 223E · 146 üye" });
+    expect(link.getAttribute("href")).toBe("/communities/3");
+    const badge = within(link).getByTestId("course-code-badge");
+    expect(within(badge).getByText("BLG")).toBeTruthy();
+    expect(within(badge).getByText("223E")).toBeTruthy();
+  });
+
+  it("üye olunmayan topluluğu belirtir", async () => {
+    serve({
+      data: { items: [{ ...COMMUNITY, is_member: false }], next_cursor: null },
+      response: { status: 200, ok: true },
+    });
+    renderPage();
+
+    expect(await screen.findByText("BLG 223E · 146 üye · Üye değilsiniz")).toBeTruthy();
   });
 });

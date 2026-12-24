@@ -36,7 +36,14 @@ describe("CommunitiesPage", () => {
 
     const link = await screen.findByRole("link", { name: /BLG 101E/ });
     expect(link.getAttribute("href")).toBe("/slides/courses/42");
-    expect(screen.getByText("BLG 999")).toBeTruthy();
+    // Kutu ada girmez: ekran okuyucu ders kodunu bir kez okur.
+    expect(screen.getByRole("link", { name: `${community.name} BLG 101E` })).toBe(link);
+    expect(within(link).getByTestId("course-code-badge").textContent).toBe("BLG101E");
+
+    const closed = within(screen.getByRole("listitem"));
+    expect(closed.getByText("Eski ders")).toBeTruthy();
+    expect(closed.getByText(/^BLG 999 · Bu topluluk bir derse bağlı olmadığı için/)).toBeTruthy();
+    expect(closed.getByTestId("course-code-badge").textContent).toBe("BLG999");
     expect(screen.queryByRole("link", { name: /BLG 999/ })).toBeNull();
   });
 
