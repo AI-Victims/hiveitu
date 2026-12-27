@@ -435,7 +435,7 @@ All planned tests are implemented. Passed results based only on team confirmatio
 
 ### 4.2 Test Execution Results
 
-The table records each run. Each run states its date. RUN-01 to RUN-04 are the CI run of 24 December on v1.0.0, repeated locally on 27 December with the same results. Raw results of RUN-06 to RUN-08 and of the security and load tests are in `docs/qa/test-rounds/*_2026-12-27.json`. "Test report" is `docs/qa/test-report.md`. "Team confirmation" means that the group ran the tests on campus on 24 December and reported the result, but filed no log, build number or tester name.
+The table records each run. Each run states its date. RUN-01 to RUN-04 are the CI run of 24 December on v1.0.0, repeated locally on 27 December with the same results. Raw results of RUN-06 to RUN-08 and of the security and load tests are in `docs/qa/test-rounds/*_2026-12-27.json`. "Test report" is `docs/qa/test-report.md`. "Team confirmation" means that the group ran the tests on campus on 24 December and reported the result, but filed no log or build number. Testers are named in the row where they were recorded.
 
 | Run ID | Test ID | Expected result | Actual result | Status | Evidence / defect ID |
 |---|---|---|---|---|---|
@@ -443,7 +443,7 @@ The table records each run. Each run states its date. RUN-01 to RUN-04 are the C
 | RUN-02 | UNIT-34 to UNIT-53 | All assertions hold | Web 1050, mobile 503, shared packages 217: all passed | Passed | Same CI run |
 | RUN-03 | IT-01 to IT-16 | Flows, codes and fallbacks as planned | 16 of 16 passed; no operation without an access rule | Passed | Same CI run |
 | RUN-04 | IT-17 to IT-24 | Browser flows finish | 8 of 8 passed in Chromium | Passed | Same CI run |
-| RUN-05 | IT-25 to IT-28 (24 December) | Mobile flows finish | Reported working | Passed | Team confirmation |
+| RUN-05 | IT-25 to IT-28 (24 December) | Mobile flows finish | Reported working (Furkan Efe Öztürk) | Passed | Team confirmation |
 | RUN-06 | API steps of 65 cases among BB-01 to BB-87 (27 December) | Codes and data as listed | 320 of 324 checks met. 63 cases passed, 6 of them with one step left for other runs. BB-04 failed. BB-78 needs the real AI | See RUN-07, RUN-09 | `regr_local`; #445 |
 | RUN-07 | BB-04 (retest), BB-49 to BB-52, BB-59, BB-60, BB-69, BB-70, BB-76 (27 December) | As listed | All 10 passed: expired link renewed; full listing refused, place reopened; hidden badges invisible to others | Passed | `supp_local` |
 | RUN-08 | BB-88 (27 December) | Values accepted or rejected at each limit | 37 of 37 as expected | Passed | `boundary_local` |
@@ -451,7 +451,7 @@ The table records each run. Each run states its date. RUN-01 to RUN-04 are the C
 | RUN-10 | 22 cases on the web (23–24 December): BB-01, 03–05, 07, 11–13, 18, 29, 32, 43, 47, 49–52, 55–57, 72, 76 | Pages show the listed results | All as expected; for BB-03 only the first step was run | Passed | Test report 4.4 |
 | RUN-11 | 13 cases on Android (23–24 December): BB-01, 04–07, 29, 32, 50–52, 56, 57, 72 | Same results on the phone | All as expected | Passed | Test report 4.4 |
 | RUN-12 | 5 cases on iPhone (18 and 24 December): BB-05, 06, 32, 56, 57 | Same results on the phone | BB-56 and BB-57 complete; the others correct in the steps that were tried | Passed; rest in RUN-13 | Test report 4.4 |
-| RUN-13 | BB-63, BB-73, BB-74 and all web, Android and iOS steps not listed in RUN-10 to RUN-12 (24 December) | As listed in 2.3.2 | Reported working on both mobile platforms | Passed | Team confirmation |
+| RUN-13 | BB-63, BB-73, BB-74 and all web, Android and iOS steps not listed in RUN-10 to RUN-12 (24 December) | As listed in 2.3.2 | Reported working. BB-63, BB-73, BB-74: Cemalcan Sağlam; iPhone steps: Cenk Halis; other steps: the group | Passed | Team confirmation |
 
 The six open steps of RUN-06 are closed as follows: reopening the app (BB-06) in RUN-11; resetting the threshold (BB-30) in RUN-08; listing notifications (BB-68) in RUN-07; the empty calendar message (BB-58) in UNIT-40; the next-day check-in (BB-64) in UNIT-26 with a frozen clock; the step count of BB-61 in UAT-01.
 
@@ -483,7 +483,7 @@ The table compares measured values with the criteria of Section 3. These tests a
 | RUN-15 | ST-09 | 22 December: headers present, API documentation closed | Passed |
 | RUN-16 | PT-01 | 19 December, local: new answers 46 of 47 within 10 s (97.9%), stored answers 47 of 47 within 1 s | Passed |
 | RUN-17 | LT-01 | 27 December: about 8850 requests, no server errors; p95 between 781 and 826 ms | Failed |
-| RUN-18 | LT-02 | 24 December: p95 200 ms on the deployed system, measured by the team | Passed |
+| RUN-18 | LT-02 | 24 December: p95 200 ms on the deployed system, measured by Hamza Can | Passed |
 | RUN-19 | UAT-01 | 24 December: 2 of 3 students within 3 steps | Failed |
 | RUN-19 | UAT-02, UAT-03 | 24 December: 3 of 3 students within 3 steps in both tasks | Passed |
 | RUN-20 | UAT-04 | 24 December, 5 of 23 locations: 23 recorded attempts correct (12 accepted, 11 rejected); 3–4 further attempts wrongly rejected at one door | Failed; see RUN-27 |
@@ -491,9 +491,9 @@ The table compares measured values with the criteria of Section 3. These tests a
 | RUN-22 | UAT-06 | 15 December, local: 45 of 45 bad texts (100%) and 1 of 75 good texts (1.3%) flagged | Passed |
 | RUN-23 | UAT-07 | 16 and 21 December, local: 1 of 11 wrong (9.1%) | Failed |
 | RUN-24 | UAT-08 | 24 December, local: 32 of 34 pages without horizontal scrolling | Failed |
-| RUN-25 | UAT-09 | 24 December: reported working on Android and iOS | Passed (team confirmation) |
-| RUN-26 | UAT-10 | 24 December: all functions worked as expected in Firefox and desktop Safari | Passed (team confirmation) |
-| RUN-27 | UAT-04 (retest) | 24 December, second session: team checked in at all campus points without a problem | Passed (team confirmation) |
+| RUN-25 | UAT-09 | 24 December: reported working on Android and iOS; iPhone by Cenk Halis | Passed (team confirmation) |
+| RUN-26 | UAT-10 | 24 December: all functions worked as expected in Firefox and desktop Safari (Cenk Halis) | Passed (team confirmation) |
+| RUN-27 | UAT-04 (retest) | 24 December, repeated after RUN-20 by Hamza Can and Cemalcan Sağlam: check-in worked at all campus points | Passed (team confirmation) |
 
 **Interpretation and next steps:**
 
