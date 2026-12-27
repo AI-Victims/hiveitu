@@ -250,7 +250,7 @@ The repository contains one Python package, two client applications and three sh
 
 #### 2.4.2 Unit Tests and Required Mocks
 
-The build has **5002 unit test cases**. A parametrized test counts once per input. Because a full list would exceed the report limit, the table groups them by source artifact into 53 groups; every case belongs to exactly one group. The commands `pytest --collect-only -q` (in `services/api`) and `pnpm -r test` print every individual name.
+The build has **5002 unit test cases**. A parametrized test counts once per input. Because a full list would exceed the report limit, the table groups them by source artifact into 53 groups; every case belongs to exactly one group.
 
 The doubles used are:
 
@@ -356,7 +356,7 @@ The doubles used are:
 
 ### 3.2 Performance Testing
 
-**PT-01** measures assistant response times for the evaluation set (NFR-04). Setup: deployed system with the real AI provider. Pass: 95% of new answers within 10 s and 95% of stored answers within 1 s.
+**PT-01** measures assistant response times for the evaluation set (NFR-04). Setup: local build with the real AI provider; the time covers the assistant call only, without network. Pass: 95% of new answers within 10 s and 95% of stored answers within 1 s.
 
 ### 3.3 Load/Stress Testing
 
@@ -435,23 +435,23 @@ All planned tests are implemented. Passed results based only on team confirmatio
 
 ### 4.2 Test Execution Results
 
-The table records each run. Runs without a date are from 27 December on v1.0.0. Raw results of RUN-06 to RUN-08 and of the security and load tests are in `docs/qa/test-rounds/*_2026-12-27.json`. "Test report" is `docs/qa/test-report.md`. "Team confirmation" means that the group reported on 27 December that the tests in question gave the expected result, but filed no log or measured values.
+The table records each run. Each run states its date. RUN-01 to RUN-04 are the CI run of 24 December on v1.0.0, repeated locally on 27 December with the same results. Raw results of RUN-06 to RUN-08 and of the security and load tests are in `docs/qa/test-rounds/*_2026-12-27.json`. "Test report" is `docs/qa/test-report.md`. "Team confirmation" means that the group reported on 27 December that the tests in question gave the expected result, but filed no log, date or tester.
 
 | Run ID | Test ID | Expected result | Actual result | Status | Evidence / defect ID |
 |---|---|---|---|---|---|
-| RUN-01 | UNIT-01 to UNIT-33 | All assertions hold | 3232 cases: all passed; one needs `chromadb` and passed in a separate run with it | Passed | CI run 51660678781 |
+| RUN-01 | UNIT-01 to UNIT-33 | All assertions hold | 3232 cases: all passed; one needs `chromadb` and passed in a separate run with it | Passed | CI run 51660678781 (24 December) |
 | RUN-02 | UNIT-34 to UNIT-53 | All assertions hold | Web 1050, mobile 503, shared packages 217: all passed | Passed | Same CI run |
 | RUN-03 | IT-01 to IT-16 | Flows, codes and fallbacks as planned | 16 of 16 passed; no operation without an access rule | Passed | Same CI run |
 | RUN-04 | IT-17 to IT-24 | Browser flows finish | 8 of 8 passed in Chromium | Passed | Same CI run |
-| RUN-05 | IT-25 to IT-28 | Mobile flows finish | Reported working | Passed | Team confirmation |
-| RUN-06 | API steps of 65 cases among BB-01 to BB-87 | Codes and data as listed | 320 of 324 checks met. 63 cases passed, 6 of them with one step left for other runs. BB-04 failed. BB-78 needs the real AI | See RUN-07, RUN-09 | `regr_local`; #445 |
-| RUN-07 | BB-04 (retest), BB-49 to BB-52, BB-59, BB-60, BB-69, BB-70, BB-76 | As listed | All 10 passed: expired link renewed; full listing refused, place reopened; hidden badges invisible to others | Passed | `supp_local` |
-| RUN-08 | BB-88 | Values accepted or rejected at each limit | 37 of 37 as expected | Passed | `boundary_local` |
+| RUN-05 | IT-25 to IT-28 (date not recorded) | Mobile flows finish | Reported working | Passed | Team confirmation |
+| RUN-06 | API steps of 65 cases among BB-01 to BB-87 (27 December) | Codes and data as listed | 320 of 324 checks met. 63 cases passed, 6 of them with one step left for other runs. BB-04 failed. BB-78 needs the real AI | See RUN-07, RUN-09 | `regr_local`; #445 |
+| RUN-07 | BB-04 (retest), BB-49 to BB-52, BB-59, BB-60, BB-69, BB-70, BB-76 (27 December) | As listed | All 10 passed: expired link renewed; full listing refused, place reopened; hidden badges invisible to others | Passed | `supp_local` |
+| RUN-08 | BB-88 (27 December) | Values accepted or rejected at each limit | 37 of 37 as expected | Passed | `boundary_local` |
 | RUN-09 | BB-39 to BB-48, BB-78 (17–23 December, Railway) | Referenced answers, stored answer within 1 s, flagged comment | All met; BB-45 took 1.09 s on 17 December and 0.10 s in the 21 December retest | Passed | `regr_prod` files; test report 4.4 |
 | RUN-10 | 22 cases on the web (23–24 December): BB-01, 03–05, 07, 11–13, 18, 29, 32, 43, 47, 49–52, 55–57, 72, 76 | Pages show the listed results | All as expected; for BB-03 only the first step was run | Passed | Test report 4.4 |
 | RUN-11 | 13 cases on Android (23–24 December): BB-01, 04–07, 29, 32, 50–52, 56, 57, 72 | Same results on the phone | All as expected | Passed | Test report 4.4 |
 | RUN-12 | 5 cases on iPhone (18 and 24 December): BB-05, 06, 32, 56, 57 | Same results on the phone | BB-56 and BB-57 complete; the others correct in the steps that were tried | Passed; rest in RUN-13 | Test report 4.4 |
-| RUN-13 | BB-63, BB-73, BB-74 and all web, Android and iOS steps not listed in RUN-10 to RUN-12 | As listed in 2.3.2 | Reported working on both mobile platforms | Passed | Team confirmation |
+| RUN-13 | BB-63, BB-73, BB-74 and all web, Android and iOS steps not listed in RUN-10 to RUN-12 (date not recorded) | As listed in 2.3.2 | Reported working on both mobile platforms | Passed | Team confirmation |
 
 The six open steps of RUN-06 are closed as follows: reopening the app (BB-06) in RUN-11; resetting the threshold (BB-30) in RUN-08; listing notifications (BB-68) in RUN-07; the empty calendar message (BB-58) in UNIT-40; the next-day check-in (BB-64) in UNIT-26 with a frozen clock; the step count of BB-61 in UAT-01.
 
@@ -479,21 +479,21 @@ The table compares measured values with the criteria of Section 3. These tests a
 
 | Run ID | Test ID | Actual result | Status |
 |---|---|---|---|
-| RUN-14 | ST-01 to ST-08 | 207 of 207 checks passed, 0 findings; 109 protected operations refused calls without a token | Passed |
+| RUN-14 | ST-01 to ST-08 | 27 December: 207 of 207 checks passed, 0 findings; 109 protected operations refused calls without a token | Passed |
 | RUN-15 | ST-09 | 22 December: headers present, API documentation closed | Passed |
-| RUN-16 | PT-01 | New answers: 46 of 47 within 10 s (97.9%); stored: 47 of 47 within 1 s | Passed |
-| RUN-17 | LT-01 | About 8850 requests, no server errors; p95 between 781 and 826 ms | Failed |
-| RUN-18 | LT-02 | p95 200 ms on the deployed system, measured by the team | Passed |
+| RUN-16 | PT-01 | 19 December, local: new answers 46 of 47 within 10 s (97.9%), stored answers 47 of 47 within 1 s | Passed |
+| RUN-17 | LT-01 | 27 December: about 8850 requests, no server errors; p95 between 781 and 826 ms | Failed |
+| RUN-18 | LT-02 | Date not recorded: p95 200 ms on the deployed system, measured by the team | Passed |
 | RUN-19 | UAT-01 | 24 December: 2 of 3 students within 3 steps | Failed |
-| RUN-19 | UAT-02, UAT-03 | 3 of 3 students within 3 steps in both tasks | Passed |
+| RUN-19 | UAT-02, UAT-03 | 24 December: 3 of 3 students within 3 steps in both tasks | Passed |
 | RUN-20 | UAT-04 | 24 December, 5 of 23 locations: 23 recorded attempts correct (12 accepted, 11 rejected); 3–4 further attempts wrongly rejected at one door | Failed; see RUN-27 |
-| RUN-21 | UAT-05 | 33 of 37 correct (89.2%); all 10 uncovered questions recognized | Passed |
-| RUN-22 | UAT-06 | 45 of 45 bad texts (100%) and 1 of 75 good texts (1.3%) flagged | Passed |
-| RUN-23 | UAT-07 | 1 of 11 wrong (9.1%) | Failed |
-| RUN-24 | UAT-08 | 32 of 34 pages without horizontal scrolling | Failed |
-| RUN-25 | UAT-09 | Reported working on Android and iOS | Passed (team confirmation) |
-| RUN-26 | UAT-10 | All functions worked as expected in Firefox and desktop Safari | Passed (team confirmation) |
-| RUN-27 | UAT-04 (retest) | Team checked in at all campus points without a problem | Passed (team confirmation) |
+| RUN-21 | UAT-05 | 16 and 19 December, local: 33 of 37 correct (89.2%); all 10 uncovered questions recognized; same result in both runs | Passed |
+| RUN-22 | UAT-06 | 15 December, local: 45 of 45 bad texts (100%) and 1 of 75 good texts (1.3%) flagged | Passed |
+| RUN-23 | UAT-07 | 16 and 21 December, local: 1 of 11 wrong (9.1%) | Failed |
+| RUN-24 | UAT-08 | 24 December, local: 32 of 34 pages without horizontal scrolling | Failed |
+| RUN-25 | UAT-09 | Date not recorded: reported working on Android and iOS | Passed (team confirmation) |
+| RUN-26 | UAT-10 | Date not recorded: all functions worked as expected in Firefox and desktop Safari | Passed (team confirmation) |
+| RUN-27 | UAT-04 (retest) | Date not recorded: team checked in at all campus points without a problem | Passed (team confirmation) |
 
 **Interpretation and next steps:**
 
