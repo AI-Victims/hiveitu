@@ -1,0 +1,188 @@
+{
+ "date": "2026-12-27",
+ "tester": "AI-01 (Claude Code), for M-02",
+ "repo_commit": "dbbdb58",
+ "issue": 37,
+ "kind": "load",
+ "started_at": "2026-12-27T12:57:47.869017Z",
+ "environment": {
+  "base_url": "http://localhost:8004",
+  "health": {
+   "status": "ok",
+   "version": "1.0.0",
+   "env": "dev",
+   "commit": null
+  },
+  "local_db": "hiveitu_lt",
+  "llm": "fake",
+  "api": "tek uvicorn süreci (Docker, --workers yok), yük üreticisiyle aynı makinede",
+  "host": {
+   "os": "Linux 6.18.44-fc-v5796",
+   "machine": "x86_64",
+   "cpu_count": 4,
+   "python": "3.12.3",
+   "httpx": "0.29.0",
+   "docker": "",
+   "cpu": ""
+  },
+  "seed": {
+   "courses": 300,
+   "petitions": 40,
+   "accounts": 4
+  }
+ },
+ "method": {
+  "model": "kapalı döngü, bekleme yok; her sanal kullanıcı senaryoları sırayla döner",
+  "accounts": "4 öğrenci hesabı, sanal kullanıcılar bu hesapları paylaşır",
+  "latency_basis": "yalnızca 2xx yanıtlar; 429 ve hatalar ayrıca sayılır",
+  "restart_between_tiers": true
+ },
+ "tiers": [
+  {
+   "concurrent_users": 50,
+   "seconds": 60.3,
+   "scenarios": {
+    "ders_ayrinti": {
+     "requests": 1476,
+     "ok": 1476,
+     "rate_limited": 0,
+     "errors": 0,
+     "error_rate_pct": 0.0,
+     "errors_by_status": {},
+     "rps": 24.5,
+     "latency_ms": {
+      "p50": 415.6,
+      "p95": 781.1,
+      "p99": 1017.1,
+      "mean": 436.2,
+      "max": 1394.3
+     }
+    },
+    "dilekce_liste": {
+     "requests": 1474,
+     "ok": 1474,
+     "rate_limited": 0,
+     "errors": 0,
+     "error_rate_pct": 0.0,
+     "errors_by_status": {},
+     "rps": 24.4,
+     "latency_ms": {
+      "p50": 440.8,
+      "p95": 825.7,
+      "p99": 1094.2,
+      "mean": 467.4,
+      "max": 1878.0
+     }
+    },
+    "giris": {
+     "requests": 1469,
+     "ok": 38,
+     "rate_limited": 1431,
+     "errors": 0,
+     "error_rate_pct": 0.0,
+     "errors_by_status": {},
+     "rps": 24.4,
+     "latency_ms": {
+      "p50": 1149.2,
+      "p95": 1784.0,
+      "p99": 1788.8,
+      "mean": 1123.5,
+      "max": 1788.8
+     }
+    },
+    "health": {
+     "requests": 1474,
+     "ok": 1474,
+     "rate_limited": 0,
+     "errors": 0,
+     "error_rate_pct": 0.0,
+     "errors_by_status": {},
+     "rps": 24.4,
+     "latency_ms": {
+      "p50": 66.7,
+      "p95": 101.9,
+      "p99": 196.9,
+      "mean": 72.0,
+      "max": 564.6
+     }
+    },
+    "katalog_arama": {
+     "requests": 1477,
+     "ok": 1477,
+     "rate_limited": 0,
+     "errors": 0,
+     "error_rate_pct": 0.0,
+     "errors_by_status": {},
+     "rps": 24.5,
+     "latency_ms": {
+      "p50": 439.1,
+      "p95": 806.5,
+      "p99": 1044.4,
+      "mean": 456.3,
+      "max": 1478.7
+     }
+    },
+    "katalog_liste": {
+     "requests": 1480,
+     "ok": 1480,
+     "rate_limited": 0,
+     "errors": 0,
+     "error_rate_pct": 0.0,
+     "errors_by_status": {},
+     "rps": 24.5,
+     "latency_ms": {
+      "p50": 441.1,
+      "p95": 789.6,
+      "p99": 1038.1,
+      "mean": 462.6,
+      "max": 1362.6
+     }
+    },
+    "toplam": {
+     "requests": 8850,
+     "ok": 7419,
+     "rate_limited": 1431,
+     "errors": 0,
+     "error_rate_pct": 0.0,
+     "errors_by_status": {},
+     "rps": 146.8,
+     "latency_ms": {
+      "p50": 412.5,
+      "p95": 782.4,
+      "p99": 1052.0,
+      "mean": 382.9,
+      "max": 1878.0
+     }
+    }
+   }
+  }
+ ],
+ "nfr": {
+  "id": "NFR-03",
+  "target": "liste/ayrıntı verisinde p95 ≤ 500 ms, 50 eşzamanlı kullanıcı",
+  "measured_at_users": 50,
+  "scenarios": {
+   "katalog_liste": {
+    "p95_ms": 789.6,
+    "error_rate_pct": 0.0,
+    "pass": false
+   },
+   "katalog_arama": {
+    "p95_ms": 806.5,
+    "error_rate_pct": 0.0,
+    "pass": false
+   },
+   "ders_ayrinti": {
+    "p95_ms": 781.1,
+    "error_rate_pct": 0.0,
+    "pass": false
+   },
+   "dilekce_liste": {
+    "p95_ms": 825.7,
+    "error_rate_pct": 0.0,
+    "pass": false
+   }
+  },
+  "pass": false
+ }
+}

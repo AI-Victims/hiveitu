@@ -1,0 +1,538 @@
+{
+ "date": "2026-12-27",
+ "tester": "AI-01 (Claude Code), for M-02",
+ "repo_commit": "dbbdb58",
+ "environment": "local 8003",
+ "summary": {
+  "scenarios": 10,
+  "by_status": {
+   "geçti": 10
+  },
+  "checks": 61,
+  "passed": 60,
+  "failed": 1,
+  "not_run_steps": 0
+ },
+ "scenarios": [
+  {
+   "id": "MT-US01-04",
+   "priority": "P1",
+   "title": "unverified login (fixed password)",
+   "status": "geçti",
+   "checks": 7,
+   "passed": 7,
+   "note": ""
+  },
+  {
+   "id": "MT-US11-01",
+   "priority": "P1",
+   "title": "capacity",
+   "status": "geçti",
+   "checks": 7,
+   "passed": 7,
+   "note": ""
+  },
+  {
+   "id": "MT-US11-02",
+   "priority": "P2",
+   "title": "create/filter",
+   "status": "geçti",
+   "checks": 5,
+   "passed": 5,
+   "note": ""
+  },
+  {
+   "id": "MT-US11-03",
+   "priority": "P2",
+   "title": "past time",
+   "status": "geçti",
+   "checks": 1,
+   "passed": 1,
+   "note": ""
+  },
+  {
+   "id": "MT-US11-04",
+   "priority": "P2",
+   "title": "edit/cancel",
+   "status": "geçti",
+   "checks": 6,
+   "passed": 6,
+   "note": ""
+  },
+  {
+   "id": "MT-US16-02",
+   "priority": "P1",
+   "title": "listing report -> admin only",
+   "status": "geçti",
+   "checks": 7,
+   "passed": 7,
+   "note": ""
+  },
+  {
+   "id": "MT-US12-07",
+   "priority": "P2",
+   "title": "club + rep",
+   "status": "geçti",
+   "checks": 7,
+   "passed": 7,
+   "note": ""
+  },
+  {
+   "id": "MT-US12-08",
+   "priority": "P2",
+   "title": "location",
+   "status": "geçti",
+   "checks": 7,
+   "passed": 7,
+   "note": ""
+  },
+  {
+   "id": "MT-US14-03",
+   "priority": "P2",
+   "title": "profile",
+   "status": "geçti",
+   "checks": 3,
+   "passed": 3,
+   "note": ""
+  },
+  {
+   "id": "MT-US14-04",
+   "priority": "P2",
+   "title": "hide badges",
+   "status": "geçti",
+   "checks": 3,
+   "passed": 3,
+   "note": ""
+  }
+ ],
+ "results": [
+  {
+   "scenario": "(hazırlık)",
+   "step": "İlk admin: manage_users.py set-roles (konteyner, --local-db)",
+   "expected": "çıkış 0",
+   "actual": "çıkış 0: regrs2.admin@itu.edu.tr | roller: admin, student | durum: active | e-posta: doğrulandı",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): ogrenci-a → student",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): ogrenci-b → student",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): ogrenci-c → student",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): moderator-x → student, community_moderator",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): kulup-temsilcisi → student, club_representative",
+   "expected": "200",
+   "actual": "409 CLUB_ROLE_MANAGED",
+   "ok": false
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): demo → student",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): ogrenci-d → student",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US01-04",
+   "step": "register",
+   "expected": "201 ",
+   "actual": "201 ",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US01-04",
+   "step": "login unverified",
+   "expected": "403 EMAIL_NOT_VERIFIED",
+   "actual": "403 EMAIL_NOT_VERIFIED",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US01-04",
+   "step": "can resend",
+   "expected": "True",
+   "actual": "{'can_resend_verification': True}",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US01-04",
+   "step": "expired link",
+   "expected": "400 VERIFICATION_LINK_EXPIRED",
+   "actual": "400 VERIFICATION_LINK_EXPIRED",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US01-04",
+   "step": "new mail",
+   "expected": 2,
+   "actual": "2",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US01-04",
+   "step": "new link",
+   "expected": "200 ",
+   "actual": "200 ",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US01-04",
+   "step": "login",
+   "expected": "200 ",
+   "actual": "200 ",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US11-01",
+   "step": "create cap 1",
+   "expected": "201 ",
+   "actual": "201 ",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US11-01",
+   "step": "b joins",
+   "expected": "200 ",
+   "actual": "200 ",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US11-01",
+   "step": "c refused",
+   "expected": "409 LISTING_FULL",
+   "actual": "409 LISTING_FULL",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US11-01",
+   "step": "b leaves",
+   "expected": "200 ",
+   "actual": "200 ",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US11-01",
+   "step": "c joins",
+   "expected": "200 ",
+   "actual": "200 ",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US11-01",
+   "step": "own listing",
+   "expected": "409 CANNOT_JOIN_OWN_LISTING",
+   "actual": "409 CANNOT_JOIN_OWN_LISTING",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US11-01",
+   "step": "creator notified: 2 joined, 1 left",
+   "expected": "2/1",
+   "actual": "(2, 1)",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US11-02",
+   "step": "game",
+   "expected": "201 ",
+   "actual": "201 ",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US11-02",
+   "step": "filter sport",
+   "expected": "i in, g out",
+   "actual": "[1, 2, 4, 5, 7, 8, 9]",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US11-02",
+   "step": "capacity 0",
+   "expected": "422 ",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US11-02",
+   "step": "capacity 101",
+   "expected": "422 ",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US11-02",
+   "step": "capacity 100",
+   "expected": "201 ",
+   "actual": "201 ",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US11-03",
+   "step": "past",
+   "expected": "422 LISTING_IN_PAST",
+   "actual": "422 LISTING_IN_PAST",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US11-04",
+   "step": "edit",
+   "expected": "200 ",
+   "actual": "200 ",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US11-04",
+   "step": "other cannot edit",
+   "expected": "403 ",
+   "actual": "403 NOT_LISTING_OWNER",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US11-04",
+   "step": "cancel",
+   "expected": "200 ",
+   "actual": "200 ",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US11-04",
+   "step": "status",
+   "expected": "cancelled",
+   "actual": "cancelled",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US11-04",
+   "step": "join cancelled",
+   "expected": "409 LISTING_CANCELLED",
+   "actual": "409 LISTING_CANCELLED",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US11-04",
+   "step": "participant notified",
+   "expected": "updated+cancelled",
+   "actual": "['listing_cancelled', 'listing_updated']",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-02",
+   "step": "report",
+   "expected": "201 ",
+   "actual": "201 ",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-02",
+   "step": "moderator queue lacks it",
+   "expected": "0",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-02",
+   "step": "admin queue has it",
+   "expected": "1",
+   "actual": "1",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-02",
+   "step": "remove",
+   "expected": "200 ",
+   "actual": "200 ",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-02",
+   "step": "hidden from list",
+   "expected": "no",
+   "actual": "13",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-02",
+   "step": "page: removed",
+   "expected": true,
+   "actual": "True",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US16-02",
+   "step": "author notified",
+   "expected": "1",
+   "actual": "1",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-07",
+   "step": "create club",
+   "expected": "201 ",
+   "actual": "201 ",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-07",
+   "step": "student cannot",
+   "expected": "403 ",
+   "actual": "403 FORBIDDEN",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-07",
+   "step": "before rep",
+   "expected": "403 ",
+   "actual": "403 NOT_CLUB_REPRESENTATIVE",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-07",
+   "step": "make rep",
+   "expected": "2xx",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-07",
+   "step": "event",
+   "expected": "201 ",
+   "actual": "201 ",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-07",
+   "step": "unmake",
+   "expected": "2xx",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-07",
+   "step": "after",
+   "expected": "403 ",
+   "actual": "403 NOT_CLUB_REPRESENTATIVE",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-08",
+   "step": "create",
+   "expected": "201 ",
+   "actual": "201 ",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-08",
+   "step": "radius",
+   "expected": "200 ",
+   "actual": "200 ",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-08",
+   "step": "radius 120",
+   "expected": 120,
+   "actual": "120",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-08",
+   "step": "listed",
+   "expected": "yes",
+   "actual": "25",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-08",
+   "step": "P refused",
+   "expected": "409 LOCATION_HAS_UPCOMING_EVENTS",
+   "actual": "409 LOCATION_HAS_UPCOMING_EVENTS",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-08",
+   "step": "delete",
+   "expected": "2xx",
+   "actual": "204",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US12-08",
+   "step": "gone",
+   "expected": "no",
+   "actual": "25",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-03",
+   "step": "checkin",
+   "expected": "201 ",
+   "actual": "201 ",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-03",
+   "step": "profile",
+   "expected": "200 ",
+   "actual": "200 ",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-03",
+   "step": "badges+listing",
+   "expected": "present",
+   "actual": "(2, 1)",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-04",
+   "step": "hide",
+   "expected": "200 ",
+   "actual": "200 ",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-04",
+   "step": "others: location badge hidden, activity visible",
+   "expected": 1,
+   "actual": "[{'kind': 'activity', 'name': 'İlk Adım', 'location_id': None, 'category': None, 'threshold': 1, 'earned_at': '2026-12-27T12:56:44Z', 'is_demo': False}]",
+   "ok": true
+  },
+  {
+   "scenario": "MT-US14-04",
+   "step": "own: all",
+   "expected": 2,
+   "actual": "2",
+   "ok": true
+  }
+ ],
+ "note": "Tek seferlik betikle koşuldu; betik repoda değildir. Senaryo adımları results alanındadır."
+}
