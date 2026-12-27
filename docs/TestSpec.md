@@ -399,8 +399,8 @@ The table counts each test ID once, with its latest result. For unit tests, the 
 | Integration | 28 | 28 | 28 | 0 | 0 | 0 |
 | Black box | 88 | 88 | 88 | 0 | 0 | 0 |
 | Unit | 5002 | 5002 | 5002 | 0 | 0 | 0 |
-| Additional tests | 22 | 22 | 17 | 5 | 0 | 0 |
-| **Total** | **5140** | **5140** | **5135** | **5** | **0** | **0** |
+| Additional tests | 22 | 22 | 18 | 4 | 0 | 0 |
+| **Total** | **5140** | **5140** | **5136** | **4** | **0** | **0** |
 
 All planned tests are implemented. Passed results based only on team confirmation are identified in 4.2 and 4.3.
 
@@ -464,14 +464,14 @@ RUN-06 used the local build with the fake AI, so BB-39 to BB-48 rely on the earl
 | Test script | BB-04 | Script logged in with a different password than it registered; product was correct | Same password used in retest; script to be corrected | v1.0.0 / RUN-07 | Resolved |
 | #445 | BB-53 setup | Script's role call answers 409, since the club role is now managed through clubs | Assign role through the club | — | Open; no product impact |
 | BB-45 delay | BB-45 | Stored answer took 1.09 s | Repeated on a later build | RUN-09 | Resolved |
-| #489 | UAT-04 | First check-ins at Merkezi Derslik door B rejected; student must retry. The team reports that check-in works inside the building on all devices | Review location point and radius; deferred because of the code freeze | After v1.0.0 | Open |
+| #489 | UAT-04 | First check-ins at Merkezi Derslik door B rejected on 24 December; student had to retry | Campus retest by the team; review of the location point after the code freeze | RUN-27 | Not reproduced in the retest; issue still open |
 | #501 | UAT-01 | One of three students needed 9 steps to find the location | Make the nearest location easier to find; deferred because of the code freeze | After v1.0.0 | Open |
 | #490 | UAT-08 | Notifications and Profile scroll sideways at 360 px with very long words | Break long words; deferred because of the code freeze | After v1.0.0 | Open |
 | NFR-13 | UAT-07 | 1 of 11 reused answers did not fit the new question | Enlarge data set; tune similarity limit | After v1.0.0 | Open |
-| Local p95 | LT-01 | p95 above 500 ms when API, database and load generator share one machine | Judge NFR-03 on the deployed system | LT-02 / RUN-18 | Target met on the deployed system (team confirmation) |
+| Local p95 | LT-01 | p95 above 500 ms when API, database and load generator share one machine | Judge NFR-03 on the deployed system | LT-02 / RUN-18 | Target met on the deployed system |
 | #261 | BB-43 to BB-45 | Assistant search sometimes unavailable; cause unknown | Monitor and collect logs | Not reproduced in RUN-09 | Open |
 
-No functional test ends in a failed state. The five failures concern quality targets. No test is blocked or unexecuted. One limit applies to the conclusions: RUN-05, RUN-13, RUN-18, RUN-25 and RUN-26 rest on team confirmation and have no log that a reader could check. For most of the black box cases among them, the same behavior was verified through the API or automated interface tests.
+No functional test ends in a failed state. The four failures concern quality targets. No test is blocked or unexecuted. One limit applies to the conclusions: RUN-05, RUN-13 and RUN-25 to RUN-27 rest on team confirmation and have no log that a reader could check; the raw output of RUN-18 is not filed. For most of the black box cases among them, the same behavior was verified through the API or automated interface tests.
 
 ### 4.3 Additional Test Results
 
@@ -483,23 +483,24 @@ The table compares measured values with the criteria of Section 3. These tests a
 | RUN-15 | ST-09 | 22 December: headers present, API documentation closed | Passed |
 | RUN-16 | PT-01 | New answers: 46 of 47 within 10 s (97.9%); stored: 47 of 47 within 1 s | Passed |
 | RUN-17 | LT-01 | About 8850 requests, no server errors; p95 between 781 and 826 ms | Failed |
-| RUN-18 | LT-02 | p95 within the 500 ms target; exact values not filed | Passed (team confirmation) |
+| RUN-18 | LT-02 | p95 200 ms on the deployed system, measured by the team | Passed |
 | RUN-19 | UAT-01 | 24 December: 2 of 3 students within 3 steps | Failed |
 | RUN-19 | UAT-02, UAT-03 | 3 of 3 students within 3 steps in both tasks | Passed |
-| RUN-20 | UAT-04 | 24 December, 5 of 23 locations: 23 recorded attempts correct (12 accepted, 11 rejected); 3–4 further attempts wrongly rejected at one door | Failed |
+| RUN-20 | UAT-04 | 24 December, 5 of 23 locations: 23 recorded attempts correct (12 accepted, 11 rejected); 3–4 further attempts wrongly rejected at one door | Failed; see RUN-27 |
 | RUN-21 | UAT-05 | 33 of 37 correct (89.2%); all 10 uncovered questions recognized | Passed |
 | RUN-22 | UAT-06 | 45 of 45 bad texts (100%) and 1 of 75 good texts (1.3%) flagged | Passed |
 | RUN-23 | UAT-07 | 1 of 11 wrong (9.1%) | Failed |
 | RUN-24 | UAT-08 | 32 of 34 pages without horizontal scrolling | Failed |
 | RUN-25 | UAT-09 | Reported working on Android and iOS | Passed (team confirmation) |
 | RUN-26 | UAT-10 | All functions worked as expected in Firefox and desktop Safari | Passed (team confirmation) |
+| RUN-27 | UAT-04 (retest) | Team checked in at all campus points without a problem | Passed (team confirmation) |
 
 **Interpretation and next steps:**
 
 - **Security:** The access rules hold for every operation, so NFR-01 is met for the tested build.
-- **Performance:** The assistant meets its target. The list pages meet 500 ms on the deployed system, the environment that NFR-03 names, but not on a single local machine. Local results vary strongly: p95 was 390–405 ms in one run of 21 December and 1230–1352 ms in another. The deployed figures should be filed with the test records.
-- **Acceptance:** Petition and listing tasks are easy, and the application works on all target browsers and phones. Check-in works inside the buildings, but finding the location (#501) and one door (#489) need improvement. Only 5 of 23 locations were visited in the recorded field test; the others should be checked.
+- **Performance:** The assistant meets its target. The list pages also meet theirs on the deployed system, the environment that NFR-03 names: p95 is 200 ms against a limit of 500 ms. A single local machine does not reach the limit reliably; besides the failed LT-01, p95 was 390–405 ms in one run of 21 December and 1230–1352 ms in another.
+- **Acceptance:** Petition and listing tasks are easy, and the application works on all target browsers and phones. Check-in worked at all campus points in the retest, but one of three students needed too many steps to find the location (#501).
 - **Accuracy:** NFR-05 and NFR-06 are met. The NFR-13 sample is too small for a firm conclusion and should be enlarged.
-- **Order of work:** #489, #490 and #501 were found shortly before the code freeze and there was no time to fix them in v1.0.0. The next release should (1) fix them and repeat UAT-01, UAT-04 and UAT-08, (2) enlarge the NFR-13 set, (3) file the LT-02 values and device logs.
+- **Order of work:** #490 and #501 were found shortly before the code freeze and there was no time to fix them in v1.0.0. The next release should (1) fix them and repeat UAT-01 and UAT-08, (2) review the location point in #489, (3) enlarge the NFR-13 set, (4) file the missing logs.
 
-**Conclusion:** all functional, unit and integration tests of v1.0.0 pass. Five additional tests did not meet their target. Three have a known defect deferred by the code freeze, one has a very small sample, and one measured a local machine rather than the deployed system.
+**Conclusion:** all functional, unit and integration tests of v1.0.0 pass. Four additional tests did not meet their target. Two have a known defect deferred by the code freeze, one has a very small sample, and one measured a local machine rather than the deployed system.
