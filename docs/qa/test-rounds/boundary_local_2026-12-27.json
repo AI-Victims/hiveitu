@@ -1,0 +1,348 @@
+{
+ "date": "2026-12-27",
+ "tester": "AI-01 (Claude Code), for M-02",
+ "repo_commit": "dbbdb58",
+ "environment": "local 8003",
+ "summary": {
+  "scenarios": 1,
+  "by_status": {
+   "geçti": 1
+  },
+  "checks": 45,
+  "passed": 44,
+  "failed": 1,
+  "not_run_steps": 0
+ },
+ "scenarios": [
+  {
+   "id": "BB-88",
+   "priority": "P1",
+   "title": "boundary value sweep",
+   "status": "geçti",
+   "checks": 37,
+   "passed": 37,
+   "note": ""
+  }
+ ],
+ "results": [
+  {
+   "scenario": "(hazırlık)",
+   "step": "İlk admin: manage_users.py set-roles (konteyner, --local-db)",
+   "expected": "çıkış 0",
+   "actual": "çıkış 0: regrbnd4.admin@itu.edu.tr | roller: admin, student | durum: active | e-posta: doğrulandı",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): ogrenci-a → student",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): ogrenci-b → student",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): ogrenci-c → student",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): moderator-x → student, community_moderator",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): kulup-temsilcisi → student, club_representative",
+   "expected": "200",
+   "actual": "409 CLUB_ROLE_MANAGED",
+   "ok": false
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): demo → student",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "(hazırlık)",
+   "step": "Rol (admin ucu): ogrenci-d → student",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "password 7",
+   "expected": "422 ",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "password 8",
+   "expected": "201 ",
+   "actual": "201 ",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "password 128",
+   "expected": "201 ",
+   "actual": "201 ",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "password 129",
+   "expected": "422 ",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "email 254",
+   "expected": [
+    201,
+    422
+   ],
+   "actual": "201",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "email 255",
+   "expected": 422,
+   "actual": "422",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "name 0",
+   "expected": "422 ",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "name 1",
+   "expected": "201 ",
+   "actual": "201 ",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "name 120",
+   "expected": "201 ",
+   "actual": "201 ",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "name 121",
+   "expected": "422 ",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "petition title 1, body 1",
+   "expected": "201 ",
+   "actual": "201 ",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "petition title 0",
+   "expected": "422 ",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "petition title 200",
+   "expected": "201 ",
+   "actual": "201 ",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "petition title 201",
+   "expected": "422 ",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "petition body 0",
+   "expected": "422 ",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "petition body 5000",
+   "expected": "201 ",
+   "actual": "201 ",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "petition body 5001",
+   "expected": "422 ",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "petition body blank",
+   "expected": "422 ",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "threshold 0",
+   "expected": "422 ",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "threshold 100001",
+   "expected": "422 ",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "threshold 100000",
+   "expected": "200 ",
+   "actual": "200 ",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "threshold 1",
+   "expected": "200 ",
+   "actual": "200 ",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "capacity 0",
+   "expected": "422 ",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "capacity 1",
+   "expected": "201 ",
+   "actual": "201 ",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "capacity 100",
+   "expected": "201 ",
+   "actual": "201 ",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "capacity 101",
+   "expected": "422 ",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "listing 1 min ago",
+   "expected": "422 LISTING_IN_PAST",
+   "actual": "422 LISTING_IN_PAST",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "listing in 1 min",
+   "expected": "201 ",
+   "actual": "201 ",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "club",
+   "expected": "201 ",
+   "actual": "201 ",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "event end = start",
+   "expected": "422 EVENT_ENDS_BEFORE_START",
+   "actual": "422 EVENT_ENDS_BEFORE_START",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "event end = start + 1 s",
+   "expected": "201 ",
+   "actual": "201 ",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "check-in radius+1 m (61)",
+   "expected": "422 ",
+   "actual": "422 OUTSIDE_CHECKIN_RADIUS",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "check-in radius-1 m (59)",
+   "expected": "201 ",
+   "actual": "201 ",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "report reason 0",
+   "expected": "422 ",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "report reason 501",
+   "expected": "422 ",
+   "actual": "422 VALIDATION_ERROR",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "report reason 1",
+   "expected": "201 ",
+   "actual": "201 ",
+   "ok": true
+  },
+  {
+   "scenario": "BB-88",
+   "step": "report reason 500",
+   "expected": "201 ",
+   "actual": "201 ",
+   "ok": true
+  }
+ ],
+ "note": "Tek seferlik betikle koşuldu; betik repoda değildir. Senaryo adımları results alanındadır."
+}
